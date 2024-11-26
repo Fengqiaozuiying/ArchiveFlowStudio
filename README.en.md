@@ -4,24 +4,18 @@ By Yingest
 
 ## Description
 
-Can run for clean specified name format files in the logs and zip specified depth of high depth file structure log folders . By Yingest
+For multi-level log files with regular folders, clean up the files with specified name format at specified locations and compress the folders at specified depths to achieve easy storage and searching. --By Yingest
 
 ## Software Architecture
 
 the software base on the 7z2201-extra zip tools, use python to go through all the files, clean specify files an zip the log to 7z file.
 
-## Installation
+## Installation and Instructions
 
 1. Clone the File.
-2. Modified the File AutoZip_Main_V1.2 to suit your machine logs structure
-3. create one lanuch file as example of AA_Auto
+2. Modified the FileAutoCleanZip/CleanZip_Main.py, Add Case for your machine to suit your machine logs structure
+3. Modify the lanuch file
 4. Run it as you want
-
-## Instructions
-
-1. xxxx
-2. xxxx
-3. xxxx
 
 ## Contribution
 
@@ -29,6 +23,12 @@ the software base on the 7z2201-extra zip tools, use python to go through all th
 2. Create Feat_xxx branch
 3. Commit your code
 4. Create Pull Request
+
+## Change History
+
+V1. Simple solution to zip specified data for out AA cell.
+V2. Generize the zip solution to fit different machine.
+V3. restructure the whold python file tree and apply the function of the simple localization(https://pypi.org/project/simple-localization/ by myselfleo). Thanks for the contribution of Myselfleo
 
 ## Gitee Feature
 

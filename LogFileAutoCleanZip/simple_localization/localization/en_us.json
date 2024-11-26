@@ -1,0 +1,21 @@
+{
+    "Des": "\n -*-*-*-*  Auto Clean and Zip Tool is Running --By Yingest  *-*-*-*-\n",
+    "ziptimeerror": "Error:Para:'zips_in_one_time'<0!",
+    "BiProcessWarning": "Another zip process is working, Please try aging after it is finised!!",
+    "CleanDisable": "'Clean remain' <= 0 , Clean was disabled",
+    "CleanInputError": "MarkLevel should larger then Match Size",
+    "StartClean": "Start Cleaning %s ...",
+    "CleanSuccess": "cleaned %s files which exist %.2f mins",
+    "NoCleaned": "No file to be cleaned",
+    "CleanSkipped": " %s file cleaned failed and skipped",
+    "ZipDisable": "'zips_in_one_time'<=0 or 'Logs Remain'<=0, Clean was set disabled",
+    "StartZip": "Start Ziping ...",
+    "ZipStopederror": "Error Occued, Zip Process Stopped",
+    "NoZipped": "No File ready for ziping",
+    "ZipSuccess": "%s files zipped successfully",
+    "StartCleanTemp": "Start Clean Temp Folder--ByYingest",
+    "Delete": "Deleted-> %s",
+    "Refuse": "Delete Rejected-> %s",
+    "TempCleanResult": "'%s' => %d files and  %d folders has been deleted !",
+    "Wait": "Clean Done , will close in  %s S..."
+}

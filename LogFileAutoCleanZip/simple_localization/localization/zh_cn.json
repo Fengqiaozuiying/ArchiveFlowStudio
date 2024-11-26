@@ -1,0 +1,21 @@
+{
+    "Des": "\n -*-*-*-*  自动清理压缩工具正在运行 --By Yingest  *-*-*-*-\n",
+    "ziptimeerror": "错误参数:'zips_in_one_time'<0!",
+    "BiProcessWarning": "另一个压缩进程进行中, 请在其完成后重试！",
+    "CleanDisable": "Clean remain <= 0, 清理被禁用",
+    "CleanInputError": "错误 MarkLevel 应大于 Match 数组的大小",
+    "StartClean": "开始清理 %s ...",
+    "CleanSuccess": "清理了%s张时间超过%.2f分钟的图片",
+    "NoCleaned": "没有可清理的文件",
+    "CleanSkipped": " %s 个文件清理遇到问题后跳过",
+    "ZipDisable": "'zips_in_one_time'<=0 或者 'Logs Remain'<=0, 清理被禁用",
+    "StartZip": "开始压缩...",
+    "ZipStopederror": "发生错误，压缩进程停止",
+    "NoZipped": "没有可压缩的文件",
+    "ZipSuccess": "%s 个文件压缩成功",
+    "StartCleanTemp": "开始清理Temp文件夹--ByYingest",
+    "Delete": "删除文件-> %s",
+    "Refuse": "拒绝访问，无法删除-> %s",
+    "TempCleanResult": "'%s' 文件夹中有 %d 个文件和 %d 个文件夹已被删除！",
+    "Wait": "清理完成，等待 %s 秒后自动关闭..."
+}

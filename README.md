@@ -1,27 +1,21 @@
-# Log Files Auto Clean and Zip
+# LogFiles Auto Clean Zip
 
 By Yingest
 
 ## 介绍
 
-Can run for clean specified name format files in the logs and zip specified depth of high depth file structure log folders . By Yingest
+对于多层级的有文件夹规律的日志文件，清理其中指定位置指定名称格式的文件并且压缩指定深度的文件夹以达到易存储及易查找的目的 . --By Yingest
 
 ## 软件架构
 
-the software base on the 7z2201-extra zip tools, use python to go through all the files, clean specify files an zip the log to 7z file.
+该软件基于 7z2201-extra zip 工具，使用 python 遍历所有文件，清理指定文件，并将在特定层级压缩为 7z 文件。
 
-## 安装教程
+## 安装使用说明
 
-1. Clone the File.
-2. Modified the File AutoZip_Main_V1.2 to suit your machine logs structure
-3. create one lanuch file as example of AA_Auto
-4. Run it as you want
-
-## 使用说明
-
-1. xxxx
-2. xxxx
-3. xxxx
+1. 克隆文件。
+2. 修改 FileAutoCleanZip/CleanZip_Main.py，为您的机器添加 Case 以适应您的机器日志结构
+3. 修改 lanuch 文件
+4. 根据需要运行
 
 ## 参与贡献
 
@@ -29,6 +23,12 @@ the software base on the 7z2201-extra zip tools, use python to go through all th
 2. 新建 Feat_xxx 分支
 3. 提交代码
 4. 新建 Pull Request
+
+## 更新日志
+
+V1. 为 AA 机器数据压缩指定数据的提供简单解决方案。
+V2. 将文件检索整合为一个CLASS, 可以通过输入参数来适配不同的文件层级
+V3. 重构整个 python 文件树并应用简单本地化功能（https://pypi.org/project/simple-localization/ by myselfleo）。 感谢 Myselfleo 的贡献。
 
 ## 特技
 
