@@ -13,9 +13,10 @@ By Yingest
 ## 安装使用说明
 
 1. 克隆文件。
-2. 修改 FileAutoCleanZip/CleanZip_Main.py，为您的机器添加 Case 以适应您的机器日志结构
-3. 修改 lanuch 文件
-4. 根据需要运行
+2. 修改 FileAutoCleanZip/CleanZip_core. 中前几行的设置
+3. 修改 FileAutoCleanZip/CleanZip_Main.py，为您的机器添加 Case 以适应您的机器日志结构
+4. 修改 lanuch 文件
+5. 根据需要运行
 
 ## 参与贡献
 

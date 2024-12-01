@@ -10,9 +10,9 @@ def main():
     clean_t = 10  # Clean the Logs that exist longer than 'clean_remain' Seconds
     zip_t = 10  # Zip the Logs that exist longer than 'Logs_remain' Seconds
     zip_qty = 5  # how many folder will be zip when program excute one time
-    lang = 'en_us'  # 'en_us' for English and 'zh_cn'for chinese
+    lang = 'zh_cn'  # 'en_us' for English and 'zh_cn'for chinese ,This is only for localitzation for clean temp, The main language should be changed in Core Py
     # CleanZipMain(log 文件根路径，清理文件条件时间（>？秒），压缩文件条件时间（>？秒），单次压缩文件最大数量,机器类型）
-    CleanZipMain(root_dir, [clean_t, zip_t, zip_qty], machine, lang)
+    CleanZipMain(root_dir, [clean_t, zip_t, zip_qty], machine)
     print(CleanTemp(lang) % wait)
     time.sleep(wait)
 

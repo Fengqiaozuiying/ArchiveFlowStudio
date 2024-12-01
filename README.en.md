@@ -13,9 +13,10 @@ the software base on the 7z2201-extra zip tools, use python to go through all th
 ## Installation and Instructions
 
 1. Clone the File.
-2. Modified the FileAutoCleanZip/CleanZip_Main.py, Add Case for your machine to suit your machine logs structure
-3. Modify the lanuch file
-4. Run it as you want
+2. Modified the several settings if first several rows ofFileAutoCleanZip/CleanZip_core.py
+3. Modified the FileAutoCleanZip/CleanZip_Main.py, Add Case for your machine to suit your machine logs structure
+4. Modify the lanuch file
+5. Run it as you want
 
 ## Contribution
 
