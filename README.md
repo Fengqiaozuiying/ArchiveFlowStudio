@@ -13,7 +13,7 @@ By Yingest
 ## 安装使用说明
 
 1. 克隆文件。
-2. 修改 FileAutoCleanZip/CleanZip_core. 中前几行的设置
+2. 根据需要更换语言，具体在 LogFileAutoCleanZip/simple_localization/_init_py
 3. 修改 FileAutoCleanZip/CleanZip_Main.py，为您的机器添加 Case 以适应您的机器日志结构
 4. 修改 lanuch 文件
 5. 根据需要运行
@@ -29,7 +29,8 @@ By Yingest
 
 V1. 为 AA 机器数据压缩指定数据的提供简单解决方案。
 V2. 将文件检索整合为一个CLASS, 可以通过输入参数来适配不同的文件层级
-V3. 重构整个 python 文件树并应用简单本地化功能（https://pypi.org/project/simple-localization/ by myselfleo）。 感谢 Myselfleo 的贡献。
+V3. 重构整个 python 文件树并应用简单本地化功能（<https://pypi.org/project/simple-localization/> by myselfleo）。 感谢 Myselfleo 的贡献。
+V3.1 优化语言设置位置，增加加锁txt提示当前进度，为后台运行提供提示
 
 ## 特技
 

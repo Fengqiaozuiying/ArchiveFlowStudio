@@ -1,16 +1,12 @@
 import os
 import shutil
-from LogFileAutoCleanZip.simple_localization import LocalizationManager
-
-folder = 'C:/Users/' + os.getlogin() + '/AppData/Local/Temp'
-local_dir = r'.\LogFileAutoCleanZip\Simple_Localization\localization'
+from .simple_localization import local
 
 
-def CleanTemp(lang: str = 'en_us'):
+def CleanTemp():
     deleteFileCount = 0
     deleteFolderCount = 0
-    local = LocalizationManager(local_dir, lang)
-
+    folder = 'C:/Users/' + os.getlogin() + '/AppData/Local/Temp'
     print(local['StartCleanTemp'])
     for the_file in os.listdir(folder):
         file_path = os.path.join(folder, the_file)
@@ -32,7 +28,7 @@ def CleanTemp(lang: str = 'en_us'):
             print(local['Refuse'] % itemName)
     print(local['TempCleanResult'] %
           (folder, deleteFileCount, deleteFolderCount))
-    return local['Wait']
+    return
 
 
 if __name__ == "__main__":

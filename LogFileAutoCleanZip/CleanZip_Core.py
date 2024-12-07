@@ -9,12 +9,9 @@
 # importing required modules
 import os, time, shutil, subprocess, re
 from tkinter import messagebox as mb
-from LogFileAutoCleanZip.simple_localization import LocalizationManager
+from .simple_localization import local
 
-#create the localization for the Auto Clean zip
-local_dir = r'.\LogFileAutoCleanZip\Simple_Localization\localization'
-lang = 'zh_cn'  # 'en_us' for English and 'zh_cn'for chinese
-local = LocalizationManager(local_dir, lang)
+#The Global setup for the file
 # the Path of 7za
 path_7za = r'.\LogFileAutoCleanZip\7z2201-extra\7za.exe'
 
@@ -55,7 +52,7 @@ class log_folder_dirs:
                 int: File QTY skipped clean
                 bool: all cleaned?
             """
-            mark = '-cld'
+            mark = 'cld'
             slash = '\\'
             cleaned = 0
             skipped = 0
@@ -67,7 +64,7 @@ class log_folder_dirs:
             ab_ph = slash.join([self.path, *re_ph])
             if mark_level == 0:
                 if ab_ph[-len(mark):] == mark:
-                    return (0, 0, True)  # Skipped Archive cause with the name
+                    return (0, 0, True)  # Skip for this was cleaned before
             for file_name in os.listdir(ab_ph):
                 file_abph = os.path.join(ab_ph, file_name)
                 if re.search(match_str[0], file_name) != None:
@@ -108,7 +105,7 @@ class log_folder_dirs:
                     self.path = ab_ph + mark
             return (cleaned, skipped, all_cleaned)
 
-        def sevenzip(self, remian_time: int) -> int:
+        def sevenzip(self, remian_time: int, flush_locker) -> int:
             """Archive file with 7za.exe
 
             Args:
@@ -122,25 +119,27 @@ class log_folder_dirs:
             """
             now = time.time()
             if (now - self.m_time) > remian_time:
-                timemark = "-" + time.strftime("%y%m%d%H%M%S",
-                                               time.localtime(now))
-                archive_list_txt = self.path + "\\Archive Lists_By_Yingest.txt"
-                if os.path.exists(archive_list_txt):
+                list_txt = self.path + "\\Zipped Lists_by Yingest.txt"
+                if os.path.exists(list_txt):
                     try:
-                        os.remove(archive_list_txt)
+                        os.remove(list_txt)
                     except:
                         return -2  # Error during create archiving list file.
-                content = (self.path + ' ==> ' + self.new_name + timemark +
-                           '.7z - By_Yingest\r\nList:\n' +
-                           '\n'.join(os.listdir(self.path)))
-                with open(archive_list_txt, 'a+', encoding='utf-8') as fs:
-                    fs.write(content)
-                alt = open(archive_list_txt)
-                newpath_newname = (self.target_path + "\\" + self.new_name +
-                                   timemark + ".7z")
-                #cmd= exepath+para+newzipname+oldPath
-                cmd = "\"%s\" a -bso2 -bse2 -bsp2 -mmt2 \"%s\" \"%s\"" % (
-                    path_7za, newpath_newname, self.path)
+                ntime = time.localtime(now)
+                newPathName = self.target_path + "\\" + self.new_name + time.strftime(
+                    "-%y%m%d%H%M%S", ntime) + '.7z'  #TimeStamp
+                ziptxt = '%s%s ==>%s' % (time.strftime(
+                    "%Y-%m-%d %H:%M:%S ", ntime), self.path, newPathName)
+                flush_locker('\n' + ziptxt + " Ongoing")
+                with open(list_txt, 'a+', encoding='utf-8') as fs:
+                    fs.write(
+                        'Zipped Lists_by Yingest\n%s\r\nZipped Items List:\n%s'
+                        % (ziptxt, '\n'.join(os.listdir(self.path))))
+                alt = open(list_txt)
+                #7za cmd= exepath+switch+newzipname+oldPath
+                #Please refer to https://documentation.help/7-Zip-18.0/index6.htm for support.
+                cmd = "\"%s\" a -bso2 -bsp2 -mmt2 \"%s\" \"%s\"" % (
+                    path_7za, newPathName, self.path)
                 ret = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True)
                 for line in iter(ret.stdout.readline, 'b'):
                     line = line.rstrip().decode('utf8')
@@ -149,7 +148,7 @@ class log_folder_dirs:
                 ret.stdout.close()
                 alt.close()
                 if ret.returncode == 0:
-                    print(local['ZipDone'] % newpath_newname)
+                    print(local['ZipDone'] % newPathName)
                     # delete zipped file
                     while True:
                         try:
@@ -162,13 +161,15 @@ class log_folder_dirs:
                                         local['zipErrorPopup'] % self.path)
                             continue
                         break
+                    flush_locker('-> Done')
                     return 1
                 else:
+                    flush_locker('-> zip error occured')
                     return -1  # zip error occured
             else:
                 return 0
 
-    def __init__(self, root_dir: str, list_saveDepth: list[int] = [4, 2]):
+    def __init__(self, root_dir: str, flush_locker, list_saveDepth: list[int]):
         """for Init all the parameter
 
         Args:
@@ -178,6 +179,7 @@ class log_folder_dirs:
             # C:\AA1 Result=root / BYD X1F=depth 1/ 2023=depth 2。。。
             # C:\AA1 Result\BYD X1F\2023\08\11
         """
+        self.flush_locker = flush_locker
         self.list_depth = list_saveDepth[0]
         self.save_depth = list_saveDepth[1]
         if self.list_depth < self.save_depth:
@@ -262,7 +264,7 @@ class log_folder_dirs:
         for folder in self.part_folder_list:
             if count > zips_in_one_time - 1:
                 break
-            ar_result = folder.sevenzip(remain_time)
+            ar_result = folder.sevenzip(remain_time, self.flush_locker)
             if ar_result == 1:
                 count += 1
             elif ar_result == 0:
@@ -303,7 +305,8 @@ class AutoCleanZip:
         else:
             #self.lockExist = False
             # Get the list folder
-            self.folder_lists = log_folder_dirs(root_dir, list_saveDepth)
+            self.folder_lists = log_folder_dirs(root_dir, self.flush_locker,
+                                                list_saveDepth)
 
     def __lock_check_and_create(self):
         if os.path.exists(self.locker):
@@ -314,12 +317,18 @@ class AutoCleanZip:
 
         with open(self.locker, 'a+', encoding='utf-8') as fs:
             fs.write(local['Ziping'])
-        self.enble_locking = open(self.locker)
+        self.enable_locking = open(self.locker, 'a+')
         return True
+
+    def flush_locker(self, updates: str):
+
+        self.enable_locking.write(updates)
+        self.enable_locking.flush()
+        return
 
     def lock_release(self):
         if self.lock_check:
-            self.enble_locking.close()
+            self.enable_locking.close()
             os.remove(self.locker)
 
     def clean(self, cleanType='', match=[], mark_depth=1):
