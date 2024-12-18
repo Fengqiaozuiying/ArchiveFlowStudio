@@ -52,7 +52,7 @@ class log_folder_dirs:
                 int: File QTY skipped clean
                 bool: all cleaned?
             """
-            mark = 'cld'
+            mark = '-cleaned'
             slash = '\\'
             cleaned = 0
             skipped = 0
@@ -176,8 +176,8 @@ class log_folder_dirs:
             root_dir (str): _description_
             list_saveDepth(int list): Depth of List and save of the folder
             
-            # C:\AA1 Result=root / BYD X1F=depth 1/ 2023=depth 2。。。
-            # C:\AA1 Result\BYD X1F\2023\08\11
+            # C:\\AA1 Result=root \\ BYD X1F=depth 1 \\ 2023=depth 2。。。
+            # C:\\AA1 Result\\BYD X1F\\2023\\08\\11
         """
         self.flush_locker = flush_locker
         self.list_depth = list_saveDepth[0]
