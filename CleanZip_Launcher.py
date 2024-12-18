@@ -88,8 +88,7 @@ if __name__ == "__main__":
     CleanZipMain(root_dir, [clean_t, zip_t, zip_qty], machineType)
     if wait > 0:
         CleanTemp()
-        print(local['Finish'])
-        print(local['Wait'] % wait)
+        print(local['FinishWait'] % wait)
         time.sleep(wait)
     else:
         print(local['Finish'])

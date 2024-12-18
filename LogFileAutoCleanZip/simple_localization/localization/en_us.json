@@ -25,9 +25,9 @@
     "Delete": "Deleted-> %s",
     "Refuse": "Delete Rejected-> %s",
     "TempCleanResult": "'%s' => %d files and  %d folders has been deleted !",
-    "Wait": "Clean Done , will close in  %s S...",
+    "FinishWait": "Clean and Zip Progrss Done, Program window will close in  %s S...",
     "asktitle": "Machine Select",
     "askprompt": "Please select machine(Input Number:1-5):1->Gen6AA; 2->Gen6EOL; 3->Gen6.5AA; 4->Gen6.5EOL; 5->Gen6.5AA Handling;",
     "machineerr": "Please select  right machine and try again!",
-    "Finish": "Clean and Zip Progrss End!"
+    "Finish": "Clean and Zip Progrss Done!"
 }
