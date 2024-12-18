@@ -14,9 +14,9 @@ By Yingest
 
 1. 克隆文件。
 2. 根据需要更换语言，具体在 LogFileAutoCleanZip/simple_localization/_init_py
-3. 修改 FileAutoCleanZip/CleanZip_Main.py，为您的机器添加 Case 以适应您的机器日志结构
-4. 修改 lanuch 文件
-5. 根据需要运行
+3. 修改 CleanZip_launcher.py，为您的机器添加 Case 以适应您的机器日志结构
+4. 另外在该文件内修改时间等默认参数
+5. 手动运行程序并手动输入参数， 或者用CMD命令行使用Argv直接调用，格式为python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
 
 ## 参与贡献
 
@@ -31,6 +31,10 @@ V1. 为 AA 机器数据压缩指定数据的提供简单解决方案。
 V2. 将文件检索整合为一个CLASS, 可以通过输入参数来适配不同的文件层级
 V3. 重构整个 python 文件树并应用简单本地化功能（<https://pypi.org/project/simple-localization/> by myselfleo）。 感谢 Myselfleo 的贡献。
 V3.1 优化语言设置位置，增加加锁txt提示当前进度，为后台运行提供提示
+V3.2
+    1.用一个主启动文件代替手动/自动运行的方式，可以用快捷方式加参数后缀的方式调用，或者使用参数加CMD命令行进行调用，python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
+    2.增加手动运行时手动选择机器类型以及log文件夹
+    3.增加机器分支，Gen6.5 EOL 及 AA handling
 
 ## 特技
 
