@@ -1,2 +1,2 @@
-from .CleanZip_Main import CleanZipMain
+from .CleanZip_Core import AutoCleanZip
 from .TempFolderClean import CleanTemp

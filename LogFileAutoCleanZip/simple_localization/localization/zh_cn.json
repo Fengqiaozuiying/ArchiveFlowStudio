@@ -25,5 +25,8 @@
     "Delete": "删除文件-> %s",
     "Refuse": "拒绝访问，无法删除-> %s",
     "TempCleanResult": "'%s' 文件夹中有 %d 个文件和 %d 个文件夹已被删除！",
-    "Wait": "清理完成，等待 %s 秒后自动关闭..."
+    "Wait": "清理完成，等待 %s 秒后自动关闭...",
+    "asktitle": "选择机器",
+    "askprompt": "选择机器类型(输入数字：1-5):1->Gen6AA; 2->Gen6EOL; 3->Gen6.5AA; 4->Gen6.5EOL; 5->Gen6.5AA Handling;",
+    "machineerr": "请选择正确的机器序号再试！"
 }

@@ -157,8 +157,8 @@ class log_folder_dirs:
                             else:
                                 shutil.rmtree(self.path)
                         except:
-                            mb.showinfo(local['ziperror'],
-                                        local['zipErrorPopup'] % self.path)
+                            mb.showwarning(local['ziperror'],
+                                           local['zipErrorPopup'] % self.path)
                             continue
                         break
                     flush_locker('-> Done')
@@ -207,10 +207,10 @@ class log_folder_dirs:
             return empty_lis
         folder_lis: list[self.log_folder_dir] = []
         if i == 1:
-            folders = os.listdir(self.root_dir)
+            folders = sorted(os.listdir(self.root_dir))
             working_dir = self.root_dir
         else:
-            folders = os.listdir(working_dir)
+            folders = sorted(os.listdir(working_dir))
         for folder in folders:
             re_path_add = rel_path + [folder]
             root_add_folder = os.path.join(working_dir, folder)
