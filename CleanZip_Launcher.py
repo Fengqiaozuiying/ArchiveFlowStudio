@@ -31,12 +31,12 @@ def CleanZipMain(root_dir: str,
         case 1:  #Gen6AA
             list_saveDepth = [4, 2]
             cleanFile = 'Sweep Images'
-            cleanmatchs.append(['', 'Sweep_[1-9]+', '([^\s]+\.bmp)$'])
+            cleanmatchs.append(['', 'Sweep_[1-9]+', r'([^\s]+\.bmp)$'])
             mark_depth = 1
         case 2:  #Gen6EOL
             list_saveDepth = [5, 3]
             cleanFile = 'FE Dump Image'
-            cleanmatchs.append(['([^\s]+___EN\.bmp)$'])
+            cleanmatchs.append([r'([^\s]+___EN\.bmp)$'])
             mark_depth = 0
         case 3:  # Gen6.5 AA
             list_saveDepth = [6, 3]
@@ -88,5 +88,8 @@ if __name__ == "__main__":
     CleanZipMain(root_dir, [clean_t, zip_t, zip_qty], machineType)
     if wait > 0:
         CleanTemp()
+        print(local['Finish'])
         print(local['Wait'] % wait)
         time.sleep(wait)
+    else:
+        print(local['Finish'])

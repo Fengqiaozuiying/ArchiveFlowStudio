@@ -52,7 +52,7 @@ class log_folder_dirs:
                 int: File QTY skipped clean
                 bool: all cleaned?
             """
-            mark = 'cld'
+            mark = '-cleaned'
             slash = '\\'
             cleaned = 0
             skipped = 0
