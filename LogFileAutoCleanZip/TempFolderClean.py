@@ -7,7 +7,7 @@ def CleanTemp():
     deleteFileCount = 0
     deleteFolderCount = 0
     folder = 'C:/Users/' + os.getlogin() + '/AppData/Local/Temp'
-    print(local['StartCleanTemp'])
+    print(local['TempC_Start'])
     for the_file in os.listdir(folder):
         file_path = os.path.join(folder, the_file)
         indexNo = file_path.find('\\')
@@ -21,13 +21,12 @@ def CleanTemp():
             elif os.path.isdir(file_path):
                 if file_path.__contains__('chocolatey'): continue
                 shutil.rmtree(file_path)
-                print(local['Delete'] % itemName)
+                print(local['TempC_Del'] % itemName)
                 deleteFolderCount = deleteFolderCount + 1
 
         except Exception as e:
-            print(local['Refuse'] % itemName)
-    print(local['TempCleanResult'] %
-          (folder, deleteFileCount, deleteFolderCount))
+            print(local['TempC_Refuse'] % itemName)
+    print(local['TempC_Done'] % (folder, deleteFileCount, deleteFolderCount))
     return
 
 
