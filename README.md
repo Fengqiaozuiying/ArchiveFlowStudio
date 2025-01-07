@@ -35,6 +35,10 @@ V3.2
     1.用一个主启动文件代替手动/自动运行的方式，可以用快捷方式加参数后缀的方式调用，或者使用参数加CMD命令行进行调用，python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
     2.增加手动运行时手动选择机器类型以及log文件夹
     3.增加机器分支，Gen6.5 EOL 及 AA handling
+V3.3
+    1. 使用“With Open”来运行7za.exe文件，并控制7za.exe文件的输出。以不包含过多换行符的方式显示输出；
+    2. 在压缩时添加一些带有定时器的动画效果；
+    3. 使用Mars工具优化代码结构。添加一些错误处理代码，以便更好地理解代码。
 
 ## 特技
 

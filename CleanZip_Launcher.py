@@ -35,7 +35,7 @@ def wait_exit(wait_t, err):  # Print a message and exit with code
     ]
     print(local[errtxt[err]] + "\n" + local['Laun_ExitWait'] % wait_t)
     time.sleep(wait_t)
-    exit(err)
+    sys.exit(err)
 
 
 def CleanZipMain(argv):
@@ -58,7 +58,7 @@ def CleanZipMain(argv):
                     err = 1
                     mType = int(arg)
                 case '-d' | '--directory':
-                    root_dir = arg.replace('\\', '/')
+                    root_dir = arg
                 case '-t':  #format is '-t-c10-z100-w5' or '-tc10 -tz100'
                     err = 2
                     ars = arg.split('-')
@@ -80,7 +80,8 @@ def CleanZipMain(argv):
                     CleanTemp()
                 case '-h':
                     return print(local['Laun_Help'])
-    except:
+    except getopt.GetoptError as e:
+        print(f"Error parsing arguments: {e}")
         wait_exit(wait_t, err)
     # If the machine is not in argues, we need to input mannually
     if 'mType' not in locals():
@@ -88,7 +89,7 @@ def CleanZipMain(argv):
         for i, man in enumerate(g_machines):
             mlists += "    %d  ->   %s;\n" % (i, man['machine'])
         mType = simpledialog.askinteger(local['Laun_SelT'], mlists)
-        if mType == None: return print(local['Laun_SelCan'])
+        if mType is None: return print(local['Laun_SelCan'])
     if not (0 <= mType < len(g_machines)):  # Check the machine input is valid
         messagebox.showwarning(local['Laun_WarT'], local['Laun_SelErr'])
         wait_exit(wait_t, 6)
@@ -101,14 +102,21 @@ def CleanZipMain(argv):
     else:
         print(local['Laun_SeldD'] + root_dir)
     # --*- Process Start -*--
-    Process = AutoCleanZip(root_dir, [clean_t, zip_t, zip_qty],
+    lcs = g_machines[mType]['list_clean_saveDepth']
+    if not (lcs[0] >= lcs[1] >= lcs[2]):
+        messagebox.showwarning("⚠︎", local['Core_InputErr'])
+        return print(local['Core_InputErr'])
+    process = AutoCleanZip(root_dir, [clean_t, zip_t, zip_qty],
                            g_machines[mType]['list_clean_saveDepth'],
                            g_zipArgvs)
-    if not Process.started: return  # Check if it is started
-    Process.clean(g_machines[mType]['cleanTasks'])  # Start Clean
-    Process.zip()  # Strat Zip process
-    Process.remove_empty()  # Clean the empty folders caused by zip action.
-    Process.stop()  # Should run after all the work done.
+    if not process.started:  # Check if it is started
+        messagebox.showwarning("⚠︎", local['Core_ConflictErr'])
+        print(local['Core_ConflictErr'])
+        sys.exit(0)
+    process.clean(g_machines[mType]['cleanTasks'])  # Start Clean
+    process.zip()  # Strat Zip process
+    process.remove_empty()  # Clean the empty folders caused by zip action.
+    process.stop()  # Should run after all the work done.
     print(local['Laun_DoneWait'] %
           wait_t if wait_t > 0 else (local['Laun_Done']))
     time.sleep(wait_t)

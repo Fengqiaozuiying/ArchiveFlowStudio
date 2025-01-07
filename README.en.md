@@ -35,6 +35,10 @@ V3.2
     1.Remove Auto and Mannual launch, Replace it with one launcher, all the para can be input from cmd argument, we can also run it with shout cut with argument, the argument prder is:,0-current py file,1-machine,2-root dir,3-clean-t,4,zip-t,5-zip-qty,6-auto:wait=0/mannual:wait>0;
     2. add function of run file directly with machine  input and folder selection, all the para is describe in the main file with comments.
     3.add case for Gen6.5EOL and AA handling.
+V3.3
+    1. With"With Open" to run the 7za.exe file. and to control the output of the 7za.exe file. shows the output with out too much \n;
+    2. Add some animation when zipping with Timer.
+    3. Use Mars tools to Optimize the struacture of the code. Add some error handling code for a better understanding of the code.
 
 ## Gitee Feature
 
