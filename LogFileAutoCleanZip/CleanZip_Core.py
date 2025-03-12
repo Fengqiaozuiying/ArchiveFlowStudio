@@ -1,372 +1,260 @@
 ﻿######################################
-# File Auto zip Core- By Yingest     #
+# File Auto zip Core - By Yingest    #
 #                                    #
 # The core class for zip and clean   #
 #                                    #
 ######################################
 
 #! python3.13
-# importing required modules
-import os, time, shutil, re
+import os
+import time
+import shutil
+import re
+import logging
 from subprocess import Popen, PIPE
 from tkinter import messagebox as mb
 from .simple_localization import local
 
-# The Global setup for the file
-# the Path of 7za
-path_7za = r'.\LogFileAutoCleanZip\7z2201-extra\7za.exe'
+# Configure logging
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s - %(levelname)s - %(message)s')
+
+# Global setup for the file
+# Path of 7za
+PATH_7ZA = r'.\LogFileAutoCleanZip\7z2201-extra\7za.exe'
 
 
-class log_folder_dirs:
+class LogFolderDir:
+    """Class representing a log folder directory."""
 
-    class log_folder_dir:
-        'Class: Daily Log Folder'
-
-        def __init__(self, root: str, relative_path: list[str],
-                     save_depth: int):
-            """
-            Initialize a log_folder_dir instance.
+    def __init__(self, root: str, relative_path: list[str], save_depth: int):
+        """
+        Initialize a LogFolderDir instance.
 
             Args:
                 root (str): The root directory path.
-                    C:\Log Root=root \ Project=Depth 1 \ year=Depth 2...
-                    C:\Log Root\Project\year\month\day
+                    C:\\Log Root=root \\ Project=Depth 1 \\ year=Depth 2...
+                    C:\\Log Root\\Project\\year\\month\\day
                 relative_path (list[str]): The relative path of the log folder as a list of strings.
                 save_depth (int): The depth at which the log folder should be saved.
             """
-            dash = '_'  # for connect the folder name:2024_12_24...
-            self.new_name = dash.join(relative_path)
-            self.path = os.path.join(root, *relative_path)
-            self.target_path = os.path.join(root, *relative_path[:save_depth])
-            self.m_time = os.stat(self.path).st_mtime
+        self.new_name = '_'.join(
+            relative_path)  # Folder name format: 2024_12_24...
+        self.path = os.path.join(root, *relative_path)
+        self.target_path = os.path.join(root, *relative_path[:save_depth])
+        self.m_time = os.stat(self.path).st_mtime
 
-        def clean_folder(
-                self,
-                time_limit: int,
-                match_str: list[str],
-                mark_level: int,
-                re_ph: list[str] = []) -> (int, int, bool):  # type: ignore
-            """Clean the folder with specify condition
+    def clean_folder(self,
+                     time_limit: int,
+                     match_str: list[str],
+                     mark_level: int,
+                     re_ph: list[str] = None) -> tuple[int, int, bool]:
+        """
+        Clean the folder based on specified conditions.
 
-            Args:
-                time_limit (int): Time limit Second.
-                match_str (list[str]): Match string
-                mark_level (int): the mark in which level
-                re_ph (list[str], optional): leave it empty.
+        Args:
+            time_limit (int): Time limit in seconds.
+            match_str (list[str]): List of strings to match.
+            mark_level (int): The level at which to mark the folder.
+            re_ph (list[str], optional): Relative path components.
 
-            Returns:
-                int: File QTY cleaned
-                int: File QTY skipped clean
-                bool: all cleaned?
-            """
-            mark = '-cleaned'
-            cleaned, skipped, all_cleaned = 0, 0, True
-            current_time = int(time.time())
-            match_level = len(match_str)
-            if match_level <= 0 or match_level < mark_level:
-                return -1, 0, False
-            ab_ph = os.path.join(self.path, *re_ph)
-            if mark_level == 0 and ab_ph.endswith(mark):
-                return 0, 0, True
-            for file_name in os.listdir(ab_ph):
-                file_abph = os.path.join(ab_ph, file_name)
-                if re.search(match_str[0], file_name):
-                    if match_level == 1:
-                        file_time = int(os.stat(file_abph).st_mtime)
-                        if current_time - file_time < time_limit:
-                            all_cleaned = False
-                            continue
-                        try:
-                            if os.path.isfile(file_abph):
-                                os.remove(file_abph)
-                            else:
-                                shutil.rmtree(file_abph)
-                        except Exception as e:
-                            all_cleaned = False
-                            skipped += 1
-                            print(f"Error cleaning file: {e}")
-                            continue
+        Returns:
+            tuple[int, int, bool]: Number of files cleaned, skipped, and whether all files were cleaned.
+        """
+        if re_ph is None:
+            re_ph = []
+        mark = '-cleaned'
+        cleaned, skipped, all_cleaned = 0, 0, True
+        current_time = int(time.time())
+        match_level = len(match_str)
+
+        if match_level <= 0 or match_level < mark_level:
+            return -1, 0, False
+
+        ab_ph = os.path.join(self.path, *re_ph)
+        if mark_level == 0 and ab_ph.endswith(mark):
+            return 0, 0, True
+
+        for file_name in os.listdir(ab_ph):
+            file_abph = os.path.join(ab_ph, file_name)
+            if re.search(match_str[0], file_name):
+                if match_level == 1:
+                    file_time = int(os.stat(file_abph).st_mtime)
+                    if current_time - file_time < time_limit:
+                        all_cleaned = False
+                        continue
+                    if self._delete_file_or_folder(file_abph):
                         cleaned += 1
                     else:
-                        if os.path.isdir(file_abph):
-                            (cld, skd,
-                             ac) = self.clean_folder(time_limit, match_str[1:],
-                                                     mark_level - 1,
-                                                     [*re_ph, file_name])
-                            if cld >= 0:
-                                cleaned += cld
-                                skipped += skd
-                                all_cleaned = all_cleaned and ac
-            if mark_level == 0 and all_cleaned:
+                        skipped += 1
+                        all_cleaned = False
+                else:
+                    if os.path.isdir(file_abph):
+                        cld, skd, ac = self.clean_folder(
+                            time_limit, match_str[1:], mark_level - 1,
+                            [*re_ph, file_name])
+                        if cld >= 0:
+                            cleaned += cld
+                            skipped += skd
+                            all_cleaned = all_cleaned and ac
+
+        if mark_level == 0 and all_cleaned:
+            try:
+                os.rename(ab_ph, ab_ph + mark)
+            except Exception as e:
+                logging.error(f"Error renaming folder: {e}")
+                all_cleaned = False
+            if not re_ph: self.path = ab_ph + mark
+
+        return cleaned, skipped, all_cleaned
+
+    def sevenzip(self, remain_time: int, zip_opts: str, flush_locker) -> int:
+        """
+        Archive files using 7za.exe.
+
+        Args:
+            remain_time (int): Time to archive.
+            zip_opts (str): Options for 7za.
+            flush_locker: Function to update progress.
+
+        Returns:
+            int: Status code (0: skipped, 1: success, -1: error, -2: process conflict).
+        """
+        if (time.time() - self.m_time) <= remain_time:
+            return 0  # File is not old enough
+
+        list_txt = os.path.join(self.path, "Files List_by Yingest.txt")
+        if os.path.exists(list_txt):
+            try:
+                os.remove(list_txt)
+            except Exception as e:
+                logging.error(f"Error removing file: {e}")
+                return -2
+
+        new_path_name = os.path.join(
+            self.target_path,
+            f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
+        )
+        zip_type = "7z" if "-t" not in zip_opts else re.search(
+            r'-t(\S+)', zip_opts).group(1)
+        zip_txt = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {self.path} ==> {new_path_name}.{zip_type}"
+        flush_locker(f"\n{zip_txt}  ⋙")
+
+        with open(list_txt, 'w', encoding='utf-8') as fs:
+            fs.write(
+                f"Files List  _  by Yingest\n{zip_txt}\r\nZipped Items:\n" +
+                '\n'.join(os.listdir(self.path)))
+        alt = open(list_txt)
+        # 7za cmd= exepath + switch + newzipname + oldPath
+        # Please refer to https://documentation.help/7-Zip-18.0/index6.html for support.
+        cmd = f'"{PATH_7ZA}" a -bso1 -bsp1 -bse1 {zip_opts} "{new_path_name}" "{self.path}"'
+        global percent
+        percent = 0
+
+        def working_sign():
+            loca, i, size, dire, a = 0, 0, 30, 1, ""
+            global percent
+            b = [
+                "| ><   |", "| <>   |", "|<  >  |", "|>   > |", "| >   >|",
+                "|  >  <|", "|   >< |", "|   <> |", "|  <  >|", "| <   <|",
+                "|<   < |", "|>  <  |"
+            ]
+            while True:
+                a = '█' * int(percent / 100 *
+                              size) + " " * (size - int(percent / 100 * size))
+                a = a[0:loca] + (">" if dire == 1 else "<") + a[loca + 1:]
+                yield "|" + a + b[i % 12]
+                i += 1
+                if loca + dire >= size or loca + dire < int(
+                        percent / 100 * size):
+                    dire *= -1
+                else:
+                    loca += dire
+
+        # 7za cmd= exepath + switch + newzipname + oldPath
+        print("\n--ZipStart...")
+        zipstartT = time.perf_counter()
+        with Popen(cmd, stdout=PIPE, bufsize=1,
+                   universal_newlines=True) as ret:
+            flash, disp, total, done = "", "", "", 0
+            sign = working_sign()
+            for line in ret.stdout:
+                li = line.rstrip()
+                timing = time.perf_counter() - zipstartT
+                timetake = f"<{int(timing//3600):02d}:{int(timing% 3600//60):02d}:{int(timing % 60):02d}>"
+                if li.startswith("7-Zip") or not li.replace(" ", ""):
+                    # r"7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15"
+                    continue
+                elif li.startswith("Everything is Ok"):
+                    li = f"'{self.path}' zipped without issue in {timetake}."
+                matches = re.search(r"M?%?\s+\d*\s*(Scan|\+)\s+", li)
+                out = [s for s in li.split(" ") if s.strip()]
+                if li == "  0%":
+                    percent = 0
+                    disp = f"{next(sign)}{0:0{len(total)}d}/{total}[00%]{timetake}"
+                    print(flash + disp, end='')
+                    flash = "\r" + len(disp) * " " + "\r"
+                elif matches:
+                    match matches.group(1):
+                        case "+":
+                            # r"  0% + 05\7607531C30005131_20250105_T_ . _20250105T150138931_15139080.bmp"
+                            # r"  3% 1 + 31\C0D4012436317105_C159101CE0 . _144921-cleaned\0001465626.avi"
+                            # r" 97% 29 + 31\C0D4012436317111_C159101CE013 . C159101CE0130100_1_0001465644.bmp"
+                            percent = int(out[0][:-1])
+                            mat = re.search(r"%\s+(\d+)\s*+\+", li)
+                            done = (int(mat.group(1)) if mat else 0)
+                            status = f" {done:0{len(total)}d}/{total}[{percent:02d}%] "
+                            disp = f"{next(sign)}{status}{timetake} + ..{(out[-1])[-25:]}"
+                        case "Scan":
+                            # r"  0M Scan  C:\Users\tding1\Downloads\_Data . GHT\Engineering\SCR_070\2025\01\"
+                            # r"10566M 3361 Scan  E:\data\EOL2\FLATFIELD_2\Pro . 05491_20240924_T_105208\DSNU\"
+                            # r"  0M Removing C:\Users\tding1\Downloads\AA . 31\31_12_2024_ResultsLog.csv"
+                            mat = re.search(r"M\s+(\d+)\s*Scan", li)
+                            done = (int(mat.group(1)) if mat else 0)
+                            disp = f"|Scanning...| {out[0]}/{done}  S ..{(out[-1])[-25:]} in {timing} S"
+                    print(flash + disp, end='')
+                    flash = "\r" + len(disp) * " " + "\r"
+                else:
+                    print(flash + li)
+                    flash = ""
+                if li.startswith("Add new data to archive:"):
+                    # r"Add new data to archive: 161 folders, 513 files, 3332519101 bytes (3179 MiB)"
+                    mat = re.search(r'(\d+)\s+files', li)
+                    # r'Archive size: 351714273 bytes (336 MiB)'
+                    if mat: total = str(mat.group(1))
+                if li.startswith("Archive size:"): alt.close()
+                # r"Archive size: 351714273 bytes (336 MiB)"
+        if ret.returncode == 0:
+            while True:
                 try:
-                    os.rename(ab_ph, ab_ph + mark)
-                except Exception as e:
-                    all_cleaned = False
-                    print(f"Error renaming folder: {e}")
-                if len(re_ph) == 0: self.path = ab_ph + mark
-            return cleaned, skipped, all_cleaned
-
-        def sevenzip(self, remian_time: int, zip_Opts, flush_locker) -> int:
-            """Archive file with 7za.exe
-
-            Args:
-                remian_time (int): Time to Archive
-
-            Returns:
-                int: 0 -- File Archived Skipped 
-                int: 1 -- Archived successfuly
-                int:-1 -- Archived with some error
-                int:-2 -- Another archiving process is working!
-            """
-            now = time.time()
-            if (now - self.m_time) <= remian_time:
-                return 0  # if the file is not old enough
-
-            list_txt = os.path.join(self.path, "Files List_by Yingest.txt")
-            if os.path.exists(list_txt):
-                try:
-                    os.remove(list_txt)
-                except Exception as e:
-                    print(f"Error removing file: {e}")
-                    return -2  # Error during create archiving list file.
-
-            ntime = time.localtime(now)
-            newPathName = os.path.join(
-                self.target_path, self.new_name +
-                time.strftime("-%y%m%d%H%M%S", ntime))  # TimeStamp
-            types = "7z" if ("-t" not in zip_Opts) else re.search(
-                r'-t(\S+)', zip_Opts).group(1)
-            ziptxt = time.strftime(
-                "%Y-%m-%d %H:%M:%S ",
-                ntime) + self.path + " ==> " + newPathName + "." + types
-            flush_locker(f"\n{ziptxt}  ⋙")
-            with open(list_txt, 'w', encoding='utf-8') as fs:
-                fs.write("Files List  _  by Yingest\n%s\r\nZipped Items:\n" %
-                         ziptxt + '\n'.join(os.listdir(self.path)))
-            alt = open(list_txt)
-            # 7za cmd= exepath + switch + newzipname + oldPath
-            # Please refer to https://documentation.help/7-Zip-18.0/index6.html for support.
-            cmd = f'"{path_7za}" a -bso1 -bsp1 -bse1 -sdel {zip_Opts} "{newPathName}" "{self.path}"'
-            warnFileList = []
-
-            def working_sign():
-                working = "▇▂▅▆▁▆▅▂▇▄▃█▃▄▇▂"
-                i = 0
-                while True:
-                    yield " " + working[i % 14:i % 14 + 3] + " "
-                    i += 1
-
-            print("\n--ZipStart...")
-            zipstartT = time.perf_counter()
-            with Popen(cmd, stdout=PIPE, bufsize=1,
-                       universal_newlines=True) as ret:
-                flash, disp, warFil, total = "", "", False, 0
-                sign = working_sign()
-                for line in ret.stdout:
-                    li = line.rstrip()
-                    if li.startswith("7-Zip") or not li.replace(" ", ""):
-                        continue
-                    elif li.startswith("Everything is Ok"):
-                        li = "'%s' zipped with no Issue!" % self.path
-                    if li.startswith(" "):
-                        out = [s for s in li.split(" ") if s.strip()]
-                        zipTakes = time.perf_counter() - zipstartT
-                        if "Scan" in out:
-                            disp = f"|Scanning...| {out[0]} {' '.join(out[2:])} in {zipTakes} S"
-                        elif "Removing" in out:
-                            disp = f"|Removing...| {out[0]} {' '.join(out[2:])} in {zipTakes} S"
-                        elif "+" in out:
-                            per, done, file = 0, "0" * len(total), ""
-                            if len(out) > 1:
-                                per = round(int(out[0][:-1]) / 100 * 30)
-                                done = f"{int(out[1]):0{len(total)}d}"
-                                file = " ".join(out[2:])
-                            disp = f"|{per * '█'}{(30 - per) * '░'}|{next(sign)}{done}/{total}[{out[0]}]⋘{int(zipTakes//3600):02d}:{int(zipTakes//60):02d}:{int(zipTakes % 60):02d}⋙|{file}"
-                        print(flash + disp, end='')
-                        # Create a flash line to clear the previous line. Prepare for next Status print
-                        flash = "\r" + len(disp) * " " + "\r"
+                    if os.path.isfile(self.path):
+                        os.remove(self.path)
                     else:
-                        print(flash + li)
-                        flash = ""
-                    if li.startswith("Add new data to archive:"):
-                        match = re.search(r'(\d+)\s+files', li)
-                        if match:
-                            total = match.group(1)
-                    if li.startswith("Archive size:"):
-                        alt.close()
-                    elif li.startswith("WARNING:"):
-                        warFil = True
-                    if warFil:
-                        warnFileList.append(li)
-                        warFil = False
-            if ret.returncode == 1:
-                while True:
-                    try:
-                        if os.path.isfile(self.path):
-                            os.remove(self.path)
-                        else:
-                            shutil.rmtree(self.path)
-                    except:
-                        mb.showwarning(
-                            "⚠︎",
-                            local['Core_DelErr1'] % ";\n".join(warnFileList))
-                        continue
-                    break
-            if ret.returncode == 0:
-                print("...ZipEnd---\n")
-                flush_locker("  ✅")
-                return 1
-            else:
-                print("Zip Error Occur:" + str(ret.returncode))
-                flush_locker("⚠︎" + str(ret.returncode))
-                print("...ZipEndwithError---")
-                return -1
-
-    def __init__(self, root_dir: str, flush_locker,
-                 list_clean_saveDepth: list[int]):
-        """for Init all the parameter
-
-        Args:
-            root_dir (str): _description_
-            list_clean_saveDepth(int list): Depth of List clean & save of the folder, list>=clean>=save
-                # C:/_Data/AA1/Engineering/SCR_070/2024/11/19/Logs By Part
-                # C:/Root 0->Files in _Data /depth 1 -> Files inAA1/2->Engineering/3->SCR_070/4->2024/5->11/6->19/7->Logs By Part
-                # [6,3,3] '6' Means that files in folder'19'(depth 6) will be zipped with name of 'AA3_Engineering_SCR_070_2024_11_19-241220154726'
-                    # First 3 means that the ziped file will be save in C:/_Data/AA1/Engineering/SCR_070/
-                    # Second 3 means that the folder high than 3 but less or equil to 6 
-                        # like 'C:/_Data/AA1/Engineering/SCR_070/2024'or'C:/_Data/AA1/Engineering/SCR_070/2024/11'or 'C:/_Data/AA1/Engineering/SCR_070/2024/11/19'
-                        # if it is empty, it will be deleted.
-        """
-        self.flush_locker = flush_locker
-        self.list_depth, self.clean_depth, self.save_depth = list_clean_saveDepth
-        self.root_dir = root_dir
-        self.folder_list = self.__get_all_folder()
-
-    def __get_all_folder(self,
-                         working_dir="",
-                         rel_path: list[str] = [],
-                         i=1) -> list[log_folder_dir]:
-        """Traverse all folder in the path, --Private methord--
-
-        Args:
-            working_dir (str, optional): root folder input. Should be "".
-            rel_path (list[str], optional): Should be [].
-            i (int, optional): Should be 1.
-
-        Returns:
-            list[log_folder_dir]: _description_
-        """
-        empty_lis: list[str] = []
-        if i > self.list_depth:
-            return empty_lis
-        folder_lis: list[self.log_folder_dir] = []
-        if i == 1:
-            folders = sorted(os.listdir(self.root_dir))
-            working_dir = self.root_dir
-        else:
-            folders = sorted(os.listdir(working_dir))
-        for folder in folders:
-            re_path_add = rel_path + [folder]
-            root_add_folder = os.path.join(working_dir, folder)
-            if os.path.isfile(root_add_folder):
-                continue
-            if i < self.list_depth:
-                folder_lis = folder_lis + self.__get_all_folder(
-                    root_add_folder, re_path_add, i + 1)
-            else:
-                folder_lis.append(
-                    self.log_folder_dir(self.root_dir, re_path_add,
-                                        self.save_depth))
-        return folder_lis
-
-    def clean_files(self, remain_time: int, match: list[str], mark_level: int):
-        """Clean folder with specify condition
-
-        Args:
-            remain_time (int): Clean the file last for how long time
-            match (list[str]): Match string
-            mark_level (int): Mark '-cld'in which folder
-
-        Returns:
-            _type_: how many folders or files that cleaned
-        """
-        cleaned, skipped, ac = 0, 0, True
-        for folder in self.folder_list:
-            (cld, skd, ac) = folder.clean_folder(remain_time, match,
-                                                 mark_level)
-            if cld > 0:
-                cleaned += cld
-                skipped += skd
-        return (cleaned, skipped, ac)
-
-    def sevenzips(self, remain_time, zips_in_one_time, zip_Opts) -> int:
-        """Archive Logs with 7za.exe
-
-        Args:
-            remain_time (_type_): _description_
-            zips_in_one_time (int, optional): how many logs should be archived in this time. Defaults to 5.
-
-        Returns:
-            int: Archived QTY Out
-                if count = -1 Zipped with Error
-                if Count = -2 Zipped Terminated Because Other process is Running
-        """
-        count = 0
-        for folder in self.folder_list:
-            if count == 0:
-                print(
-                    "7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15"
-                )
-            if count >= zips_in_one_time:
+                        shutil.rmtree(self.path)
+                except:
+                    mb.showwarning("⚠︎", local['Core_DelErr1'] % self.path)
+                    continue
                 break
-            match (folder.sevenzip(remain_time, zip_Opts, self.flush_locker)):
-                case 1:
-                    count += 1
-                case 0:  # 0-> Nothing was zipped
-                    pass
-                case error:  # error -1 or -2
-                    return error
-        return count
-
-    def delete_empty_folders(self,
-                             working_dir="",
-                             rel_path: list[str] = [],
-                             i=1) -> list[log_folder_dir]:
-        """Traverse all folder in the path, --Private methord--
-
-        Args:
-            working_dir (str, optional): root folder input. Defaults to "".
-            rel_path (list[str], optional): Should be [].
-            i (int, optional): Should be 1.
-
-        Returns:
-            list[log_folder_dir]: _description_
-        """
-        if i > self.list_depth:
-            return
-        if i == 1:
-            folders = sorted(os.listdir(self.root_dir))
-            working_dir = self.root_dir
+            print("...ZipEnd---\n")
+            flush_locker("  ✅")
+            return 1
         else:
-            folders = sorted(os.listdir(working_dir))
-        for folder in folders:
-            re_path_add = rel_path + [folder]
-            root_add_folder = '/'.join([working_dir, folder])
-            if os.path.isfile(root_add_folder):
-                continue
-            if i <= self.list_depth:
-                self.delete_empty_folders(root_add_folder, re_path_add, i + 1)
-                full_path = '/'.join([self.root_dir, *re_path_add])
-                if i > self.clean_depth and len(os.listdir(full_path)) == 0:
-                    while True:
-                        try:
-                            shutil.rmtree(full_path)
-                        except:
-                            continue
-                        print("[DEL]: " + full_path)
-                        break
+            logging.error(f"Zip Error Occurred: {ret.returncode}")
+            flush_locker(f"⚠︎{ret.returncode}")
+            print("...ZipEndwithError---")
+            return -1
 
-        return
+    def _delete_file_or_folder(self, path: str) -> bool:
+        """Delete a file or folder."""
+        try:
+            if os.path.isfile(path):
+                os.remove(path)
+            else:
+                shutil.rmtree(path)
+            return True
+        except Exception as e:
+            logging.error(f"Error deleting {path}: {e}")
+            return False
 
 
 class AutoCleanZip:
@@ -381,20 +269,20 @@ class AutoCleanZip:
             list_saveDepth(int list): Depth of List and save of the folder
             zip_Opts(List[str]):Zip args in list
         """
-        self._validate_depth_parameters(list_clean_saveDepth)
-        self.clean_remain, self.zip_remain, self.zip_QTY = clean_zip_zipQTY
-        self.zip_Opts = " ".join(zip_Opts)
-        self.lockTXT = os.path.join(root_dir, local['Core_LockTXT'] + ".txt")
-        self.started = self._start()
 
-        if self.started:  # Get the list folder
-            self.folder_lists = log_folder_dirs(root_dir, self._flush_locker,
-                                                list_clean_saveDepth)
-
-    def _validate_depth_parameters(self, depth_list: list[int]) -> None:
-        if not (depth_list[0] >= depth_list[1] >= depth_list[2]):
+        if not (list_clean_saveDepth[0] >= list_clean_saveDepth[1] >=
+                list_clean_saveDepth[2]):
             raise ValueError("Error: Invalid parameter input;" +
                              "Require: list_depth>=clean_depth>=save_depth")
+        self.root_dir = root_dir
+        self.clean_remain, self.zip_remain, self.zip_QTY = clean_zip_zipQTY
+        self.list_depth, self.clean_depth, self.save_depth = list_clean_saveDepth
+        self.zip_Opts = " ".join(zip_Opts)
+
+        self.lockTXT = os.path.join(root_dir, local['Core_LockTXT'] + ".txt")
+        self.started = self._start()
+        if self.started:  # Get the list folder
+            self.folder_list = self._get_all_folders()
 
     def _start(self) -> bool:
         # Check the lock and create the lock if it is not exist
@@ -407,6 +295,36 @@ class AutoCleanZip:
             fs.write(local['Core_LockC'])
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
         return True
+
+    def _get_all_folders(self,
+                         working_dir="",
+                         rel_path=None,
+                         depth=1) -> list[LogFolderDir]:
+        """Traverse all folders in the path."""
+        if rel_path is None:
+            rel_path = []
+        if depth > self.list_depth:
+            return []
+
+        folders = sorted(
+            os.listdir(working_dir if depth > 1 else self.root_dir))
+        folder_list = []
+
+        for folder in folders:
+            re_path_add = rel_path + [folder]
+            root_add_folder = os.path.join(
+                working_dir if depth > 1 else self.root_dir, folder)
+            if os.path.isfile(root_add_folder):
+                continue
+            if depth < self.list_depth:
+                folder_list.extend(
+                    self._get_all_folders(root_add_folder, re_path_add,
+                                          depth + 1))
+            else:
+                folder_list.append(
+                    LogFolderDir(self.root_dir, re_path_add, self.save_depth))
+
+        return folder_list
 
     def _flush_locker(self, updates: str) -> None:
         if not self.started:
@@ -436,8 +354,14 @@ class AutoCleanZip:
                 print(local['Core_InputErr2'])
                 continue
             print(local['Core_Clea_Start'] % clean_file)
-            cleaned, skipped, _ = self.folder_lists.clean_files(
-                self.clean_remain, clean_match, mark_depth)
+            cleaned, skipped, all_cleaned = 0, 0, True
+            for folder in self.folder_list:
+                cld, skd, ac = folder.clean_folder(self.clean_remain,
+                                                   clean_match, mark_depth)
+                if cld > 0:
+                    cleaned += cld
+                    skipped += skd
+                    all_cleaned = all_cleaned and ac
             print((local['Core_Clea_Succ'] %
                    (cleaned, self.clean_remain / 60)) if cleaned > 0 else (
                        local['Core_Clea_Zero']))
@@ -450,8 +374,20 @@ class AutoCleanZip:
         if self.zip_QTY <= 0 or self.zip_remain <= 0:
             return print(local['Core_Zip_Disa'])
         print(local['Core_Zip_Start'])
-        match self.folder_lists.sevenzips(self.zip_remain, self.zip_QTY,
-                                          self.zip_Opts):
+        count = 0
+        for folder in self.folder_list:
+            if count == 0:
+                print(
+                    "7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15"
+                )
+            if count >= self.zip_QTY:
+                break
+            result = folder.sevenzip(self.zip_remain, self.zip_Opts,
+                                     self._flush_locker)
+            if result == 1: count += 1
+            elif result in (-1, -2):
+                return result
+        match count:
             case -1:
                 print(local['Core_Zip_Stop'])
             case -2:
@@ -462,7 +398,43 @@ class AutoCleanZip:
             case archQTY:
                 print(local['Core_Zip_Succ'] % archQTY)
 
-    def remove_empty(self):
+    def remove_empty(self, working_dir="", rel_path=None, depth=1):
+        """
+        Delete empty folders.
+
+        Args:
+            working_dir (str, optional): root folder input. Defaults to "".
+            rel_path (list[str], optional): Should be [].
+            i (int, optional): Should be 1.
+
+        Returns:
+            list[log_folder_dir]: _description_
+        """
         if not self.started:
             raise ValueError("Error: AutoCleanZip not started.")
-        self.folder_lists.delete_empty_folders()
+        if rel_path is None:
+            rel_path = []
+        if depth > self.list_depth:
+            return
+
+        folders = sorted(
+            os.listdir(working_dir if depth > 1 else self.root_dir))
+        for folder in folders:
+            re_path_add = rel_path + [folder]
+            root_add_folder = os.path.join(
+                working_dir if depth > 1 else self.root_dir, folder)
+            if os.path.isfile(root_add_folder):
+                continue
+            if depth <= self.list_depth:
+                self.remove_empty(root_add_folder, re_path_add, depth + 1)
+                full_path = os.path.join(self.root_dir, *re_path_add)
+                if depth > self.clean_depth and not os.listdir(full_path):
+                    while True:
+                        try:
+                            shutil.rmtree(full_path)
+                            print(f"[DEL]: {full_path}")
+                            break
+                        except Exception as e:
+                            logging.error(f"Error deleting folder: {e}")
+
+        return
