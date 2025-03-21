@@ -619,11 +619,13 @@ class LogArchiveManager:
             return
         self.logger.info(local['LogA_ArcStart'])
         count = 0
+        printed = False
         for folder in self.folder_list:
-            if count == 0:
+            if printed == False:
                 print(
                     "7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15"
                 )
+                printed = True
             if count >= self.cfg.zip_qty:
                 break
             result = folder.sevenzip(self.cfg.zip_t,
