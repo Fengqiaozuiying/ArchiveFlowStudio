@@ -189,7 +189,7 @@ class AppConfig:
                         mType = int(arg)
                     case '-d' | '--directory':
                         root_dir = Path(arg)
-                        if cls._dir_check(root_dir):
+                        if not cls._dir_check(root_dir):
                             raise ValueError("Invalid directory path")
                     case '-t':  #format is '-t-c10-z100-w5' or '-tc10 -tz100'
                         ars = arg.split('-')
@@ -265,7 +265,7 @@ class AppConfig:
 
     def _dir_check(dir: Path):
         # To be edit if you modify default cls:zipArgvs
-        if os.path.exists(dir) and os.path.isdir(dir) or dir != Path(''):
+        if (os.path.exists(dir) and os.path.isdir(dir)) or dir != Path(''):
             return True
         else:
             return False
