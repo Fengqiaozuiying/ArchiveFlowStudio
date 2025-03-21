@@ -1,0 +1,1 @@
+from .Zipcore import sevenzip

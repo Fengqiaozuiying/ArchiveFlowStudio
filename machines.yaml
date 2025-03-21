@@ -1,0 +1,54 @@
+# Default config-------------------------------------------
+cc_zip_waitTime: [3600,75600,10]
+zip_qty: 5
+# Machine config-------------------------------------------
+machines:
+  - 
+    machine: Gen6AA
+    directory: ''
+    list_clean_saveDepth: [4,2,2]
+    ccTasks: 
+      -
+        name: SweepImgs
+        option: cl
+        martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$']
+        targetPath: ''
+        markDepth: -1
+  - 
+    machine: Gen6EOL
+    directory: ''
+    list_clean_saveDepth: [5, 3, 3]
+    ccTasks: 
+      -
+        name: FEDumpImgs
+        option: cl
+        martch: ['([^\s]+___EN\.bmp)$']
+        targetPath: ''
+        markDepth: 0
+  - 
+    machine: Gen6.5AA
+    directory: 'C:\Users\tding1\Downloads\_Data - Copy'
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      -
+        name: BigQuery
+        option: co
+        martch: ['', '([^\s]+BigQuery\.csv)$']
+        targetPath: 'C:\Users\tding1\Downloads\123'
+        markDepth: 1
+  - 
+    machine: Gen6.5EOL
+    directory: ''
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      -
+        name: BigQuery
+        option: co
+        martch: ['', '([^\s]+BigQuery\.csv)$']
+        targetPath: 'C:\Users\tding1\Downloads\123'
+        markDepth: 1
+  - 
+    machine: Gen6.5 AA Handling
+    directory: ''
+    list_clean_saveDepth: [4, 3, 3]
+    ccTasks: []
