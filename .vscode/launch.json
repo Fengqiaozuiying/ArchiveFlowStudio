@@ -2,14 +2,14 @@
     // 使用 IntelliSense 了解相关属性。 
     // 悬停以查看现有属性的描述。
     // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
-    "version": "0.2.0",
+    "version": "0.2.1",
     "configurations": [
         {
-            "name": "Python Debugger: zip file",
+            "name": "Python Debugger: Auto Archive Manager",
             "type": "debugpy",
             "request": "launch",
             "program": "${file}",
-            "args": [ "-m0","-d","C://Users//tding1//Downloads//AA Results","-tc10-z3-w5","-lzh_cn"]
+            "args": [ "-m2","-d","C://Users//tding1//Downloads//_Data - Copy","-tc2-z3-w3","-q5","-lzh_cn"]
         }
     ]
 }

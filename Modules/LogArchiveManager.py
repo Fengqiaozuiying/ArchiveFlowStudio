@@ -27,7 +27,7 @@ from tkinter import filedialog, simpledialog, messagebox
 from .Sevenzip import sevenzip as szip
 
 
-# 自定义异常体系 --------------------------------------------------
+# Customer Failure moe --------------------------------------------------
 class LogManagerError(Exception):
     """基础异常类型"""
 
@@ -44,11 +44,11 @@ class LockConflictError(LogManagerError):
     """操作冲突"""
 
 
-# 日志配置 --------------------------------------------------------
+# Logger Configure --------------------------------------------------------
 def configure_logging(log_dir: Path):
     """Config Logging system"""
     log_dir.mkdir(exist_ok=True)
-    # 定义不同级别的格式
+    # Define Formatters
     formatter_f_debug = logging.Formatter('[%(asctime)s] [NOTE]   %(message)s',
                                           datefmt='%Y-%m-%d %H:%M:%S')
     formatter_f_iwec = logging.Formatter(
@@ -60,14 +60,14 @@ def configure_logging(log_dir: Path):
     formatter_c_i = logging.Formatter('[%(asctime)s]  %(message)s',
                                       datefmt='%H:%M:%S')
     formatter_c_wec = logging.Formatter(
-        '[%(asctime)s] %(levelname)-5s %(message)s', datefmt='%H:%M:%S')
-    # 新增 特殊 INFO 格式
+        '[%(asctime)s]  [%(levelname)-4s] %(message)s', datefmt='%H:%M:%S')
+    # Special formater
     formatter_cf_mian = logging.Formatter('%(message)s')
     formatter_cf_no_timestamp = logging.Formatter(
         '--%(message)s>----------------------')
     formatter_cf_end = logging.Formatter('%(message)s\n')
 
-    # 自定义过滤器，根据日志级别应用不同格式
+    # Custom filters to apply different formats based on log level
     class LFFilter(logging.Filter):
 
         def __init__(self, level, formatter):
@@ -80,7 +80,7 @@ def configure_logging(log_dir: Path):
                 record.formatter = self.formatter
             if record.getMessage().startswith("->"):
                 record.formatter = formatter_cf_mian
-            if record.getMessage().startswith('--<'):
+            if record.getMessage().startswith('-->'):
                 record.formatter = formatter_cf_no_timestamp
             if record.getMessage() == '':
                 record.formatter = formatter_cf_end
@@ -111,7 +111,7 @@ def configure_logging(log_dir: Path):
 
     # 自定义格式化器，根据记录中的 formatter 属性应用格式
     class CustomFormatter(logging.Formatter):
-        FIXED_LENGTH = 20  # 固定长度
+        FIXED_LENGTH = 30  # 固定长度
 
         def format(self, record):
             if hasattr(record, 'formatter'):
@@ -121,7 +121,7 @@ def configure_logging(log_dir: Path):
             # 处理 formatter_cf_no_timestamp 格式
             if formatter == formatter_cf_no_timestamp:
                 original_msg = record.getMessage()
-                # 去除前后缀 '--< ''>-- '
+                #  去除前后缀 '--> ''>-- '
                 trimmed_msg = original_msg[3:]
                 # 计算需要补充的长度
                 width = 0
@@ -130,12 +130,10 @@ def configure_logging(log_dir: Path):
                     else: width += 1
                 padding_length = self.FIXED_LENGTH - width
                 if padding_length > 0:
-                    padded_front = ' ' * (padding_length // 2)
-                    padded_back = ' ' * (padding_length - padding_length // 2)
-                    padded_msg = padded_front + trimmed_msg + padded_back
+                    padded_msg = trimmed_msg + ' ' * padding_length
                 else:
                     padded_msg = trimmed_msg
-                record.msg = '--<' + padded_msg
+                record.msg = '-->' + padded_msg
             return formatter.format(record)
 
     custom_formatter = CustomFormatter()
@@ -161,7 +159,7 @@ class AppConfig:
     listDepth: int
     cleanDepth: int
     saveDepth: int
-    ccTasks: list[Tuple[str, str, list[str], str, int]]
+    ccTasks: Tuple[list[Tuple[str, str, list[str], str]], int]
 
     @classmethod
     def loading(cls, config_path: Path, argv: str) -> 'AppConfig':
@@ -213,7 +211,7 @@ class AppConfig:
             if e == ValueError:
                 errstr += "\n Require: -m<Int>,-d<Path String>,-tc<Int>-z<Int>-w<Int> -q<Int>"
             cls._wait_exit(cls, errstr)
-        """判断是否需要手动输入机器号码"""
+        #判断是否需要手动输入机器号码
         mlists = local['AppC_SelC'] % (len(machines) - 1, " " * 60)
         for i, man in enumerate(machines):
             mlists += "    %d  ->   %s;\n" % (i, man['machine'])
@@ -245,7 +243,11 @@ class AppConfig:
             if not (cls.listDepth >= cls.cleanDepth >= cls.saveDepth):
                 raise ValueError(
                     "Require: list_depth>=clean_depth>=save_depth")
-            for cc in cls.ccTasks:
+            tasks = cls.ccTasks["Tasks"]
+            markDepth = cls.ccTasks["markDepth"]
+            if int(markDepth) < 0:
+                raise ValueError("Require: markDepth >= 0")
+            for cc in tasks:
                 if cc["name"] == "":
                     raise ValueError("Require: ccTask name shoud not be empty")
                 if not cc["option"] in ["co", "cl", "cc"]:
@@ -253,11 +255,9 @@ class AppConfig:
                 if cc['option'] != "cl" and (not cls._dir_check(
                         Path(cc['targetPath']))):
                     raise ValueError("Require: valid targetPath for ccTask")
-                if int(cc["markDepth"]) < 0:
-                    raise ValueError("Require: markDepth >= 0")
                 if not cc['martch']:
                     raise ValueError("Require: martch is not empty")
-                if len(cc['martch']) < cc['markDepth']:
+                if len(cc['martch']) < int(markDepth):
                     raise ValueError("Require: markDepth <= len(match)")
         except ValueError as e:
             cls._wait_exit(cls, f"Error: Invalid parameter input; {e}")
@@ -304,11 +304,11 @@ class AppConfig:
                 elif os.path.isdir(file_path):
                     if file_path.__contains__('chocolatey'): continue
                     shutil.rmtree(file_path)
-                    print(f"[DEL]    {itemName}")
+                    print(f"[CT]  [DEL]  {itemName}")
                     deleteFolderCount = deleteFolderCount + 1
 
             except Exception as e:
-                print(f"[DEL] [FAIL]{itemName}")
+                print(f"[CT]  [DEL]  [FAIL]{itemName}")
         print(local['TempC_Done'] % (deleteFileCount, deleteFolderCount))
         return
 
@@ -335,12 +335,11 @@ class LogFolderDir:
         self.target_path = os.path.join(root, *relative_path[:save_depth])
         self.m_time = os.stat(self.path).st_mtime
         self.logger = logger
+        self.all_cld = True
 
     def cc_Scanfolder(self,
                       time_limit: int,
-                      action: str,
-                      match_str: list[str],
-                      target_root: str,
+                      tasks: list[str, str, list[str], str],
                       mark_level: int,
                       re_ph: list[str] = None) -> tuple[int, int, bool]:
         """Clean the folder based on specified conditions."""
@@ -349,39 +348,43 @@ class LogFolderDir:
         mark = '-cc'
         ccd, skipped, all_ccd = 0, 0, True
         current_time = int(time.time())
-        match_level = len(match_str)
-
-        if match_level <= 0 or match_level < mark_level:
-            return -1, 0, False
-
         ab_ph = os.path.join(self.path, *re_ph)
         if mark_level == 0 and ab_ph.endswith(mark):
             return 0, 0, True
-
         for file_name in os.listdir(ab_ph):
             file_abph = os.path.join(ab_ph, file_name)
-            if re.search(match_str[0], file_name):
-                if match_level == 1:
-                    file_time = int(os.stat(file_abph).st_mtime)
-                    if current_time - file_time < time_limit:
-                        all_ccd = False
-                        continue
-                    target_path = os.path.join(target_root, *self.relative,
-                                               *re_ph, file_name)
-                    if self._cc_file_or_folder(file_abph, action, target_path):
-                        ccd += 1
+            updated_tasks = []
+            for task in tasks:
+                name, action, match_str, target_root = task
+                match_level = len(match_str)
+                if match_level <= 0 or match_level < mark_level:
+                    self.logger.error(f"Invalid match level for task: {task}")
+                    return -1, 0, False
+                if re.search(match_str[0], file_name):
+                    if match_level == 1:
+                        file_time = int(os.stat(file_abph).st_mtime)
+                        if current_time - file_time < time_limit:
+                            all_ccd = False
+                            continue
+                        target_path = os.path.join(target_root, *self.relative,
+                                                   *re_ph, file_name)
+                        if self._cc_file_or_folder(file_abph, action,
+                                                   target_path):
+                            ccd += 1
+                        else:
+                            skipped += 1
+                            all_ccd = False
                     else:
-                        skipped += 1
-                        all_ccd = False
-                else:
-                    if os.path.isdir(file_abph):
-                        cld, skd, ac = self.cc_Scanfolder(
-                            time_limit, action, match_str[1:], target_root,
-                            mark_level - 1, [*re_ph, file_name])
-                        if cld >= 0:
-                            ccd += cld
-                            skipped += skd
-                            all_ccd = all_ccd and ac
+                        updated_tasks.append(
+                            (name, action, match_str[1:], target_root))
+            if os.path.isdir(file_abph) and updated_tasks:
+                cld, skd, ac = self.cc_Scanfolder(time_limit, updated_tasks,
+                                                  mark_level - 1,
+                                                  [*re_ph, file_name])
+                if cld >= 0:
+                    ccd += cld
+                    skipped += skd
+                    all_ccd = all_ccd and ac
 
         if mark_level == 0 and all_ccd:
             try:
@@ -403,7 +406,7 @@ class LogFolderDir:
                     shutil.copyfile(path, target)
                 else:
                     shutil.copytree(path, target)
-                self.logger.debug(f"Copied {path} to {target}")
+                self.logger.debug(f"[CC]  [COPY] {path} -> {target}")
                 return True
             except Exception as e:
                 self.logger.error(f"Error occur during Copying {path}: {e}")
@@ -414,7 +417,7 @@ class LogFolderDir:
                     os.remove(path)
                 else:
                     shutil.rmtree(path)
-                self.logger.debug(f"Deleted {path}")
+                self.logger.debug(f"[CC]  [DEL] {path}")
                 return True
             except Exception as e:
                 self.logger.error(f"Error occur during deleting {path}: {e}")
@@ -422,6 +425,8 @@ class LogFolderDir:
 
     def sevenzip(self, remain_time: int, zip_opts: str, flush_locker) -> int:
         """ Archive files using 7za.exe. """
+        if not self.all_cld:
+            return 0  # Folder is not clean enough
         if (time.time() - self.m_time) <= remain_time:
             return 0  # File is not old enough
 
@@ -462,12 +467,10 @@ class LogFolderDir:
                     continue
                 break
             flush_locker("  ✅")
-            self.logger.info(local['LogF_Done'] %
-                             f"{new_path_name}.{zip_type}")
+            self.logger.info(f"[AR]  [Done]  {new_path_name}.{zip_type}")
             return 1
         else:
-            self.logger.error(local['LogF_Error'] %
-                              f"{new_path_name}.{zip_type}")
+            self.logger.error(f"[AR]  [Error]  {new_path_name}.{zip_type}")
             self.logger.error(f"Zip Error Occurred: {result}")
             flush_locker(f"⚠︎{result}")
             return -1
@@ -496,6 +499,7 @@ class LogArchiveManager:
             local['LogA_LockTXT'] + ".processinglock.By_Yingest.txt")
         configure_logging(Path(os.getcwd()) / 'logs')
         self.logger = logging.getLogger('ArchiveManager')
+        self.all_CCed = False
 
     def __enter__(self):
         """上下文管理入口"""
@@ -590,27 +594,33 @@ class LogArchiveManager:
             self.logger.warning(local['LogA_CCDisa1'])
             return
         self.logger.info(local['LogA_CCStart'])
-        for cc in self.cfg.ccTasks:
-            if cc['name'].startswith('-'):
-                self.logger.warning(local['LogA_CCDisa2'] % (cc['name'][1:]))
-                continue
-            self.logger.info(local['LogA_CCTStart'] % cc['name'])
-            cced, skipped, all_cced = 0, 0, True
-            for folder in self.folder_list:
-                cd, skd, ac = folder.cc_Scanfolder(self.cfg.cc_t, cc['option'],
-                                                   cc['martch'],
-                                                   cc['targetPath'],
-                                                   cc['markDepth'])
-                if cd > 0:
-                    self.logger.info(local['LogA_CCDone'] % (cd, folder.path))
-                    cced += cd
-                    skipped += skd
-                    all_cced = all_cced and ac
-            self.logger.info((local['LogA_CCSucc'] %
-                              (cced, self.cfg.cc_t / 60)) if cced > 0 else (
-                                  local['LogA_CCZero']))
-            if skipped > 0:
-                self.logger.warning(local['LogA_CCSkip'] % skipped)
+        tasks = []
+        for task in self.cfg.ccTasks['Tasks']:
+            if task['name'].startswith('-'):
+                self.logger.warning(local['LogA_CCDisa2'] % (task['name'][1:]))
+            else:
+                tasks.append([
+                    task['name'], task['option'], task['martch'],
+                    task['targetPath']
+                ])
+        markDepth = int(self.cfg.ccTasks['markDepth'])
+        cced, skipped, all_cced = 0, 0, True
+        for folder in self.folder_list:
+            cd, skd, folder.all_cld = folder.cc_Scanfolder(
+                self.cfg.cc_t, tasks, markDepth)
+            if cd > 0:
+                self.logger.info(local['LogA_CCDone'] % (cd, folder.path))
+                cced += cd
+                skipped += skd
+                all_cced = all_cced and folder.all_cld
+        self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
+        if skipped > 0:
+            self.logger.warning(local['LogA_CCSkip'] % skipped)
+        if skipped > 0 or not all_cced:
+            self.logger.warning(local['LogA_nAllCCed'])
+        else:
+            self.logger.info((local['LogA_AllCCed']) if cced > 0 else (
+                local['LogA_CCZero']))
 
     def archive(self):
         self._checkstarted()
@@ -619,13 +629,11 @@ class LogArchiveManager:
             return
         self.logger.info(local['LogA_ArcStart'])
         count = 0
-        printed = False
+        if self.folder_list:
+            print(
+                "7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29"
+            )
         for folder in self.folder_list:
-            if printed == False:
-                print(
-                    "7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15"
-                )
-                printed = True
             if count >= self.cfg.zip_qty:
                 break
             result = folder.sevenzip(self.cfg.zip_t,
@@ -680,7 +688,7 @@ class LogArchiveManager:
                     while True:
                         try:
                             shutil.rmtree(full_path)
-                            self.logger.info(f"[DEL]: {full_path}")
+                            self.logger.info(f"[RE]  [DEL]: {full_path}")
                             break
                         except Exception as e:
                             self.logger.error(
@@ -689,7 +697,6 @@ class LogArchiveManager:
 
 
 if __name__ == "__main__":
-    # --*- Process Start -*--
     argv = "-m2  -tc2-z3-w3 -q1  -lzh_cn"
     try:
         with LogArchiveManager("machines.yaml", argv) as lam:
