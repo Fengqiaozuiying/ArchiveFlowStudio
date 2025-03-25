@@ -635,7 +635,7 @@ class LogArchiveManager:
             self.logger.warning(local['LogA_ArcDisale'])
             return
         self.logger.info(local['LogA_ArcStart'])
-        count = 0
+        count, i = 0, 0
         if self.folder_list:
             print(
                 "7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29"
@@ -643,9 +643,13 @@ class LogArchiveManager:
         for folder in self.folder_list:
             if count >= self.cfg.zip_qty:
                 break
+            self.logger.info(
+                local['LogA_ArcCount'] %
+                (count, self.cfg.zip_qty, i, len(self.folder_list)))
             result = folder.sevenzip(self.cfg.zip_t,
                                      " ".join(self.cfg.zipArgvs),
                                      self._flush_locker)
+            i += 1
             if result == 1: count += 1
             elif result in (-1, -2):
                 return result

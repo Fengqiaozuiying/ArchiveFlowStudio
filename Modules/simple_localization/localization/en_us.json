@@ -42,6 +42,7 @@
     "---for archive---": "---------------------------------------",
     "LogA_ArcDisale": "'zips_in_one_time'<=0 or 'Logs Remain'<=0, Archive was disabled",
     "LogA_ArcStart": "--> Archiving: Start",
+    "LogA_ArcCount": "-> Archiving: %d/%d, %d/%d",
     "LogA_ArcStop": "Error Occued, Zip Process Stopped",
     "LogA_ArcZero": "No suitable Files ready for Archiving",
     "LogA_ArcSucc": "--> Archiving: %s files Done",

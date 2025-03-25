@@ -42,6 +42,7 @@
     "---for archive---": "---------------------------------------",
     "LogA_ArcDisale": "'zips_in_one_time'<=0 或者 'Logs Remain'<=0, 压缩被禁用",
     "LogA_ArcStart": "--> 压缩任务：开始",
+    "LogA_ArcCount": "-> 压缩任务：%d/%d, %d/%d",
     "LogA_ArcStop": "发生错误，压缩进程停止",
     "LogA_ArcZero": "没有符合要求的可压缩的文件",
     "LogA_ArcSucc": "--> 压缩任务：成功压缩%s个文件",

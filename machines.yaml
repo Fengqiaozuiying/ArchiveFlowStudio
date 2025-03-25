@@ -1,8 +1,23 @@
 # Default config-------------------------------------------
+## task_name -> for divide the task reocrd to differents folders, for the convience of the parrell processing
+## cc_zip_waitTime -> [cc Task remain time, Zip remain time, wait time after finish the tasks]
+## zip_qty -> the number of the zip files to be created in one run
 task_name: 'General'
 cc_zip_waitTime: [3600,75600,10]
 zip_qty: 5
 # Machine config-------------------------------------------
+## machines: DO Not CHANGE
+##   - ->this means the first elment of the machine list, If you want to add more machines, please add the element like this:
+##     machine: 'Gen6AA'  -> the name of the machine, will display on the windows
+##     directory: '' -> the root directory of the Logs,if you leave it blank, you will need to input it from cmd arguments
+##     list_clean_saveDepth: [4,2,2] -> The is the depth of list, clean and save. DO not change if you do not know what it is
+##       Tasks: -> keep the name, Do not Change
+##         - ->this means the first elment of the task list, If you want to add more task, please add the element like this:
+##           name: 'SweepImgs' -> the name of the task, if you want to disable it, Just add"-" before the name, like "-SweepImgs"
+##           option: 'cl' -> the option of the task, 'cl' means clean, 'co' means copy, 'cc' means clean and copy
+##           martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$'] ->this is match string array, Do not change if you do not know what it is
+##           targetPath: '' -> the target path of the task, This isfor copy task, do not leave it blank if you want to copy the file
+##       markDepth: 0 -> the depth of the mark, DO not change if you do not know what it is
 machines:
   - 
     machine: 'Gen6AA'
