@@ -47,7 +47,7 @@ class LockConflictError(LogManagerError):
 # Logger Configure --------------------------------------------------------
 def configure_logging(log_dir: Path):
     """Config Logging system"""
-    log_dir.mkdir(exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
     # Define Formatters
     formatter_f_debug = logging.Formatter('[%(asctime)s] [NOTE]   %(message)s',
                                           datefmt='%Y-%m-%d %H:%M:%S')
@@ -159,7 +159,7 @@ class AppConfig:
     listDepth: int
     cleanDepth: int
     saveDepth: int
-    ccTasks: Tuple[list[Tuple[str, str, list[str], str]], int]
+    ccTasks: dict[list[dict[str, str, list[str], str]], int]
 
     @classmethod
     def loading(cls, config_path: Path, argv: str) -> 'AppConfig':
@@ -170,12 +170,13 @@ class AppConfig:
         except (KeyError, yaml.YAMLError) as e:
             raise ConfigurationError(f"Invalid configuration: {str(e)}")
         """从命令行参数加载配置"""
+        cls.task_name = setup['task_name']
         cls.cc_t, cls.zip_t, cls.wait_t = setup['cc_zip_waitTime']
         cls.zip_qty = setup['zip_qty']
         machines = setup['machines']
         try:
-            opts, _ = getopt.getopt(argv, "m:d:t:q:z:l:ch",
-                                    ["machine=", "directory="])
+            opts, _ = getopt.getopt(argv, "n:m:d:t:q:z:l:ch",
+                                    ["name=", "machine=", "directory="])
         except getopt.GetoptError as e:
             cls._wait_exit(cls, f"Error parsing arguments: {e}")
         # Zip default Argues; please refer to https://documentation.help/7-Zip-18.0/add1.html
@@ -183,6 +184,8 @@ class AppConfig:
         try:
             for opt, arg in opts:
                 match opt:
+                    case '-n' | '--name':
+                        cls.task_name = arg
                     case '-m' | '--machine':
                         mType = int(arg)
                     case '-d' | '--directory':
@@ -211,6 +214,10 @@ class AppConfig:
             if e == ValueError:
                 errstr += "\n Require: -m<Int>,-d<Path String>,-tc<Int>-z<Int>-w<Int> -q<Int>"
             cls._wait_exit(cls, errstr)
+        invalid_chars = r'[<>:"/\\|?*\x00-\x1F]'
+        cls.task_name = re.sub(invalid_chars, '', cls.task_name)
+        if cls.task_name == '':
+            cls.task_name = "General"
         #判断是否需要手动输入机器号码
         mlists = local['AppC_SelC'] % (len(machines) - 1, " " * 60)
         for i, man in enumerate(machines):
@@ -497,7 +504,7 @@ class LogArchiveManager:
         self.lockTXT = os.path.join(
             self.cfg.directory,
             local['LogA_LockTXT'] + ".processinglock.By_Yingest.txt")
-        configure_logging(Path(os.getcwd()) / 'logs')
+        configure_logging(Path(os.getcwd()) / 'Logs' / self.cfg.task_name)
         self.logger = logging.getLogger('ArchiveManager')
         self.all_CCed = False
 

@@ -1,4 +1,5 @@
 # Default config-------------------------------------------
+task_name: 'General'
 cc_zip_waitTime: [3600,75600,10]
 zip_qty: 5
 # Machine config-------------------------------------------
@@ -51,7 +52,7 @@ machines:
       markDepth: 1
   - 
     machine: 'Gen6.5EOL'
-    directory: ''
+    directory: 'C:\1-TestResults'
     list_clean_saveDepth: [6, 3, 3]
     ccTasks: 
       Tasks:
@@ -59,7 +60,7 @@ machines:
           name: 'BigQuery'
           option: 'co'
           martch: ['', '([^\s]+BigQuery\.csv)$']
-          targetPath: 'C:\Users\tding1\Downloads\123'
+          targetPath: 'C:\2-BigQueryResults'
       markDepth: 1
   - 
     machine: 'Gen6.5 AA Handling'
