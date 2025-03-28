@@ -20,7 +20,6 @@ import getopt
 import yaml
 from pathlib import Path
 from dataclasses import dataclass
-from typing import List, Tuple, Optional
 #for GUI
 from tkinter import filedialog, simpledialog, messagebox
 #for 7zip
