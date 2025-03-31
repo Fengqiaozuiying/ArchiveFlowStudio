@@ -22,7 +22,8 @@ from pathlib import Path
 from dataclasses import dataclass
 #for GUI
 from tkinter import filedialog, simpledialog, messagebox
-#for 7zip
+#for Functions
+from .binToPNG import convert_bin_to_bmp as b2bmp
 from .Sevenzip import sevenzip as szip
 
 
@@ -158,7 +159,7 @@ class AppConfig:
     listDepth: int
     cleanDepth: int
     saveDepth: int
-    ccTasks: dict[list[dict[str, str, list[str], str]], int]
+    ccTasks: dict[list[dict[str, str, int, list[str], str]], int]
 
     @classmethod
     def loading(cls, config_path: Path, argv: str) -> 'AppConfig':
@@ -253,20 +254,30 @@ class AppConfig:
             markDepth = cls.ccTasks["markDepth"]
             if int(markDepth) < 0:
                 raise ValueError("Require: markDepth >= 0")
+            ccnameTemp = []
             for cc in tasks:
                 if cc["name"] == "":
-                    raise ValueError("Require: ccTask name shoud not be empty")
-                if not cc["option"] in ["co", "cl", "cc"]:
-                    raise ValueError("Require: ccTask Option in [co,cl,cc]")
-                if cc['option'] != "cl" and (not cls._dir_check(
-                        Path(cc['targetPath']))):
-                    raise ValueError("Require: valid targetPath for ccTask")
+                    raise ValueError("ccTask name shoud not be empty")
+                else:
+                    if cc["name"] in ccnameTemp:
+                        raise ValueError(
+                            "ccTask name shoud be unic for each task")
+                    ccnameTemp.append(cc["name"])
+                if not cc["action"] in ["co", "cl", "cc", "cv"]:
+                    raise ValueError("ccTask action in [cv,co,cl,cc]")
+                if cc['action'] != "cl" and (not cls._dir_check(
+                        Path(cc['argv']))):
+                    raise ValueError("valid targetPath for clTask")
+                if cc['action'] == "cv" and (not cc['argv']
+                                             in [".bmp", ".png", ".jpeg"]):
+                    raise ValueError("Valid format for cvTask")
                 if not cc['martch']:
-                    raise ValueError("Require: martch is not empty")
+                    raise ValueError("Martch is not empty")
                 if len(cc['martch']) < int(markDepth):
-                    raise ValueError("Require: markDepth <= len(match)")
+                    raise ValueError("markDepth <= len(match)")
         except ValueError as e:
-            cls._wait_exit(cls, f"Error: Invalid parameter input; {e}")
+            cls._wait_exit(cls,
+                           f"Error: Invalid parameter input; Require: {e}")
         return cls
 
     def _dir_check(dir: Path):
@@ -344,66 +355,124 @@ class LogFolderDir:
         self.all_cld = True
 
     def cc_Scanfolder(self,
-                      time_limit: int,
-                      tasks: list[str, str, list[str], str],
+                      tasks: list[tuple[str, str, int, list[str], str]],
                       mark_level: int,
                       re_ph: list[str] = None) -> tuple[int, int, bool]:
         """Clean the folder based on specified conditions."""
         if re_ph is None:
             re_ph = []
-        mark = '-cc'
-        ccd, skipped, all_ccd = 0, 0, True
+        mark = 'CC Tasks.mark'
+        ccd, skipped, all_ccd = 0, 0, {}
+        for task in tasks:
+            all_ccd[task[0]] = True
         current_time = int(time.time())
         ab_ph = os.path.join(self.path, *re_ph)
-        if mark_level == 0 and ab_ph.endswith(mark):
-            return 0, 0, True
+        if mark_level == 0:
+            tasks = self._cc_check(tasks, os.path.join(ab_ph, mark))
+            if not tasks:
+                return 0, 0, {}
         for file_name in os.listdir(ab_ph):
             file_abph = os.path.join(ab_ph, file_name)
             updated_tasks = []
             for task in tasks:
-                name, action, match_str, target_root = task
+                name, action, timing, match_str, argv = task
                 match_level = len(match_str)
-                if match_level <= 0 or match_level < mark_level:
-                    self.logger.error(f"Invalid match level for task: {task}")
-                    return -1, 0, False
                 if re.search(match_str[0], file_name):
                     if match_level == 1:
                         file_time = int(os.stat(file_abph).st_mtime)
-                        if current_time - file_time < time_limit:
-                            all_ccd = False
+                        if current_time - file_time < timing:
+                            all_ccd[name] = False
                             continue
-                        target_path = os.path.join(target_root, *self.relative,
+                        target_path = os.path.join(argv, *self.relative,
                                                    *re_ph, file_name)
-                        if self._cc_file_or_folder(file_abph, action,
+                        if self._cc_file_or_folder(file_abph, task,
                                                    target_path):
                             ccd += 1
+                            timestamp = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
+                                                      time.localtime())
+                            self.history.append(
+                                f'{timestamp}[{name}]  [{action}]  {file_name}'
+                            )
                         else:
                             skipped += 1
-                            all_ccd = False
+                            all_ccd[name] = False
                     else:
                         updated_tasks.append(
-                            (name, action, match_str[1:], target_root))
+                            (name, action, timing, match_str[1:], argv))
             if os.path.isdir(file_abph) and updated_tasks:
-                cld, skd, ac = self.cc_Scanfolder(time_limit, updated_tasks,
+                cld, skd, ac = self.cc_Scanfolder(updated_tasks,
                                                   mark_level - 1,
                                                   [*re_ph, file_name])
-                if cld >= 0:
-                    ccd += cld
-                    skipped += skd
-                    all_ccd = all_ccd and ac
+                ccd += cld
+                skipped += skd
+                all_ccd = {**all_ccd, **ac}
 
-        if mark_level == 0 and all_ccd:
+        if mark_level == 0:
             try:
-                os.rename(ab_ph, ab_ph + mark)
+                for key in all_ccd:
+                    if all_ccd[key]:
+                        self.done.append(key)
+                if self.done:
+                    self._cc_updateMark(os.path.join(ab_ph, mark))
             except Exception as e:
-                self.logger.error(f"Error renaming folder: {e}")
-                all_ccd = False
-            if not re_ph: self.path = ab_ph + mark
-
+                self.logger.error(f"Error rewrite the mark file: {e}")
+                for key in all_ccd:
+                    all_ccd[key] = False
         return ccd, skipped, all_ccd
 
-    def _cc_file_or_folder(self, path: str, action: str, target: str) -> bool:
+    def _cc_check(self, tasks, path) -> bool:
+        if os.path.exists(path):
+            newTasks = []
+            try:
+                with open(path, 'r') as f:
+                    mark = yaml.safe_load(f)
+                    self.done = mark['done']
+                    self.history = mark['history']
+                for task in tasks:
+                    if task[0] not in self.done:
+                        newTasks.append(task)
+                return newTasks
+            except (KeyError, yaml.YAMLError) as e:
+                raise ConfigurationError(
+                    f"read Mark history with issues: {str(e)}")
+        else:
+            self.done = []
+            self.history = []
+            return tasks
+
+    def _cc_updateMark(self, path) -> bool:
+        try:
+            mark = {'done': self.done, 'history': self.history}
+            with open(path, 'w') as f:
+                yaml.dump(mark, f, default_flow_style=False)
+            return
+        except (KeyError, yaml.YAMLError) as e:
+            raise ConfigurationError(
+                f"Write Mark history with issues: {str(e)}")
+
+    def _cc_file_or_folder(self, path: str, task: tuple[str, str, int,
+                                                        list[str], str],
+                           target: str) -> bool:
         """copy or clean a file or folder."""
+        action = task[1]
+        argv = task[4]
+        if action in ['cv']:
+            if not path.endswith('.bin'):
+                return False
+            targetPath = target.replace('.bin', argv)
+            try:
+                if os.path.isfile(path):
+                    b2bmp(path, argv)
+                else:
+                    return False
+                self.logger.debug(f"[CC]  [Convert] {path} -> {targetPath}")
+                os.remove(path)
+                self.logger.debug(f"[CC]  [DEL] {path}")
+                return True
+            except Exception as e:
+                self.logger.error(f"Error occur during Copying {path}: {e}")
+                return False
+
         if action in ['co', 'cc']:
             try:
                 if os.path.isfile(path):
@@ -593,10 +662,10 @@ class LogArchiveManager:
         if not self.started:
             raise ValueError("Error: LogArchiveManager have not been started.")
 
-    def copyclean(self) -> None:
+    def ccTasks(self) -> None:
         """CopyClean the folder based on specified conditions."""
         self._checkstarted()
-        if self.cfg.cc_t <= 0:
+        if self.cfg.cc_t < 0:
             self.logger.warning(local['LogA_CCDisa1'])
             return
         self.logger.info(local['LogA_CCStart'])
@@ -606,16 +675,19 @@ class LogArchiveManager:
                 self.logger.warning(local['LogA_CCDisa2'] % (task['name'][1:]))
             else:
                 tasks.append([
-                    task['name'], task['option'], task['martch'],
-                    task['targetPath']
+                    task['name'], task['action'],
+                    self.cfg.cc_t if self.cfg.cc_t > 0 else task['remaining'],
+                    task['martch'], task['argv']
                 ])
         markDepth = int(self.cfg.ccTasks['markDepth'])
         cced, skipped, all_cced = 0, 0, True
+        cd, skd, acced = 0, 0, {}
         for folder in self.folder_list:
-            cd, skd, folder.all_cld = folder.cc_Scanfolder(
-                self.cfg.cc_t, tasks, markDepth)
-            if cd > 0:
-                self.logger.info(local['LogA_CCDone'] % (cd, folder.path))
+            cd, skd, acced = folder.cc_Scanfolder(tasks, markDepth)
+            if acced and (cd > 0 or skd > 0):
+                folder.all_cld = all(acced.values())
+                if cd > 0:
+                    self.logger.info(local['LogA_CCDone'] % (cd, folder.path))
                 cced += cd
                 skipped += skd
                 all_cced = all_cced and folder.all_cld
@@ -710,7 +782,7 @@ if __name__ == "__main__":
     argv = "-m2  -tc2-z3-w3 -q1  -lzh_cn"
     try:
         with LogArchiveManager("machines.yaml", argv) as lam:
-            lam.copyclean()  # Start Clean
+            lam.ccTasks()  # Start Clean
             lam.archive()  # Strat Zip process
             lam.remove_empty()  # Clean the empty folders caused by zip action.
     except LogManagerError as e:

@@ -1,9 +1,10 @@
 # Default config-------------------------------------------
 ## task_name -> for divide the task reocrd to differents folders, for the convience of the parrell processing
 ## cc_zip_waitTime -> [cc Task remain time, Zip remain time, wait time after finish the tasks]
+### cctime : if =-1 -> disable the cc, if = 0 -> use the default cc time, if >0 -> use the cc time
 ## zip_qty -> the number of the zip files to be created in one run
 task_name: 'General'
-cc_zip_waitTime: [3600,75600,10]
+cc_zip_waitTime: [0,75600,10]
 zip_qty: 5
 # Machine config-------------------------------------------
 ## machines: DO Not CHANGE
@@ -14,71 +15,78 @@ zip_qty: 5
 ##       Tasks: -> keep the name, Do not Change
 ##         - ->this means the first elment of the task list, If you want to add more task, please add the element like this:
 ##           name: 'SweepImgs' -> the name of the task, if you want to disable it, Just add"-" before the name, like "-SweepImgs"
-##           option: 'cl' -> the option of the task, 'cl' means clean, 'co' means copy, 'cc' means clean and copy
+##           action: 'cl' -> the action of the task, 'cl' means clean, 'co' means copy, 'cc' means clean and copy
+##           remaining: 3600 -> the remaining time of the task, if the task is finished, it will not be executed again
 ##           martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$'] ->this is match string array, Do not change if you do not know what it is
-##           targetPath: '' -> the target path of the task, This isfor copy task, do not leave it blank if you want to copy the file
+##           argv: '' -> the target path of the task, This isfor copy task, do not leave it blank if you want to copy the file
 ##       markDepth: 0 -> the depth of the mark, DO not change if you do not know what it is
 machines:
   - 
-    machine: 'Gen6AA'
+    machine: Gen6AA
     directory: ''
     list_clean_saveDepth: [4,2,2]
     ccTasks: 
       Tasks:
         -
-          name: 'SweepImgs'
-          option: 'cl'
+          name: SweepImgs
+          action: cl
+          remaining: 3600
           martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$']
-          targetPath: ''
-      markDepth: -1
+          argv: ''
+      markDepth: 0
   - 
-    machine: 'Gen6EOL'
+    machine: Gen6EOL
     directory: ''
     list_clean_saveDepth: [5, 3, 3]
     ccTasks: 
       Tasks:
         -
-          name: 'FEDumpImgs'
-          option: 'cl'
+          name: FEDumpImgs
+          action: cl
+          remaining: 3600
           martch: ['([^\s]+___EN\.bmp)$']
-          targetPath: ''
+          argv: ''
       markDepth: 0
   - 
-    machine: 'Gen6.5AA'
-    directory: 'C:\Users\tding1\Downloads\_Data - Copy'
+    machine: Gen6.5AA
+    directory: C:\Users\tding1\Downloads\_Data - Copy
     list_clean_saveDepth: [6, 3, 3]
     ccTasks: 
       Tasks:
         -
-          name: 'BigQuery'
-          option: 'co'
+          name: BigQuery
+          action: co
+          remaining: 3600
           martch: ['', '([^\s]+BigQuery\.csv)$']
-          targetPath: 'C:\Users\tding1\Downloads\123'
+          argv: C:\Users\tding1\Downloads\123
         -
-          name: 'Failures'
-          option: 'co'
-          martch: ['', '([^\s]+lures\.csv)$']
-          targetPath: 'C:\Users\tding1\Downloads\123'
-        -
-          name: 'Failures'
-          option: 'cl'
+          name: RemoveSweep
+          action: cl
+          remaining: 3600
           martch: ['', 'HexaPod_Sweep_[1-9]+']
-          targetPath: ''
+          argv: ''
+        -
+          name: ConvertBin
+          action: cv
+          remaining: 3600
+          martch: ['', '([^\s]+\.bin)$']
+          argv: '.png'
       markDepth: 1
   - 
-    machine: 'Gen6.5EOL'
-    directory: 'C:\1-TestResults'
+    machine: Gen6.5EOL
+    directory: C:\1-TestResults
     list_clean_saveDepth: [6, 3, 3]
     ccTasks: 
       Tasks:
         -
-          name: 'BigQuery'
-          option: 'co'
+          name: BigQuery
+          action: co
+          remaining: 3600
           martch: ['', '([^\s]+BigQuery\.csv)$']
-          targetPath: 'C:\2-BigQueryResults'
+          argv: C:\2-BigQueryResults
       markDepth: 1
   - 
-    machine: 'Gen6.5 AA Handling'
+    machine: Gen6.5 AA Handling
     directory: ''
     list_clean_saveDepth: [4, 3, 3]
     ccTasks: []

@@ -5,13 +5,16 @@ import cv2
 import os
 
 
-def convert_bin_to_jpeg(filePath, w_h=(1920, 1536)):
+def convert_bin_to_bmp(filePath, type: str = '.png'):
     # 遍历文件夹中的所有文件
+    if not type.lower() in ['.bmp', '.jpg', '.jpeg', '.png']: return -1
+    sizeTemp = [[1920, 1536], [3840, 2160]]
+    relsize = os.path.getsize(filePath)
+    for size in sizeTemp:
+        if relsize == size[0] * size[1] * 2:
+            width = size[0]
+            height = size[1]
 
-    width = w_h[0]
-    height = w_h[1]
-    if not filePath.endswith('.bin'):
-        return -1
     try:
         with open(filePath, mode='rb') as file:
             # 使用 '>u2' 表示大端字节序的无符号 16 位整数
@@ -30,17 +33,17 @@ def convert_bin_to_jpeg(filePath, w_h=(1920, 1536)):
         pil_image = Image.fromarray(rgb_image)
 
         # 保存图片
-        targetpath = filePath.replace('.bin', '.jpeg')
+        targetpath = filePath.replace('.bin', type)
         pil_image.save(targetpath)
     except Exception as e:
         print(f"Error: {e}")
-        return -1
+        return -2
     return 0
 
 
 if __name__ == "__main__":
     # Replace 'raw_folder' with the actual path to your RAW images
-    file_Path = r'C:\Users\tding1\Downloads\RawImages\\test.bin'
+    file_Path = r'C:\Users\tding1\Downloads\RawImages\C654100C30000243_6p10ms_RelativeIllumination_D50_8_29_2024_20_41_03_548.bin'
 
     # Call the main conversion function
-    convert_bin_to_jpeg(file_Path)
+    convert_bin_to_bmp(file_Path)

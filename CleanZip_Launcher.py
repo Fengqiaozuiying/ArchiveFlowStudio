@@ -14,7 +14,7 @@ def ArchiveMain(argv):
     # --*- Process Start -*--
     try:
         with LogArchiveManager("machines.yaml", argv) as lam:
-            lam.copyclean()  # Start Clean
+            lam.ccTasks()  # Start Clean
             lam.archive()  # Strat Zip process
             lam.remove_empty()  # Clean the empty folders caused by zip action.
     except Exception as e:
