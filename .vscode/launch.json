@@ -9,7 +9,7 @@
             "type": "debugpy",
             "request": "launch",
             "program": "${file}",
-            "args": [ "-m2","-d","C://Users//tding1//Downloads//_Data - Copy","-tc2-z3-w3","-q0","-lzh_cn"]
+            "args": [ "-m2","-d","C://Users//tding1//Downloads//_Data","-tc2-z3-w3","-q0","-lzh_cn"]
         }
     ]
 }

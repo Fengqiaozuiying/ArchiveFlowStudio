@@ -1,4 +1,4 @@
-# LogFiles Auto Clean Zip
+# # LogArchiveManager
 
 By Yingest
 
@@ -8,15 +8,23 @@ By Yingest
 
 ## 软件架构
 
-该软件基于 7z2201-extra zip 工具，使用 python 遍历所有文件，清理指定文件，并将在特定层级压缩为 7z 文件。
+该软件基于 7z2409-extra zip 工具，使用 python 遍历所有文件，清理指定文件，并将在特定层级压缩为 7z 文件。
 
 ## 安装使用说明
 
 1. 克隆文件。
-2. 根据需要更换语言，具体在 LogFileAutoCleanZip/simple_localization/_init_py
-3. 修改 CleanZip_launcher.py，为您的机器添加 Case 以适应您的机器日志结构
-4. 另外在该文件内修改时间等默认参数
-5. 手动运行程序并手动输入参数， 或者用CMD命令行使用Argv直接调用，格式为python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
+2. 根据需要更换语言，增加或删除 在LogFileAutoCleanZip/simple_localization/localization
+3. 在machine.yaml文件内修改时间等默认参数
+4. 手动运行程序并手动输入参数， 或者用CMD命令行使用Argv直接调用，
+    格式为 The usages is  "LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t>-z<zip_t>-w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h"
+
+### 需求模块
+
+    numpy           2.2.4
+    opencv-python   4.11.0.86
+    pathspec        0.12.1
+    pillow          11.1.0
+    PyYAML          6.0.2
 
 ## 参与贡献
 
@@ -39,6 +47,21 @@ V3.3
     1. 使用“With Open”来运行7za.exe文件，并控制7za.exe文件的输出。以不包含过多换行符的方式显示输出；
     2. 在压缩时添加一些带有定时器的动画效果；
     3. 使用Mars工具优化代码结构。添加一些错误处理代码，以便更好地理解代码。
+V3.4
+    1. 添加检查抄送任务是否已完成的功能，如果未完成，将跳过该文件夹的归档任务
+    2. 更改 yaml 文件的设置结构，以适应多个CC任务的处理逻辑：在不同文件夹中完成不同的任务，而不是先完成所有文件夹的任务，这将导致同级别的标记问题。
+    3. 更改日志显示
+    4. 添加将日志保存到不同文件夹的选择，以便进行并行处理而不会导致日志错乱。
+    5. 添加归档消息的计数信息方便知道当前的进度
+V3.5
+    1. 增加将.bin转换为 .Jepg 文件的模块 任务名称为 "cv".
+    2. 更改标记方式以适应多任务要求，增加检查任务名称是否复杂的功能
+    3. 更改 machine.yaml 格式，为每个任务添加定时；
+        -如果设置 -tc>0，这意味着所有任务设置中的时间将改为 tc 设置。
+        -如果 tc=0 则为默认设置，将保持CC任务原来的定时设置、
+    4. 如果所有任务都已完成，任务名称将记录在文件夹内的标记文件中，历史记录也将记录在标记文件中。
+    5. 将cc函数名称从 copyclean 改为 CCTasks。
+    6. 将 7-zip 版本从 2201 升级到 2409。
 
 ## 特技
 

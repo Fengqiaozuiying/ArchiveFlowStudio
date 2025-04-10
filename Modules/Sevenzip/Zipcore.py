@@ -111,7 +111,7 @@ def sevenzip(zip_opts, target_path_name, file_path_name):
             state, progress, msg, extra = msg_q.get()
             match state:
                 case 0:
-                    print("-> ZipStart <-")
+                    pass  #print("-> ZipStart <-")
                 case 1 | 3 | 4 | 5 | 7 | 8 | 10:
                     print(flash + f"{timestamp}  {msg}{extra}")
                     flash = ""
@@ -121,7 +121,7 @@ def sevenzip(zip_opts, target_path_name, file_path_name):
                     print(flash + disp, end='')
                     flash = "\r" + len(disp) * " " + "\r"
                 case 12:
-                    print("-> ZipEnd   <-")
+                    # print("-> ZipEnd   <-")
                     returncode = progress
             laststate = state
             if laststate + 1 == state: ani.reset()

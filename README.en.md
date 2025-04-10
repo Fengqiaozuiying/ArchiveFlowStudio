@@ -1,4 +1,4 @@
-# Log Files Auto Clean and Zip
+# LogArchiveManager
 
 By Yingest
 
@@ -8,15 +8,23 @@ For multi-level log files with regular folders, clean up the files with specifie
 
 ## Software Architecture
 
-the software base on the 7z2201-extra zip tools, use python to go through all the files, clean specify files an zip the log to 7z file.
+the software base on the 7z2409-extra zip tools, use python to go through all the files, clean specify files an zip the log to 7z file.
 
 ## Installation and Instructions
 
 1. Clone the File.
-2. Switch the language at LogFileAutoCleanZip/simple_localization/_init_py
-3. Modified the CleanZip_launcher.py, Add Case for your machine to suit your machine logs structure
-4. Modify the lanuch file for defalut parameters
-5. Run it as you want, mannauly with imput window or Run CMD with argument imput, format is python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
+2. Setup the language prfile at LogFileAutoCleanZip/simple_localization/localization
+3. Modify the lanuch file for defalut parameters at machine.yaml
+4. Run it as you want, mannauly with imput window or Run CMD with argument imput, format is python.exe "LAM_Launcher.py"
+    The usages is  "LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t>-z<zip_t>-w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h"
+
+### Reuirment module
+
+    numpy           2.2.4
+    opencv-python   4.11.0.86
+    pathspec        0.12.1
+    pillow          11.1.0
+    PyYAML          6.0.2
 
 ## Contribution
 
@@ -39,6 +47,21 @@ V3.3
     1. With"With Open" to run the 7za.exe file. and to control the output of the 7za.exe file. shows the output with out too much \n;
     2. Add some animation when zipping with Timer.
     3. Use Mars tools to Optimize the struacture of the code. Add some error handling code for a better understanding of the code.
+V3.4
+    1.Add function for check if the cc is done or not, if not . will skip the Archive task for this folder
+    2. change the setting structure of the yaml file to suit the multiful cc task excusting logic: done different in foler , instead of done on task first for all folder, This will cause the mark issue in same level.
+    3.Change the log display view
+    4.Add choose for saving log to different folders for parrell processing.
+    5.Add count info for archiving message
+V3.5
+    1. Add Module for Convert the Bin to Jepg File The task name is "cv"
+    2. change the mark way for suitting multipul task requirement,add function to check if the task name is dumplicated or not
+    3. change the machine.yaml format, add timing for every single Task;
+        -if you set the -tc>0 which means the timing in task seting will be changed to tc setup.
+        -if tc=0 this is default setup, which will keep the original timing setup,
+    4. if all task done, the task name will be recorded in the mark file inside the folder, the history wil also be record in the mark file.
+    5. change the function name from copyclean to cc Tasks
+    6. UPgrade the 7-zip version from 2201 to 2409
 
 ## Gitee Feature
 
