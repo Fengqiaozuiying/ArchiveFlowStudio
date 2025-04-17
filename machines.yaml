@@ -69,7 +69,7 @@ machines:
           name: ConvertBin
           action: cv
           remaining: 3600
-          martch: ['', '([^\s]+\.bin)$']
+          martch: ['','','RawImages', '([^\s]+\.bin)$']
           argv: '.png'
       markDepth: 1
   - 

@@ -1,1 +1,1 @@
-from .Zipcore import sevenzip
+from .ArchiveTask import ArchiveTask

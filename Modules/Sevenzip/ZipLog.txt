@@ -1,5 +1,5 @@
 ------------Zip with no error-------------
-7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15
+7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29
 Scanning the drive:
   0M Scan  C:\Users\tding1\Downloads\_Data . AA3\Engineering\SCR_070\2024\11\
 124 folders, 913 files, 165024749 bytes (158 MiB)

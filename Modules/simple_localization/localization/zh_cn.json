@@ -49,7 +49,7 @@
     "LogA_ArcSucc": "--> 压缩任务：成功压缩%s个文件",
     "---for Remove_empty---": "---------------------------------------",
     "LogA_REStart": "--> RE任务： 开始",
-    "LogA_REerror": "删除 '%s' 错误：",
+    "LogA_REerror": "删除 '%s' 错误，请手动删除后点击确认，错误信息：",
     "--for 7Zip Modules--": "---------------------------------------",
     "ZipStart": "--压缩开始...",
     "Scanning the drive:": "扫描路径：",

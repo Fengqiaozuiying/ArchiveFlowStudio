@@ -49,7 +49,7 @@
     "LogA_ArcSucc": "--> Archiving: %s files Done",
     "---for Remove_empty---": "---------------------------------------",
     "LogA_REStart": "--> RE Task: Start",
-    "LogA_REerror": "Error removing '%s' :",
+    "LogA_REerror": "Error removing '%s', Please remove it mannually, error detail info :",
     "--for 7Zip Modules--": "---------------------------------------",
     "ZipStart": "--ZipStart...",
     "Scanning the drive:": "Scanning the drive:",

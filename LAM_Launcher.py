@@ -13,10 +13,7 @@ from Modules import LogArchiveManager
 
 def ArchiveMain(argv):
     with LogArchiveManager("machines.yaml", argv) as lam:
-        if lam.started:
-            lam.ccTasks()  # Start Clean
-            lam.archive()  # Strat Zip process
-            lam.remove_empty()  # Clean the empty folders caused by zip action.
+        lam.run()
 
 
 if __name__ == "__main__":

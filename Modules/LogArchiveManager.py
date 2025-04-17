@@ -25,8 +25,8 @@ from dataclasses import dataclass
 #for GUI
 from tkinter import filedialog, simpledialog, messagebox
 #for Functions
-from .binToPNG import convert_bin_to_bmp as b2bmp
-from .Sevenzip import sevenzip as szip
+from .CCTasks import CCTasks
+from .Sevenzip import ArchiveTask
 
 
 # Customer Failure moe --------------------------------------------------
@@ -372,216 +372,16 @@ class LogFolderDir:
                 relative_path (list[str]): The relative path of the log folder as a list of strings.
                 Logger (logging.Logger): For record the Logger
             """
-        self.new_name = '_'.join(
-            relative_path)  # Folder name format: 2024_12_24...
-        self.path = os.path.join(cfg.directory, *relative_path)
-        self.relative = relative_path
+        self.new_name = '_'.join(relative_path)
+        self.orig_path = os.path.join(cfg.directory, *relative_path)
         self.target_path = os.path.join(cfg.directory,
                                         *relative_path[:cfg.saveDepth])
-        self.m_time = os.stat(self.path).st_mtime
+        self.m_time = os.stat(self.orig_path).st_mtime
         self.logger = logger
-        # for CC Tasks
-        self.done = []
-        self.history = []
-        self.mark_path = ''
-        self.markDir = ''
-        # for Archive Tasks
         self.all_cld = True
-        self.zip_t = cfg.zip_t
-
-    def cc_main(self,
-                tasks: list[tuple[str, str, int, list[str], str]],
-                mark_level: int,
-                re_ph: list[str] = None) -> tuple[int, int, bool]:
-        """Clean the folder based on specified conditions."""
-        if re_ph is None: re_ph = []
-        ccd, skipped, all_ccd = 0, 0, {}
-        current_time = int(time.time())
-        # Create the current Folder Path
-        ab_ph = os.path.join(self.path, *re_ph)
-        if mark_level == 0:
-            tasks = self._cc_check(tasks, ab_ph)
-        if not tasks:
-            return 0, 0, {}
-        for task in tasks:
-            all_ccd[task[0]] = True  # Init for all tasks clean status
-        for file_name in os.listdir(ab_ph):
-            file_abph = os.path.join(ab_ph, file_name)
-            updt_tasks = []
-            for task in tasks:
-                name, action, timing, match_str, argv = task
-                match_level = len(match_str)
-                if re.search(match_str[0], file_name):
-                    if match_level == 1:
-                        file_time = int(os.stat(file_abph).st_mtime)
-                        if current_time - file_time < timing:
-                            all_ccd[name] = False
-                            continue
-                        target_path = os.path.join(argv, *self.relative,
-                                                   *re_ph, file_name)
-                        if self._cc_core(file_abph, task, target_path):
-                            ccd += 1
-                            timestamp = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
-                                                      time.localtime())
-                            self.history.append(
-                                f'{timestamp}[{name}]  [{action}]  {file_name}'
-                            )
-                        else:
-                            skipped += 1
-                            all_ccd[name] = False
-                    else:
-                        updt_tasks.append(
-                            (name, action, timing, match_str[1:], argv))
-            if os.path.isdir(file_abph) and updt_tasks:
-                cld, skd, ac = self.cc_main(updt_tasks, mark_level - 1,
-                                            [*re_ph, file_name])
-                ccd += cld
-                skipped += skd
-                all_ccd = {**all_ccd, **ac}
-
-        if mark_level == 0:
-            try:
-                for key in all_ccd:
-                    if all_ccd[key]:
-                        self.done.append(key)
-                self._cc_updateMark()
-            except Exception as e:
-                self.logger.error(f"Error write the mark file: {e}")
-                for key in all_ccd:
-                    all_ccd[key] = False
-        return ccd, skipped, all_ccd
-
-    def _cc_check(self, tasks, path) -> bool:
-        mark_pattern = r'CC Tasks(?:\[(.*?)\])?.mark'
-        newTasks = []
-        self.markDir = path
-        for file in os.listdir(path):
-            matches = re.match(mark_pattern, file)
-            if matches and os.path.isfile(os.path.join(path, file)):
-                if matches.group(1) is None:
-                    self.done = []
-                else:
-                    self.done = matches.group(1).split('-')
-                self.mark_path = os.path.join(path, file)
-                break
-        for task in tasks:
-            if task[0] not in self.done: newTasks.append(task)
-        if newTasks and self.mark_path != '':
-            try:
-                with open(self.mark_path, 'r') as f:
-                    mark = yaml.safe_load(f)
-                    self.history = mark['history']
-            except (KeyError, yaml.YAMLError) as e:
-                raise ConfigError(f"read Mark history with issues: {str(e)}")
-        return newTasks
-
-    def _cc_updateMark(self) -> bool:
-        if self.done:
-            new_full_path = os.path.join(
-                self.markDir, 'CC Tasks[' + '-'.join(self.done) + '].mark')
-        else:
-            new_full_path = os.path.join(self.markDir, 'CC Tasks.mark')
-        if self.mark_path != '' and Path(
-                self.mark_path) != Path(new_full_path):
-            os.rename(self.mark_path, new_full_path)
-        self.mark_path = new_full_path
-        with open(self.mark_path, 'w') as f:
-            mark = {'done': self.done, 'history': self.history}
-            yaml.dump(mark, f, default_flow_style=False)
-        return
-
-    def _cc_core(self, path: str, task: tuple[str, str, int, list[str], str],
-                 target: str) -> bool:
-        """copy or clean a file or folder."""
-        action = task[1]
-        argv = task[4]
-        try:
-            if action in ['cv']:
-                if not path.endswith('.bin'):
-                    self.logger.warning(f"[CC] [SKIP] Not a .bin file: {path}")
-                    return False
-                targetPath = path.replace('.bin', argv).split('\\')[-1]
-                if os.path.isfile(path):
-                    b2bmp(path, argv)
-                else:
-                    return False
-                self._record_log(f"[CC]  [Convert] {path} -> {targetPath}")
-                os.remove(path)
-                self._record_log(f"[CC]  [DEL] {path}")
-                return True
-            if action in ['co', 'cc']:
-                if os.path.isfile(path):
-                    if not os.path.exists(os.path.dirname(target)):
-                        os.makedirs(os.path.dirname(target))
-                    shutil.copyfile(path, target)
-                else:
-                    shutil.copytree(path, target)
-                self._record_log(f"[CC]  [COPY] {path} -> {target}")
-                return True
-            if action in ['cl', 'cc']:
-                if os.path.isfile(path):
-                    os.remove(path)
-                else:
-                    shutil.rmtree(path)
-                self._record_log(f"[CC]  [DEL] {path}")
-                return True
-        except Exception as e:
-            self.logger.error(f"Error occur during {action}ing {path}: {e}")
-            return False
-
-    def _record_log(self, msg: str):
-        """Record log only in files"""
-        self.logger.info(msg, extra={"file_only": True})
-
-    def sevenzip(self, zip_opts: str, flush_locker) -> int:
-        """ Archive files using 7za.exe. """
-        if not self.all_cld or (time.time() - self.m_time) <= self.zip_t:
-            return 0  # Folder is not clean enough or File is not old enough
-        list_txt = os.path.join(self.path, "Files List_by Yingest.txt")
-        if os.path.exists(list_txt):
-            try:
-                os.remove(list_txt)
-                self.logger.debug(f"Removed existing list file: {list_txt}")
-            except Exception as e:
-                self.logger.error(f"Error removing file: {e}")
-                self.logger.warning(local['LogA_ConflictErr'])
-                messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
-                return -2
-
-        new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
-        new_path_name = os.path.join(self.target_path, new_name)
-        zip_type = "7z" if "-t" not in zip_opts else re.search(
-            r'-t(\S+)', zip_opts).group(1)
-        zip_txt = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {self.path} ==> {new_path_name}.{zip_type}"
-        flush_locker(f"\n{zip_txt}  ⋙")
-
-        with open(list_txt, 'w', encoding='utf-8') as fs:
-            fs.write(
-                f"Files List  _  by Yingest\n{zip_txt}\r\nZipped Items:\n" +
-                '\n'.join(os.listdir(self.path)))
-        alt = open(list_txt)
-        result = szip(zip_opts, new_path_name, self.path)
-        alt.close()
-        if result == 0:
-            while True:
-                try:
-                    if os.path.isfile(self.path):
-                        os.remove(self.path)
-                    else:
-                        shutil.rmtree(self.path)
-                except:
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_DelErr'] % self.path)
-                    continue
-                break
-            flush_locker("  ✅")
-            self._record_log(f"[AR]  [Done]  {new_path_name}.{zip_type}")
-            return 1
-        else:
-            self.logger.error(f"[AR]  [Error]  {new_path_name}.{zip_type}")
-            self.logger.error(f"Zip Error Occurred: {result}")
-            flush_locker(f"⚠︎{result}")
-            return -1
+        self.cc = CCTasks(self.orig_path, relative_path, logger)
+        self.ac = ArchiveTask(cfg.zipArgvs, '_'.join(relative_path),
+                              self.orig_path, self.target_path, logger)
 
 
 class LogArchiveManager:
@@ -610,6 +410,8 @@ class LogArchiveManager:
         if self.cfg is None:
             print(local['AppC_SelCan'])
             sys.exit(0)
+        new_title = f"Auto Archive Tool - {self.cfg.machine} - {self.cfg.directory}"
+        os.system(f"title {new_title}")
         self.lockTXT = os.path.join(
             self.cfg.directory,
             local['LogA_LockTXT'] + ".processinglock.By_Yingest.txt")
@@ -650,6 +452,8 @@ machine info:
         self.folder_list = self._get_all_folders()
         if len(self.folder_list) == 0:
             self.logger.info(local['LogA_NoF'])
+            self.locker.close()
+            os.remove(self.lockTXT)
         else:
             self.logger.info(local['LogA_GOF'] % (len(self.folder_list)))
             self.started = True
@@ -733,18 +537,18 @@ machine info:
                 ])
         markDepth = int(self.cfg.ccTasks['markDepth'])
         cced, skipped, all_cced = 0, 0, True
-        cd, skd, acced = 0, 0, {}
         for folder in self.folder_list:
             self._flush_locker(
-                f"\n{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {folder.path}  ⋙"
+                f"\n{time.strftime('[%H:%M:%S]', time.localtime())} {folder.orig_path}  ⋙"
             )
-            cd, skd, acced = folder.cc_main(tasks, markDepth)
-            if acced and (cd > 0 or skd > 0):
-                folder.all_cld = all(acced.values())
-                if cd > 0:
-                    self.logger.info(local['LogA_CCDone'] % (cd, folder.path))
-                cced += cd
-                skipped += skd
+            self.logger.info("[CC]  [>>]  " + folder.orig_path)
+            folder.cc.run(tasks, markDepth)
+            if folder.cc.all_ccd and (folder.cc.ccd > 0 or folder.cc.skd > 0):
+                folder.all_cld = all(folder.cc.all_ccd.values())
+                self.logger.info(local['LogA_CCDone'] %
+                                 (folder.cc.ccd, folder.orig_path))
+                cced += folder.cc.ccd
+                skipped += folder.cc.skd
                 all_cced = all_cced and folder.all_cld
             self._flush_locker("  ✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
@@ -758,7 +562,6 @@ machine info:
 
     def archive(self):
         """ Archive the Logs to specified type """
-        #TODO 压缩出现问题时不会跳过：出现在文件夹有异常字符时，需要手动删除错误
         self._checkstarted()
         self._flush_locker("\nArchive Ongoing .........")
         zipmsg = "7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29"
@@ -773,15 +576,40 @@ machine info:
                 break
             self.logger.info(
                 local['LogA_ArcCount'] %
-                (count, self.cfg.zip_qty, i, len(self.folder_list)))
-            result = folder.sevenzip(" ".join(self.cfg.zipArgvs),
-                                     self._flush_locker)
-            if result in (-1, -2):
+                (count + 1, self.cfg.zip_qty, i + 1, len(self.folder_list)))
+            if not folder.all_cld or (time.time() -
+                                      folder.m_time) <= self.cfg.zip_t:
+                i += 1
+                continue
+            result = folder.ac.run(self._flush_locker)
+            if result == 0:
+                while True:
+                    try:
+                        if os.path.isfile(folder.orig_path):
+                            os.remove(folder.orig_path)
+                        else:
+                            shutil.rmtree(folder.orig_path)
+                    except:
+                        self.logger.error(local['LogF_DelErr'] %
+                                          folder.orig_path)
+                        messagebox.showwarning(
+                            "⚠︎", local['LogF_DelErr'] % folder.orig_path)
+                        continue
+                    break
+                self._flush_locker("  ✅")
+                self.logger.info(f"[AR]  [Done]  {folder.ac.new_path}")
+                count += 1
+                i += 1
+            else:
+                if result == -88:
+                    self.logger.warning(local['LogA_ConflictErr'])
+                    messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
+                else:
+                    self.logger.error(f"[AR]  [Error]  {folder.ac.new_path}")
+                    self.logger.error(f"Zip Error Occurred: {result}")
+                    self._flush_locker(f"⚠︎{result}")
                 self.logger.error(local['LogA_ArcStop'])
                 break
-            count += 1
-            i += 1
-        #TODO 出现删除已压缩但是不能删除的错误时不弹窗，--应该已经解决，待确认
         self.logger.info(local['LogA_ArcZero'] if count ==
                          0 else local['LogA_ArcSucc'] % count)
         return count
@@ -809,18 +637,26 @@ machine info:
                     while True:
                         try:
                             shutil.rmtree(full_path)
-                            self.logger.info(f"[RE]  [DEL]: {full_path}")
-                            break
                         except Exception as e:
                             self.logger.error(
                                 f"{local['LogA_REerror'] % full_path}{e}")
+                            messagebox.showwarning(
+                                "⚠︎", local['LogA_REerror'] % full_path)
+                        if not Path(full_path).exists():
+                            self.logger.info(f"[RE]  [DEL]: {full_path}")
+                            break
+        return
+
+    def run(self):
+        """Run the whole process"""
+        if self.started:
+            self.ccTasks()
+            self.archive()
+            self.remove_empty()
         return
 
 
 if __name__ == "__main__":
     argv = "-m2  -tc2-z3-w3 -q1  -lzh_cn"
     with LogArchiveManager("machines.yaml", argv) as lam:
-        if lam.started:
-            lam.ccTasks()  # Start Clean
-            lam.archive()  # Strat Zip process
-            lam.remove_empty()  # Clean the empty folders caused by zip action.
+        lam.run()
