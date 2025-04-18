@@ -15,6 +15,7 @@ import sys
 from .simple_localization import local
 #for logging
 import logging
+import functools
 import traceback
 from logging.handlers import RotatingFileHandler
 #for yaml and cmd loading
@@ -57,6 +58,27 @@ class LogManagerError(Exception):
 class ConfigError(LogManagerError):
     """配置错误"""
     pass
+
+
+def timed(func):
+    """记录方法执行时间的装饰器"""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start_time = time.time()
+        logger = logging.getLogger('ArchiveManager')
+        try:
+            result = func(*args, **kwargs)
+            duration = time.time() - start_time
+            logger.debug(f"[PERF] {func.__name__} executed in {duration:.2f}s")
+            return result
+        except Exception as e:
+            duration = time.time() - start_time
+            logger.error(
+                f"[PERF-ERROR] {func.__name__} failed after {duration:.2f}s")
+            raise
+
+    return wrapper
 
 
 # Logger Configure --------------------------------------------------------
@@ -517,6 +539,7 @@ machine info:
         if not self.started:
             raise ValueError("Error: LogArchiveManager have not been started.")
 
+    @timed
     def ccTasks(self) -> None:
         """CopyClean or Convert... the folder based on specified conditions."""
         self._checkstarted()
@@ -560,6 +583,7 @@ machine info:
             self.logger.info((local['LogA_AllCCed']) if cced > 0 else (
                 local['LogA_CCZero']))
 
+    @timed
     def archive(self):
         """ Archive the Logs to specified type """
         self._checkstarted()
