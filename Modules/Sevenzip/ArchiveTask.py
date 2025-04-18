@@ -16,6 +16,7 @@ except ImportError:  # 回退./main.py时平行引用 __package__ 为 None
 
 
 class ArchiveTask:
+    """ArchiveTask class for handling archive operations."""
 
     def __init__(self, zip_Opts: list[str], new_name: str, path: str,
                  target_path: str, logger: logging.Logger):
@@ -31,8 +32,10 @@ class ArchiveTask:
         total, status = "", ""
         state, progress, msg, extra = -1, -1, "", ""
         #-- Please refer to Ziplog.txt for 7Zip Output
-        pattern1 = r'^(?!Add new data to archive:)(\d+) folders, (\d+) files, (\d+) bytes \((\d+) [KMGT]iB\)'
-        pattern2 = r"M?%?\s+\d*\s*(Scan|Removing|\+)\s+"
+        pattern1 = re.compile(
+            r'^(?!Add new data to archive:)(\d+) folders, (\d+) files, (\d+) bytes \((\d+) [KMGT]iB\)'
+        )
+        pattern2 = re.compile(r"M?%?\s+\d*\s*(Scan|Removing|\+)\s+")
         zipreturn = [
             "7-Zip", "Scanning the drive:", "state2", "state3",
             "Creating archive:", "Add new data to archive:", "state6",
@@ -59,7 +62,7 @@ class ArchiveTask:
                 if not found:
                     if state == 11:
                         state, msg = (-1, li)
-                    elif re.search(pattern1, li):
+                    elif pattern1.search(li):
                         state, msg, extra = (3, "", li)
                     elif li == "  0%":
                         state = 6
@@ -67,11 +70,11 @@ class ArchiveTask:
                         status = f" {0:0{len(total)}d}/{total}[{0:02d}%] "
                         msg = f"{status}"
                         extra = ""
-                    elif re.search(pattern2, li):
+                    elif pattern2.search(li):
                         out = [s for s in li.split(" ") if s.strip()]
                         filename = (out[-1]).split("\\")[-1]
                         if len(filename) > 25: filename = ".." + filename[-25:]
-                        match re.search(pattern2, li).group(1):
+                        match pattern2.search(li).group(1):
                             case "+":
                                 state = 6
                                 progress = int(out[0][:-1])
@@ -135,7 +138,7 @@ class ArchiveTask:
         flash, disp, = "", ""
         zip_thread.start()
         while True:
-            time.sleep(0.1)
+            time.sleep(0.15)
             timestamp = time.strftime("[%H:%M:%S]", time.localtime())
             if not msg_q.empty():
                 state, progress, msg, extra = msg_q.get()
