@@ -66,7 +66,7 @@ class CCTasks:
             try:
                 with open(self.mark_path, 'r') as f:
                     mark = yaml.safe_load(f)
-                    self.history = mark.get['history', []] if mark else []
+                    self.history = mark['history'] if mark else []
             except (KeyError, yaml.YAMLError) as e:
                 raise (f"read Mark history with issues: {str(e)}")
         return pending_tasks
