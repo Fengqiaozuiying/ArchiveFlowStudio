@@ -1,3 +1,11 @@
+######################################
+#                                    #
+#  AutoArchiveManager - By Yingest   #
+#                                    #
+#    The Core Class for ZIPTaskss    #
+#                                    #
+######################################
+
 import re
 import os
 import time
@@ -60,10 +68,8 @@ class ArchiveTask:
                         break
                     i += 1
                 if not found:
-                    if state == 11:
-                        state, msg = (-1, li)
-                    elif pattern1.search(li):
-                        state, msg, extra = (3, "", li)
+                    if state == 11: state, msg = (-1, li)
+                    elif pattern1.search(li): state, msg, extra = (3, "", li)
                     elif li == "  0%":
                         state = 6
                         progress = 0

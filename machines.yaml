@@ -48,32 +48,7 @@ machines:
           argv: ''
       markDepth: 0
   - 
-    machine: Gen6.5AA
-    directory: C:\Users\tding1\Downloads\_Data - Copy
-    list_clean_saveDepth: [6, 3, 3]
-    ccTasks: 
-      Tasks:
-        -
-          name: BigQuery
-          action: co
-          remaining: 3600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
-          argv: C:\Users\tding1\Downloads\123
-        -
-          name: RemoveSweep
-          action: cl
-          remaining: 3600
-          martch: ['', 'HexaPod_Sweep_[1-9]+']
-          argv: ''
-        -
-          name: ConvertBin
-          action: cv
-          remaining: 3600
-          martch: ['','','RawImages', '([^\s]+\.bin)$']
-          argv: '.png'
-      markDepth: 1
-  - 
-    machine: Gen6.5EOL
+    machine: Gen6.5 Foil Removal
     directory: C:\1-TestResults
     list_clean_saveDepth: [6, 3, 3]
     ccTasks: 
@@ -84,9 +59,80 @@ machines:
           remaining: 3600
           martch: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
+        -
+          name: CovertBin
+          action: cv
+          remaining: 3600
+          martch: ['', '', 'RawImages', '([^\s]+\.bin)$']
+          argv: .jpeg
       markDepth: 1
   - 
     machine: Gen6.5 AA Handling
     directory: ''
     list_clean_saveDepth: [4, 3, 3]
     ccTasks: []
+  - 
+    machine: Gen6.5AA
+    directory: D:\1-TestResults
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      Tasks:
+        -
+          name: BigQuery
+          action: co
+          remaining: 600
+          martch: ['', '([^\s]+BigQuery\.csv)$']
+          argv: D:\2-BigQueryResults
+      markDepth: 1
+  - 
+    machine: Gen6.5 EOL1
+    directory: C:\1-TestResults
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      Tasks:
+        -
+          name: BigQuery
+          action: co
+          remaining: 600
+          martch: ['', '([^\s]+BigQuery\.csv)$']
+          argv: C:\2-BigQueryResults
+      markDepth: 1
+  - 
+    machine: Gen6.5 EOL2
+    directory: C:\1-TestResults
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      Tasks:
+        -
+          name: BigQuery
+          action: co
+          remaining: 600
+          martch: ['', '([^\s]+BigQuery\.csv)$']
+          argv: C:\2-BigQueryResults
+      markDepth: 1
+  - 
+    machine: Gen6.5 EOL3
+    directory: C:\1-TestResults
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      Tasks:
+        -
+          name: BigQuery
+          action: co
+          remaining: 600
+          martch: ['', '([^\s]+BigQuery\.csv)$']
+          argv: C:\2-BigQueryResults
+      markDepth: 1
+  - 
+    machine: Gen6.5 EOL4
+    directory: C:\1-TestResults
+    list_clean_saveDepth: [6, 3, 3]
+    ccTasks: 
+      Tasks:
+        -
+          name: BigQuery
+          action: co
+          remaining: 600
+          martch: ['', '([^\s]+BigQuery\.csv)$']
+          argv: C:\2-BigQueryResults
+      markDepth: 1

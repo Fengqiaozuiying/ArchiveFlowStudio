@@ -2,7 +2,7 @@
 #                                    #
 #  AutoArchiveManager - By Yingest   #
 #                                    #
-#    The core class for CC Taskss    #
+#    The Core Class for CC Taskss    #
 #                                    #
 ######################################
 
@@ -141,24 +141,19 @@ class CCTasks:
         current_time = int(time.time())
         # Create the current Folder Path
         ab_ph = os.path.join(self.path, *re_ph)
-
         if mark_level == 0:
             tasks = self._cc_check(tasks, ab_ph)
-
+            for task in tasks:
+                self.all_ccd[task[0]] = True  # Init for all tasks clean status
         if not tasks:
             return 0, 0, {}
-
-        for task in tasks:
-            self.all_ccd[task[0]] = True  # Init for all tasks clean status
 
         for file_name in os.listdir(ab_ph):
             file_abph = os.path.join(ab_ph, file_name)
             updt_tasks = []
-
             for task in tasks:
                 name, action, timing, match_str, argv = task
                 match_level = len(match_str)
-
                 if re.search(match_str[0], file_name):
                     if match_level == 1:
                         file_time = int(os.stat(file_abph).st_mtime)
@@ -167,7 +162,6 @@ class CCTasks:
                             self.skd += 1
                             self._msg_put("SK", file_name)
                             continue
-
                         target_path = os.path.join(argv, *self.relative,
                                                    *re_ph, file_name)
                         if self._cc_action(file_abph, task, target_path):
@@ -192,7 +186,7 @@ class CCTasks:
         if mark_level == 0:
             try:
                 for key in self.all_ccd:
-                    if self.all_ccd[key]:
+                    if self.all_ccd[key] and key not in self.done:
                         self.done.append(key)
                 if not self._update_mark_file():
                     for key in self.all_ccd:
@@ -204,7 +198,6 @@ class CCTasks:
         return
 
     def _record_log(self, msg: str):
-        """Record log only in files"""
         self.logger.info(msg, extra={"file_only": True})
 
     def _msg_put(self, act: str, msg: str) -> None:
@@ -232,8 +225,7 @@ class CCTasks:
                                      args=(tasks, mark_level))
         cc_thread.daemon = True
         ani = animate(25, 12)
-        action, msg = "", ""
-        flash, disp, = "", ""
+        action, msg, flash, disp = "", "", "", ""
 
         cc_thread.start()
         while True:

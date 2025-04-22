@@ -1,7 +1,8 @@
 ﻿######################################
-# File Auto zip Core - By Yingest    #
 #                                    #
-# The core class for copyclean &zip  #
+#  AutoArchiveManager - By Yingest   #
+#                                    #
+#The core class for AutoArchiveManger#
 #                                    #
 ######################################
 
@@ -32,13 +33,13 @@ from .Sevenzip import ArchiveTask
 
 # Customer Failure moe --------------------------------------------------
 class LogManagerError(Exception):
-    """基础异常类型"""
+    """Basic LogManager Error"""
 
     def __init__(self, message, original_exception=None):
         super().__init__(message)
         self.original_exception = original_exception
         self.timestamp = time.strftime('[%H:%M:%S]')
-        # 获取原始异常的行号
+        # Get the line number of the error
         if original_exception:
             tb = traceback.extract_tb(original_exception.__traceback__)
             if tb:
@@ -56,12 +57,12 @@ class LogManagerError(Exception):
 
 
 class ConfigError(LogManagerError):
-    """配置错误"""
+    """Configuration Error"""
     pass
 
 
 def timed(func):
-    """记录方法执行时间的装饰器"""
+    """record the time of function"""
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
@@ -107,7 +108,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
         def __init__(self, level, formatter, skip_console=False):
             self.level = level
             self.formatter = formatter
-            self.skip_console = skip_console  # 标记是否跳过控制台
+            self.skip_console = skip_console  # the flag to skip console handler
             super().__init__()
 
         def filter(self, record):
@@ -120,7 +121,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
             elif record.getMessage() == '':
                 record.formatter = formatter_end
             if hasattr(record, 'file_only') and record.file_only:
-                return not self.skip_console  # 文件处理器返回True，控制台处理器返回False
+                return not self.skip_console
             return True
 
     # File Log Handler _ By Day
@@ -146,7 +147,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
     console_handler.addFilter(LFFilter(logging.ERROR, formatter_c_wec))
     console_handler.addFilter(LFFilter(logging.CRITICAL, formatter_c_wec))
 
-    # 自定义格式化器，根据记录中的 formatter 属性应用格式
+    # format the message
     class CustomFormatter(logging.Formatter):
 
         def format(self, record):
@@ -161,7 +162,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
                 for char in trimmed_msg:
                     if ord(char) > 127: width += 2
                     else: width += 1
-                padding_length = 30 - width  # 固定长度30
+                padding_length = 30 - width  # fixed width of 30 characters
                 if padding_length > 0:
                     padded_msg = trimmed_msg + ' ' * padding_length
                 else:
@@ -271,7 +272,6 @@ class AppConfig:
         cls.task_name = re.sub(invalid_chars, '', cls.task_name)
         if cls.task_name == '':
             cls.task_name = "General"
-        #判断是否需要手动输入机器号码
         mlists = local['AppC_SelC'] % (len(machines) - 1, " " * 60)
         for i, man in enumerate(machines):
             mlists += "    %d  ->   %s;\n" % (i, man['machine'])
@@ -337,14 +337,14 @@ class AppConfig:
         return cls
 
     def _dir_check(dir: Path):
-        # To be edit if you modify default cls:zipArgvs
+        """Check if it is a directory"""
         if (os.path.exists(dir) and os.path.isdir(dir)) or dir != Path(''):
             return True
         else:
             return False
 
     def _zip_Args(cls, ars: list[str]):
-        # To be edit if you modify default cls:zipArgvs
+        """To be edit if you modify default cls:zipArgvs"""
         for ar in ars:
             if ar != "":
                 arg = '-' + ar
@@ -355,6 +355,7 @@ class AppConfig:
         return
 
     def _CleanTemp():
+        """Clean the temp folder of the system"""
         deleteFileCount = 0
         deleteFolderCount = 0
         folder = 'C:/Users/' + os.getlogin() + '/AppData/Local/Temp'
@@ -368,13 +369,11 @@ class AppConfig:
                     os.unlink(file_path)
                     print('' % itemName)
                     deleteFileCount = deleteFileCount + 1
-
                 elif os.path.isdir(file_path):
                     if file_path.__contains__('chocolatey'): continue
                     shutil.rmtree(file_path)
                     print(f"[CT]  [DEL]  {itemName}")
                     deleteFolderCount = deleteFolderCount + 1
-
             except Exception as e:
                 print(f"[CT]  [DEL]  [FAIL]{itemName}")
         print(local['TempC_Done'] % (deleteFileCount, deleteFolderCount))
@@ -414,7 +413,7 @@ class LogArchiveManager:
 
         Args:
             config_path (str): yaml config path
-            argv (str): _description_
+            argv (str): argument from cmd
 
         """
         print("""
@@ -443,7 +442,7 @@ class LogArchiveManager:
         self.all_CCed = False
 
     def __enter__(self):
-        """Context Management Portal"""
+        """Context manager entrance"""
         if os.path.exists(self.lockTXT):
             try:
                 os.remove(self.lockTXT)
@@ -482,8 +481,7 @@ machine info:
         return self
 
     def __exit__(self, exc_type, *_):
-        """上下文管理出口"""
-        # Release the lock(and Delete the TXT File)
+        """context manager exit"""
         if self.started:
             self.locker.close()
             os.remove(self.lockTXT)
@@ -506,8 +504,7 @@ machine info:
                          rel_path=None,
                          depth=1) -> list[LogFolderDir]:
         """Traverse all folders in the path."""
-        if rel_path is None:
-            rel_path = []
+        if rel_path is None: rel_path = []
         if depth > self.cfg.listDepth:
             return []
         folders = sorted(
@@ -641,8 +638,7 @@ machine info:
     def remove_empty(self, working_dir="", rel_path=None, depth=1):
         """ Delete empty folders after Archving. """
         self._checkstarted()
-        if rel_path is None:
-            rel_path = []
+        if rel_path is None: rel_path = []
         if depth > self.cfg.listDepth:
             return
 

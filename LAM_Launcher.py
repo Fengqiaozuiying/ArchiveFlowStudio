@@ -1,5 +1,6 @@
 ######################################
-# File Auto zip Main- By Yingest     #
+#                                    #
+#  AutoArchiveManager - By Yingest   #
 #                                    #
 #        The Main launcher           #
 #                                    #
@@ -7,7 +8,6 @@
 
 #! python3.13
 import sys
-import time
 from Modules import LogArchiveManager
 
 
