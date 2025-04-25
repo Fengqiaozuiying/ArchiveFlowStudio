@@ -70,7 +70,9 @@ machines:
     machine: Gen6.5 AA Handling
     directory: ''
     list_clean_saveDepth: [4, 3, 3]
-    ccTasks: []
+    ccTasks: 
+      Tasks: []
+      markDepth: 1
   - 
     machine: Gen6.5AA
     directory: D:\1-TestResults

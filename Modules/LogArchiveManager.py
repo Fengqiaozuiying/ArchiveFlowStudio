@@ -542,19 +542,22 @@ machine info:
         self._checkstarted()
         self._flush_locker("\nCC Tasks Ongoing .........")
         if self.cfg.cc_t < 0:
-            self.logger.warning(local['LogA_CCDisa1'])
+            self.logger.info(local['LogA_CCDisa1'])
             return
         self.logger.info(local['LogA_CCStart'])
         tasks = []
         for task in self.cfg.ccTasks['Tasks']:
             if task['name'].startswith('-'):
-                self.logger.warning(local['LogA_CCDisa2'] % (task['name'][1:]))
+                self.logger.info(local['LogA_CCDisa2'] % (task['name'][1:]))
             else:
                 tasks.append([
                     task['name'], task['action'],
                     self.cfg.cc_t if self.cfg.cc_t > 0 else task['remaining'],
                     task['martch'], task['argv']
                 ])
+        if len(tasks) == 0:
+            self.logger.info(local['LogA_CCDisa3'])
+            return
         markDepth = int(self.cfg.ccTasks['markDepth'])
         cced, skipped, all_cced = 0, 0, True
         for folder in self.folder_list:
