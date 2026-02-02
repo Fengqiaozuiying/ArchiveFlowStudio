@@ -391,7 +391,7 @@ class LogFolderDir:
             Args:
                 cfg (AppConfig): Cfg include root dir ,Zip time and SaveDepth
                 relative_path (list[str]): The relative path of the log folder as a list of strings.
-                Logger (logging.Logger): For record the Logger
+                logger (logging.Logger): For record the Logger
             """
         self.new_name = '_'.join(relative_path)
         self.orig_path = os.path.join(cfg.directory, *relative_path)
@@ -471,12 +471,13 @@ machine info:
             fs.write(local['LogA_LockC'])
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
         self.folder_list = self._get_all_folders()
-        if len(self.folder_list) == 0:
+        self.folder_len = len(self.folder_list)
+        if self.folder_len == 0:
             self.logger.info(local['LogA_NoF'])
             self.locker.close()
             os.remove(self.lockTXT)
         else:
-            self.logger.info(local['LogA_GOF'] % (len(self.folder_list)))
+            self.logger.info(local['LogA_GOF'] % self.folder_len)
             self.started = True
         return self
 
@@ -528,7 +529,13 @@ machine info:
 
     def _flush_locker(self, updates: str) -> None:
         self._checkstarted()
-        self.locker.write(updates)
+        if updates == "✅":
+            self.locker.write(updates)
+        elif "Ongoing........." in updates or "Done." in updates:
+            self.locker.write("\n" + updates)
+        else:
+            updates = f"\n{time.strftime('[%H:%M:%S]', time.localtime())} {updates}"
+            self.locker.write(updates)
         self.locker.flush()
         return
 
@@ -540,7 +547,7 @@ machine info:
     def ccTasks(self) -> None:
         """CopyClean or Convert... the folder based on specified conditions."""
         self._checkstarted()
-        self._flush_locker("\nCC Tasks Ongoing .........")
+        self._flush_locker("CC Tasks Ongoing.........")
         if self.cfg.cc_t < 0:
             self.logger.info(local['LogA_CCDisa1'])
             return
@@ -559,12 +566,12 @@ machine info:
             self.logger.info(local['LogA_CCDisa3'])
             return
         markDepth = int(self.cfg.ccTasks['markDepth'])
-        cced, skipped, all_cced = 0, 0, True
+        cced, skipped, all_cced, count = 0, 0, True, 0
         for folder in self.folder_list:
+            count += 1
             self._flush_locker(
-                f"\n{time.strftime('[%H:%M:%S]', time.localtime())} {folder.orig_path}  ⋙"
-            )
-            self.logger.info("[CC]  [>>]  " + folder.orig_path)
+                f"[{count}/{self.folder_len}] {folder.orig_path}  ⋙  ")
+            self.logger.info(f"[CC]  [>>>>] {folder.orig_path}")
             folder.cc.run(tasks, markDepth)
             if folder.cc.all_ccd and (folder.cc.ccd > 0 or folder.cc.skd > 0):
                 folder.all_cld = all(folder.cc.all_ccd.values())
@@ -573,7 +580,8 @@ machine info:
                 cced += folder.cc.ccd
                 skipped += folder.cc.skd
                 all_cced = all_cced and folder.all_cld
-            self._flush_locker("  ✅")
+            self.logger.info(f"[CC]  [Done] {count}/{self.folder_len}")
+            self._flush_locker("✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
         if skipped > 0:
             self.logger.warning(local['LogA_CCSkip'] % skipped)
@@ -587,7 +595,7 @@ machine info:
     def archive(self):
         """ Archive the Logs to specified type """
         self._checkstarted()
-        self._flush_locker("\nArchive Ongoing .........")
+        self._flush_locker("Archive Ongoing.........")
         zipmsg = "7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29"
         if self.cfg.zip_qty <= 0 or self.cfg.zip_t <= 0:
             self.logger.info(local['LogA_ArcDisale'])
@@ -600,12 +608,16 @@ machine info:
                 break
             self.logger.info(
                 local['LogA_ArcCount'] %
-                (count + 1, self.cfg.zip_qty, i + 1, len(self.folder_list)))
+                (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
             if not folder.all_cld or (time.time() -
                                       folder.m_time) <= self.cfg.zip_t:
                 i += 1
                 continue
-            result = folder.ac.run(self._flush_locker)
+
+            self._flush_locker(
+                f"[{count + 1}/{min(self.cfg.zip_qty, self.folder_len)}] {folder.ac.path} ==> {folder.ac.new_path_name_type}  ⋙  "
+            )
+            result = folder.ac.run()
             if result == 0:
                 while True:
                     try:
@@ -620,8 +632,9 @@ machine info:
                             "⚠︎", local['LogF_DelErr'] % folder.orig_path)
                         continue
                     break
-                self._flush_locker("  ✅")
-                self.logger.info(f"[AR]  [Done]  {folder.ac.new_path}")
+                self._flush_locker("✅")
+                self.logger.info(
+                    f"[AR]  [Done]  {folder.ac.new_path_name_type}")
                 count += 1
                 i += 1
             else:

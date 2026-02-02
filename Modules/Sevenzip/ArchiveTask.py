@@ -32,8 +32,12 @@ class ArchiveTask:
         self.zip_Opts = " ".join(zip_Opts)
         self.new_name = new_name
         self.path = path
-        self.target_path = target_path
-        self.new_path = ""
+        #self.target_path = target_path
+        new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
+        self.new_path_name = os.path.join(target_path, new_name)
+        zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
+            r'-t(\S+)', self.zip_Opts).group(1)
+        self.new_path_name_type = f'{self.new_path_name}.{zip_type}'
         self.logger = logger
 
     def _szipcore(self, cmd: str, msg_q: Queue, zipend: threading.Event):
@@ -108,7 +112,7 @@ class ArchiveTask:
         zipend.set()
         return
 
-    def run(self, flush_locker):
+    def run(self):
         """Run the Archive"""
         list_txt = os.path.join(self.path, "Files List_by Yingest.txt")
         if os.path.exists(list_txt):
@@ -119,13 +123,7 @@ class ArchiveTask:
                     f"Error removing file, Maybe another process is working: {e}"
                 )
                 return -88
-        new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
-        new_path_name = os.path.join(self.target_path, new_name)
-        zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
-            r'-t(\S+)', self.zip_Opts).group(1)
-        zip_txt = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {self.path} ==> {new_path_name}.{zip_type}"
-        flush_locker(f"\n{zip_txt}  ⋙")
-        self.new_path = f'{new_path_name}.{zip_type}'
+        zip_txt = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {self.path} ==> {self.new_path_name_type}"
         with open(list_txt, 'w', encoding='utf-8') as fs:
             fs.write(
                 f"Files List  _  by Yingest\n{zip_txt}\r\nZipped Items:\n" +
@@ -133,7 +131,7 @@ class ArchiveTask:
         alt = open(list_txt)
         # 7za cmd= exepath + switch + newzipname + oldPath
         # Please refer to https://documentation.help/7-Zip-18.0/index6.html for support.
-        cmd = f'"{self.PATH_7ZA}" a -bso1 -bsp1 -bse1 {self.zip_Opts} "{new_path_name}" "{self.path}"'
+        cmd = f'"{self.PATH_7ZA}" a -bso1 -bsp1 -bse1 {self.zip_Opts} "{self.new_path_name}" "{self.path}"'
         zipend = threading.Event()
         msg_q = Queue()
         zip_thread = threading.Thread(target=self._szipcore,
