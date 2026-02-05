@@ -243,9 +243,7 @@ class AppConfig:
                     case '-m' | '--machine':
                         mType = int(arg)
                     case '-d' | '--directory':
-                        root_dir = Path(arg)
-                        if not cls._dir_check(root_dir):
-                            raise ValueError("Invalid directory")
+                        root_dir = arg
                     case '--debug':
                         cls.debug = True
                     case '-t':  #format is '-t-c10-z100-w5' or '-tc10 -tz100'
@@ -287,18 +285,19 @@ class AppConfig:
                     mType = simpledialog.askinteger(local['AppC_SelT'], mlists)
                 else:
                     cls.machine = machines[mType]['machine']
-                    cls.directory = Path(machines[mType]['directory'])
+                    root_dir_read = machines[mType]['directory']
                     cls.listDepth, cls.cleanDepth, cls.saveDepth = machines[
                         mType]['list_clean_saveDepth']
                     cls.ccTasks = machines[mType]['ccTasks']
                     break
 
-        if 'root_dir' in locals(): cls.directory = root_dir
-
-        if not (os.path.exists(cls.directory)
-                and os.path.isdir(cls.directory)):
+        if not 'root_dir' in locals(): root_dir = root_dir_read
+        if not cls._dir_check(root_dir):
             root_dir = filedialog.askdirectory()
-            if root_dir == "": return
+            if not cls._dir_check(root_dir):
+                raise ValueError("Invalid directory")
+        cls.directory = Path(root_dir)
+
         try:
             if not (cls.listDepth >= cls.cleanDepth >= cls.saveDepth):
                 raise ValueError("list_depth>=clean_depth>=save_depth")
@@ -320,8 +319,7 @@ class AppConfig:
                     ccnameTemp.append(cc["name"])
                 if not cc["action"] in ["co", "cl", "cc", "cv"]:
                     raise ValueError("ccTask action in [cv,co,cl,cc]")
-                if cc['action'] != "cl" and (not cls._dir_check(
-                        Path(cc['argv']))):
+                if cc['action'] != "cl" and (not cls._dir_check(cc['argv'])):
                     raise ValueError("valid targetPath for clTask")
                 if cc['action'] == "cv" and (not cc['argv']
                                              in [".bmp", ".png", ".jpeg"]):
@@ -336,9 +334,10 @@ class AppConfig:
                 original_exception=e)
         return cls
 
-    def _dir_check(dir: Path):
+    def _dir_check(dir: str):
         """Check if it is a directory"""
-        if (os.path.exists(dir) and os.path.isdir(dir)) or dir != Path(''):
+        p_dir = Path(dir)
+        if os.path.exists(p_dir) and os.path.isdir(p_dir) and dir != "":
             return True
         else:
             return False
@@ -402,7 +401,7 @@ class LogFolderDir:
         self.all_cld = True
         self.cc = CCTasks(self.orig_path, relative_path, logger)
         self.ac = ArchiveTask(cfg.zipArgvs, '_'.join(relative_path),
-                              self.orig_path, self.target_path, logger)
+                              self.orig_path, self.target_path, True, logger)
 
 
 class LogArchiveManager:
@@ -619,19 +618,6 @@ machine info:
             )
             result = folder.ac.run()
             if result == 0:
-                while True:
-                    try:
-                        if os.path.isfile(folder.orig_path):
-                            os.remove(folder.orig_path)
-                        else:
-                            shutil.rmtree(folder.orig_path)
-                    except:
-                        self.logger.error(local['LogF_DelErr'] %
-                                          folder.orig_path)
-                        messagebox.showwarning(
-                            "⚠︎", local['LogF_DelErr'] % folder.orig_path)
-                        continue
-                    break
                 self._flush_locker("✅")
                 self.logger.info(
                     f"[AR]  [Done]  {folder.ac.new_path_name_type}")
@@ -642,7 +628,8 @@ machine info:
                     self.logger.warning(local['LogA_ConflictErr'])
                     messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
                 else:
-                    self.logger.error(f"[AR]  [Error]  {folder.ac.new_path}")
+                    self.logger.error(
+                        f"[AR]  [Error]  {folder.ac.new_path_name_type}")
                     self.logger.error(f"Zip Error Occurred: {result}")
                     self._flush_locker(f"⚠︎{result}")
                 self.logger.error(local['LogA_ArcStop'])

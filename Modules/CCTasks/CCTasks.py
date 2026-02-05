@@ -15,6 +15,7 @@ import logging
 import threading
 import shutil
 from queue import Queue
+from datetime import datetime
 
 try:
     from Modules.animate import animate
@@ -25,7 +26,7 @@ from .binToPNG import convert_bin_to_bmp as b2bmp
 
 
 class CCTasks:
-    MARK_PATTERN = re.compile(r'CC Tasks(?:\[(.*?)\])?.mark')
+    MARK_PATTERN = re.compile(r'CC Tasks(?:\[(.*?)\])?(?:_(\d+))?\.mark')
 
     def __init__(self, path: str, relative_path: list[str],
                  logger: logging.Logger):
@@ -54,11 +55,14 @@ class CCTasks:
             if file.is_file():
                 matches = self.MARK_PATTERN.match(file.name)
                 if matches:
-                    if matches.group(1) is None:
+                    self.mark_path = str(file)
+                    if matches.group(1) is None or matches.group(2) is None:
                         self.done = []
                     else:
-                        self.done = matches.group(1).split('-')
-                    self.mark_path = str(file)
+                        newT = os.path.getmtime(self.markDir)
+                        oldT = int(matches.group(2))
+                        if abs(newT - oldT) < 2:
+                            self.done = matches.group(1).split('-')
                     break
         for task in tasks:
             if task[0] not in self.done: pending_tasks.append(task)
@@ -72,19 +76,24 @@ class CCTasks:
         return pending_tasks
 
     def _update_mark_file(self) -> bool:
-        if self.done:
-            new_full_path = os.path.join(
-                self.markDir, 'CC Tasks[' + '-'.join(self.done) + '].mark')
+        if self.mark_path:
+            if self.done:
+                try:
+                    temp_path = os.path.join(self.markDir,
+                                             'CC Tasks_Saving.mark')
+                    os.rename(self.mark_path, temp_path)
+                    mtime = int(os.path.getmtime(self.markDir))
+                    new_path = os.path.join(
+                        self.markDir,
+                        f'CC Tasks[{' - '.join(self.done)}]_{mtime}.mark')
+                    os.rename(temp_path, new_path)
+                    self.mark_path = new_path
+                except OSError as e:
+                    self.logger.error(f"Error renaming file: {e}")
+                    return False
         else:
-            new_full_path = os.path.join(self.markDir, 'CC Tasks.mark')
+            self.mark_path = os.path.join(self.markDir, 'CC Tasks.mark')
 
-        if self.mark_path and Path(self.mark_path) != Path(new_full_path):
-            try:
-                os.rename(self.mark_path, new_full_path)
-            except OSError as e:
-                self.logger.error(f"Error renaming file: {e}")
-                return False
-        self.mark_path = new_full_path
         try:
             with open(self.mark_path, 'w') as f:
                 mark = {'done': self.done, 'history': self.history}

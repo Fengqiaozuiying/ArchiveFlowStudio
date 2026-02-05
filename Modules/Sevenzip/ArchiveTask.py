@@ -8,17 +8,23 @@
 
 import re
 import os
+import shutil
 import time
 import threading
 import logging
 from queue import Queue
 from subprocess import Popen, PIPE
+from tkinter import filedialog, simpledialog, messagebox
 
 try:
     from Modules.animate import animate
 except ImportError:  # 回退./main.py时平行引用 __package__ 为 None
     from ..animate import animate
 
+try:
+    from Modules.simple_localization import local
+except ImportError:  # 回退./main.py时平行引用 __package__ 为 None
+    from ..simple_localization import local
 # Global setup for the file
 # Path of 7za
 
@@ -27,17 +33,17 @@ class ArchiveTask:
     """ArchiveTask class for handling archive operations."""
 
     def __init__(self, zip_Opts: list[str], new_name: str, path: str,
-                 target_path: str, logger: logging.Logger):
+                 target_path: str, delete: bool, logger: logging.Logger):
         self.PATH_7ZA = r'.\Modules\Sevenzip\7z2409-extra\7za.exe'
         self.zip_Opts = " ".join(zip_Opts)
         self.new_name = new_name
         self.path = path
-        #self.target_path = target_path
         new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
         self.new_path_name = os.path.join(target_path, new_name)
         zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
             r'-t(\S+)', self.zip_Opts).group(1)
         self.new_path_name_type = f'{self.new_path_name}.{zip_type}'
+        self.delete = delete
         self.logger = logger
 
     def _szipcore(self, cmd: str, msg_q: Queue, zipend: threading.Event):
@@ -114,7 +120,22 @@ class ArchiveTask:
 
     def run(self):
         """Run the Archive"""
-        list_txt = os.path.join(self.path, "Files List_by Yingest.txt")
+        #change the folder name from self.path to self.path+"-Ziping" to avoid more importing to this folder.
+        workpath = os.path.join(os.path.dirname(self.path), self.new_name)
+        while True:
+            if os.path.exists(workpath):
+                self.logger.error(local['LogF_tarExist'] % workpath)
+                messagebox.showwarning("⚠︎", local['LogF_tarExist'] % workpath)
+                continue
+            try:
+                os.rename(self.path, workpath)
+            except:
+                self.logger.error(local['LogF_renameErr'] % self.path)
+                messagebox.showwarning("⚠︎",
+                                       local['LogF_renameErr'] % self.path)
+                continue
+            break
+        list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
         if os.path.exists(list_txt):
             try:
                 os.remove(list_txt)
@@ -127,11 +148,11 @@ class ArchiveTask:
         with open(list_txt, 'w', encoding='utf-8') as fs:
             fs.write(
                 f"Files List  _  by Yingest\n{zip_txt}\r\nZipped Items:\n" +
-                '\n'.join(os.listdir(self.path)))
+                '\n'.join(os.listdir(workpath)))
         alt = open(list_txt)
         # 7za cmd= exepath + switch + newzipname + oldPath
         # Please refer to https://documentation.help/7-Zip-18.0/index6.html for support.
-        cmd = f'"{self.PATH_7ZA}" a -bso1 -bsp1 -bse1 {self.zip_Opts} "{self.new_path_name}" "{self.path}"'
+        cmd = f'"{self.PATH_7ZA}" a -bso1 -bsp1 -bse1 {self.zip_Opts} "{self.new_path_name}" "{workpath}"'
         zipend = threading.Event()
         msg_q = Queue()
         zip_thread = threading.Thread(target=self._szipcore,
@@ -148,7 +169,7 @@ class ArchiveTask:
                 state, progress, msg, extra = msg_q.get()
                 match state:
                     case 0:
-                        pass  #print("-> ZipStart <-")
+                        pass  # print("-> ZipStart <-")
                     case 1 | 3 | 4 | 5 | 7 | 8 | 10:
                         print(flash + f"{timestamp}  {msg}{extra}")
                         flash = ""
@@ -172,6 +193,34 @@ class ArchiveTask:
                 break
         zip_thread.join()
         alt.close()
+        if self.delete and returncode == 0:
+            while True:
+                try:
+                    if os.path.isfile(workpath):
+                        os.remove(workpath)
+                    else:
+                        shutil.rmtree(workpath)
+                except:
+                    self.logger.error(local['LogF_DelErr'] % workpath)
+                    messagebox.showwarning("⚠︎",
+                                           local['LogF_DelErr'] % workpath)
+                    continue
+                break
+        else:
+            while True:
+                if os.path.exists(self.path):
+                    self.logger.error(local['LogF_tarExist'] % self.path)
+                    messagebox.showwarning("⚠︎",
+                                           local['LogF_tarExist'] % self.path)
+                    continue
+                try:
+                    os.rename(workpath, self.path)
+                except:
+                    self.logger.error(local['LogF_renameErr'] % workpath)
+                    messagebox.showwarning("⚠︎",
+                                           local['LogF_renameErr'] % workpath)
+                    continue
+                break
         return returncode
 
 
