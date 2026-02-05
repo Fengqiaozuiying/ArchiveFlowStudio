@@ -17,7 +17,7 @@ zip_qty: 5
 ##           name: 'SweepImgs' -> the name of the task, if you want to disable it, Just add"-" before the name, like "-SweepImgs"
 ##           action: 'cl' -> the action of the task, 'cl' means clean, 'co' means copy, 'cc' means clean and copy
 ##           remaining: 3600 -> the remaining time of the task, if the task is finished, it will not be executed again
-##           martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$'] ->this is match string array, Do not change if you do not know what it is
+##           matchs: ['','Sweep_[1-9]+','([^\s]+\.bmp)$'] ->this is match string array, Do not change if you do not know what it is
 ##           argv: '' -> the target path of the task, This isfor copy task, do not leave it blank if you want to copy the file
 ##       markDepth: 0 -> the depth of the mark, DO not change if you do not know what it is
 machines:
@@ -31,11 +31,11 @@ machines:
           name: SweepImgs
           action: cl
           remaining: 3600
-          martch: ['','Sweep_[1-9]+','([^\s]+\.bmp)$']
+          matchs: ['','Sweep_[1-9]+','([^\s]+\.bmp)$']
           argv: ''
       markDepth: 0
   - 
-    machine: Gen6EOL
+    machine: Gen6 Handling EOL
     directory: ''
     list_clean_saveDepth: [5, 3, 3]
     ccTasks: 
@@ -44,9 +44,23 @@ machines:
           name: FEDumpImgs
           action: cl
           remaining: 3600
-          martch: ['([^\s]+___EN\.bmp)$']
+          matchs: ['([^\s]+___EN\.bmp)$']
           argv: ''
       markDepth: 0
+  - 
+    machine: Gen6X BH Assembly
+    directory: ''
+    list_clean_saveDepth: [4, 2, 2]
+    ccTasks: 
+      Tasks: []
+      markDepth: 1
+  - 
+    machine: Gen6X Soldering 3D
+    directory: ''
+    list_clean_saveDepth: [4, 2, 2]
+    ccTasks: 
+      Tasks: []
+      markDepth: 1
   - 
     machine: Gen6.5 Foil Removal
     directory: C:\1-TestResults
@@ -57,13 +71,13 @@ machines:
           name: BigQuery
           action: co
           remaining: 3600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
         -
           name: CovertBin
           action: cv
           remaining: 3600
-          martch: ['', '', 'RawImages', '([^\s]+\.bin)$']
+          matchs: ['', '', 'RawImages', '([^\s]+\.bin)$']
           argv: .jpeg
       markDepth: 1
   - 
@@ -76,14 +90,14 @@ machines:
   - 
     machine: Gen6.5AA
     directory: D:\1-TestResults
-    list_clean_saveDepth: [6, 3, 3]
+    list_clean_saveDepth: [5, 3, 3]
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
           remaining: 600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: D:\2-BigQueryResults
       markDepth: 1
   - 
@@ -96,7 +110,7 @@ machines:
           name: BigQuery
           action: co
           remaining: 600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
       markDepth: 1
   - 
@@ -109,7 +123,7 @@ machines:
           name: BigQuery
           action: co
           remaining: 600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
       markDepth: 1
   - 
@@ -122,7 +136,7 @@ machines:
           name: BigQuery
           action: co
           remaining: 600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
       markDepth: 1
   - 
@@ -135,6 +149,6 @@ machines:
           name: BigQuery
           action: co
           remaining: 600
-          martch: ['', '([^\s]+BigQuery\.csv)$']
+          matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
       markDepth: 1

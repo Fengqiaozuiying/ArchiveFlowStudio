@@ -326,9 +326,9 @@ class AppConfig:
                 if cc['action'] == "cv" and (not cc['argv']
                                              in [".bmp", ".png", ".jpeg"]):
                     raise ValueError("Valid format for cvTask")
-                if not cc['martch']:
+                if not cc['matchs']:
                     raise ValueError("Martch is not empty")
-                if len(cc['martch']) < int(markDepth):
+                if len(cc['matchs']) < int(markDepth):
                     raise ValueError("markDepth <= len(match)")
         except ValueError as e:
             raise ConfigError(
@@ -560,7 +560,7 @@ machine info:
                 tasks.append([
                     task['name'], task['action'],
                     self.cfg.cc_t if self.cfg.cc_t > 0 else task['remaining'],
-                    task['martch'], task['argv']
+                    task['matchs'], task['argv']
                 ])
         if len(tasks) == 0:
             self.logger.info(local['LogA_CCDisa3'])
