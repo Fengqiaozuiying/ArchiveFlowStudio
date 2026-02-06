@@ -308,26 +308,38 @@ class AppConfig:
             ccnameTemp = []
             for cc in tasks:
                 if cc["name"] == "":
-                    raise ValueError("ccTask name shoud not be empty")
+                    raise ValueError(
+                        "ConfigLoading: ccTask name shoud not be empty")
                 elif not cc["name"] == re.sub(invalid_chars, '', cc["name"]):
                     raise ValueError(
-                        "ccTask name shoud not be with invalid chars")
+                        "ConfigLoading: ccTask name shoud not be with invalid chars"
+                    )
                 else:
                     if cc["name"] in ccnameTemp:
                         raise ValueError(
-                            "ccTask name shoud be unic for each task")
+                            "ConfigLoading: ccTask name shoud be unic for each task"
+                        )
                     ccnameTemp.append(cc["name"])
-                if not cc["action"] in ["co", "cl", "cc", "cv"]:
-                    raise ValueError("ccTask action in [cv,co,cl,cc]")
-                if cc['action'] != "cl" and (not cls._dir_check(cc['argv'])):
-                    raise ValueError("valid targetPath for clTask")
-                if cc['action'] == "cv" and (not cc['argv']
-                                             in [".bmp", ".png", ".jpeg"]):
-                    raise ValueError("Valid format for cvTask")
-                if not cc['matchs']:
-                    raise ValueError("Martch is not empty")
-                if len(cc['matchs']) < int(markDepth):
-                    raise ValueError("markDepth <= len(match)")
+                # if cc start with"-", the cc task is disabled, No need to check the detail config.
+                if not cc['name'].startswith('-'):
+                    if not cc["action"] in ["co", "cl", "cc", "cv"]:
+                        raise ValueError(
+                            "ConfigLoading: ccTask action should be choosen in [cv,co,cl,cc]"
+                        )
+                    if cc['action'] != "cl" and (not cls._dir_check(
+                            cc['argv'])):
+                        raise ValueError(
+                            "ConfigLoading: valid targetPath for clTask")
+                    if cc['action'] == "cv" and (not cc['argv']
+                                                 in [".bmp", ".png", ".jpeg"]):
+                        raise ValueError(
+                            "ConfigLoading: Invalid format for cvTask")
+                    if not cc['matchs']:
+                        raise ValueError(
+                            "ConfigLoading: Martch should not be empty!")
+                    if len(cc['matchs']) < int(markDepth):
+                        raise ValueError(
+                            "ConfigLoading: markDepth should be <= len(match)")
         except ValueError as e:
             raise ConfigError(
                 f"[Config] Invalid parameter input; Require: {e}",
