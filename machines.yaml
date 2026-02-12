@@ -62,13 +62,13 @@ machines:
       Tasks: []
       markDepth: 1
   - 
-    machine: Gen6.5 Foil Removal
+    machine: Gen6.5 FoilRemoval
     directory: C:\1-TestResults
-    list_clean_saveDepth: [6, 3, 3]
+    list_clean_saveDepth: [6, 4, 4]
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
           remaining: 3600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
@@ -98,7 +98,7 @@ machines:
           action: co
           remaining: 600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
-          argv: D:\2-BigQueryResults
+          argv: E:\Gen6.X BigQueryResults
       markDepth: 1
   - 
     machine: Gen6.5 EOL1
@@ -116,7 +116,7 @@ machines:
   - 
     machine: Gen6.5 EOL2
     directory: C:\1-TestResults
-    list_clean_saveDepth: [6, 3, 3]
+    list_clean_saveDepth: [6, 4, 4]
     ccTasks: 
       Tasks:
         -

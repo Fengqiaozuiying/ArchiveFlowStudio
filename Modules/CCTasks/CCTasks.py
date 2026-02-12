@@ -92,7 +92,13 @@ class CCTasks:
                     self.logger.error(f"Error renaming file: {e}")
                     return False
         else:
-            self.mark_path = os.path.join(self.markDir, 'CC Tasks.mark')
+            if self.done:
+                mtime = int(os.path.getmtime(self.markDir))
+                self.mark_path = os.path.join(
+                    self.markDir,
+                    f'CC Tasks[{' - '.join(self.done)}]_{mtime}.mark')
+            else:
+                self.mark_path = os.path.join(self.markDir, 'CC Tasks.mark')
 
         try:
             with open(self.mark_path, 'w') as f:

@@ -326,8 +326,8 @@ class AppConfig:
                         raise ValueError(
                             "ConfigLoading: ccTask action should be choosen in [cv,co,cl,cc]"
                         )
-                    if cc['action'] != "cl" and (not cls._dir_check(
-                            cc['argv'])):
+                    if cc['action'] in ["co", "cc"
+                                        ] and (not cls._dir_check(cc['argv'])):
                         raise ValueError(
                             "ConfigLoading: valid targetPath for clTask")
                     if cc['action'] == "cv" and (not cc['argv']
