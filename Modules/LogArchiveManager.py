@@ -254,7 +254,7 @@ class AppConfig:
                             elif ar.startswith('w'): cls.wait_t = int(ar[1:])
                     case '-q':
                         cls.zip_qty = int(arg)
-                    case '-z':  # format is '-z-mmt2-mx5' or '-zmmt2 -zmx5'
+                    case '-z':  # format is '-zmmt2-mx5' or '-zmmt2 -zmx5'
                         ars = arg.split('-')
                         cls._zip_Args(cls, ars)
                     case '-l':
@@ -450,6 +450,22 @@ class LogArchiveManager:
         configure_logging(
             Path(os.getcwd()) / 'Logs' / self.cfg.task_name, self.cfg.debug)
         self.logger = logging.getLogger('ArchiveManager')
+        # Handle CC Tasks configuration.
+        self.cc_tasks = []
+        if self.cfg.ccTasks['Tasks']:
+            for task in self.cfg.ccTasks['Tasks']:
+                if task['name'].startswith('-'):
+                    self.logger.info(local['LogA_CCConfig1'] %
+                                     (task['name'][1:]))
+                else:
+                    self.cc_tasks.append([
+                        task['name'], task['action'], self.cfg.cc_t
+                        if self.cfg.cc_t > 0 else task['remaining'],
+                        task['matchs'], task['argv']
+                    ])
+            if len(self.cc_tasks) == 0:
+                self.logger.info(local['LogA_CCConfig2'])
+            self.markDepth = int(self.cfg.ccTasks['markDepth'])
         self.all_CCed = False
 
     def __enter__(self):
@@ -563,34 +579,20 @@ machine info:
             self.logger.info(local['LogA_CCDisa1'])
             return
         self.logger.info(local['LogA_CCStart'])
-        tasks = []
-        for task in self.cfg.ccTasks['Tasks']:
-            if task['name'].startswith('-'):
-                self.logger.info(local['LogA_CCDisa2'] % (task['name'][1:]))
-            else:
-                tasks.append([
-                    task['name'], task['action'],
-                    self.cfg.cc_t if self.cfg.cc_t > 0 else task['remaining'],
-                    task['matchs'], task['argv']
-                ])
-        if len(tasks) == 0:
-            self.logger.info(local['LogA_CCDisa3'])
-            return
-        markDepth = int(self.cfg.ccTasks['markDepth'])
         cced, skipped, all_cced, count = 0, 0, True, 0
-        for folder in self.folder_list:
+        for fo in self.folder_list:
             count += 1
             self._flush_locker(
-                f"[{count}/{self.folder_len}] {folder.orig_path}  ⋙  ")
-            self.logger.info(f"[CC]  [>>>>] {folder.orig_path}")
-            folder.cc.run(tasks, markDepth)
-            if folder.cc.all_ccd and (folder.cc.ccd > 0 or folder.cc.skd > 0):
-                folder.all_cld = all(folder.cc.all_ccd.values())
+                f"[{count}/{self.folder_len}] {fo.orig_path}  ⋙  ")
+            self.logger.info(f"[CC]  [>>>>] {fo.orig_path}")
+            fo.cc.run(self.cc_tasks, self.markDepth)
+            if fo.cc.all_ccd and (fo.cc.ccd > 0 or fo.cc.skd > 0):
+                fo.all_cld = all(fo.cc.all_ccd.values())
                 self.logger.info(local['LogA_CCDone'] %
-                                 (folder.cc.ccd, folder.orig_path))
-                cced += folder.cc.ccd
-                skipped += folder.cc.skd
-                all_cced = all_cced and folder.all_cld
+                                 (fo.cc.ccd, fo.orig_path))
+                cced += fo.cc.ccd
+                skipped += fo.cc.skd
+                all_cced = all_cced and fo.all_cld
             self.logger.info(f"[CC]  [Done] {count}/{self.folder_len}")
             self._flush_locker("✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
@@ -614,25 +616,30 @@ machine info:
         self.logger.info(local['LogA_ArcStart'])
         count, i = 0, 0
         if self.folder_list: print(zipmsg)
-        for folder in self.folder_list:
+        for fo in self.folder_list:
             if count >= self.cfg.zip_qty:
                 break
             self.logger.info(
                 local['LogA_ArcCount'] %
                 (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
-            if not folder.all_cld or (time.time() -
-                                      folder.m_time) <= self.cfg.zip_t:
+            #To add function to run cctask again before archiving.
+            if self.cc_tasks:
+                fo.cc.run(self.cc_tasks, self.markDepth)
+                if fo.cc.all_ccd and (fo.cc.ccd > 0 or fo.cc.skd > 0):
+                    fo.all_cld = all(fo.cc.all_ccd.values())
+
+            if not fo.all_cld or (time.time() - fo.m_time) <= self.cfg.zip_t:
                 i += 1
                 continue
-
+            # Must run create_zip_before _flash_locker to get the new path name for the locker and log.
+            fo.ac.create_zip_name()
             self._flush_locker(
-                f"[{count + 1}/{min(self.cfg.zip_qty, self.folder_len)}] {folder.ac.path} ==> {folder.ac.new_path_name_type}  ⋙  "
+                f"[{count + 1}/{min(self.cfg.zip_qty, self.folder_len)}] {fo.ac.path} ==> {fo.ac.new_path_name_type}  ⋙  "
             )
-            result = folder.ac.run()
+            result = fo.ac.run()
             if result == 0:
                 self._flush_locker("✅")
-                self.logger.info(
-                    f"[AR]  [Done]  {folder.ac.new_path_name_type}")
+                self.logger.info(f"[AR]  [Done]  {fo.ac.new_path_name_type}")
                 count += 1
                 i += 1
             else:
@@ -641,7 +648,7 @@ machine info:
                     messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
                 else:
                     self.logger.error(
-                        f"[AR]  [Error]  {folder.ac.new_path_name_type}")
+                        f"[AR]  [Error]  {fo.ac.new_path_name_type}")
                     self.logger.error(f"Zip Error Occurred: {result}")
                     self._flush_locker(f"⚠︎{result}")
                 self.logger.error(local['LogA_ArcStop'])
@@ -685,7 +692,8 @@ machine info:
     def run(self):
         """Run the whole process"""
         if self.started:
-            self.ccTasks()
+            if self.cc_tasks:
+                self.ccTasks()
             self.archive()
             self.remove_empty()
         return

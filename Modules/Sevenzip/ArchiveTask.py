@@ -38,13 +38,20 @@ class ArchiveTask:
         self.zip_Opts = " ".join(zip_Opts)
         self.new_name = new_name
         self.path = path
-        new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
-        self.new_path_name = os.path.join(target_path, new_name)
-        zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
+        self.target_path = target_path
+        self.name_created = False
+        self.zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
             r'-t(\S+)', self.zip_Opts).group(1)
-        self.new_path_name_type = f'{self.new_path_name}.{zip_type}'
         self.delete = delete
         self.logger = logger
+
+    def create_zip_name(self):
+        """Create a new name for the archive."""
+
+        new_name = f"{self.new_name}-{time.strftime('%y%m%d%H%M%S', time.localtime())}"
+        self.new_path_name = os.path.join(self.target_path, new_name)
+        self.new_path_name_type = f'{self.new_path_name}.{self.zip_type}'
+        self.name_created = True
 
     def _szipcore(self, cmd: str, msg_q: Queue, zipend: threading.Event):
         total, status = "", ""
@@ -120,8 +127,9 @@ class ArchiveTask:
 
     def run(self):
         """Run the Archive"""
-        #change the folder name from self.path to self.path+"-Ziping" to avoid more importing to this folder.
+        if not self.name_created: self.create_zip_name()
         workpath = os.path.join(os.path.dirname(self.path), self.new_name)
+        #change the folder name from self.path to self.path+"-Ziping" to avoid more importing to this folder.
         while True:
             if os.path.exists(workpath):
                 self.logger.error(local['LogF_tarExist'] % workpath)
