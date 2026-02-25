@@ -450,23 +450,6 @@ class LogArchiveManager:
         configure_logging(
             Path(os.getcwd()) / 'Logs' / self.cfg.task_name, self.cfg.debug)
         self.logger = logging.getLogger('ArchiveManager')
-        # Handle CC Tasks configuration.
-        self.cc_tasks = []
-        if self.cfg.ccTasks['Tasks']:
-            for task in self.cfg.ccTasks['Tasks']:
-                if task['name'].startswith('-'):
-                    self.logger.info(local['LogA_CCConfig1'] %
-                                     (task['name'][1:]))
-                else:
-                    self.cc_tasks.append([
-                        task['name'], task['action'], self.cfg.cc_t
-                        if self.cfg.cc_t > 0 else task['remaining'],
-                        task['matchs'], task['argv']
-                    ])
-            if len(self.cc_tasks) == 0:
-                self.logger.info(local['LogA_CCConfig2'])
-            self.markDepth = int(self.cfg.ccTasks['markDepth'])
-        self.all_CCed = False
 
     def __enter__(self):
         """Context manager entrance"""
@@ -497,6 +480,22 @@ machine info:
         with open(self.lockTXT, 'w', encoding='utf-8') as fs:
             fs.write(local['LogA_LockC'])
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
+        # Handle CC Tasks configuration.
+        self.cc_tasks = []
+        if self.cfg.ccTasks['Tasks']:
+            for task in self.cfg.ccTasks['Tasks']:
+                if task['name'].startswith('-'):
+                    self.logger.info(local['LogA_CCConfig1'] %
+                                     (task['name'][1:]))
+                else:
+                    self.cc_tasks.append([
+                        task['name'], task['action'], self.cfg.cc_t
+                        if self.cfg.cc_t > 0 else task['remaining'],
+                        task['matchs'], task['argv']
+                    ])
+            if len(self.cc_tasks) == 0:
+                self.logger.info(local['LogA_CCConfig2'])
+            self.markDepth = int(self.cfg.ccTasks['markDepth'])
         self.folder_list = self._get_all_folders()
         self.folder_len = len(self.folder_list)
         if self.folder_len == 0:
@@ -593,7 +592,19 @@ machine info:
                 cced += fo.cc.ccd
                 skipped += fo.cc.skd
                 all_cced = all_cced and fo.all_cld
-            self.logger.info(f"[CC]  [Done] {count}/{self.folder_len}")
+            if fo.all_cld:
+                change_T = os.path.getmtime(fo.orig_path)
+                mark_path = os.path.join(fo.orig_path, 'CC TimeStamp.txt')
+                try:
+                    with open(mark_path, 'w') as f:
+                        f.write(str(change_T))
+                except Exception as e:
+                    self.logger.error(
+                        f"write Mark time Stamp with issues: {str(e)}")
+                    raise (f"write Mark time Stamp with issues: {str(e)}")
+            self.logger.info(
+                f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}"
+            )
             self._flush_locker("✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
         if skipped > 0:
@@ -622,15 +633,38 @@ machine info:
             self.logger.info(
                 local['LogA_ArcCount'] %
                 (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
-            #To add function to run cctask again before archiving.
-            if self.cc_tasks:
-                fo.cc.run(self.cc_tasks, self.markDepth)
-                if fo.cc.all_ccd and (fo.cc.ccd > 0 or fo.cc.skd > 0):
-                    fo.all_cld = all(fo.cc.all_ccd.values())
-
-            if not fo.all_cld or (time.time() - fo.m_time) <= self.cfg.zip_t:
+            if (time.time() - fo.m_time) <= self.cfg.zip_t:
+                self.logger.info(local['LogA_ZipTcheck'] % fo.orig_path)
                 i += 1
+                self._flush_locker(local['LogA_ZipTcheck'] % fo.orig_path)
                 continue
+            # Function to run cctask again before archiving.
+            if self.cc_tasks:
+                if fo.all_cld:
+                    mark_path = os.path.join(fo.orig_path, 'CC TimeStamp.txt')
+                    try:
+                        change_T = os.path.getmtime(fo.orig_path)
+                        with open(mark_path, 'r') as f:
+                            mark_time = float(f.read())
+                        # if the log is changed after last CC, run CC Tasks again before archiving.
+                        if abs(mark_time - change_T) > 5:
+                            self.logger.info(local['LogA_CCRecheck'] %
+                                             fo.orig_path)
+                            i += 1
+                            self._flush_locker(local['LogA_CCRecheck'] %
+                                               fo.orig_path)
+                            continue
+                        else:
+                            os.remove(mark_path)
+                    except Exception as e:
+                        self.logger.error(
+                            f"Read Mark time Stamp with issues: {str(e)}")
+                        raise (f"Read Mark time Stamp with issues: {str(e)}")
+                else:
+                    self.logger.info(local['LogA_CCcheck'] % fo.orig_path)
+                    i += 1
+                    self._flush_locker(local['LogA_CCcheck'] % fo.orig_path)
+                    continue
             # Must run create_zip_before _flash_locker to get the new path name for the locker and log.
             fo.ac.create_zip_name()
             self._flush_locker(
