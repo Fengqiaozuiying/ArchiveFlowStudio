@@ -8,6 +8,7 @@
 
 import re
 import os
+import sys
 import shutil
 import time
 import threading
@@ -34,7 +35,9 @@ class ArchiveTask:
 
     def __init__(self, zip_Opts: list[str], new_name: str, path: str,
                  target_path: str, delete: bool, logger: logging.Logger):
-        self.PATH_7ZA = r'.\Modules\Sevenzip\7z2409-extra\7za.exe'
+        base = getattr(sys, "_MEIPASS", os.path.abspath("."))
+        self.PATH_7ZA = os.path.join(base, "Modules", "Sevenzip",
+                                     "7z2409-extra", "7za.exe")
         self.zip_Opts = " ".join(zip_Opts)
         self.new_name = new_name
         self.path = path
