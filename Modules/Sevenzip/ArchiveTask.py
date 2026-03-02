@@ -15,7 +15,6 @@ import threading
 import logging
 from queue import Queue
 from subprocess import Popen, PIPE
-from tkinter import filedialog, simpledialog, messagebox
 
 try:
     from Modules.animate import animate
@@ -132,18 +131,37 @@ class ArchiveTask:
         """Run the Archive"""
         if not self.name_created: self.create_zip_name()
         workpath = os.path.join(os.path.dirname(self.path), self.new_name)
-        #change the folder name from self.path to self.path+"-Ziping" to avoid more importing to this folder.
+        #change the folder name from self.path to self.path+zipname to avoid more importing to this folder.
+        if os.path.exists(workpath):
+            self.logger.error(local['LogF_tarExist'] % workpath)
+            try:
+                for entry in os.listdir(workpath):
+                    src = os.path.join(workpath, entry)
+                    dst = os.path.join(self.path, entry)
+                    if os.path.exists(dst):
+                        # 同名时覆盖／合并
+                        if os.path.isdir(src):
+                            shutil.copytree(src, dst, dirs_exist_ok=True)
+                            shutil.rmtree(src)
+                        else:
+                            os.replace(src, dst)
+                    else:
+                        shutil.move(src, dst)
+                shutil.rmtree(workpath)
+            except Exception as e:
+                self.logger.error(local['LogF_MergeFail'] %
+                                  (workpath, self.path) + f"{e}")
+                return -70
+        retry_count = 0
         while True:
-            if os.path.exists(workpath):
-                self.logger.error(local['LogF_tarExist'] % workpath)
-                messagebox.showwarning("⚠︎", local['LogF_tarExist'] % workpath)
-                continue
+            if retry_count > 5:
+                self.logger.error(local['LogF_renameErr'] % self.path)
+                return -71
             try:
                 os.rename(self.path, workpath)
             except:
-                self.logger.error(local['LogF_renameErr'] % self.path)
-                messagebox.showwarning("⚠︎",
-                                       local['LogF_renameErr'] % self.path)
+                time.sleep(5)
+                retry_count += 1
                 continue
             break
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
@@ -151,10 +169,8 @@ class ArchiveTask:
             try:
                 os.remove(list_txt)
             except Exception as e:
-                self.logger.error(
-                    f"Error removing file, Maybe another process is working: {e}"
-                )
-                return -88
+                self.logger.error(local['LogF_DelFail'] + f"{e}")
+                return -80
         zip_txt = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} {self.path} ==> {self.new_path_name_type}"
         with open(list_txt, 'w', encoding='utf-8') as fs:
             fs.write(
@@ -204,34 +220,56 @@ class ArchiveTask:
                 break
         zip_thread.join()
         alt.close()
-        if self.delete and returncode == 0:
-            while True:
-                try:
-                    if os.path.isfile(workpath):
-                        os.remove(workpath)
-                    else:
-                        shutil.rmtree(workpath)
-                except:
-                    self.logger.error(local['LogF_DelErr'] % workpath)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_DelErr'] % workpath)
-                    continue
-                break
+        retry_count = 0
+        if returncode == 0:
+            if self.delete:
+                while True:
+                    if retry_count > 5:
+                        self.logger.error(local['LogF_DelErr'] % workpath)
+                        return -90
+                    try:
+                        if os.path.isfile(workpath):
+                            os.remove(workpath)
+                        else:
+                            shutil.rmtree(workpath)
+                    except:
+                        time.sleep(5)
+                        retry_count += 1
+                        continue
+                    break
         else:
-            while True:
-                if os.path.exists(self.path):
-                    self.logger.error(local['LogF_tarExist'] % self.path)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_tarExist'] % self.path)
-                    continue
+            if os.path.exists(self.path):
+                self.logger.error(local['LogF_tarExist'] % self.path)
                 try:
-                    os.rename(workpath, self.path)
-                except:
-                    self.logger.error(local['LogF_renameErr'] % workpath)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_renameErr'] % workpath)
-                    continue
-                break
+                    for entry in os.listdir(workpath):
+                        src = os.path.join(workpath, entry)
+                        dst = os.path.join(self.path, entry)
+                        if os.path.exists(dst):
+                            # 同名时覆盖／合并
+                            if os.path.isdir(src):
+                                shutil.copytree(src, dst, dirs_exist_ok=True)
+                                shutil.rmtree(src)
+                            else:
+                                os.replace(src, dst)
+                        else:
+                            shutil.move(src, dst)
+                    shutil.rmtree(workpath)
+                except Exception as e:
+                    self.logger.error(local['LogF_MergeFail'] %
+                                      (workpath, self.path) + f"{e}")
+                    return -91
+            else:
+                while True:
+                    if retry_count > 5:
+                        self.logger.error(local['LogF_renameErr'] % workpath)
+                        return -92
+                    try:
+                        os.rename(workpath, self.path)
+                    except:
+                        time.sleep(5)
+                        retry_count += 1
+                        continue
+                    break
         return returncode
 
 

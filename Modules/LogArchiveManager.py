@@ -679,14 +679,14 @@ machine info:
             else:
                 if result == -88:
                     self.logger.warning(local['LogA_ConflictErr'])
-                    messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
+                    # messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
                 else:
                     self.logger.error(
                         f"[AR]  [Error]  {fo.ac.new_path_name_type}")
                     self.logger.error(f"Zip Error Occurred: {result}")
                     self._flush_locker(f"⚠︎{result}")
                 self.logger.error(local['LogA_ArcStop'])
-                break
+                continue
         self.logger.info(local['LogA_ArcZero'] if count ==
                          0 else local['LogA_ArcSucc'] % count)
         return count
@@ -710,14 +710,18 @@ machine info:
                 self.remove_empty(root_add_folder, re_path_add, depth + 1)
                 full_path = os.path.join(self.cfg.directory, *re_path_add)
                 if depth > self.cfg.cleanDepth and not os.listdir(full_path):
+                    retry_count = 0
                     while True:
+                        if retry_count >= 3:
+                            self.logger.error(
+                                f"{local['LogA_REerror'] % full_path}{e}")
+                            break
                         try:
                             shutil.rmtree(full_path)
                         except Exception as e:
-                            self.logger.error(
-                                f"{local['LogA_REerror'] % full_path}{e}")
-                            messagebox.showwarning(
-                                "⚠︎", local['LogA_REerror'] % full_path)
+                            retry_count += 1
+                            time.sleep(1)
+                            continue
                         if not Path(full_path).exists():
                             self.logger.info(f"[RE]  [DEL]: {full_path}")
                             break
