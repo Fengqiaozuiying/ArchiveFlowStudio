@@ -43,6 +43,7 @@
     "LogA_CCRecheck": "%s changed after last CC, Recheck CC Tasks failed, Archiving Skipped.",
     "LogA_CCcheck": "Not all file in %s done cc, Archiving Skipped.",
     "LogA_ZipTcheck": "File %s is not old enough for zip, Archiving Skipped.",
+    "LogF_retryLimit": "Log Archive retry times reach the limits, Skip thearchie for this items.",
     "LogF_tarExist": "Target folder:'%s' exists,\n Please rename it or Delete it and click OK.",
     "LogF_renameErr": "Met error when Trying to rename:\n'%s',\n Please Close revelant files and click on OK button, will try to do it again.",
     "LogF_DelErr": "Archiving Finished, But can not Delete:\n'%s',\n Please Close revelant files and click on OK button, will try to do it again.",

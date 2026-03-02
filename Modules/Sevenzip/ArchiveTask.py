@@ -15,7 +15,6 @@ import threading
 import logging
 from queue import Queue
 from subprocess import Popen, PIPE
-from tkinter import filedialog, simpledialog, messagebox
 
 try:
     from Modules.animate import animate
@@ -133,17 +132,22 @@ class ArchiveTask:
         if not self.name_created: self.create_zip_name()
         workpath = os.path.join(os.path.dirname(self.path), self.new_name)
         #change the folder name from self.path to self.path+"-Ziping" to avoid more importing to this folder.
+        retry = 0
         while True:
+            if retry > 5:
+                self.logger.error(local['LogF_retryLimit'])
+                return -99
             if os.path.exists(workpath):
                 self.logger.error(local['LogF_tarExist'] % workpath)
-                messagebox.showwarning("⚠︎", local['LogF_tarExist'] % workpath)
+                time.sleep(5)
+                retry += 1
                 continue
             try:
                 os.rename(self.path, workpath)
             except:
                 self.logger.error(local['LogF_renameErr'] % self.path)
-                messagebox.showwarning("⚠︎",
-                                       local['LogF_renameErr'] % self.path)
+                time.sleep(5)
+                retry += 1
                 continue
             break
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
@@ -204,32 +208,40 @@ class ArchiveTask:
                 break
         zip_thread.join()
         alt.close()
-        if self.delete and returncode == 0:
-            while True:
-                try:
-                    if os.path.isfile(workpath):
-                        os.remove(workpath)
-                    else:
-                        shutil.rmtree(workpath)
-                except:
-                    self.logger.error(local['LogF_DelErr'] % workpath)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_DelErr'] % workpath)
-                    continue
-                break
+        retry = 0
+        if returncode == 0:
+            if self.delete:
+                while True:
+                    if retry > 5:
+                        self.logger.error(local['LogF_retryLimit'])
+                        return -98
+                    try:
+                        if os.path.isfile(workpath):
+                            os.remove(workpath)
+                        else:
+                            shutil.rmtree(workpath)
+                    except:
+                        self.logger.error(local['LogF_DelErr'] % workpath)
+                        time.sleep(5)
+                        retry += 1
+                        continue
+                    break
         else:
             while True:
+                if retry > 5:
+                    self.logger.error(local['LogF_retryLimit'])
+                    return -97
                 if os.path.exists(self.path):
                     self.logger.error(local['LogF_tarExist'] % self.path)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_tarExist'] % self.path)
+                    time.sleep(5)
+                    retry += 1
                     continue
                 try:
                     os.rename(workpath, self.path)
                 except:
                     self.logger.error(local['LogF_renameErr'] % workpath)
-                    messagebox.showwarning("⚠︎",
-                                           local['LogF_renameErr'] % workpath)
+                    time.sleep(5)
+                    retry += 1
                     continue
                 break
         return returncode
