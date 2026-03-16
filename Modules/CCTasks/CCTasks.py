@@ -30,6 +30,13 @@ class CCTasks:
 
     def __init__(self, path: str, relative_path: list[str],
                  logger: logging.Logger):
+        """CC Tasks Constructor
+
+        Args:
+            path (str): directory path for CC tasks
+            relative_path (list[str]): list of relative paths to consider for CC tasks, used for mark file management and target path construction.
+            logger (logging.Logger): logger for CC tasks, should be set with file_only handler to avoid duplicate log with main logger.
+        """
         self.path = path
         self.relative = relative_path
         self.logger = logger
@@ -121,11 +128,17 @@ class CCTasks:
                     return False
                 targetPath = path.replace('.bin', argv).split('\\')[-1]
                 if os.path.isfile(path):
-                    b2bmp(path, argv)
-                    self._record_log(f"[CC]  [Convert] {path} -> {targetPath}")
-                    os.remove(path)
-                    self._record_log(f"[CC]  [DEL] {path}")
-                    return True
+                    ret = b2bmp(path, argv)
+                    if ret == 0:
+                        self._record_log(
+                            f"[CC]  [Convert] {path} -> {targetPath}")
+                        os.remove(path)
+                        self._record_log(f"[CC]  [DEL] {path}")
+                    else:
+                        self._record_log(
+                            f"[CC]  [ConvertFail] {path} to {targetPath}, return code: {ret}"
+                        )
+                    return True  #Function is only for dave disk space,So even if the conversion fails, to avoid infinite retry on unsupported files, Make it as done and Skip delete the original file.
                 else:
                     return False
             if action in ['co', 'cc']:

@@ -185,6 +185,7 @@ class AppConfig:
     """App config class"""
     machine: str
     directory: Path
+    arc_directory: Path | None
     zipArgvs: list[str]
     cc_t: int
     zip_t: int
@@ -194,6 +195,8 @@ class AppConfig:
     cleanDepth: int
     saveDepth: int
     ccTasks: dict[list[dict[str, str, int, list[str], str]], int]
+    ccdisable: bool = False
+    ardisable: bool = False
     debug: bool = False
 
     @classmethod
@@ -229,8 +232,8 @@ class AppConfig:
         machines = setup['machines']
         try:
             opts, _ = getopt.getopt(
-                argv, "n:m:d:t:q:z:l:ch",
-                ["name=", "machine=", "directory=", "debug"])
+                argv, "n:m:d:a:t:q:z:l:ch",
+                ["name=", "machine=", "directory=", "ccdisable", "debug"])
         except getopt.GetoptError as e:
             raise ConfigError(f"[Argv] Wrong Input->{e.opt}: {e}")
         # Zip default Argues; please refer to https://documentation.help/7-Zip-18.0/add1.html
@@ -244,6 +247,12 @@ class AppConfig:
                         mType = int(arg)
                     case '-d' | '--directory':
                         root_dir = arg
+                    case '-a' | '--archiveDir':
+                        arc_dir = arg
+                    case '--ccdisable':
+                        cls.ccdisable = True
+                    case '--ardisable':
+                        cls.ardisable = True
                     case '--debug':
                         cls.debug = True
                     case '-t':  #format is '-t-c10-z100-w5' or '-tc10 -tz100'
@@ -262,7 +271,8 @@ class AppConfig:
                     case '-c':
                         cls._CleanTemp()
                     case '-h':
-                        return print(local['AppC_Help'])
+                        cls._print_help(cls, local.language)
+                        return None  # Return None to indicate help was shown, no further execution needed
         except Exception as e:
             raise ConfigError(f"[Argv] Wrong Input->{opt}<XX>: {e}",
                               original_exception=e)
@@ -297,6 +307,13 @@ class AppConfig:
             if not cls._dir_check(root_dir):
                 raise ValueError("Invalid directory")
         cls.directory = Path(root_dir)
+
+        if 'arc_dir' in locals():
+            if not cls._dir_check(arc_dir):
+                raise ValueError("Invalid archive directory")
+            cls.arc_directory = Path(arc_dir)
+        else:
+            cls.arc_directory = None
 
         try:
             if not (cls.listDepth >= cls.cleanDepth >= cls.saveDepth):
@@ -345,6 +362,256 @@ class AppConfig:
                 f"[Config] Invalid parameter input; Require: {e}",
                 original_exception=e)
         return cls
+
+    def _print_help(self, language):
+        """打印程序帮助信息"""
+        match language:
+            case 'zh_cn':
+                help_text = r"""
+===============================================================================
+                    文件压缩与清理工具 - 使用说明
+===============================================================================
+
+【基本用法】
+    LAM_Launcher.exe [选项]
+
+【必选配置】
+    程序必须通过YAML配置文件提供基本设置，包括任务名称、压缩参数、机器配置等。
+
+【命令行选项】
+    
+    -n, --name <任务名称>         设置本次执行的任务名称
+                                示例: -n "日常备份"
+    
+    -m, --machine <机器索引>       选择要使用的机器配置（索引从0开始）
+                                示例: -m 0  # 使用第一台机器的配置
+    
+    -d, --directory <目录路径>     设置要处理的工作目录
+                                示例: -d "C:\Work\Projects"
+    
+    -a, --archiveDir <目录路径>    设置归档目录（压缩文件的存放位置）
+                                示例: -a "D:\Archives"
+    
+    -t <压缩等待时间设置>          设置压缩和等待时间参数
+                                格式1: -tc<数量>-z<数量>-w<数量>
+                                示例: -t-c10-z100-w5
+                                        c10: 清理超过10S的文件
+                                        z100: 压缩压缩超过100S的文件
+                                        w5: 完成任务后等待5S关闭
+                                格式2: -tc<数量> -tz<数量> -tw<数量>
+                                示例: -tc10 -tz100 -tw5
+                                        tc10: 清理超过10S的文件
+                                        tz100: 压缩压缩超过100S的文件
+                                        tw5: 完成任务后等待5S关闭
+    
+    -q, --zip_qty <数量>           设置单次压缩的文件数量上限
+                                示例: -q 50  # 每次最多压缩50个文件
+    
+    -z <7-Zip参数>                  设置7-Zip压缩参数
+                                格式: -z<参数1>-<参数2>...
+                                示例: -zmmt2-mx5
+                                        mmt2: 使用2线程
+                                        mx5: 设置压缩等级为5
+                                默认参数: -t7z -mx5 -mmt2
+    
+    -l <语言>                       设置界面语言
+                                示例: -l zh_CN  # 使用中文界面
+    
+    --ccdisable                     禁用CC任务（清理）
+                                使用此选项将跳过清理步骤
+    
+    --ardisable                     禁用AR任务（压缩）
+                                使用此选项将跳过压缩步骤
+    
+    --debug                         启用调试模式
+                                显示详细的运行日志和错误信息
+    
+    -c                              清理系统临时文件
+                                程序运行开始前删除可以删除的临时文件
+    
+    -h                              显示本帮助信息
+
+【配置文件要求】
+    YAML配置文件必须包含以下关键部分：
+    
+    1. 基本设置:
+        - task_name: 任务名称
+        - cc_zip_waitTime: [清理时间, 压缩时间, 等待时间]
+        - zip_qty: 压缩数量
+    
+    2. 机器配置 (machines):
+        每台机器必须包含:
+        - machine: 机器名称
+        - directory: 默认工作目录
+        - list_clean_saveDepth: [索引深度, 清理深度, 保存深度]
+        - ccTasks: 任务配置
+        
+【使用示例】
+
+    1. 基本使用（使用默认配置）:
+        LAM_Launcher.exe
+    
+    2. 指定任务名称和机器:
+        LAM_Launcher.exe -n "每周备份" -m 1
+    
+    3. 自定义工作目录和归档目录:
+        LAM_Launcher.exe -d "D:\Data" -a "E:\Backup"
+    
+    4. 精细控制压缩参数:
+        LAM_Launcher.exe -tc20-z200-w10 -q 100
+    
+    5. 使用高级压缩参数:
+        LAM_Launcher.exe -zmmt4-mx9 -tc50-z500-w15
+    
+    6. 调试模式并清理临时文件:
+        LAM_Launcher.exe --debug -c
+
+【注意事项】
+    
+    1. 路径中避免使用特殊字符: <>:"/\|?*
+    2. 确保有足够的磁盘空间用于压缩和归档
+    3. 任务名称不能包含特殊字符，如果为空会被设为"General"
+    4. 机器索引必须在有效范围内（0到机器数量-1）
+    5. 深度设置必须满足: list_depth >= clean_depth >= save_depth
+    
+【错误处理】
+    
+    程序会检查:
+    - YAML文件格式是否正确并存在于与执行文件相同的路径下
+    - 必要配置项是否存在
+    - 目录是否可访问
+    - 参数格式是否正确
+    
+    遇到错误时会显示明确的错误信息并退出。
+
+===============================================================================
+                        版本 1.0.1 - 2026-03-16
+===============================================================================
+"""
+            case _:
+                help_text = r"""
+===============================================================================
+                File Compression & Cleanup Tool - User Guide
+===============================================================================
+
+【BASIC USAGE】
+    LAM_Launcher.exe [options]
+
+【REQUIRED CONFIGURATION】
+    Program must be configured via YAML file with basic settings including task name,
+    compression parameters, machine configurations, etc.
+
+【COMMAND LINE OPTIONS】
+    
+    -n, --name <task_name>         Set the name for current execution
+                                   Example: -n "Daily Backup"
+    
+    -m, --machine <machine_index>   Select machine configuration (index starts from 0)
+                                   Example: -m 0  # Use first machine's config
+    
+    -d, --directory <path>         Set working directory to process
+                                   Example: -d "C:\Work\Projects"
+    
+    -a, --archiveDir <path>        Set archive directory (where compressed files are stored)
+                                   Example: -a "D:\Archives"
+    
+    -t <compression_wait_settings>  Set cleanup and compression time parameters
+                                   Format 1: -tc<count>-z<count>-w<count>
+                                   Example: -tc10-z100-w5
+                                        c10: Clean files older than 10 seconds
+                                        z100: Compress files older than 100 seconds
+                                        w5: Wait 5 seconds before closing after completion
+                                   Format 2: -tc<count> -tz<count> -tw<count>
+                                   Example: -tc10 -tz100 -tw5
+                                        tc10: Clean files older than 10 seconds
+                                        tz100: Compress files older than 100 seconds
+                                        tw5: Wait 5 seconds before closing after completion
+    
+    -q, --zip_qty <quantity>       Set maximum number of files to compress in one batch
+                                   Example: -q 50  # Compress up to 50 files at a time
+    
+    -z <7-Zip_parameters>          Set 7-Zip compression parameters
+                                   Format: -z<param1>-<param2>...
+                                   Example: -zmmt2-mx5
+                                        mmt2: Use 2 threads
+                                        mx5: Set compression level to 5
+                                   Default: -t7z -mx5 -mmt2
+    
+    -l <language>                   Set interface language
+                                   Example: -l en_US  # Use English interface
+    
+    --ccdisable                     Disable CC tasks (cleanup)
+                                   Skip cleanup steps when used
+    
+    --ardisable                     Disable AR tasks (compression)
+                                   Skip compression steps when used
+    
+    --debug                         Enable debug mode
+                                   Show detailed runtime logs and error information
+    
+    -c                              Clean system temporary files
+                                   Delete deletable temporary files before program starts
+    
+    -h                              Display this help information
+
+【CONFIGURATION FILE REQUIREMENTS】
+    YAML configuration file must include the following key sections:
+    
+    1. Basic Settings:
+        - task_name: Task name
+        - cc_zip_waitTime: [cleanup_time, compression_time, wait_time]
+        - zip_qty: Compression quantity
+    
+    2. Machine Configuration (machines):
+        Each machine must include:
+        - machine: Machine name
+        - directory: Default working directory
+        - list_clean_saveDepth: [list_depth, clean_depth, save_depth]
+        - ccTasks: Task configuration
+        
+【USAGE EXAMPLES】
+
+    1. Basic usage (using default configuration):
+        LAM_Launcher.exe
+    
+    2. Specify task name and machine:
+        LAM_Launcher.exe -n "Weekly Backup" -m 1
+    
+    3. Custom working directory and archive directory:
+        LAM_Launcher.exe -d "D:\Data" -a "E:\Backup"
+    
+    4. Fine-tune compression parameters:
+        LAM_Launcher.exe -tc20-z200-w10 -q 100
+    
+    5. Advanced compression parameters:
+        LAM_Launcher.exe -zmmt4-mx9 -tc50-z500-w15
+    
+    6. Debug mode with temporary file cleanup:
+        LAM_Launcher.exe --debug -c
+
+【IMPORTANT NOTES】
+    
+    1. Avoid special characters in paths: <>:"/\|?*
+    2. Ensure sufficient disk space for compression and archiving
+    3. Task name cannot contain special characters; defaults to "General" if empty
+    4. Machine index must be valid (0 to number_of_machines-1)
+    5. Depth settings must satisfy: list_depth >= clean_depth >= save_depth
+    
+【ERROR HANDLING】
+    
+    Program validates:
+    - YAML file format correctness and existence in same path as executable
+    - Required configuration items presence
+    - Directory accessibility
+    - Parameter format correctness
+    
+    Clear error messages will be displayed upon issues, and program will exit.
+
+===============================================================================
+                        Version 1.0.1 - 2026-03-16
+===============================================================================
+"""
+        print(help_text)
 
     def _dir_check(dir: str):
         """Check if it is a directory"""
@@ -406,14 +673,18 @@ class LogFolderDir:
             """
         self.new_name = '_'.join(relative_path)
         self.orig_path = os.path.join(cfg.directory, *relative_path)
-        self.target_path = os.path.join(cfg.directory,
-                                        *relative_path[:cfg.saveDepth])
+        if cfg.arc_directory is not None:
+            self.target_path = os.path.join(cfg.arc_directory,
+                                            *relative_path[:cfg.saveDepth])
+        else:
+            self.target_path = os.path.join(cfg.directory,
+                                            *relative_path[:cfg.saveDepth])
         self.m_time = os.stat(self.orig_path).st_mtime
         self.logger = logger
         self.all_cld = True
         self.cc = CCTasks(self.orig_path, relative_path, logger)
         self.ac = ArchiveTask(cfg.zipArgvs, '_'.join(relative_path),
-                              self.orig_path, self.target_path, True, logger)
+                              self.orig_path, self.target_path, logger)
 
 
 class LogArchiveManager:
@@ -482,7 +753,9 @@ machine info:
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
         # Handle CC Tasks configuration.
         self.cc_tasks = []
-        if self.cfg.ccTasks['Tasks']:
+        if self.cfg.ccdisable:
+            self.logger.info(local['LogA_CCDisa'])
+        elif self.cfg.ccTasks['Tasks']:
             for task in self.cfg.ccTasks['Tasks']:
                 if task['name'].startswith('-'):
                     self.logger.info(local['LogA_CCConfig1'] %
@@ -619,11 +892,16 @@ machine info:
     def archive(self):
         """ Archive the Logs to specified type """
         self._checkstarted()
-        self._flush_locker("Archive Ongoing.........")
         zipmsg = "7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29"
+        if self.cfg.ardisable:
+            self.logger.info(local['LogA_ArcDisa'])
+            self._flush_locker(local['LogA_ArcDisa'])
+            return 0
         if self.cfg.zip_qty <= 0 or self.cfg.zip_t <= 0:
             self.logger.info(local['LogA_ArcDisale'])
+            self._flush_locker(local['LogA_ArcDisale'])
             return 0
+        self._flush_locker("Archive Ongoing.........")
         self.logger.info(local['LogA_ArcStart'])
         count, i = 0, 0
         if self.folder_list: print(zipmsg)

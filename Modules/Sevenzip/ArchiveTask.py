@@ -32,14 +32,31 @@ except ImportError:  # 回退./main.py时平行引用 __package__ 为 None
 class ArchiveTask:
     """ArchiveTask class for handling archive operations."""
 
-    def __init__(self, zip_Opts: list[str], new_name: str, path: str,
-                 target_path: str, delete: bool, logger: logging.Logger):
+    def __init__(self,
+                 zip_Opts: list[str],
+                 new_name: str,
+                 path: str,
+                 target_path: str,
+                 logger: logging.Logger,
+                 delete: bool = True):
+        """ArchiveTask constructor.
+
+        Args:
+            zip_Opts (list[str]): Zip Options for 7za, e.g. ['-t7z', '-mx5', '-mmt2']
+            new_name (str): archive name without extension, e.g. 'LogsArchive'
+            path (str): Origin Folders to be archived
+            target_path (str): Target path for the archive
+            logger (logging.Logger): Logger instance for logging messages
+            delete (bool): Whether to delete original files after archiving, Defaults to True
+        """
         base = getattr(sys, "_MEIPASS", os.path.abspath("."))
         self.PATH_7ZA = os.path.join(base, "Modules", "Sevenzip",
                                      "7z2409-extra", "7za.exe")
         self.zip_Opts = " ".join(zip_Opts)
         self.new_name = new_name
         self.path = path
+        if not os.path.exists(target_path):
+            os.makedirs(target_path, exist_ok=True)
         self.target_path = target_path
         self.name_created = False
         self.zip_type = "7z" if "-t" not in self.zip_Opts else re.search(
@@ -223,6 +240,8 @@ class ArchiveTask:
         retry_count = 0
         if returncode == 0:
             if self.delete:
+                timestamp = time.strftime("[%H:%M:%S]", time.localtime())
+                print(f"{timestamp}  " + local['LogF_DelStart'] % workpath)
                 while True:
                     if retry_count > 5:
                         self.logger.error(local['LogF_DelErr'] % workpath)
@@ -237,6 +256,8 @@ class ArchiveTask:
                         retry_count += 1
                         continue
                     break
+                timestamp = time.strftime("[%H:%M:%S]", time.localtime())
+                print(f"{timestamp}  " + local['LogF_DelSuccess'] % workpath)
         else:
             if os.path.exists(self.path):
                 self.logger.error(local['LogF_tarExist'] % self.path)

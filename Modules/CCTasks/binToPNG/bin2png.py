@@ -20,7 +20,9 @@ def convert_bin_to_bmp(filePath, type: str = '.png'):
         if relsize == size[0] * size[1] * 2:
             width = size[0]
             height = size[1]
-
+    if 'width' not in locals() or 'height' not in locals():
+        print("Error: File size does not match expected dimensions.")
+        return -1
     try:
         with open(filePath, mode='rb') as file:
             pixel_array = np.fromfile(file, dtype=">u2", count=width * height)
