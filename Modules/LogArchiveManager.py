@@ -911,6 +911,7 @@ machine info:
             self.logger.info(
                 local['LogA_ArcCount'] %
                 (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
+            self.logger.info(local['LogA_ArcStarting'] % fo.orig_path)
             if (time.time() - fo.m_time) <= self.cfg.zip_t:
                 self.logger.info(local['LogA_ZipTcheck'] % fo.orig_path)
                 i += 1
