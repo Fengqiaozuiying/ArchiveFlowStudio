@@ -21,7 +21,7 @@ def convert_bin_to_bmp(filePath, type: str = '.png'):
             width = size[0]
             height = size[1]
     if 'width' not in locals() or 'height' not in locals():
-        print("Error: File size does not match expected dimensions.")
+        # print("Error: File size does not match expected dimensions.")
         return -1
     try:
         with open(filePath, mode='rb') as file:
@@ -45,7 +45,7 @@ def convert_bin_to_bmp(filePath, type: str = '.png'):
 
 if __name__ == "__main__":
     # Replace 'raw_folder' with the actual path to your RAW images
-    file_Path = r'C:\Users\tding1\Downloads\RawImages\C654100C30000243_6p10ms_RelativeIllumination_D50_8_29_2024_20_41_03_548.bin'
+    file_Path = r'C:\Users\tding1\Downloads\RawImages\C030032531200A77_10ms_RCN_DarkEnv_2026_3_17_18_18_25_669_1.bin'
 
     # Call the main conversion function
     convert_bin_to_bmp(file_Path)
