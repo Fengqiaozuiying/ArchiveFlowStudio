@@ -237,7 +237,7 @@ class AppConfig:
         except getopt.GetoptError as e:
             raise ConfigError(f"[Argv] Wrong Input->{e.opt}: {e}")
         # Zip default Argues; please refer to https://documentation.help/7-Zip-18.0/add1.html
-        cls.zipArgvs = ['-t7z', '-mx5', '-mmt2']
+        cls.zipArgvs = ['-t7z', '-mx5']
         try:
             for opt, arg in opts:
                 match opt:
@@ -628,7 +628,6 @@ class AppConfig:
                 arg = '-' + ar
                 if arg[0:2] == '-t': cls.zipArgvs[0] = arg
                 elif arg[0:3] == '-mx': cls.zipArgvs[1] = arg
-                elif arg[0:4] == '-mmt': cls.zipArgvs[2] = arg
                 else: cls.zipArgvs.append(arg)
         return
 
@@ -913,9 +912,15 @@ machine info:
                 (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
             self.logger.info(local['LogA_ArcStarting'] % fo.orig_path)
             if (time.time() - fo.m_time) <= self.cfg.zip_t:
-                self.logger.info(local['LogA_ZipTcheck'] % fo.orig_path)
+                self.logger.info(local['LogA_ZipTcheck'] %
+                                 (fo.orig_path,
+                                  (self.cfg.zip_t -
+                                   (time.time() - fo.m_time)) / 60))
                 i += 1
-                self._flush_locker(local['LogA_ZipTcheck'] % fo.orig_path)
+                self._flush_locker(local['LogA_ZipTcheck'] %
+                                   (fo.orig_path,
+                                    (self.cfg.zip_t -
+                                     (time.time() - fo.m_time)) / 60))
                 continue
             # Function to run cctask again before archiving.
             if self.cc_tasks:

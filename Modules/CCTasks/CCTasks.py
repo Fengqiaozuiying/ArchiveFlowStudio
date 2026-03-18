@@ -1,3 +1,5 @@
+# CCTasks.py 修复版本
+
 ######################################
 #                                    #
 #  AutoArchiveManager - By Yingest   #
@@ -49,6 +51,7 @@ class CCTasks:
         self.markDir = ''
         self.msg_q = Queue()
         self.ccend = threading.Event()
+        self.running = False  # 添加运行状态标志
 
     def _cc_check(self, tasks, path) -> bool:
         self.done = []
@@ -75,46 +78,77 @@ class CCTasks:
             if task[0] not in self.done: pending_tasks.append(task)
         if pending_tasks and self.mark_path:
             try:
-                with open(self.mark_path, 'r') as f:
-                    mark = yaml.safe_load(f)
-                    self.history = mark['history'] if mark else []
-            except (KeyError, yaml.YAMLError) as e:
-                raise (f"read Mark history with issues: {str(e)}")
+                with open(self.mark_path, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                    if content:  # 检查文件是否为空
+                        mark = yaml.safe_load(content)
+                        self.history = mark['history'] if mark and isinstance(
+                            mark, dict) else []
+                    else:
+                        self.history = []
+                        self.logger.warning(
+                            f"Empty mark file: {self.mark_path}")
+            except (KeyError, yaml.YAMLError, UnicodeDecodeError) as e:
+                self.logger.error(
+                    f"Error reading mark file {self.mark_path}: {str(e)}")
+                # 备份损坏的文件
+                if os.path.exists(self.mark_path):
+                    backup_path = self.mark_path + '.bak'
+                    try:
+                        shutil.copy2(self.mark_path, backup_path)
+                        self.logger.info(
+                            f"Backed up corrupted mark file to: {backup_path}")
+                    except:
+                        pass
+                self.history = []
         return pending_tasks
 
     def _update_mark_file(self) -> bool:
-        if self.mark_path:
-            if self.done:
-                try:
-                    temp_path = os.path.join(self.markDir,
-                                             'CC Tasks_Saving.mark')
-                    os.rename(self.mark_path, temp_path)
-                    mtime = int(os.path.getmtime(self.markDir))
-                    new_path = os.path.join(
-                        self.markDir,
-                        f'CC Tasks[{' - '.join(self.done)}]_{mtime}.mark')
-                    os.rename(temp_path, new_path)
-                    self.mark_path = new_path
-                except OSError as e:
-                    self.logger.error(f"Error renaming file: {e}")
-                    return False
-        else:
-            if self.done:
-                mtime = int(os.path.getmtime(self.markDir))
-                self.mark_path = os.path.join(
-                    self.markDir,
-                    f'CC Tasks[{' - '.join(self.done)}]_{mtime}.mark')
-            else:
-                self.mark_path = os.path.join(self.markDir, 'CC Tasks.mark')
-
         try:
-            with open(self.mark_path, 'w') as f:
+            if self.mark_path and os.path.exists(self.mark_path):
+                if self.done:
+                    try:
+                        temp_path = os.path.join(self.markDir,
+                                                 'CC Tasks_Saving.mark')
+                        os.rename(self.mark_path, temp_path)
+                        mtime = int(os.path.getmtime(self.markDir))
+                        done_str = '-'.join(self.done) if self.done else ''
+                        new_path = os.path.join(
+                            self.markDir, f'CC Tasks[{done_str}]_{mtime}.mark')
+                        os.rename(temp_path, new_path)
+                        self.mark_path = new_path
+                    except OSError as e:
+                        self.logger.error(f"Error renaming file: {e}")
+                        return False
+            else:
+                if self.done:
+                    mtime = int(os.path.getmtime(self.markDir))
+                    done_str = '-'.join(self.done) if self.done else ''
+                    self.mark_path = os.path.join(
+                        self.markDir, f'CC Tasks[{done_str}]_{mtime}.mark')
+                else:
+                    self.mark_path = os.path.join(self.markDir,
+                                                  'CC Tasks.mark')
+
+            # 确保目录存在
+            os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
+
+            # 写入YAML文件，使用更安全的设置
+            with open(self.mark_path, 'w', encoding='utf-8') as f:
                 mark = {'done': self.done, 'history': self.history}
-                yaml.dump(mark, f, default_flow_style=False)
-        except (KeyError, yaml.YAMLError) as e:
-            self.logger.error(f"write Mark history with issues: {str(e)}")
+                # 使用更安全的YAML转储选项
+                yaml.dump(mark,
+                          f,
+                          default_flow_style=False,
+                          allow_unicode=True,
+                          encoding='utf-8')
+
+            return True
+
+        except Exception as e:
+            self.logger.error(
+                f"Error writing mark file {self.mark_path}: {str(e)}")
             return False
-        return True
 
     def _cc_action(self, path: str, task: tuple[str, str, int, list[str], str],
                    target: str) -> bool:
@@ -169,6 +203,12 @@ class CCTasks:
         current_time = int(time.time())
         # Create the current Folder Path
         ab_ph = os.path.join(self.path, *re_ph)
+
+        # 检查目录是否存在
+        if not os.path.exists(ab_ph):
+            self.logger.warning(f"Directory does not exist: {ab_ph}")
+            return 0, 0, {}
+
         if mark_level == 0:
             tasks = self._cc_check(tasks, ab_ph)
             for task in tasks:
@@ -176,51 +216,63 @@ class CCTasks:
         if not tasks:
             return 0, 0, {}
 
-        for file_name in os.listdir(ab_ph):
-            file_abph = os.path.join(ab_ph, file_name)
-            updt_tasks = []
-            for task in tasks:
-                name, action, timing, match_str, argv = task
-                match_level = len(match_str)
-                if re.search(match_str[0], file_name):
-                    if match_level == 1:
-                        file_time = int(os.stat(file_abph).st_mtime)
-                        if current_time - file_time < timing:
-                            self.all_ccd[name] = False
-                            self.skd += 1
-                            self._msg_put("SK", file_name)
-                            continue
-                        target_path = os.path.join(argv, *self.relative,
-                                                   *re_ph, file_name)
-                        if self._cc_action(file_abph, task, target_path):
-                            self.ccd += 1
-                            timestamp = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
-                                                      time.localtime())
-                            self.history.append(
-                                f'{timestamp}[{name}]  [{action}]  {file_name}'
-                            )
-                            self._msg_put(action, file_name)
+        try:
+            for file_name in os.listdir(ab_ph):
+                file_abph = os.path.join(ab_ph, file_name)
+                updt_tasks = []
+                for task in tasks:
+                    name, action, timing, match_str, argv = task
+                    match_level = len(match_str)
+                    if re.search(match_str[0], file_name):
+                        if match_level == 1:
+                            try:
+                                file_time = int(os.stat(file_abph).st_mtime)
+                            except OSError as e:
+                                self.logger.error(
+                                    f"Cannot stat file {file_abph}: {e}")
+                                self.skd += 1
+                                self.all_ccd[name] = False
+                                continue
+
+                            if current_time - file_time < timing:
+                                self.all_ccd[name] = False
+                                self.skd += 1
+                                self._msg_put("SK", file_name)
+                                continue
+                            target_path = os.path.join(argv, *self.relative,
+                                                       *re_ph, file_name)
+                            if self._cc_action(file_abph, task, target_path):
+                                self.ccd += 1
+                                timestamp = time.strftime(
+                                    '[%Y-%m-%d %H:%M:%S]  ', time.localtime())
+                                self.history.append(
+                                    f'{timestamp}[{name}]  [{action}]  {file_name}'
+                                )
+                                self._msg_put(action, file_name)
+                            else:
+                                self.skd += 1
+                                self.all_ccd[name] = False
+                                self._msg_put("X", file_name)
                         else:
-                            self.skd += 1
-                            self.all_ccd[name] = False
-                            self._msg_put("X", file_name)
-                    else:
-                        updt_tasks.append(
-                            (name, action, timing, match_str[1:], argv))
-            if os.path.isdir(file_abph) and updt_tasks:
-                self._cc_lookup(updt_tasks, mark_level - 1,
-                                [*re_ph, file_name])
+                            updt_tasks.append(
+                                (name, action, timing, match_str[1:], argv))
+                if os.path.isdir(file_abph) and updt_tasks:
+                    self._cc_lookup(updt_tasks, mark_level - 1,
+                                    [*re_ph, file_name])
+        except Exception as e:
+            self.logger.error(f"Error during directory lookup {ab_ph}: {e}")
 
         if mark_level == 0:
             try:
                 for key in self.all_ccd:
-                    if self.all_ccd[key] and key not in self.done:
+                    if self.all_ccd.get(key, False) and key not in self.done:
                         self.done.append(key)
                 if not self._update_mark_file():
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
+                    self.logger.error("Failed to update mark file")
             except Exception as e:
-                self.logger.error(f"Error write the mark file: {e}")
+                self.logger.error(f"Error writing the mark file: {e}")
                 for key in self.all_ccd:
                     self.all_ccd[key] = False
         return
@@ -230,17 +282,29 @@ class CCTasks:
 
     def _msg_put(self, act: str, msg: str) -> None:
         while not self.msg_q.empty():
-            self.msg_q.get()
+            try:
+                self.msg_q.get_nowait()
+            except:
+                break
         if len(msg) > 25: msg = ".." + msg[-25:]
         self.msg_q.put((act, msg))
 
     def _cc_main(self, tasks: list[tuple[str, str, int, list[str], str]],
                  mark_level: int) -> None:
-        self._cc_lookup(tasks, mark_level)
-        while not self.msg_q.empty():
-            time.sleep(0.1)
-        self.msg_q.put(("END", ""))
-        self.ccend.set()
+        try:
+            self.running = True
+            self._cc_lookup(tasks, mark_level)
+        except Exception as e:
+            self.logger.error(f"Fatal error in CC main thread: {e}")
+        finally:
+            while not self.msg_q.empty():
+                try:
+                    self.msg_q.get_nowait()
+                except:
+                    break
+            self.msg_q.put(("END", ""))
+            self.ccend.set()
+            self.running = False
         return
 
     def run(
@@ -249,6 +313,13 @@ class CCTasks:
         mark_level: int,
     ) -> tuple[int, int, bool]:
         """Run the CC task in another Thread."""
+        # 重置计数器
+        self.ccd = 0
+        self.skd = 0
+        self.all_ccd = {}
+        self.ccend.clear()
+        self.running = False
+
         cc_thread = threading.Thread(target=self._cc_main,
                                      args=(tasks, mark_level))
         cc_thread.daemon = True
@@ -256,22 +327,41 @@ class CCTasks:
         action, msg, flash, disp = "", "", "", ""
 
         cc_thread.start()
-        while True:
-            time.sleep(0.15)
-            if not self.msg_q.empty():
-                action, msg = self.msg_q.get()
-                if action == "END": print(flash, end='')
+        try:
+            while True:
+                time.sleep(0.15)
+                if not self.msg_q.empty():
+                    try:
+                        action, msg = self.msg_q.get(timeout=0.1)
+                    except:
+                        continue
+
+                    if action == "END":
+                        print(flash, end='')
+                        break
+                    else:
+                        disp = f"{ani.next2()}| {self.ccd}|{self.skd} {ani.timetake()} [{action}] {msg}"
+                        print(flash + disp, end='')
+                        flash = "\r" + len(disp) * " " + "\r"
                 else:
                     disp = f"{ani.next2()}| {self.ccd}|{self.skd} {ani.timetake()} [{action}] {msg}"
                     print(flash + disp, end='')
                     flash = "\r" + len(disp) * " " + "\r"
-            else:
-                disp = f"{ani.next2()}| {self.ccd}|{self.skd} {ani.timetake()} [{action}] {msg}"
-                print(flash + disp, end='')
-                flash = "\r" + len(disp) * " " + "\r"
 
-            if self.ccend.is_set():
-                break
+                if self.ccend.is_set() and self.msg_q.empty():
+                    break
 
-        cc_thread.join()
-        return
+        except KeyboardInterrupt:
+            self.logger.info("CC Tasks interrupted by user")
+            print("\n\nInterrupted by user")
+            return self.ccd, self.skd, False
+        except Exception as e:
+            self.logger.error(f"Error in run loop: {e}")
+            return self.ccd, self.skd, False
+        finally:
+            # 确保线程结束
+            cc_thread.join(timeout=2.0)
+            # 最后打印一个换行
+            print()
+
+        return self.ccd, self.skd, True
