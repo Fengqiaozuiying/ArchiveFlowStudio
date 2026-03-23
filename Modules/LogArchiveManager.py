@@ -231,9 +231,10 @@ class AppConfig:
         cls.zip_qty = setup['zip_qty']
         machines = setup['machines']
         try:
-            opts, _ = getopt.getopt(
-                argv, "n:m:d:a:t:q:z:l:ch",
-                ["name=", "machine=", "directory=", "ccdisable", "debug"])
+            opts, _ = getopt.getopt(argv, "n:m:d:a:t:q:z:l:ch", [
+                "name=", "machine=", "directory=", "ccdisable", "ardisable",
+                "debug"
+            ])
         except getopt.GetoptError as e:
             raise ConfigError(f"[Argv] Wrong Input->{e.opt}: {e}")
         # Zip default Argues; please refer to https://documentation.help/7-Zip-18.0/add1.html
@@ -776,6 +777,12 @@ machine info:
             os.remove(self.lockTXT)
         else:
             self.logger.info(local['LogA_GOF'] % self.folder_len)
+            for i, fo in enumerate(self.folder_list):
+                m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
+                                           time.localtime(fo.m_time))
+                self.logger.info(
+                    f"-> [{i+1}/{self.folder_len}] [{m_time_str}] {fo.orig_path}"
+                )
             self.started = True
         return self
 
@@ -875,7 +882,7 @@ machine info:
                         f"write Mark time Stamp with issues: {str(e)}")
                     raise (f"write Mark time Stamp with issues: {str(e)}")
             self.logger.info(
-                f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}"
+                f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}\n"
             )
             self._flush_locker("✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
@@ -910,7 +917,7 @@ machine info:
             self.logger.info(
                 local['LogA_ArcCount'] %
                 (count + 1, self.cfg.zip_qty, i + 1, self.folder_len))
-            self.logger.info(local['LogA_ArcStarting'] % fo.orig_path)
+            self.logger.info(f"[AR]  [>>>>] {fo.orig_path}")
             if (time.time() - fo.m_time) <= self.cfg.zip_t:
                 self.logger.info(local['LogA_ZipTcheck'] %
                                  (fo.orig_path,
@@ -921,6 +928,8 @@ machine info:
                                    (fo.orig_path,
                                     (self.cfg.zip_t -
                                      (time.time() - fo.m_time)) / 60))
+                self.logger.info(f"[AR]  [Skip] [{(self.cfg.zip_t -
+                                   (time.time() - fo.m_time)) / 60}mins] {fo.orig_path}")
                 continue
             # Function to run cctask again before archiving.
             if self.cc_tasks:

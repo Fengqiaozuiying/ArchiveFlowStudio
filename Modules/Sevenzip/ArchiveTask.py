@@ -64,12 +64,11 @@ class ArchiveTask:
                 cls._executable_path = system_7z_path
                 cls._is_7z = True
                 logger.info(
-                    f"[Class Init] Using system 7z.exe: {system_7z_path}")
+                    f"AR Config: Using system 7z.exe: {system_7z_path}")
             else:
                 cls._executable_path = bundled_7za
                 cls._is_7z = False
-                logger.info(
-                    f"[Class Init] Using bundled 7za.exe: {bundled_7za}")
+                logger.info(f"AR Config: Using bundled 7za.exe: {bundled_7za}")
 
             cls._initialized = True
 
@@ -548,18 +547,14 @@ class ArchiveTask:
 
             # === 5. 处理压缩结果 ===
             if returncode == 0:
-                self.logger.info(
-                    f"Archive created successfully: {self.new_path_name_type}")
+                self.logger.info(f"[AR]  [Created] {self.new_path_name_type}")
 
                 if self.delete:
                     timestamp = time.strftime("[%H:%M:%S]", time.localtime())
                     print(f"{timestamp}  " + local['LogF_DelStart'] % workpath)
 
                     if self._safe_remove(workpath):
-                        timestamp = time.strftime("[%H:%M:%S]",
-                                                  time.localtime())
-                        print(f"{timestamp}  " +
-                              local['LogF_DelSuccess'] % workpath)
+                        self.logger.info(f"[AR]  [Deleted] {workpath}")
                     else:
                         self.logger.error(local['LogF_DelErr'] % workpath)
                         return -90
