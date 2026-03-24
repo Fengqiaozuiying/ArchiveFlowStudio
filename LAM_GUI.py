@@ -2,8 +2,8 @@
 #                                    #
 #  AutoArchiveManager - By Yingest   #
 #                                    #
-#        GUI Launcher v4.0           #
-#    完整日志解析和动画显示版本        #
+#        Unified Launcher            #
+#    命令行模式 + GUI模式            #
 #                                    #
 ######################################
 
@@ -17,6 +17,7 @@ import uuid
 import json
 import socket
 import argparse
+import logging
 import subprocess
 import re
 import shutil
@@ -26,6 +27,20 @@ import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox, filedialog
 from dataclasses import dataclass, asdict
 from typing import Dict, List, Optional, Callable, Any
+
+# 导入原有模块
+try:
+    from Modules import LogArchiveManager
+    from Modules.LogArchiveManager import AppConfig
+except ImportError:
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        from Modules import LogArchiveManager
+        from Modules.LogArchiveManager import AppConfig
+    except ImportError:
+        print("警告: 无法导入LogArchiveManager模块，部分功能可能不可用")
+        LogArchiveManager = None
+        AppConfig = None
 
 # 设置编码
 if sys.platform == 'win32':
@@ -108,7 +123,24 @@ class TaskInfo:
     _progress: Any = None
 
 
-# ==================== 日志解析器 ====================
+# ==================== 日志处理器 ====================
+class QueuedLogHandler(logging.Handler):
+    """将日志发送到队列的处理器"""
+
+    def __init__(self, log_queue: queue.Queue):
+        super().__init__()
+        self.log_queue = log_queue
+        self.setFormatter(logging.Formatter('%(message)s'))
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            if msg and not msg.isspace():
+                self.log_queue.put_nowait(msg)
+        except:
+            pass
+
+
 class LogParser:
     """日志解析器，用于从输出中提取信息"""
 
@@ -139,8 +171,6 @@ class LogParser:
                 total = int(match.group(2))
                 mod_time = match.group(3)
                 path = match.group(4)
-
-                # 提取文件夹名
                 name = path.split('\\')[-1] if '\\' in path else path.split(
                     '/')[-1]
 
@@ -174,10 +204,6 @@ class LogParser:
             match = re.search(r'\[CC\]  \[Done\] (\d+)/(\d+) \.\.\.(.+)', line)
             if match:
                 idx = int(match.group(1))
-                total = int(match.group(2))
-                path_suffix = match.group(3).strip()
-
-                # 查找对应的文件夹
                 if self.task.folders:
                     for folder in self.task.folders:
                         if folder.index == idx:
@@ -245,16 +271,14 @@ class LogParser:
                 self.update_callback('zip_progress',
                                      (processed, total_qty, current, total))
 
-        # 解析压缩动画 (进度条)
+        # 解析压缩动画
         elif "|" in line and ("█" in line or "%" in line or ">" in line):
-            # 提取进度百分比
             match = re.search(r'(\d+)%', line)
             if match:
                 progress = int(match.group(1))
                 self.task.current_progress = progress
                 self.update_callback('animation_progress', progress)
 
-            # 提取文件名
             match = re.search(r'\+ (.+?)(?:\s*$|\s+\[)', line)
             if match:
                 filename = match.group(1).strip()
@@ -262,7 +286,6 @@ class LogParser:
                     filename = ".." + filename[-38:]
                 self.update_callback('current_file', filename)
 
-            # 更新动画显示
             self.task.current_animation = line
             self.update_callback('animation', line)
 
@@ -282,162 +305,133 @@ class LogParser:
                 break
 
 
-# ==================== 任务运行器 ====================
 class TaskRunner:
-    """在独立线程中运行LAM_Launcher.exe"""
+    """在独立线程中运行Archive任务"""
 
-    def __init__(self, launcher_path: str, task_config: dict, task_id: str,
-                 stdout_queue: queue.Queue, stderr_queue: queue.Queue,
-                 status_callback: Callable, log_callback: Callable,
-                 config_dir: str):
-        self.launcher_path = launcher_path
+    def __init__(self, config_path: str, task_config: dict, task_id: str,
+                 log_queue: queue.Queue, status_callback: Callable):
+        self.config_path = config_path
         self.task_config = task_config
         self.task_id = task_id
-        self.stdout_queue = stdout_queue
-        self.stderr_queue = stderr_queue
+        self.log_queue = log_queue
         self.status_callback = status_callback
-        self.log_callback = log_callback
-        self.config_dir = config_dir
-        self.process = None
+        self.lam = None
         self._stop_event = threading.Event()
-        self.buffer = ""
 
-    def _build_args(self) -> list:
-        """构建命令行参数"""
-        args = []
-
-        if self.task_config.get('task_name'):
-            args.append(f"-n{self.task_config['task_name']}")
-
-        if self.task_config.get('machine_index') is not None:
-            args.append(f"-m{self.task_config['machine_index']}")
-
-        if self.task_config.get('directory'):
-            args.append(f"-d{self.task_config['directory']}")
+    def _build_argv(self) -> list:
+        """从任务配置构建命令行参数"""
+        argv = [
+            f"-n{self.task_config['task_name']}",
+            f"-m{self.task_config['machine_index']}",
+            f"-d{self.task_config['directory']}"
+        ]
 
         if self.task_config.get('archive_dir'):
-            args.append(f"-a{self.task_config['archive_dir']}")
+            argv.append(f"-a{self.task_config['archive_dir']}")
+
+        if self.task_config.get('debug'):
+            argv.append("--debug")
+
+        if self.task_config.get('ccdisable'):
+            argv.append("--ccdisable")
+
+        if self.task_config.get('ardisable'):
+            argv.append("--ardisable")
+
+        if self.task_config.get('zip_qty'):
+            argv.append(f"-q{self.task_config['zip_qty']}")
+
+        if self.task_config.get('zip_args'):
+            argv.append(f"-z{self.task_config['zip_args']}")
+
+        if self.task_config.get('language'):
+            argv.append(f"-l{self.task_config['language']}")
 
         cc_time = self.task_config.get('cc_time', 10)
         zip_time = self.task_config.get('zip_time', 100)
         wait_time = self.task_config.get('wait_time', 5)
-        args.append(f"-tc{cc_time}-z{zip_time}-w{wait_time}")
+        argv.append(f"-tc{cc_time}-z{zip_time}-w{wait_time}")
 
-        if self.task_config.get('zip_qty'):
-            args.append(f"-q{self.task_config['zip_qty']}")
-
-        if self.task_config.get('zip_args'):
-            args.append(f"-z{self.task_config['zip_args']}")
-        else:
-            args.append("-zt7z-mx5-mmt2")
-
-        if self.task_config.get('language'):
-            args.append(f"-l{self.task_config['language']}")
-
-        if self.task_config.get('ccdisable', False):
-            args.append("--ccdisable")
-
-        if self.task_config.get('ardisable', False):
-            args.append("--ardisable")
-
-        if self.task_config.get('debug', False):
-            args.append("--debug")
-
-        return args
+        return argv
 
     def stop(self):
-        """停止任务"""
+        """请求停止任务"""
         self._stop_event.set()
-        if self.process and self.process.poll() is None:
+        if self.lam:
             try:
-                self.process.terminate()
-                time.sleep(1)
-                if self.process.poll() is None:
-                    self.process.kill()
+                if hasattr(self.lam, 'interrupted'):
+                    self.lam.interrupted = True
             except:
                 pass
 
-    def _read_output(self, pipe, queue):
-        """读取进程输出，实时处理每一行"""
-        try:
-            while True:
-                char = pipe.read(1)
-                if not char:
-                    break
-
-                self.buffer += char
-
-                # 当遇到换行符时，输出完整的一行
-                if char == '\n':
-                    if self.buffer.strip():
-                        queue.put(self.buffer.rstrip('\n'))
-                    self.buffer = ""
-
-        except Exception as e:
-            queue.put(f"读取输出错误: {e}")
-        finally:
-            pipe.close()
-
     def run(self):
-        """运行任务"""
+        """运行任务的主方法"""
         try:
             self.status_callback(self.task_id, 'running', '任务启动中...')
 
-            args = self._build_args()
-            cmd = [self.launcher_path] + args
+            handler = QueuedLogHandler(self.log_queue)
+            root_logger = logging.getLogger()
+            old_handlers = root_logger.handlers.copy()
+            root_logger.handlers.clear()
+            root_logger.addHandler(handler)
+            root_logger.setLevel(logging.DEBUG)
 
-            # 设置环境变量以支持中文
-            env = os.environ.copy()
-            if sys.platform == 'win32':
-                env['PYTHONIOENCODING'] = 'utf-8'
-                env['PYTHONUTF8'] = '1'
+            argv = self._build_argv()
 
-            # 添加启动日志
-            self.stdout_queue.put(f"启动命令: {' '.join(cmd)}")
-            self.stdout_queue.put(f"工作目录: {self.config_dir}")
-            self.stdout_queue.put("")
+            if LogArchiveManager is None:
+                self.log_queue.put("错误: 无法加载LogArchiveManager模块")
+                self.status_callback(self.task_id, 'failed', '模块加载失败')
+                return
 
-            # 启动进程，设置工作目录为配置文件所在目录
-            self.process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
-                universal_newlines=True,
-                encoding='utf-8',
-                errors='replace',
-                cwd=self.config_dir,  # 设置工作目录
-                env=env)
+            with LogArchiveManager(self.config_path, argv) as lam:
+                self.lam = lam
+                lam.stop_event = self._stop_event
 
-            # 创建线程读取输出
-            stdout_thread = threading.Thread(target=self._read_output,
-                                             args=(self.process.stdout,
-                                                   self.stdout_queue))
-            stderr_thread = threading.Thread(target=self._read_output,
-                                             args=(self.process.stderr,
-                                                   self.stderr_queue))
-            stdout_thread.daemon = True
-            stderr_thread.daemon = True
-            stdout_thread.start()
-            stderr_thread.start()
+                if hasattr(lam, 'folder_list'):
+                    folders = lam.folder_list
+                    self.status_callback(self.task_id,
+                                         'running',
+                                         f'找到 {len(folders)} 个文件夹',
+                                         folders_count=len(folders))
 
-            return_code = self.process.wait()
+                    for folder in folders:
+                        try:
+                            mtime = datetime.fromtimestamp(folder.m_time)
+                            folder_info = {
+                                'name': folder.new_name,
+                                'date': mtime.strftime('%Y-%m-%d'),
+                                'time': mtime.strftime('%H:%M:%S'),
+                                'path': folder.orig_path
+                            }
+                            self.log_queue.put(
+                                f"FOLDER:{json.dumps(folder_info)}")
+                        except:
+                            pass
 
-            if self._stop_event.is_set():
-                self.status_callback(self.task_id, 'interrupted', '任务被中断')
-            elif return_code == 0:
-                self.status_callback(self.task_id, 'completed', '任务完成')
-            else:
-                self.status_callback(self.task_id, 'failed',
-                                     f'错误码: {return_code}')
+                if self._stop_event.is_set():
+                    self.status_callback(self.task_id, 'interrupted', '任务被中断')
+                    return
 
-        except FileNotFoundError:
-            self.stdout_queue.put(f"错误: 找不到可执行文件 {self.launcher_path}")
-            self.status_callback(self.task_id, 'failed', '找不到可执行文件')
+                lam.run()
+
+                if self._stop_event.is_set():
+                    self.status_callback(self.task_id, 'interrupted', '任务被中断')
+                else:
+                    self.status_callback(self.task_id, 'completed', '任务完成')
+
         except Exception as e:
-            self.stdout_queue.put(f"错误: {str(e)}")
-            self.status_callback(self.task_id, 'failed', str(e))
+            error_msg = f"任务执行失败: {str(e)}"
+            import traceback
+            traceback.print_exc()
+            self.log_queue.put(f"错误: {error_msg}")
+            self.status_callback(self.task_id,
+                                 'failed',
+                                 error_msg,
+                                 error=error_msg)
+        finally:
+            root_logger.handlers.clear()
+            for handler in old_handlers:
+                root_logger.addHandler(handler)
 
 
 # ==================== 外部接口 ====================
@@ -453,10 +447,8 @@ class ExternalAPI:
         self.server = None
 
     def start(self):
-        """启动外部接口服务器"""
         if self.server_thread and self.server_thread.is_alive():
             return
-
         self.running = True
         self.server_thread = threading.Thread(target=self._server_loop)
         self.server_thread.daemon = True
@@ -464,7 +456,6 @@ class ExternalAPI:
         print(f"外部接口已启动，监听 {self.host}:{self.port}")
 
     def stop(self):
-        """停止外部接口服务器"""
         self.running = False
         if self.server:
             try:
@@ -473,15 +464,12 @@ class ExternalAPI:
                 pass
 
     def _server_loop(self):
-        """服务器主循环"""
         self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-
         try:
             self.server.bind((self.host, self.port))
             self.server.listen(5)
             self.server.settimeout(1.0)
-
             while self.running:
                 try:
                     client, addr = self.server.accept()
@@ -493,7 +481,6 @@ class ExternalAPI:
                 except Exception as e:
                     if self.running:
                         print(f"外部接口接受连接错误: {e}")
-
         except Exception as e:
             print(f"外部接口启动失败: {e}")
         finally:
@@ -503,12 +490,10 @@ class ExternalAPI:
                 pass
 
     def _handle_client(self, client, addr):
-        """处理客户端请求"""
         try:
             data = client.recv(8192).decode('utf-8')
             if not data:
                 return
-
             try:
                 request = json.loads(data)
             except:
@@ -517,9 +502,7 @@ class ExternalAPI:
                     'message': '无效的JSON格式'
                 })
                 return
-
             command = request.get('command', '')
-
             if command == 'add_task':
                 response = self._handle_add_task(request)
             elif command == 'list_tasks':
@@ -530,9 +513,7 @@ class ExternalAPI:
                 response = self._handle_get_status(request)
             else:
                 response = {'status': 'error', 'message': f'未知命令: {command}'}
-
             self._send_response(client, response)
-
         except Exception as e:
             self._send_response(client, {'status': 'error', 'message': str(e)})
         finally:
@@ -547,12 +528,10 @@ class ExternalAPI:
 
     def _handle_add_task(self, request):
         config = request.get('config', {})
-
         required = ['task_name', 'directory']
         for req in required:
             if req not in config:
                 return {'status': 'error', 'message': f'缺少必要参数: {req}'}
-
         task_config = {
             'task_name': config.get('task_name'),
             'machine_index': config.get('machine_index', 0),
@@ -568,9 +547,7 @@ class ExternalAPI:
             'zip_time': config.get('zip_time', 100),
             'wait_time': config.get('wait_time', 5)
         }
-
         task_id = self.app.add_task_from_config(task_config)
-
         return {'status': 'success', 'message': '任务已添加', 'task_id': task_id}
 
     def _handle_list_tasks(self):
@@ -588,36 +565,28 @@ class ExternalAPI:
                 'folders_count':
                 len(task.folders) if task.folders else 0
             })
-
         return {'status': 'success', 'tasks': tasks}
 
     def _handle_stop_task(self, request):
         task_id = request.get('task_id')
         if not task_id:
             return {'status': 'error', 'message': '缺少task_id参数'}
-
         if task_id not in self.app.tasks:
             return {'status': 'error', 'message': f'任务不存在: {task_id}'}
-
         task = self.app.tasks[task_id]
         if task.status not in ['running', 'pending']:
             return {'status': 'error', 'message': '任务已结束'}
-
         if hasattr(task, 'runner'):
             task.runner.stop()
-
         return {'status': 'success', 'message': '正在停止任务'}
 
     def _handle_get_status(self, request):
         task_id = request.get('task_id')
         if not task_id:
             return {'status': 'error', 'message': '缺少task_id参数'}
-
         if task_id not in self.app.tasks:
             return {'status': 'error', 'message': f'任务不存在: {task_id}'}
-
         task = self.app.tasks[task_id]
-
         return {
             'status': 'success',
             'task_info': {
@@ -632,7 +601,7 @@ class ExternalAPI:
         }
 
 
-# ==================== 主GUI类 ====================
+# ==================== GUI类 ====================
 class ArchiveManagerGUI:
     """主GUI应用程序"""
 
@@ -641,22 +610,18 @@ class ArchiveManagerGUI:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Auto Archive Manager - 可视化启动器 v4.0")
+        self.root.title("Auto Archive Manager - v0.9")
         self.root.geometry("1400x900")
         self.root.minsize(1200, 800)
 
         try:
-            self.root.iconbitmap(default="icon.ico")
+            self.root.iconbitmap(default="LogArchiveManager.ico")
         except:
             pass
 
         os.makedirs(self.CONFIG_DIR, exist_ok=True)
 
-        self.launcher_path = self._find_launcher_path()
         self.config_path = self._find_config_path()
-        self.config_dir = os.path.dirname(self.config_path) if os.path.exists(
-            self.config_path) else os.getcwd()
-
         self.tasks: Dict[str, TaskInfo] = {}
         self.current_task_id: Optional[str] = None
         self.notebook_tabs: Dict[str, ttk.Frame] = {}
@@ -671,80 +636,58 @@ class ArchiveManagerGUI:
         self.api = ExternalAPI(self)
         self.api.start()
 
-        if len(sys.argv) > 1:
-            self.root.after(100,
-                            lambda: self.start_task_from_args(sys.argv[1:]))
-
-    def _find_launcher_path(self) -> str:
-        """查找LAM_Launcher.exe的路径"""
-        if getattr(sys, "frozen", False):
-            base_dir = os.path.dirname(sys.executable)
-        else:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-
-        possible_paths = [
-            os.path.join(base_dir, "LAM_Launcher.exe"),
-            os.path.join(os.path.dirname(base_dir), "LAM_Launcher.exe"),
-            os.path.join(os.getcwd(), "LAM_Launcher.exe"),
-            os.path.join(base_dir, "dist", "LAM_Launcher", "LAM_Launcher.exe"),
-            os.path.join(os.path.dirname(base_dir), "dist", "LAM_Launcher",
-                         "LAM_Launcher.exe"),
-            os.path.join(base_dir, "..", "LAM_Launcher", "LAM_Launcher.exe"),
-            r"C:\MyCodeSpace\90.Self Develop\Python\LogFiles_Auto_CleanZip\dist\LAM_Launcher\LAM_Launcher.exe",
-            r"C:\MyCodeSpace\90.Self Develop\Python\LogFiles_Auto_CleanZip\LAM_Launcher.exe",
-        ]
-
-        for path in possible_paths:
-            if os.path.exists(path):
-                print(f"找到LAM_Launcher: {path}")
-                return path
-
-        print(f"警告: 未找到LAM_Launcher.exe")
-        return "LAM_Launcher.exe"
-
     def _find_config_path(self) -> str:
         """查找machines.yaml配置文件路径"""
         if getattr(sys, "frozen", False):
-            base_dir = os.path.dirname(sys.executable)
+            # 打包后的exe，配置文件在exe同目录
+            cfg = os.path.join(os.path.dirname(sys.executable),
+                               "machines.yaml")
         else:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
+            # 开发环境，配置文件在当前工作目录
+            cfg = os.path.abspath("machines.yaml")
 
-        possible_paths = [
-            os.path.join(base_dir, "machines.yaml"),
-            os.path.join(os.path.dirname(base_dir), "machines.yaml"),
-            os.path.join(os.getcwd(), "machines.yaml"),
-            os.path.join(base_dir, "dist", "LAM_Launcher", "machines.yaml"),
-            os.path.join(os.path.dirname(base_dir), "dist", "LAM_Launcher",
-                         "machines.yaml"),
-            os.path.join(base_dir, "..", "LAM_Launcher", "machines.yaml"),
-            r"C:\MyCodeSpace\90.Self Develop\Python\LogFiles_Auto_CleanZip\machines.yaml",
-            r"C:\MyCodeSpace\90.Self Develop\Python\LogFiles_Auto_CleanZip\dist\LAM_Launcher\machines.yaml",
-        ]
+        # 检查配置文件是否存在
+        if os.path.exists(cfg):
+            return cfg
 
-        for path in possible_paths:
-            if os.path.exists(path):
-                print(f"找到配置文件: {path}")
-                return path
+        # 配置文件不存在，弹窗报错并退出
+        error_msg = f"""配置文件未找到！
 
-        print(f"警告: 未找到machines.yaml配置文件")
-        return os.path.join(os.getcwd(), "machines.yaml")
+    程序需要在以下位置找到 machines.yaml 配置文件：
+    • {cfg}
+
+    请确保配置文件存在，然后重新运行程序。
+
+    如果配置文件在其他位置，请将其复制到上述路径。"""
+
+        # 使用 messagebox 显示错误（如果 tkinter 可用）
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            root = tk.Tk()
+            root.withdraw()  # 隐藏主窗口
+            messagebox.showerror("错误 - 配置文件未找到", error_msg)
+            root.destroy()
+        except:
+            # 如果 tkinter 不可用，打印到控制台
+            print(error_msg)
+
+        # 退出程序
+        sys.exit(1)
 
     def _center_window(self, window, width: int = None, height: int = None):
         """将窗口居中显示"""
-        window.update_idletasks()
-
-        if width is None:
-            width = window.winfo_width()
-        if height is None:
-            height = window.winfo_height()
-
+        window.withdraw()
         screen_width = window.winfo_screenwidth()
         screen_height = window.winfo_screenheight()
-
+        if width is None:
+            width = 600
+        if height is None:
+            height = 400
         x = (screen_width - width) // 2
         y = (screen_height - height) // 2
-
         window.geometry(f"{width}x{height}+{x}+{y}")
+        window.deiconify()
 
     def _create_menu(self):
         """创建菜单"""
@@ -831,33 +774,30 @@ class ArchiveManagerGUI:
         welcome_frame = ttk.Frame(self.notebook)
         self.notebook.add(welcome_frame, text="欢迎")
 
-        launcher_status = "✓ 已找到" if os.path.exists(
-            self.launcher_path) else "✗ 未找到"
         config_status = "✓ 已找到" if os.path.exists(
             self.config_path) else "✗ 未找到"
 
-        welcome_text = f"""Auto Archive Manager v4.0
+        welcome_text = f"""Auto Archive Manager v5.0 - 统一启动器
 
 欢迎使用可视化启动器
 
 系统状态:
-• LAM_Launcher.exe: {launcher_status}
-  路径: {self.launcher_path}
 • machines.yaml: {config_status}
   路径: {self.config_path}
-• 工作目录: {self.config_dir}
 
 功能特点：
+• 命令行模式 - 带参数运行时使用原LAM_Launcher功能
+• GUI模式 - 双击运行时启动可视化界面
 • 实时日志显示 - 完整显示所有输出
 • 文件夹列表监控 - 显示每个文件夹的处理状态
 • 压缩动画显示 - 实时显示压缩进度
 • 多任务并行处理 - 每个任务独立标签页
 • 配置管理 - 保存/加载常用配置
+• 外部接口 - 可从其他程序添加任务
 
-快速开始：
-1. 点击"新建任务"
-2. 配置任务参数
-3. 点击"启动任务"
+使用方法：
+• 命令行: AutoArchiveManager.exe -n"任务名" -m0 -d"C:\\Work"
+• GUI模式: 直接双击运行程序
 
 快捷键：
   Ctrl+N - 新建任务
@@ -909,15 +849,12 @@ class ArchiveManagerGUI:
         self.notebook.select(tab_frame)
         self.notebook_tabs[task_id] = tab_frame
 
-        # 创建PanedWindow
         paned = ttk.PanedWindow(tab_frame, orient=tk.HORIZONTAL)
         paned.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
-        # 左侧面板 - 文件夹列表
         left_frame = ttk.Frame(paned)
         paned.add(left_frame, weight=1)
 
-        # 任务信息
         info_frame = ttk.LabelFrame(left_frame, text="任务信息", padding="5")
         info_frame.pack(fill=tk.X, pady=(0, 5))
 
@@ -990,13 +927,10 @@ class ArchiveManagerGUI:
                                 "00:00:00",
                                 as_pack=True)
 
-        # 进度条
         self._create_task_progress(left_frame, task_id)
 
-        # 动画显示区域
         animation_frame = ttk.LabelFrame(left_frame, text="实时状态", padding="5")
         animation_frame.pack(fill=tk.X, pady=5)
-
         animation_text = tk.Text(animation_frame,
                                  height=6,
                                  font=('Consolas', 9),
@@ -1005,7 +939,6 @@ class ArchiveManagerGUI:
         animation_text.config(state=tk.DISABLED)
         task_info.animation_text = animation_text
 
-        # 文件夹列表
         list_frame = ttk.LabelFrame(left_frame, text="文件夹列表", padding="5")
         list_frame.pack(fill=tk.BOTH, expand=True)
 
@@ -1015,13 +948,11 @@ class ArchiveManagerGUI:
                             columns=columns,
                             show='headings',
                             height=12)
-
         tree.heading('index', text='序号')
         tree.heading('name', text='文件夹名')
         tree.heading('modified_time', text='修改时间')
         tree.heading('cc_status', text='CC状态')
         tree.heading('archive_status', text='压缩状态')
-
         tree.column('index', width=50)
         tree.column('name', width=250)
         tree.column('modified_time', width=140)
@@ -1030,29 +961,23 @@ class ArchiveManagerGUI:
 
         vsb = ttk.Scrollbar(list_frame, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=vsb.set)
-
         tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
-
         task_info.tree = tree
 
-        # 右侧面板 - 日志
         right_frame = ttk.Frame(paned)
         paned.add(right_frame, weight=1)
 
         log_frame = ttk.LabelFrame(right_frame, text="运行日志", padding="5")
         log_frame.pack(fill=tk.BOTH, expand=True)
-
         log_text = scrolledtext.ScrolledText(log_frame,
                                              wrap=tk.WORD,
                                              font=('Consolas', 9))
         log_text.pack(fill=tk.BOTH, expand=True)
-
         log_text.tag_config('info', foreground='black')
         log_text.tag_config('warning', foreground='orange')
         log_text.tag_config('error', foreground='red')
         log_text.tag_config('success', foreground='green')
-
         task_info.log_text = log_text
 
     def _create_task_label(self,
@@ -1064,31 +989,25 @@ class ArchiveManagerGUI:
                            col=None,
                            as_pack=False):
         label = ttk.Label(parent, text=str(text))
-
         if as_pack:
             label.pack(side=tk.LEFT, padx=2)
         else:
             label.grid(row=row, column=col, sticky=tk.W)
-
         if not hasattr(self.tasks[task_id], '_labels'):
             self.tasks[task_id]._labels = {}
         self.tasks[task_id]._labels[attr] = label
-
         return label
 
     def _create_task_progress(self, parent, task_id):
         progress_frame = ttk.Frame(parent)
         progress_frame.pack(fill=tk.X, padx=5, pady=2)
-
         progress = ttk.Progressbar(
             progress_frame,
             mode='indeterminate'
             if self.tasks[task_id].status == 'running' else 'determinate')
         progress.pack(fill=tk.X)
-
         if self.tasks[task_id].status == 'running':
             progress.start(10)
-
         self.tasks[task_id]._progress = progress
 
     def _open_folder(self, path):
@@ -1118,17 +1037,6 @@ class ArchiveManagerGUI:
                 except queue.Empty:
                     pass
 
-            if hasattr(task, 'log_text') and task.stderr_queue:
-                try:
-                    while True:
-                        msg = task.stderr_queue.get_nowait()
-                        if msg:
-                            task.log_text.insert(tk.END, msg + '\n')
-                            task.log_text.see(tk.END)
-                except queue.Empty:
-                    pass
-
-            # 更新耗时
             if hasattr(task, '_labels') and 'duration' in task._labels:
                 if task.status == 'running':
                     duration = time.time() - task.start_time
@@ -1148,21 +1056,18 @@ class ArchiveManagerGUI:
         active_count = sum(1 for t in self.tasks.values()
                            if t.status in ['pending', 'running'])
         self.task_count_label.config(text=f"活动任务: {active_count}")
-
         self.root.after(50, self._update_logs)
 
     def _update_task_ui(self, task_id: str, action: str, data=None):
         """更新任务UI的回调"""
         if task_id not in self.tasks:
             return
-
         task = self.tasks[task_id]
 
         if action == 'total_folders':
             task.total_folders = data
             if hasattr(task, '_labels') and 'progress' in task._labels:
                 task._labels['progress'].config(text=f"0/{data}")
-
         elif action == 'add_folder' and isinstance(data, FolderInfo):
             if hasattr(task, 'tree'):
                 task.tree.insert('',
@@ -1170,7 +1075,6 @@ class ArchiveManagerGUI:
                                  values=(data.index, data.name,
                                          data.modified_time, data.cc_status,
                                          data.archive_status))
-
         elif action == 'update_folder' and isinstance(data, FolderInfo):
             if hasattr(task, 'tree'):
                 for item in task.tree.get_children():
@@ -1181,20 +1085,17 @@ class ArchiveManagerGUI:
                             values=(data.index, data.name, data.modified_time,
                                     data.cc_status, data.archive_status))
                         break
-
         elif action == 'processed_folders':
             task.processed_folders = data
             if hasattr(task, '_labels') and 'progress' in task._labels:
                 task._labels['progress'].config(
                     text=f"{data}/{task.total_folders}")
-
         elif action == 'animation' and hasattr(task, 'animation_text'):
             task.animation_text.config(state=tk.NORMAL)
             task.animation_text.delete('1.0', tk.END)
             task.animation_text.insert('1.0', data)
             task.animation_text.see(tk.END)
             task.animation_text.config(state=tk.DISABLED)
-
         elif action == 'animation_progress' and hasattr(task, '_progress'):
             if task._progress['mode'] == 'indeterminate':
                 task._progress.stop()
@@ -1218,51 +1119,40 @@ class ArchiveManagerGUI:
                             })
         except Exception as e:
             print(f"读取配置文件失败: {e}")
-
         if not machines:
             machines.append({
                 'name': '默认',
                 'directory': os.getcwd(),
                 'index': 0
             })
-
         return machines
 
     def new_task_dialog(self, config_to_load: Optional[TaskConfig] = None):
         """新建任务对话框"""
         dialog = tk.Toplevel(self.root)
         dialog.title("新建任务")
-        dialog.geometry("620x750")
         dialog.transient(self.root)
         dialog.grab_set()
+        self._center_window(dialog, 620, 620)
 
-        # 居中显示
-        self._center_window(dialog, 620, 750)
-
-        # 主框架
         main_frame = ttk.Frame(dialog, padding="10")
         main_frame.pack(fill=tk.BOTH, expand=True)
 
-        # 创建可滚动画布
         canvas = tk.Canvas(main_frame, highlightthickness=0)
         scrollbar = ttk.Scrollbar(main_frame,
                                   orient="vertical",
                                   command=canvas.yview)
         scrollable_frame = ttk.Frame(canvas)
-
         scrollable_frame.bind(
             "<Configure>",
             lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
-
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        # 显示当前使用的配置文件路径
         config_frame = ttk.Frame(scrollable_frame)
         config_frame.pack(fill=tk.X, pady=5)
-
         ttk.Label(config_frame, text="配置文件:",
                   foreground="gray").pack(side=tk.LEFT)
         config_label = ttk.Label(config_frame,
@@ -1271,7 +1161,6 @@ class ArchiveManagerGUI:
                                  cursor="hand2")
         config_label.pack(side=tk.LEFT, padx=5)
 
-        # 如果配置文件不存在，显示警告
         if not os.path.exists(self.config_path):
             warning_label = ttk.Label(scrollable_frame,
                                       text="⚠ 警告: 配置文件不存在，将使用默认配置",
@@ -1281,7 +1170,6 @@ class ArchiveManagerGUI:
         ttk.Separator(scrollable_frame, orient=tk.HORIZONTAL).pack(fill=tk.X,
                                                                    pady=10)
 
-        # 任务名称
         ttk.Label(scrollable_frame, text="任务名称 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W)
         task_name_var = tk.StringVar(
@@ -1290,14 +1178,11 @@ class ArchiveManagerGUI:
         ttk.Entry(scrollable_frame, textvariable=task_name_var,
                   width=55).pack(fill=tk.X, pady=5)
 
-        # 机器选择
         ttk.Label(scrollable_frame, text="机器配置 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         machines = self._get_machines_from_config()
-
         machine_frame = ttk.Frame(scrollable_frame)
         machine_frame.pack(fill=tk.X, pady=5)
-
         machine_var = tk.StringVar()
         machine_combo = ttk.Combobox(machine_frame,
                                      textvariable=machine_var,
@@ -1305,36 +1190,32 @@ class ArchiveManagerGUI:
                                      state='readonly',
                                      width=50)
         machine_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
-
         if config_to_load and 0 <= config_to_load.machine_index < len(
                 machines):
             machine_combo.current(config_to_load.machine_index)
         elif machines:
             machine_combo.current(0)
 
-        # 工作目录
         ttk.Label(scrollable_frame, text="工作目录 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         dir_frame = ttk.Frame(scrollable_frame)
         dir_frame.pack(fill=tk.X, pady=5)
-
         dir_var = tk.StringVar(
             value=config_to_load.directory if config_to_load else (
                 machines[0]['directory'] if machines else ""))
-        dir_entry = ttk.Entry(dir_frame, textvariable=dir_var)
-        dir_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        ttk.Entry(dir_frame, textvariable=dir_var).pack(side=tk.LEFT,
+                                                        fill=tk.X,
+                                                        expand=True)
         ttk.Button(
             dir_frame,
             text="浏览...",
             command=lambda: dir_var.set(filedialog.askdirectory())).pack(
                 side=tk.RIGHT, padx=5)
 
-        # 归档目录
         ttk.Label(scrollable_frame, text="归档目录 (可选):").pack(anchor=tk.W,
                                                             pady=(10, 0))
         arc_frame = ttk.Frame(scrollable_frame)
         arc_frame.pack(fill=tk.X, pady=5)
-
         arc_var = tk.StringVar(
             value=config_to_load.archive_dir if config_to_load else "")
         ttk.Entry(arc_frame, textvariable=arc_var).pack(side=tk.LEFT,
@@ -1346,35 +1227,28 @@ class ArchiveManagerGUI:
             command=lambda: arc_var.set(filedialog.askdirectory())).pack(
                 side=tk.RIGHT, padx=5)
 
-        # 高级选项折叠框
         advanced_frame = ttk.LabelFrame(scrollable_frame,
                                         text="高级选项",
                                         padding="5")
         advanced_frame.pack(fill=tk.X, pady=10)
 
-        # 第一行
         opt_frame1 = ttk.Frame(advanced_frame)
         opt_frame1.pack(fill=tk.X, pady=3)
-
         debug_var = tk.BooleanVar(
             value=config_to_load.debug if config_to_load else False)
         ttk.Checkbutton(opt_frame1, text="调试模式",
                         variable=debug_var).pack(side=tk.LEFT, padx=5)
-
         ccdisable_var = tk.BooleanVar(
             value=config_to_load.ccdisable if config_to_load else False)
         ttk.Checkbutton(opt_frame1, text="禁用清理任务",
                         variable=ccdisable_var).pack(side=tk.LEFT, padx=5)
-
         ardisable_var = tk.BooleanVar(
             value=config_to_load.ardisable if config_to_load else False)
         ttk.Checkbutton(opt_frame1, text="禁用压缩任务",
                         variable=ardisable_var).pack(side=tk.LEFT, padx=5)
 
-        # 第二行
         opt_frame2 = ttk.Frame(advanced_frame)
         opt_frame2.pack(fill=tk.X, pady=3)
-
         ttk.Label(opt_frame2, text="单次压缩数量:").pack(side=tk.LEFT, padx=5)
         zip_qty_var = tk.IntVar(
             value=config_to_load.zip_qty if config_to_load else 50)
@@ -1384,16 +1258,13 @@ class ArchiveManagerGUI:
                     textvariable=zip_qty_var,
                     width=10).pack(side=tk.LEFT)
 
-        # 第三行
         opt_frame3 = ttk.Frame(advanced_frame)
         opt_frame3.pack(fill=tk.X, pady=3)
-
         ttk.Label(opt_frame3, text="7-Zip参数:").pack(side=tk.LEFT, padx=5)
         zip_args_var = tk.StringVar(value=config_to_load.zip_args
                                     if config_to_load else "t7z-mx5-mmt2")
         ttk.Entry(opt_frame3, textvariable=zip_args_var,
                   width=30).pack(side=tk.LEFT, padx=5)
-
         ttk.Label(opt_frame3, text="语言:").pack(side=tk.LEFT, padx=(15, 5))
         language_var = tk.StringVar(
             value=config_to_load.language if config_to_load else "zh_cn")
@@ -1403,10 +1274,8 @@ class ArchiveManagerGUI:
                      state='readonly',
                      width=8).pack(side=tk.LEFT)
 
-        # 第四行
         opt_frame4 = ttk.Frame(advanced_frame)
         opt_frame4.pack(fill=tk.X, pady=3)
-
         ttk.Label(opt_frame4, text="清理时间(秒):").pack(side=tk.LEFT, padx=5)
         cc_time_var = tk.IntVar(
             value=config_to_load.cc_time if config_to_load else 10)
@@ -1415,7 +1284,6 @@ class ArchiveManagerGUI:
                     to=3600,
                     textvariable=cc_time_var,
                     width=8).pack(side=tk.LEFT)
-
         ttk.Label(opt_frame4, text="压缩时间(秒):").pack(side=tk.LEFT, padx=(15, 5))
         zip_time_var = tk.IntVar(
             value=config_to_load.zip_time if config_to_load else 100)
@@ -1424,7 +1292,6 @@ class ArchiveManagerGUI:
                     to=3600,
                     textvariable=zip_time_var,
                     width=8).pack(side=tk.LEFT)
-
         ttk.Label(opt_frame4, text="等待时间(秒):").pack(side=tk.LEFT, padx=(15, 5))
         wait_time_var = tk.IntVar(
             value=config_to_load.wait_time if config_to_load else 5)
@@ -1436,14 +1303,11 @@ class ArchiveManagerGUI:
 
         ttk.Separator(scrollable_frame, orient=tk.HORIZONTAL).pack(fill=tk.X,
                                                                    pady=10)
-
         ttk.Label(scrollable_frame, text="* 为必填项",
                   foreground="gray").pack(anchor=tk.W)
 
-        # 按钮
         btn_frame = ttk.Frame(scrollable_frame)
         btn_frame.pack(fill=tk.X, pady=15)
-
         ttk.Button(btn_frame,
                    text="启动任务",
                    command=lambda: self._start_task_from_dialog(
@@ -1455,7 +1319,6 @@ class ArchiveManagerGUI:
                        zip_args_var.get(), language_var.get(), cc_time_var.get(
                        ), zip_time_var.get(), wait_time_var.get()),
                    width=15).pack(side=tk.RIGHT, padx=5)
-
         ttk.Button(btn_frame, text="取消", command=dialog.destroy,
                    width=10).pack(side=tk.RIGHT, padx=5)
 
@@ -1470,15 +1333,12 @@ class ArchiveManagerGUI:
         if not directory:
             messagebox.showerror("错误", "请选择工作目录")
             return
-        if machine_idx < 0:
-            messagebox.showerror("错误", "请选择机器配置")
-            return
 
         dialog.destroy()
 
         task_config = {
             'task_name': task_name,
-            'machine_index': machine_idx,
+            'machine_index': machine_idx if machine_idx >= 0 else 0,
             'directory': directory,
             'archive_dir': archive_dir,
             'debug': debug,
@@ -1489,8 +1349,7 @@ class ArchiveManagerGUI:
             'language': language,
             'cc_time': cc_time,
             'zip_time': zip_time,
-            'wait_time': wait_time,
-            'config_path': self.config_path  # 传递配置文件路径
+            'wait_time': wait_time
         }
 
         self.add_task_from_config(task_config)
@@ -1498,14 +1357,11 @@ class ArchiveManagerGUI:
     def add_task_from_config(self, task_config: dict) -> str:
         """添加任务"""
         task_id = str(uuid.uuid4())[:8]
-
         machines = self._get_machines_from_config()
         machine_name = machines[task_config['machine_index']][
             'name'] if task_config['machine_index'] < len(machines) else "未知"
 
         stdout_queue = queue.Queue()
-        stderr_queue = queue.Queue()
-
         task_info = TaskInfo(task_id=task_id,
                              task_name=task_config['task_name'],
                              machine=machine_name,
@@ -1515,7 +1371,6 @@ class ArchiveManagerGUI:
                              status='pending',
                              start_time=time.time(),
                              stdout_queue=stdout_queue,
-                             stderr_queue=stderr_queue,
                              debug=task_config.get('debug', False),
                              ccdisable=task_config.get('ccdisable', False),
                              ardisable=task_config.get('ardisable', False),
@@ -1536,41 +1391,47 @@ class ArchiveManagerGUI:
         self.tasks[task_id] = task_info
         self._create_task_tab(task_id, task_info)
 
-        # 创建日志解析器
         parser = LogParser(task_info,
                            lambda a, d: self._update_task_ui(task_id, a, d))
 
-        # 创建输出读取线程
-        def read_output():
+        def process_output():
             while True:
-                try:
-                    msg = stdout_queue.get(timeout=0.1)
-                    if msg is None:
+                if task_info.status in ['completed', 'failed', 'interrupted']:
+                    try:
+                        msg = stdout_queue.get(timeout=0.5)
+                        if msg:
+                            parser.parse_line(msg)
+                            if hasattr(task_info,
+                                       'log_text') and task_info.log_text:
+                                task_info.log_text.insert(tk.END, msg + '\n')
+                                task_info.log_text.see(tk.END)
+                        continue
+                    except queue.Empty:
                         break
-                    # 解析日志
-                    parser.parse_line(msg)
-                    # 同时显示在日志区域
-                    if hasattr(task_info, 'log_text') and task_info.log_text:
-                        task_info.log_text.insert(tk.END, msg + '\n')
-                        task_info.log_text.see(tk.END)
-                except queue.Empty:
-                    continue
+                try:
+                    try:
+                        msg = stdout_queue.get(timeout=0.1)
+                        if msg:
+                            parser.parse_line(msg)
+                            if hasattr(task_info,
+                                       'log_text') and task_info.log_text:
+                                task_info.log_text.insert(tk.END, msg + '\n')
+                                task_info.log_text.see(tk.END)
+                        continue
+                    except queue.Empty:
+                        pass
                 except Exception as e:
+                    print(f"处理输出错误: {e}")
                     break
 
-        output_thread = threading.Thread(target=read_output)
+        output_thread = threading.Thread(target=process_output)
         output_thread.daemon = True
 
-        runner = TaskRunner(
-            launcher_path=self.launcher_path,
-            task_config=task_config,
-            task_id=task_id,
-            stdout_queue=stdout_queue,
-            stderr_queue=stderr_queue,
-            status_callback=self._update_task_status,
-            log_callback=lambda msg: stdout_queue.put(msg),
-            config_dir=self.config_dir  # 传递配置文件所在目录作为工作目录
-        )
+        runner = TaskRunner(config_path=self.config_path,
+                            task_config=task_config,
+                            task_id=task_id,
+                            log_queue=stdout_queue,
+                            status_callback=self._update_task_status)
 
         task_info.thread = threading.Thread(target=runner.run)
         task_info.thread.daemon = True
@@ -1580,7 +1441,6 @@ class ArchiveManagerGUI:
         output_thread.start()
 
         self.status_label.config(text=f"任务 {task_config['task_name']} 已启动")
-
         return task_id
 
     def _update_task_status(self,
@@ -1589,26 +1449,20 @@ class ArchiveManagerGUI:
                             message: str,
                             folders_count: int = 0,
                             error: str = None):
-        """更新任务状态"""
         if task_id not in self.tasks:
             return
-
         task = self.tasks[task_id]
         task.status = status
-
         if status in ['completed', 'failed', 'interrupted']:
             task.end_time = time.time()
             if error:
                 task.error_message = error
-
             if hasattr(task, '_progress'):
                 task._progress.stop()
                 task._progress['mode'] = 'determinate'
                 task._progress['value'] = 100 if status == 'completed' else 0
-
         if hasattr(task, '_labels') and 'status' in task._labels:
             task._labels['status'].config(text=status)
-
         for tid, frame in self.notebook_tabs.items():
             if tid == task_id:
                 status_icon = ""
@@ -1620,26 +1474,20 @@ class ArchiveManagerGUI:
                     status_icon = " ✗"
                 elif status == 'interrupted':
                     status_icon = " ⏸"
-
-                tab_text = f"{task.task_name[:20]}{status_icon}"
-                self.notebook.tab(frame, text=tab_text)
-
+                self.notebook.tab(frame,
+                                  text=f"{task.task_name[:20]}{status_icon}")
         self.root.update_idletasks()
 
     def stop_current_task(self):
-        """停止当前任务"""
         if not self.current_task_id:
             messagebox.showinfo("提示", "没有选中的任务")
             return
-
         task = self.tasks.get(self.current_task_id)
         if not task:
             return
-
         if task.status not in ['running', 'pending']:
             messagebox.showinfo("提示", "任务已经结束")
             return
-
         result = messagebox.askyesno("确认", f"确定要停止任务 '{task.task_name}' 吗？")
         if result:
             if hasattr(task, 'runner'):
@@ -1647,29 +1495,23 @@ class ArchiveManagerGUI:
             self.status_label.config(text=f"正在停止任务 {task.task_name}...")
 
     def close_current_tab(self):
-        """关闭当前标签页"""
         if not self.current_task_id:
             return
-
         task = self.tasks.get(self.current_task_id)
         if task and task.status in ['running', 'pending']:
             result = messagebox.askyesno("确认",
                                          "任务仍在运行，关闭标签页不会停止任务。\n\n确定要关闭吗？")
             if not result:
                 return
-
         if self.current_task_id in self.notebook_tabs:
             frame = self.notebook_tabs[self.current_task_id]
             self.notebook.forget(frame)
             del self.notebook_tabs[self.current_task_id]
-
         if task and task.status in ['completed', 'failed', 'interrupted']:
             del self.tasks[self.current_task_id]
-
         self.current_task_id = None
 
     def clear_completed_tasks(self):
-        """清除已完成任务"""
         to_remove = []
         for task_id, task in self.tasks.items():
             if task.status in ['completed', 'failed', 'interrupted']:
@@ -1677,38 +1519,29 @@ class ArchiveManagerGUI:
                     frame = self.notebook_tabs[task_id]
                     self.notebook.forget(frame)
                 to_remove.append(task_id)
-
         for task_id in to_remove:
             del self.tasks[task_id]
             if task_id in self.notebook_tabs:
                 del self.notebook_tabs[task_id]
-
         self.status_label.config(text=f"已清除 {len(to_remove)} 个已完成任务")
 
     def save_current_config(self):
-        """保存配置"""
         if not self.current_task_id:
             messagebox.showinfo("提示", "请先选择一个任务")
             return
-
         task = self.tasks.get(self.current_task_id)
         if not task:
             return
-
         dialog = tk.Toplevel(self.root)
         dialog.title("保存配置")
-        dialog.geometry("420x380")
         dialog.transient(self.root)
         dialog.grab_set()
-
-        # 居中显示
         self._center_window(dialog, 420, 380)
 
         ttk.Label(dialog, text="配置名称:", padding=10).pack(anchor=tk.W)
         name_var = tk.StringVar(value=f"{task.task_name}_配置")
         ttk.Entry(dialog, textvariable=name_var, width=45).pack(fill=tk.X,
                                                                 padx=10)
-
         ttk.Label(dialog, text="描述 (可选):", padding=10).pack(anchor=tk.W)
         desc_text = tk.Text(dialog, height=6, width=45)
         desc_text.pack(fill=tk.BOTH, padx=10, pady=5)
@@ -1721,7 +1554,6 @@ class ArchiveManagerGUI:
             if not config_name:
                 messagebox.showerror("错误", "请输入配置名称")
                 return
-
             config = TaskConfig(
                 config_name=config_name,
                 task_name=task.task_name,
@@ -1739,10 +1571,8 @@ class ArchiveManagerGUI:
                 wait_time=task.wait_time,
                 created_time=time.strftime('%Y-%m-%d %H:%M:%S'),
                 description=desc_text.get("1.0", tk.END).strip())
-
             self.saved_configs[config_name] = config
             self._save_configs()
-
             dialog.destroy()
             messagebox.showinfo("成功", f"配置 '{config_name}' 已保存")
 
@@ -1752,43 +1582,30 @@ class ArchiveManagerGUI:
                    width=10).pack(side=tk.RIGHT, padx=5)
 
     def load_config_dialog(self):
-        """加载配置"""
         if not self.saved_configs:
             messagebox.showinfo("提示", "没有保存的配置")
             return
-
         dialog = tk.Toplevel(self.root)
         dialog.title("加载配置")
-        dialog.geometry("550x500")
         dialog.transient(self.root)
         dialog.grab_set()
-
-        # 居中显示
         self._center_window(dialog, 550, 500)
 
-        # 配置列表
         list_frame = ttk.Frame(dialog, padding=10)
         list_frame.pack(fill=tk.BOTH, expand=True)
-
         ttk.Label(list_frame, text="选择配置:").pack(anchor=tk.W)
 
-        # 创建列表框
         listbox = tk.Listbox(list_frame, height=10)
         listbox.pack(fill=tk.BOTH, expand=True, pady=5)
-
         scrollbar = ttk.Scrollbar(listbox)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         listbox.config(yscrollcommand=scrollbar.set)
         scrollbar.config(command=listbox.yview)
-
-        # 填充配置列表
         for config_name in self.saved_configs.keys():
             listbox.insert(tk.END, config_name)
 
-        # 配置详情显示
         detail_frame = ttk.LabelFrame(list_frame, text="配置详情", padding=5)
         detail_frame.pack(fill=tk.X, pady=10)
-
         detail_text = tk.Text(detail_frame, height=8, state=tk.DISABLED)
         detail_text.pack(fill=tk.X)
 
@@ -1798,29 +1615,22 @@ class ArchiveManagerGUI:
             index = listbox.curselection()[0]
             config_name = listbox.get(index)
             config = self.saved_configs[config_name]
-
             detail_text.config(state=tk.NORMAL)
             detail_text.delete("1.0", tk.END)
             detail_text.insert(
-                "1.0", f"任务名称: {config.task_name}\n"
-                f"机器索引: {config.machine_index}\n"
-                f"工作目录: {config.directory}\n"
-                f"归档目录: {config.archive_dir}\n"
+                "1.0",
+                f"任务名称: {config.task_name}\n机器索引: {config.machine_index}\n"
+                f"工作目录: {config.directory}\n归档目录: {config.archive_dir}\n"
                 f"调试模式: {'是' if config.debug else '否'}\n"
                 f"禁用清理: {'是' if config.ccdisable else '否'}\n"
                 f"禁用压缩: {'是' if config.ardisable else '否'}\n"
-                f"压缩数量: {config.zip_qty}\n"
-                f"7-Zip参数: {config.zip_args}\n"
-                f"语言: {config.language}\n"
-                f"清理时间: {config.cc_time}秒\n"
-                f"压缩时间: {config.zip_time}秒\n"
-                f"等待时间: {config.wait_time}秒\n"
-                f"创建时间: {config.created_time}\n"
-                f"描述: {config.description}")
+                f"压缩数量: {config.zip_qty}\n7-Zip参数: {config.zip_args}\n"
+                f"语言: {config.language}\n清理时间: {config.cc_time}秒\n"
+                f"压缩时间: {config.zip_time}秒\n等待时间: {config.wait_time}秒\n"
+                f"创建时间: {config.created_time}\n描述: {config.description}")
             detail_text.config(state=tk.DISABLED)
 
         listbox.bind('<<ListboxSelect>>', on_select)
-
         btn_frame = ttk.Frame(dialog)
         btn_frame.pack(fill=tk.X, pady=10)
 
@@ -1848,13 +1658,11 @@ class ArchiveManagerGUI:
             return
         index = listbox.curselection()[0]
         config_name = listbox.get(index)
-
         result = messagebox.askyesno("确认", f"确定要删除配置 '{config_name}' 吗？")
         if result:
             del self.saved_configs[config_name]
             self._save_configs()
             listbox.delete(index)
-
             if not self.saved_configs:
                 dialog.destroy()
 
@@ -1864,11 +1672,9 @@ class ArchiveManagerGUI:
                                                          ("所有文件", "*.*")])
         if not filename:
             return
-
         try:
             with open(filename, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-
             imported = 0
             for config_data in data.get('configs', []):
                 try:
@@ -1877,10 +1683,8 @@ class ArchiveManagerGUI:
                     imported += 1
                 except:
                     pass
-
             self._save_configs()
             messagebox.showinfo("成功", f"已导入 {imported} 个配置")
-
         except Exception as e:
             messagebox.showerror("错误", f"导入失败: {e}")
 
@@ -1888,7 +1692,6 @@ class ArchiveManagerGUI:
         if not self.saved_configs:
             messagebox.showinfo("提示", "没有配置可导出")
             return
-
         filename = filedialog.asksaveasfilename(title="导出配置",
                                                 defaultextension=".json",
                                                 filetypes=[("JSON文件",
@@ -1896,20 +1699,16 @@ class ArchiveManagerGUI:
                                                            ("所有文件", "*.*")])
         if not filename:
             return
-
         try:
             configs_data = []
             for config in self.saved_configs.values():
                 configs_data.append(asdict(config))
-
             with open(filename, 'w', encoding='utf-8') as f:
                 json.dump({'configs': configs_data},
                           f,
                           ensure_ascii=False,
                           indent=2)
-
             messagebox.showinfo("成功", f"配置已导出到 {filename}")
-
         except Exception as e:
             messagebox.showerror("错误", f"导出失败: {e}")
 
@@ -1918,7 +1717,6 @@ class ArchiveManagerGUI:
             configs_data = {}
             for name, config in self.saved_configs.items():
                 configs_data[name] = asdict(config)
-
             with open(self.CONFIG_FILE, 'w', encoding='utf-8') as f:
                 json.dump(configs_data, f, ensure_ascii=False, indent=2)
         except Exception as e:
@@ -1927,11 +1725,9 @@ class ArchiveManagerGUI:
     def _load_configs(self):
         if not os.path.exists(self.CONFIG_FILE):
             return
-
         try:
             with open(self.CONFIG_FILE, 'r', encoding='utf-8') as f:
                 configs_data = json.load(f)
-
             for name, data in configs_data.items():
                 try:
                     config = TaskConfig(**data)
@@ -1941,71 +1737,31 @@ class ArchiveManagerGUI:
         except Exception as e:
             print(f"加载配置文件失败: {e}")
 
-    def start_task_from_args(self, argv):
-        try:
-            parser = argparse.ArgumentParser()
-            parser.add_argument('-n',
-                                '--name',
-                                dest='task_name',
-                                default='命令行任务')
-            parser.add_argument('-m',
-                                '--machine',
-                                dest='machine_index',
-                                type=int,
-                                default=0)
-            parser.add_argument('-d',
-                                '--directory',
-                                dest='directory',
-                                required=True)
-            parser.add_argument('-a',
-                                '--archiveDir',
-                                dest='archive_dir',
-                                default='')
-            parser.add_argument('--debug', action='store_true')
-            parser.add_argument('--ccdisable', action='store_true')
-            parser.add_argument('--ardisable', action='store_true')
-            parser.add_argument('-q', dest='zip_qty', type=int, default=50)
-            parser.add_argument('-z', dest='zip_args', default='t7z-mx5-mmt2')
-            parser.add_argument('-l', dest='language', default='zh_cn')
-
-            args, unknown = parser.parse_known_args(argv)
-
-            task_config = {
-                'task_name': args.task_name,
-                'machine_index': args.machine_index,
-                'directory': args.directory,
-                'archive_dir': args.archive_dir,
-                'debug': args.debug,
-                'ccdisable': args.ccdisable,
-                'ardisable': args.ardisable,
-                'zip_qty': args.zip_qty,
-                'zip_args': args.zip_args,
-                'language': args.language,
-                'cc_time': 10,
-                'zip_time': 100,
-                'wait_time': 5,
-                'config_path': self.config_path
-            }
-
-            self.add_task_from_config(task_config)
-
-        except Exception as e:
-            messagebox.showerror("错误", f"启动任务失败: {e}")
-
     def show_help(self):
-        help_text = f"""Auto Archive Manager 可视化启动器 v4.0
+        help_text = f"""Auto Archive Manager 统一启动器 v5.0
 
 使用方法：
-1. 点击"新建任务"创建新的归档任务
-2. 在对话框中选择机器配置和工作目录
-3. 点击"启动任务"开始
-4. 程序会自动调用 LAM_Launcher.exe 执行任务
-5. 可以同时运行多个任务，通过标签页切换
+• 命令行模式（带参数运行时）:
+  AutoArchiveManager.exe -n"任务名称" -m0 -d"C:\\Work" [选项]
+  
+  选项:
+    -n, --name     任务名称
+    -m, --machine  机器索引
+    -d, --directory 工作目录
+    -a, --archiveDir 归档目录
+    --debug        调试模式
+    --ccdisable    禁用清理任务
+    --ardisable    禁用压缩任务
+    -q             单次压缩数量
+    -z             7-Zip参数
+    -l             语言 (zh_cn/en_us)
+
+• GUI模式（直接双击运行）:
+  点击"新建任务"创建归档任务
+  支持多任务并行处理、实时日志显示、文件夹监控
 
 文件路径：
-• LAM_Launcher.exe: {self.launcher_path}
 • machines.yaml: {self.config_path}
-• 工作目录: {self.config_dir}
 
 快捷键：
   Ctrl+N - 新建任务
@@ -2017,11 +1773,12 @@ class ArchiveManagerGUI:
     def show_about(self):
         about_text = """AutoArchiveManager
 
-版本: 4.0.0
+版本: 5.0.0
 作者: Yingest
 
-可视化启动器 - 调用LAM_Launcher.exe执行任务
-支持完整日志解析、文件夹状态监控、动画显示
+统一启动器 - 支持命令行模式和GUI模式
+命令行模式: 带参数运行时使用原LAM_Launcher功能
+GUI模式: 双击运行时启动可视化界面
 """
         messagebox.showinfo("关于", about_text)
 
@@ -2030,25 +1787,57 @@ class ArchiveManagerGUI:
             self.api.stop()
 
 
+# ==================== 命令行模式入口 ====================
+def run_command_line_mode(argv):
+    """命令行模式 - 直接运行Archive任务"""
+    #     print("""
+    #     -<-<-<-<                                >->->->-
+    #   ->->->->    Auto Archive Tool is RUNNING    <-<-<-<-
+    #     -<-<-<-<                  -- by Yingest >->->->-
+    #     """)
+
+    # 获取配置文件路径
+    if getattr(sys, "frozen", False):
+        cfg = os.path.join(os.path.dirname(sys.executable), "machines.yaml")
+    else:
+        cfg = os.path.abspath("machines.yaml")
+
+    try:
+        with LogArchiveManager(cfg, argv) as lam:
+            lam.run()
+    except Exception as e:
+        print(f"Error: {e}")
+        time.sleep(5)
+        sys.exit(1)
+
+
+# ==================== 主入口 ====================
 def main():
-    root = tk.Tk()
-    app = ArchiveManagerGUI(root)
+    """主入口函数 - 根据是否有命令行参数决定运行模式"""
+    # 检查是否有命令行参数（除了程序名本身）
+    if len(sys.argv) > 1:
+        # 有参数，运行命令行模式
+        run_command_line_mode(sys.argv[1:])
+    else:
+        # 无参数，运行GUI模式
+        root = tk.Tk()
+        app = ArchiveManagerGUI(root)
 
-    def on_closing():
-        running_tasks = [
-            t for t in app.tasks.values()
-            if t.status in ['running', 'pending']
-        ]
-        if running_tasks:
-            result = messagebox.askyesno(
-                "确认", f"还有 {len(running_tasks)} 个任务正在运行，\n"
-                "关闭窗口不会停止这些任务。\n\n确定要退出吗？")
-            if not result:
-                return
-        root.destroy()
+        def on_closing():
+            running_tasks = [
+                t for t in app.tasks.values()
+                if t.status in ['running', 'pending']
+            ]
+            if running_tasks:
+                result = messagebox.askyesno(
+                    "确认", f"还有 {len(running_tasks)} 个任务正在运行，\n"
+                    "关闭窗口不会停止这些任务。\n\n确定要退出吗？")
+                if not result:
+                    return
+            root.destroy()
 
-    root.protocol("WM_DELETE_WINDOW", on_closing)
-    root.mainloop()
+        root.protocol("WM_DELETE_WINDOW", on_closing)
+        root.mainloop()
 
 
 if __name__ == "__main__":
