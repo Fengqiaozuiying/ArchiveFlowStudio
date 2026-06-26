@@ -114,11 +114,13 @@ def configure_logging(log_dir: Path, debug: bool = False):
         def filter(self, record):
             if record.levelno == self.level:
                 record.formatter = self.formatter
-            if record.getMessage().startswith("->"):
+            if record.getMessage().startswith(
+                    "\n") or record.getMessage().startswith("->"):
                 record.formatter = formatter_orig
             elif record.getMessage().startswith('-->'):
                 record.formatter = formatter_title
-            elif record.getMessage() == '':
+            elif record.getMessage() == '' or record.getMessage().startswith(
+                    ' ·'):
                 record.formatter = formatter_end
             if hasattr(record, 'file_only') and record.file_only:
                 return not self.skip_console
@@ -197,6 +199,7 @@ class AppConfig:
     ccTasks: dict[list[dict[str, str, int, list[str], str]], int]
     ccdisable: bool = False
     ardisable: bool = False
+    help: str = ''
     debug: bool = False
 
     @classmethod
@@ -272,8 +275,8 @@ class AppConfig:
                     case '-c':
                         cls._CleanTemp()
                     case '-h':
-                        cls._print_help(cls, local.language)
-                        return None  # Return None to indicate help was shown, no further execution needed
+                        cls.help = cls._print_help(cls)
+                        return cls
         except Exception as e:
             raise ConfigError(f"[Argv] Wrong Input->{opt}<XX>: {e}",
                               original_exception=e)
@@ -288,7 +291,9 @@ class AppConfig:
             if 'mType' not in locals():
                 mType = simpledialog.askinteger(local['AppC_SelT'], mlists)
             else:
-                if mType is None: return
+                if mType is None:
+                    raise ConfigError(
+                        "[Argv] Machine selection cancelled by user.")
                 if not (0 <= mType <
                         len(machines)):  # Check the machine input is valid
                     messagebox.showwarning(local['AppC_WarT'],
@@ -316,6 +321,7 @@ class AppConfig:
         else:
             cls.arc_directory = None
 
+        ### Configuration Validation for the detail parameters
         try:
             if not (cls.listDepth >= cls.cleanDepth >= cls.saveDepth):
                 raise ValueError("list_depth>=clean_depth>=save_depth")
@@ -348,8 +354,9 @@ class AppConfig:
                                         ] and (not cls._dir_check(cc['argv'])):
                         raise ValueError(
                             "ConfigLoading: valid targetPath for clTask")
-                    if cc['action'] == "cv" and (not cc['argv']
-                                                 in [".bmp", ".png", ".jpeg"]):
+                    if cc['action'] == "cv" and (not cc['argv'] in [
+                            '.bmp', '.jpg', '.jpeg', '.png', '.tiff', '.webp'
+                    ]):
                         raise ValueError(
                             "ConfigLoading: Invalid format for cvTask")
                     if not cc['matchs']:
@@ -364,9 +371,10 @@ class AppConfig:
                 original_exception=e)
         return cls
 
-    def _print_help(self, language):
+    @classmethod
+    def _print_help(cls):
         """打印程序帮助信息"""
-        match language:
+        match local.language:
             case 'zh_cn':
                 help_text = r"""
 ===============================================================================
@@ -612,9 +620,10 @@ class AppConfig:
                         Version 1.0.1 - 2026-03-16
 ===============================================================================
 """
-        print(help_text)
+        return help_text
 
-    def _dir_check(dir: str):
+    @classmethod
+    def _dir_check(cls, dir: str):
         """Check if it is a directory"""
         p_dir = Path(dir)
         if os.path.exists(p_dir) and os.path.isdir(p_dir) and dir != "":
@@ -632,7 +641,8 @@ class AppConfig:
                 else: cls.zipArgvs.append(arg)
         return
 
-    def _CleanTemp():
+    @classmethod
+    def _CleanTemp(cls):
         """Clean the temp folder of the system"""
         deleteFileCount = 0
         deleteFolderCount = 0
@@ -698,29 +708,29 @@ class LogArchiveManager:
             argv (str): argument from cmd
 
         """
-        print("""
-    -<-<-<-<                                >->->->-  
-  ->->->->    Auto Archive Tool is RUNNING    <-<-<-<-
-    -<-<-<-<                  -- by Yingest >->->->-
-    """)
         self.started = False
         try:
             self.cfg = AppConfig.loading(Path(config_path), argv)
         except Exception as e:
-            print(f"Error: {e}")
+            configure_logging(Path(os.getcwd()) / 'Logs' / 'Loading', False)
+            self.logger = logging.getLogger('ArchiveManager')
+            self.logger.error(f"Error: {e}")
             time.sleep(5)
             sys.exit(1)
-        if self.cfg is None:
-            print(local['AppC_SelCan'])
+        if self.cfg.help:
+            configure_logging(Path(os.getcwd()) / 'Logs' / 'Loading', False)
+            self.logger = logging.getLogger('ArchiveManager')
+            self.logger.info(self.cfg.help)
             sys.exit(0)
+        configure_logging(
+            Path(os.getcwd()) / 'Logs' / self.cfg.task_name, self.cfg.debug)
+        self.logger = logging.getLogger('ArchiveManager')
+
         new_title = f"Auto Archive Tool - {self.cfg.machine} - {self.cfg.directory}"
         os.system(f"title {new_title}")
         self.lockTXT = os.path.join(
             self.cfg.directory,
             local['LogA_LockTXT'] + ".processinglock.By_Yingest.txt")
-        configure_logging(
-            Path(os.getcwd()) / 'Logs' / self.cfg.task_name, self.cfg.debug)
-        self.logger = logging.getLogger('ArchiveManager')
 
     def __enter__(self):
         """Context manager entrance"""
@@ -731,6 +741,11 @@ class LogArchiveManager:
                 messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
                 self.logger.warning(local['LogA_ConflictErr'])
                 sys.exit(2)
+        self.logger.info("""
+    -<-<-<-<                                >->->->-  
+  ->->->->    Auto Archive Tool is RUNNING    <-<-<-<-
+    -<-<-<-<                  -- by Yingest >->->->-
+    """)
         self.logger.debug(f"""Debug mode enabled.
 machine info:
     Machine: {self.cfg.machine}
@@ -781,8 +796,9 @@ machine info:
                 m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(fo.m_time))
                 self.logger.info(
-                    f"-> [{i+1}/{self.folder_len}] [{m_time_str}] {fo.orig_path}"
+                    f" · [{i+1}/{self.folder_len}] [{m_time_str}] {fo.orig_path}"
                 )
+            self.logger.info("")
             self.started = True
         return self
 
@@ -882,7 +898,7 @@ machine info:
                         f"write Mark time Stamp with issues: {str(e)}")
                     raise (f"write Mark time Stamp with issues: {str(e)}")
             self.logger.info(
-                f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}\n"
+                f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}"
             )
             self._flush_locker("✅")
         self.logger.info(local['LogA_CCSucc'] % (cced, self.cfg.cc_t / 60))
@@ -928,8 +944,9 @@ machine info:
                                    (fo.orig_path,
                                     (self.cfg.zip_t -
                                      (time.time() - fo.m_time)) / 60))
-                self.logger.info(f"[AR]  [Skip] [{(self.cfg.zip_t -
-                                   (time.time() - fo.m_time)) / 60}mins] {fo.orig_path}")
+                self.logger.info(
+                    f"[AR]  [Skip] [{(self.cfg.zip_t - (time.time() - fo.m_time)) / 60}mins] {fo.orig_path}"
+                )
                 continue
             # Function to run cctask again before archiving.
             if self.cc_tasks:

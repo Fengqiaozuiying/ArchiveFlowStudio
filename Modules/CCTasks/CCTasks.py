@@ -24,7 +24,7 @@ try:
 except ImportError:  # 回退./main.py时平行引用 __package__ 为 None
     from ..animate import animate
 
-from .binToPNG import convert_bin_to_bmp as b2bmp
+from .imageConverter import convert_image
 
 
 class CCTasks:
@@ -157,12 +157,13 @@ class CCTasks:
         argv = task[4]
         try:
             if action in ['cv']:
-                if not path.endswith('.bin'):
-                    self.logger.warning(f"[CC] [SKIP] Not a .bin file: {path}")
+                if not path.lower().endswith(('.bin', '.bmp')):
+                    self.logger.warning(
+                        f"[CC] [SKIP] Not a .bin or .bmp file: {path}")
                     return False
                 targetPath = path.replace('.bin', argv).split('\\')[-1]
                 if os.path.isfile(path):
-                    ret = b2bmp(path, argv)
+                    ret = convert_image(path, argv)
                     if ret == 0:
                         self._record_log(
                             f"[CC]  [Convert] {path} -> {targetPath}")
