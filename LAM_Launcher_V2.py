@@ -21,6 +21,8 @@ import logging
 import subprocess
 import re
 import shutil
+import contextlib
+import io
 from datetime import datetime
 from pathlib import Path
 import tkinter as tk
@@ -369,6 +371,13 @@ class TaskRunner:
         try:
             self.status_callback(self.task_id, 'running', '任务启动中...')
 
+            print(f"[TaskRunner] 开始运行任务 {self.task_id}")
+
+            # 创建缓冲区
+            stdout_buffer = io.StringIO()
+            stderr_buffer = io.StringIO()
+
+            # 配置日志处理器
             handler = QueuedLogHandler(self.log_queue)
             root_logger = logging.getLogger()
             old_handlers = root_logger.handlers.copy()
@@ -377,47 +386,94 @@ class TaskRunner:
             root_logger.setLevel(logging.DEBUG)
 
             argv = self._build_argv()
+            # print(f"[TaskRunner] 命令行参数: {argv}")
 
             if LogArchiveManager is None:
                 self.log_queue.put("错误: 无法加载LogArchiveManager模块")
                 self.status_callback(self.task_id, 'failed', '模块加载失败')
                 return
 
-            with LogArchiveManager(self.config_path, argv) as lam:
-                self.lam = lam
-                lam.stop_event = self._stop_event
+            # 使用 contextlib 重定向 stdout/stderr
+            with contextlib.redirect_stdout(
+                    stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
+                # 启动一个线程来实时读取缓冲区
+                def read_stdout():
+                    while True:
+                        content = stdout_buffer.getvalue()
+                        if content:
+                            lines = content.split('\n')
+                            for line in lines[:-1]:
+                                if line.strip():
+                                    self.log_queue.put(line)
+                            stdout_buffer.truncate(0)
+                            stdout_buffer.seek(0)
+                        time.sleep(0.05)
+                        if self._stop_event.is_set():
+                            break
 
-                if hasattr(lam, 'folder_list'):
-                    folders = lam.folder_list
-                    self.status_callback(self.task_id,
-                                         'running',
-                                         f'找到 {len(folders)} 个文件夹',
-                                         folders_count=len(folders))
+                def read_stderr():
+                    while True:
+                        content = stderr_buffer.getvalue()
+                        if content:
+                            lines = content.split('\n')
+                            for line in lines[:-1]:
+                                if line.strip():
+                                    self.log_queue.put(f"[STDERR] {line}")
+                            stderr_buffer.truncate(0)
+                            stderr_buffer.seek(0)
+                        time.sleep(0.05)
+                        if self._stop_event.is_set():
+                            break
 
-                    for folder in folders:
-                        try:
-                            mtime = datetime.fromtimestamp(folder.m_time)
-                            folder_info = {
-                                'name': folder.new_name,
-                                'date': mtime.strftime('%Y-%m-%d'),
-                                'time': mtime.strftime('%H:%M:%S'),
-                                'path': folder.orig_path
-                            }
-                            self.log_queue.put(
-                                f"FOLDER:{json.dumps(folder_info)}")
-                        except:
-                            pass
+                stdout_reader = threading.Thread(target=read_stdout)
+                stderr_reader = threading.Thread(target=read_stderr)
+                stdout_reader.daemon = True
+                stderr_reader.daemon = True
+                stdout_reader.start()
+                stderr_reader.start()
 
-                if self._stop_event.is_set():
-                    self.status_callback(self.task_id, 'interrupted', '任务被中断')
-                    return
+                with LogArchiveManager(self.config_path, argv) as lam:
+                    self.lam = lam
+                    lam.stop_event = self._stop_event
 
-                lam.run()
+                    print(f"[TaskRunner] LogArchiveManager 已创建")
 
-                if self._stop_event.is_set():
-                    self.status_callback(self.task_id, 'interrupted', '任务被中断')
-                else:
-                    self.status_callback(self.task_id, 'completed', '任务完成')
+                    if hasattr(lam, 'folder_list'):
+                        folders = lam.folder_list
+                        print(f"[TaskRunner] 找到 {len(folders)} 个文件夹")
+                        self.status_callback(self.task_id,
+                                             'running',
+                                             f'找到 {len(folders)} 个文件夹',
+                                             folders_count=len(folders))
+
+                        for folder in folders:
+                            try:
+                                mtime = datetime.fromtimestamp(folder.m_time)
+                                folder_info = {
+                                    'name': folder.new_name,
+                                    'date': mtime.strftime('%Y-%m-%d'),
+                                    'time': mtime.strftime('%H:%M:%S'),
+                                    'path': folder.orig_path
+                                }
+                                self.log_queue.put(
+                                    f"FOLDER:{json.dumps(folder_info)}")
+                            except Exception as e:
+                                print(f"[TaskRunner] 发送文件夹失败: {e}")
+
+                    if self._stop_event.is_set():
+                        self.status_callback(self.task_id, 'interrupted',
+                                             '任务被中断')
+                        return
+
+                    print(f"[TaskRunner] 开始执行 lam.run()")
+                    lam.run()
+                    print(f"[TaskRunner] lam.run() 执行完成")
+
+                    if self._stop_event.is_set():
+                        self.status_callback(self.task_id, 'interrupted',
+                                             '任务被中断')
+                    else:
+                        self.status_callback(self.task_id, 'completed', '任务完成')
 
         except Exception as e:
             error_msg = f"任务执行失败: {str(e)}"
@@ -432,6 +488,7 @@ class TaskRunner:
             root_logger.handlers.clear()
             for handler in old_handlers:
                 root_logger.addHandler(handler)
+            print(f"[TaskRunner] 任务结束")
 
 
 # ==================== 外部接口 ====================
@@ -1143,14 +1200,17 @@ class ArchiveManagerGUI:
                                   orient="vertical",
                                   command=canvas.yview)
         scrollable_frame = ttk.Frame(canvas)
+
         scrollable_frame.bind(
             "<Configure>",
             lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
+
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # 显示配置文件路径
         config_frame = ttk.Frame(scrollable_frame)
         config_frame.pack(fill=tk.X, pady=5)
         ttk.Label(config_frame, text="配置文件:",
@@ -1170,6 +1230,7 @@ class ArchiveManagerGUI:
         ttk.Separator(scrollable_frame, orient=tk.HORIZONTAL).pack(fill=tk.X,
                                                                    pady=10)
 
+        # 任务名称
         ttk.Label(scrollable_frame, text="任务名称 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W)
         task_name_var = tk.StringVar(
@@ -1178,24 +1239,41 @@ class ArchiveManagerGUI:
         ttk.Entry(scrollable_frame, textvariable=task_name_var,
                   width=55).pack(fill=tk.X, pady=5)
 
+        # 机器选择
         ttk.Label(scrollable_frame, text="机器配置 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         machines = self._get_machines_from_config()
+
         machine_frame = ttk.Frame(scrollable_frame)
         machine_frame.pack(fill=tk.X, pady=5)
-        machine_var = tk.StringVar()
+
+        # 创建机器选择 Combobox
         machine_combo = ttk.Combobox(machine_frame,
-                                     textvariable=machine_var,
+                                     textvariable=tk.StringVar(),
                                      values=[m['name'] for m in machines],
                                      state='readonly',
                                      width=50)
         machine_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        # 设置提示文字
+        machine_combo.set('--- 请选择机器配置 ---')
+
+        # 存储选中的机器索引
+        machine_index_var = tk.IntVar(value=-1)
+
+        def on_machine_select(event):
+            if machine_combo.current() >= 0:
+                machine_index_var.set(machine_combo.current())
+
+        machine_combo.bind('<<ComboboxSelected>>', on_machine_select)
+
+        # 如果有加载的配置，设置对应的值
         if config_to_load and 0 <= config_to_load.machine_index < len(
                 machines):
             machine_combo.current(config_to_load.machine_index)
-        elif machines:
-            machine_combo.current(0)
+            machine_index_var.set(config_to_load.machine_index)
 
+        # 工作目录
         ttk.Label(scrollable_frame, text="工作目录 *:",
                   font=('Arial', 10, 'bold')).pack(anchor=tk.W, pady=(10, 0))
         dir_frame = ttk.Frame(scrollable_frame)
@@ -1212,6 +1290,7 @@ class ArchiveManagerGUI:
             command=lambda: dir_var.set(filedialog.askdirectory())).pack(
                 side=tk.RIGHT, padx=5)
 
+        # 归档目录
         ttk.Label(scrollable_frame, text="归档目录 (可选):").pack(anchor=tk.W,
                                                             pady=(10, 0))
         arc_frame = ttk.Frame(scrollable_frame)
@@ -1227,6 +1306,7 @@ class ArchiveManagerGUI:
             command=lambda: arc_var.set(filedialog.askdirectory())).pack(
                 side=tk.RIGHT, padx=5)
 
+        # 高级选项
         advanced_frame = ttk.LabelFrame(scrollable_frame,
                                         text="高级选项",
                                         padding="5")
@@ -1306,62 +1386,76 @@ class ArchiveManagerGUI:
         ttk.Label(scrollable_frame, text="* 为必填项",
                   foreground="gray").pack(anchor=tk.W)
 
+        # 按钮
         btn_frame = ttk.Frame(scrollable_frame)
         btn_frame.pack(fill=tk.X, pady=15)
-        ttk.Button(btn_frame,
-                   text="启动任务",
-                   command=lambda: self._start_task_from_dialog(
-                       dialog, task_name_var.get(),
-                       machine_combo.current()
-                       if machine_combo.current() >= 0 else 0, dir_var.get(),
-                       arc_var.get(), debug_var.get(), ccdisable_var.get(),
-                       ardisable_var.get(), zip_qty_var.get(),
-                       zip_args_var.get(), language_var.get(), cc_time_var.get(
-                       ), zip_time_var.get(), wait_time_var.get()),
+
+        def on_start():
+            """启动任务"""
+            # 验证任务名称
+            task_name = task_name_var.get().strip()
+            if not task_name:
+                messagebox.showerror("错误", "请输入任务名称")
+                return
+
+            # 验证工作目录
+            directory = dir_var.get().strip()
+            if not directory:
+                messagebox.showerror("错误", "请选择工作目录")
+                return
+            if not os.path.exists(directory):
+                messagebox.showerror("错误", f"工作目录不存在: {directory}")
+                return
+
+            # 验证机器选择
+            selected_idx = machine_index_var.get()
+            if selected_idx < 0:
+                messagebox.showerror("错误", "请选择机器配置")
+                return
+
+            # 再次确认combobox的值不是提示文字
+            current_value = machine_combo.get()
+            if current_value == '--- 请选择机器配置 ---' or not current_value:
+                messagebox.showerror("错误", "请选择机器配置")
+                return
+
+            actual_machine_idx = selected_idx
+
+            dialog.destroy()
+
+            task_config = {
+                'task_name': task_name,
+                'machine_index': actual_machine_idx,
+                'directory': directory,
+                'archive_dir': arc_var.get().strip(),
+                'debug': debug_var.get(),
+                'ccdisable': ccdisable_var.get(),
+                'ardisable': ardisable_var.get(),
+                'zip_qty': zip_qty_var.get(),
+                'zip_args': zip_args_var.get(),
+                'language': language_var.get(),
+                'cc_time': cc_time_var.get(),
+                'zip_time': zip_time_var.get(),
+                'wait_time': wait_time_var.get()
+            }
+
+            self.add_task_from_config(task_config)
+
+        ttk.Button(btn_frame, text="启动任务", command=on_start,
                    width=15).pack(side=tk.RIGHT, padx=5)
         ttk.Button(btn_frame, text="取消", command=dialog.destroy,
                    width=10).pack(side=tk.RIGHT, padx=5)
 
-    def _start_task_from_dialog(self, dialog, task_name, machine_idx,
-                                directory, archive_dir, debug, ccdisable,
-                                ardisable, zip_qty, zip_args, language,
-                                cc_time, zip_time, wait_time):
-        """从对话框启动任务"""
-        if not task_name:
-            messagebox.showerror("错误", "请输入任务名称")
-            return
-        if not directory:
-            messagebox.showerror("错误", "请选择工作目录")
-            return
-
-        dialog.destroy()
-
-        task_config = {
-            'task_name': task_name,
-            'machine_index': machine_idx if machine_idx >= 0 else 0,
-            'directory': directory,
-            'archive_dir': archive_dir,
-            'debug': debug,
-            'ccdisable': ccdisable,
-            'ardisable': ardisable,
-            'zip_qty': zip_qty,
-            'zip_args': zip_args,
-            'language': language,
-            'cc_time': cc_time,
-            'zip_time': zip_time,
-            'wait_time': wait_time
-        }
-
-        self.add_task_from_config(task_config)
-
     def add_task_from_config(self, task_config: dict) -> str:
         """添加任务"""
         task_id = str(uuid.uuid4())[:8]
+
         machines = self._get_machines_from_config()
         machine_name = machines[task_config['machine_index']][
             'name'] if task_config['machine_index'] < len(machines) else "未知"
 
         stdout_queue = queue.Queue()
+
         task_info = TaskInfo(task_id=task_id,
                              task_name=task_config['task_name'],
                              machine=machine_name,
@@ -1374,7 +1468,7 @@ class ArchiveManagerGUI:
                              debug=task_config.get('debug', False),
                              ccdisable=task_config.get('ccdisable', False),
                              ardisable=task_config.get('ardisable', False),
-                             zip_qty=task_config.get('zip_qty', 50),
+                             zip_qty=task_config.get('zip_qty', 5),
                              zip_args=task_config.get('zip_args',
                                                       't7z-mx5-mmt2'),
                              language=task_config.get('language', 'zh_cn'),
@@ -1389,11 +1483,15 @@ class ArchiveManagerGUI:
                              _progress=None)
 
         self.tasks[task_id] = task_info
+
+        # 创建标签页
         self._create_task_tab(task_id, task_info)
 
+        # 创建日志解析器
         parser = LogParser(task_info,
                            lambda a, d: self._update_task_ui(task_id, a, d))
 
+        # 统一日志处理线程
         def process_output():
             while True:
                 if task_info.status in ['completed', 'failed', 'interrupted']:
@@ -1401,25 +1499,39 @@ class ArchiveManagerGUI:
                         msg = stdout_queue.get(timeout=0.5)
                         if msg:
                             parser.parse_line(msg)
-                            if hasattr(task_info,
-                                       'log_text') and task_info.log_text:
+                            if task_info.log_text:
                                 task_info.log_text.insert(tk.END, msg + '\n')
                                 task_info.log_text.see(tk.END)
                         continue
                     except queue.Empty:
                         break
+
                 try:
-                    try:
-                        msg = stdout_queue.get(timeout=0.1)
-                        if msg:
-                            parser.parse_line(msg)
-                            if hasattr(task_info,
-                                       'log_text') and task_info.log_text:
-                                task_info.log_text.insert(tk.END, msg + '\n')
-                                task_info.log_text.see(tk.END)
-                        continue
-                    except queue.Empty:
-                        pass
+                    # 检查队列大小
+                    qsize = stdout_queue.qsize()
+                    if qsize > 0:
+                        print(f"[DEBUG] 队列中有 {qsize} 条消息")
+
+                    msg = stdout_queue.get(timeout=0.1)
+                    if msg:
+                        parser.parse_line(msg)
+                        if hasattr(task_info,
+                                   'log_text') and task_info.log_text:
+                            task_info.log_text.insert(tk.END, msg + '\n')
+                            task_info.log_text.see(tk.END)
+                        else:
+                            print(f"[DEBUG] log_text 为空，无法显示")
+                    continue
+                except queue.Empty:
+                    # 每10次循环打印一次等待信息
+                    if not hasattr(process_output, 'counter'):
+                        process_output.counter = 0
+                    process_output.counter += 1
+                    if process_output.counter % 50 == 0:
+                        print(
+                            f"[DEBUG] 等待消息中... (循环次数: {process_output.counter})"
+                        )
+                    pass
                 except Exception as e:
                     print(f"处理输出错误: {e}")
                     break
@@ -1441,6 +1553,7 @@ class ArchiveManagerGUI:
         output_thread.start()
 
         self.status_label.config(text=f"任务 {task_config['task_name']} 已启动")
+
         return task_id
 
     def _update_task_status(self,
@@ -1738,7 +1851,7 @@ class ArchiveManagerGUI:
             print(f"加载配置文件失败: {e}")
 
     def show_help(self):
-        help_text = f"""Auto Archive Manager 统一启动器 v5.0
+        help_text = f"""Auto Archive Manager 统一启动器 v0.9
 
 使用方法：
 • 命令行模式（带参数运行时）:
@@ -1773,7 +1886,7 @@ class ArchiveManagerGUI:
     def show_about(self):
         about_text = """AutoArchiveManager
 
-版本: 5.0.0
+版本: 2.0.0
 作者: Yingest
 
 统一启动器 - 支持命令行模式和GUI模式
