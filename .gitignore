@@ -136,9 +136,10 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+#Other files
+Logs/
 Support Library/setup.limagitox.x64.exe
 Support Library/python-3.13.0-amd64.exe
 Optimize version.py
 Test.py
-Test1 copy 2.py
-Test1 copy.py
