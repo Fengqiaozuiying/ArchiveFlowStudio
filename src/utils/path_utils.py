@@ -1,0 +1,143 @@
+# src/utils/path_utils.py
+"""
+路径工具 - 统一管理文件路径
+
+支持开发环境和打包环境 (PyInstaller)
+"""
+
+import os
+import sys
+from pathlib import Path
+from typing import Optional
+
+
+def get_project_root() -> Path:
+    """
+    获取项目根目录
+    
+    支持开发环境和打包环境
+    """
+    if getattr(sys, "frozen", False):
+        # 打包环境：exe所在目录
+        return Path(sys.executable).parent
+    else:
+        # 开发环境：向上查找包含 src 目录的父目录
+        current = Path(__file__).resolve()
+        for parent in current.parents:
+            if (parent / "src").exists() and (parent / "src" /
+                                              "__init__.py").exists():
+                return parent
+        # 如果找不到，使用当前工作目录
+        return Path.cwd()
+
+
+def get_resources_dir() -> Path:
+    """获取资源目录"""
+    if getattr(sys, "frozen", False):
+        # 打包环境：exe同级目录下的 resources
+        base = Path(sys.executable).parent
+
+        # 尝试多个可能的路径
+        possible_paths = [
+            base / "resources",
+            base / "_internal" / "resources",
+            base / "src" / "resources",
+        ]
+
+        for path in possible_paths:
+            if path.exists():
+                return path
+
+        # 如果都不存在，返回默认路径
+        return base / "resources"
+    else:
+        return get_project_root() / "src" / "resources"
+
+
+def get_configs_dir() -> Path:
+    """获取配置文件目录"""
+    config_dir = get_resources_dir() / "configs"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    return config_dir
+
+
+def get_config_path(filename: str) -> Path:
+    """
+    获取配置文件路径
+    
+    Args:
+        filename: 配置文件名 (如 "machines.yaml")
+        
+    Returns:
+        Path: 完整路径
+    """
+    config_dir = get_configs_dir()
+    config_dir.mkdir(parents=True, exist_ok=True)
+    return config_dir / filename
+
+
+def get_icons_dir() -> Path:
+    """获取图标目录"""
+    icons_dir = get_resources_dir() / "icons"
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    return icons_dir
+
+
+def get_locales_dir() -> Path:
+    """获取语言文件目录"""
+    locales_dir = get_resources_dir() / "locales"
+    locales_dir.mkdir(parents=True, exist_ok=True)
+    return locales_dir
+
+
+def get_logs_dir() -> Path:
+    """获取日志目录"""
+    logs_dir = get_project_root() / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    return logs_dir
+
+
+def get_temp_dir() -> Path:
+    """获取临时目录"""
+    temp_dir = get_project_root() / "temp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    return temp_dir
+
+
+def ensure_dir(path: Path) -> Path:
+    """确保目录存在"""
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def find_file(filename: str, search_dirs: list = None) -> Optional[Path]:
+    """
+    在多个目录中查找文件
+    
+    Args:
+        filename: 文件名
+        search_dirs: 搜索目录列表
+        
+    Returns:
+        Optional[Path]: 文件路径，未找到返回 None
+    """
+    if search_dirs is None:
+        search_dirs = [
+            get_configs_dir(),
+            get_resources_dir(),
+            get_project_root(),
+            Path.cwd(),
+        ]
+
+    for directory in search_dirs:
+        file_path = directory / filename
+        if file_path.exists():
+            return file_path
+
+    return None
+
+
+# 常用配置文件路径
+MACHINES_CONFIG_PATH = get_config_path("machines.yaml")
+TASKS_CONFIG_PATH = get_config_path("tasks.yaml")
+SETTINGS_CONFIG_PATH = get_config_path("settings.json")

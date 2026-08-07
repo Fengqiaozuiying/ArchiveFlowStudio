@@ -1,0 +1,19 @@
+# requirements.txt
+# Auto Archive Manager - 项目依赖
+
+# ============ GUI框架 ============
+PySide6>=6.4.0
+
+# ============ 核心依赖 ============
+PyYAML>=6.0
+Pillow>=9.0.0
+opencv-python>=4.5.0
+numpy>=1.21.0
+
+# ============ 开发工具 ============
+pyinstaller>=5.0.0
+
+# ============ 可选依赖 ============
+# 如果需要额外的图像处理功能
+# scikit-image>=0.19.0
+# matplotlib>=3.5.0

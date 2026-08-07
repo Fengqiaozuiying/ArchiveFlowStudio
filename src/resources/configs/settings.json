@@ -1,0 +1,12 @@
+{
+  "theme": "light",
+  "language": "zh_cn",
+  "default_cc_time": 10,
+  "default_zip_time": 100,
+  "default_zip_qty": 50,
+  "default_zip_args": "t7z-mx5-mmt2",
+  "global_schedule_time": 3600,
+  "enable_global_schedule": false,
+  "log_level": "info",
+  "log_retention_days": 30
+}

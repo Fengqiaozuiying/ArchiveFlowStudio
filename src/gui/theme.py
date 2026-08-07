@@ -1,0 +1,180 @@
+# src/gui/theme.py
+"""
+主题管理 - 支持浅色/深色主题切换 (VSCode风格)
+"""
+
+import os
+from pathlib import Path
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QColor, QPalette, QFont
+from PySide6.QtWidgets import QApplication, QWidget
+
+from ..models.settings import ThemeMode
+
+
+class ThemeManager(QObject):
+    """主题管理器"""
+
+    theme_changed = Signal(ThemeMode)
+
+    def __init__(self):
+        super().__init__()
+        self._current_theme = ThemeMode.LIGHT
+        self._style_path = Path(__file__).parent / "styles"
+        self._applied = False
+
+    @property
+    def current_theme(self) -> ThemeMode:
+        return self._current_theme
+
+    def set_theme(self, theme: ThemeMode):
+        """切换主题"""
+        if theme == self._current_theme and self._applied:
+            return
+
+        self._current_theme = theme
+        self._apply_theme(theme)
+        self.theme_changed.emit(theme)
+        self._applied = True
+        print(f"[DEBUG] 主题已设置: {theme.value}")
+
+    def toggle_theme(self):
+        """切换主题"""
+        if self._current_theme == ThemeMode.LIGHT:
+            self.set_theme(ThemeMode.DARK)
+        else:
+            self.set_theme(ThemeMode.LIGHT)
+
+    def _apply_theme(self, theme: ThemeMode):
+        """应用主题"""
+        app = QApplication.instance()
+        if not app:
+            print("[DEBUG] 没有 QApplication 实例，跳过主题应用")
+            return
+
+        # 设置调色板
+        if theme == ThemeMode.DARK:
+            self._apply_dark_palette(app)
+            style_file = "dark_theme.qss"
+        else:
+            self._apply_light_palette(app)
+            style_file = "light_theme.qss"
+
+        # 加载样式表
+        style_path = self._style_path / style_file
+        if style_path.exists():
+            with open(style_path, 'r', encoding='utf-8') as f:
+                app.setStyleSheet(f.read())
+                print(f"[DEBUG] 加载样式文件: {style_path}")
+        else:
+            print(f"[DEBUG] 样式文件不存在: {style_path}")
+            app.setStyleSheet("")
+
+        # 强制刷新所有窗口
+        for widget in app.topLevelWidgets():
+            widget.update()
+            widget.repaint()
+            # 递归刷新所有子控件
+            self._refresh_widgets(widget)
+
+        print(f"[DEBUG] 主题已应用: {theme.value}")
+
+    def _refresh_widgets(self, widget: QWidget):
+        """递归刷新所有子控件"""
+        widget.update()
+        widget.repaint()
+        for child in widget.children():
+            if isinstance(child, QWidget):
+                self._refresh_widgets(child)
+
+    def _apply_light_palette(self, app: QApplication):
+        """应用浅色主题调色板 (VSCode 浅色)"""
+        palette = QPalette()
+
+        # === 窗口背景 - 浅色 ===
+        palette.setColor(QPalette.Window, QColor(243, 243, 243))
+        palette.setColor(QPalette.WindowText, QColor(30, 30, 30))
+
+        # === 按钮 ===
+        palette.setColor(QPalette.Button, QColor(236, 236, 236))
+        palette.setColor(QPalette.ButtonText, QColor(30, 30, 30))
+
+        # === 高亮 ===
+        palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
+        palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
+
+        # === 文本区域 ===
+        palette.setColor(QPalette.Text, QColor(30, 30, 30))
+        palette.setColor(QPalette.Base, QColor(255, 255, 255))
+        palette.setColor(QPalette.AlternateBase, QColor(245, 245, 245))
+
+        # === 工具提示 ===
+        palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
+        palette.setColor(QPalette.ToolTipText, QColor(30, 30, 30))
+
+        # === 链接 ===
+        palette.setColor(QPalette.Link, QColor(0, 122, 204))
+        palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
+
+        # === 禁用状态 ===
+        palette.setColor(QPalette.Disabled, QPalette.WindowText,
+                         QColor(160, 160, 160))
+        palette.setColor(QPalette.Disabled, QPalette.Text,
+                         QColor(160, 160, 160))
+        palette.setColor(QPalette.Disabled, QPalette.ButtonText,
+                         QColor(160, 160, 160))
+
+        app.setPalette(palette)
+        print("[DEBUG] 浅色调色板已应用")
+
+    def _apply_dark_palette(self, app: QApplication):
+        """应用深色主题调色板 (VSCode 深色)"""
+        palette = QPalette()
+
+        # === 窗口背景 - 深色 ===
+        palette.setColor(QPalette.Window, QColor(30, 30, 30))
+        palette.setColor(QPalette.WindowText, QColor(204, 204, 204))
+
+        # === 按钮 ===
+        palette.setColor(QPalette.Button, QColor(45, 45, 45))
+        palette.setColor(QPalette.ButtonText, QColor(204, 204, 204))
+
+        # === 高亮 ===
+        palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
+        palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
+
+        # === 文本区域 ===
+        palette.setColor(QPalette.Text, QColor(204, 204, 204))
+        palette.setColor(QPalette.Base, QColor(30, 30, 30))
+        palette.setColor(QPalette.AlternateBase, QColor(40, 40, 40))
+
+        # === 工具提示 ===
+        palette.setColor(QPalette.ToolTipBase, QColor(45, 45, 45))
+        palette.setColor(QPalette.ToolTipText, QColor(204, 204, 204))
+
+        # === 链接 ===
+        palette.setColor(QPalette.Link, QColor(0, 122, 204))
+        palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
+
+        # === 禁用状态 ===
+        palette.setColor(QPalette.Disabled, QPalette.WindowText,
+                         QColor(80, 80, 80))
+        palette.setColor(QPalette.Disabled, QPalette.Text, QColor(80, 80, 80))
+        palette.setColor(QPalette.Disabled, QPalette.ButtonText,
+                         QColor(80, 80, 80))
+
+        app.setPalette(palette)
+        print("[DEBUG] 深色调色板已应用")
+
+
+# 全局主题管理器单例
+_theme_manager = None
+
+
+def get_theme_manager() -> ThemeManager:
+    """获取主题管理器单例"""
+    global _theme_manager
+    if _theme_manager is None:
+        _theme_manager = ThemeManager()
+        print("[DEBUG] 主题管理器已创建")
+    return _theme_manager

@@ -10,21 +10,120 @@ By Yingest
 
 该软件基于 7z2409-extra zip 工具，使用 python 遍历所有文件，清理指定文件，并将在特定层级压缩为 7z 文件。
 
+文件目录架构如下：
+
+```text
+AutoArchiveManager/
+├── main.py                          # 根目录入口
+├── requirements.txt
+│
+├── src/
+│   ├── __init__.py
+│   ├── main.py                      # 主入口
+│   │
+│   ├── core/                        # 核心模块 (保持不变)
+│   │   ├── __init__.py
+│   │   ├── archive_manager.py
+│   │   ├── archive_task.py
+│   │   ├── cc_tasks.py
+│   │   ├── config_loader.py
+│   │   └── image_converter.py
+│   │
+│   ├── models/                      # 数据模型
+│   │   ├── __init__.py
+│   │   ├── task.py                  # 任务数据模型 (扩展)
+│   │   ├── folder.py
+│   │   ├── enums.py
+│   │   └── settings.py              # 全局设置模型 (新增)
+│   │
+│   ├── controllers/                 # 控制器
+│   │   ├── __init__.py
+│   │   ├── task_controller.py       # 任务控制器 (重构)
+│   │   ├── task_runner.py
+│   │   └── settings_controller.py   # 设置控制器 (新增)
+│   │
+│   ├── gui/                         # GUI界面 (完全重构)
+│   │   ├── __init__.py
+│   │   ├── main_window.py           # 主窗口
+│   │   ├── title_bar.py             # 标题栏 (新增)
+│   │   ├── status_bar.py            # 状态栏 (新增)
+│   │   ├── theme.py                 # 主题 (新增)
+│   │   │
+│   │   ├── sidebar/                 # 侧边栏
+│   │   │   ├── __init__.py
+│   │   │   ├── sidebar_widget.py    # 侧边栏主组件
+│   │   │   ├── task_list_item.py    # 任务列表项
+│   │   │   └── add_task_item.py     # 添加任务项
+│   │   │
+│   │   ├── content/                 # 内容区域
+│   │   │   ├── __init__.py
+│   │   │   ├── content_widget.py    # 内容主组件
+│   │   │   ├── welcome_tab.py       # 欢迎页
+│   │   │   ├── settings_tab.py      # 全局设置页
+│   │   │   └── task_view.py         # 任务详情视图
+│   │   │
+│   │   ├── task_view/               # 任务详情子组件
+│   │   │   ├── __init__.py
+│   │   │   ├── task_info_panel.py   # 任务信息面板
+│   │   │   ├── task_files_tab.py    # 文件列表Tab
+│   │   │   ├── task_logs_tab.py     # 日志Tab
+│   │   │   └── task_settings_tab.py # 任务设置Tab
+│   │   │
+│   │   ├── dialogs/                 # 对话框
+│   │   │   ├── __init__.py
+│   │   │   └── message_dialog.py
+│   │   │
+│   │   ├── widgets/                 # 通用组件
+│   │   │   ├── __init__.py
+│   │   │   ├── icon_button.py
+│   │   │   ├── collapsible_panel.py
+│   │   │   └── settings_group.py
+│   │   │
+│   │   ├── styles/                  # 样式
+│   │   │   ├── __init__.py
+│   │   │   ├── light_theme.qss      # 浅色主题
+│   │   │   └── dark_theme.qss       # 深色主题
+│   │   │
+│   │   └── theme.py                 # 主题管理 (新增)
+│   │
+│   ├── utils/
+│   │   ├── __init__.py
+│   │   ├── constants.py
+│   │   ├── logger.py
+│   │   ├── localization.py
+│   │   ├── animate.py
+│   │   ├── helpers.py
+│   │   ├── path_utils.py
+│   │   └── validators.py
+│   │
+│   └── resources/              # 资源目录
+│       ├── configs/            # 配置文件
+│       │   ├── machines.yaml
+│       │   └── tasks.yaml
+│       ├── icons/              # 图标
+│       └── locales/            # 语言文件
+│
+├── tests/
+└── .venv/
+```
+
 ## 安装使用说明
 
 1. 克隆文件。
 2. 根据需要更换语言，增加或删除 在LogFileAutoCleanZip/simple_localization/localization
 3. 在machine.yaml文件内修改时间等默认参数
-4. 手动运行程序并手动输入参数， 或者用CMD命令行使用Argv直接调用，
-    格式为 The usages is  "LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t>-z<zip_t>-w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h"
+4. 手动运行程序并手动输入参数， 或者用 CMD 命令行使用 argv 直接调用。
+    格式为：`LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t> -z<zip_t> -w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h`
 
 ### 需求模块
 
-    numpy           2.2.4
-    opencv-python   4.11.0.86
-    pathspec        0.12.1
-    pillow          11.1.0
-    PyYAML          6.0.2
+```text
+numpy           2.2.4
+opencv-python   4.11.0.86
+pathspec        0.12.1
+pillow          11.1.0
+PyYAML          6.0.2
+```
 
 ## 参与贡献
 

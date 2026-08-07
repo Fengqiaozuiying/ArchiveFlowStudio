@@ -16,7 +16,7 @@ the software base on the 7z2409-extra zip tools, use python to go through all th
 2. Setup the language prfile at LogFileAutoCleanZip/simple_localization/localization
 3. Modify the lanuch file for defalut parameters at machine.yaml
 4. Run it as you want, mannauly with imput window or Run CMD with argument imput, format is python.exe "LAM_Launcher.py"
-    The usages is  "LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t>-z<zip_t>-w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h"
+    The usages is  `LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t> -z<zip_t> -w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h`
 
 ### Reuirment module
 

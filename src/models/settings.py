@@ -1,0 +1,109 @@
+# src/models/settings.py
+"""
+全局设置数据模型
+"""
+
+from dataclasses import dataclass, field
+from typing import Optional, List
+from enum import Enum
+
+
+class ThemeMode(Enum):
+    """主题模式"""
+    SYSTEM = "system"  # 跟随系统
+    LIGHT = "light"
+    DARK = "dark"
+
+    def display_name(self) -> str:
+        """获取显示名称"""
+        return {
+            ThemeMode.SYSTEM: "跟随系统",
+            ThemeMode.LIGHT: "浅色 (Light)",
+            ThemeMode.DARK: "深色 (Dark)"
+        }.get(self, self.value)
+
+
+class Language(Enum):
+    """语言"""
+    ZH_CN = "zh_cn"
+    EN_US = "en_us"
+
+    def display_name(self) -> str:
+        """获取显示名称"""
+        return {
+            Language.ZH_CN: "中文 (zh_cn)",
+            Language.EN_US: "English (en_us)"
+        }.get(self, self.value)
+
+
+@dataclass
+class GlobalSettings:
+    """全局设置"""
+    # 主题
+    theme: ThemeMode = ThemeMode.LIGHT
+
+    # 语言
+    language: Language = Language.ZH_CN
+
+    # 默认时间阈值
+    default_cc_time: int = 10  # 默认清理时间(秒)
+    default_zip_time: int = 100  # 默认压缩时间(秒)
+
+    # 默认压缩设置
+    default_zip_qty: int = 50  # 默认压缩数量
+    default_zip_args: str = "t7z-mx5-mmt2"  # 默认压缩参数
+
+    # 全局定时
+    global_schedule_time: Optional[int] = None  # 全局定时时间(秒)
+    enable_global_schedule: bool = False
+
+    # 日志
+    log_level: str = "info"  # 日志级别
+    log_retention_days: int = 30  # 日志保留天数
+
+    def to_dict(self) -> dict:
+        """转换为字典"""
+        return {
+            'theme': self.theme.value,
+            'language': self.language.value,
+            'default_cc_time': self.default_cc_time,
+            'default_zip_time': self.default_zip_time,
+            'default_zip_qty': self.default_zip_qty,
+            'default_zip_args': self.default_zip_args,
+            'global_schedule_time': self.global_schedule_time,
+            'enable_global_schedule': self.enable_global_schedule,
+            'log_level': self.log_level,
+            'log_retention_days': self.log_retention_days
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> 'GlobalSettings':
+        """从字典创建"""
+        return cls(theme=ThemeMode(data.get('theme', 'light')),
+                   language=Language(data.get('language', 'zh_cn')),
+                   default_cc_time=data.get('default_cc_time', 10),
+                   default_zip_time=data.get('default_zip_time', 100),
+                   default_zip_qty=data.get('default_zip_qty', 50),
+                   default_zip_args=data.get('default_zip_args',
+                                             't7z-mx5-mmt2'),
+                   global_schedule_time=data.get('global_schedule_time'),
+                   enable_global_schedule=data.get('enable_global_schedule',
+                                                   False),
+                   log_level=data.get('log_level', 'info'),
+                   log_retention_days=data.get('log_retention_days', 30))
+
+    def get_cc_time(self, custom: Optional[int] = None) -> int:
+        """获取清理时间"""
+        return custom if custom is not None else self.default_cc_time
+
+    def get_zip_time(self, custom: Optional[int] = None) -> int:
+        """获取压缩时间"""
+        return custom if custom is not None else self.default_zip_time
+
+    def get_zip_qty(self, custom: Optional[int] = None) -> int:
+        """获取压缩数量"""
+        return custom if custom is not None else self.default_zip_qty
+
+    def get_zip_args(self, custom: Optional[str] = None) -> str:
+        """获取压缩参数"""
+        return custom if custom is not None else self.default_zip_args

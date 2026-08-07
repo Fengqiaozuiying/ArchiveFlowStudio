@@ -4,7 +4,7 @@
 ### cctime : if =-1 -> disable the cc, if = 0 -> use the default cc time, if >0 -> use the cc time
 ## zip_qty -> the number of the zip files to be created in one run
 task_name: 'General'
-cc_zip_waitTime: [0,75600,10]
+cc_zip_waitTime: [3600,7200,5]
 zip_qty: 5
 # Machine config-------------------------------------------
 ## machines: DO Not CHANGE
@@ -57,7 +57,7 @@ machines:
   - 
     machine: Gen6X Soldering 3D
     directory: ''
-    list_clean_saveDepth: [4, 2, 2]
+    list_clean_saveDepth: [5, 2, 2]
     ccTasks: 
       Tasks: []
       markDepth: 1
@@ -101,17 +101,23 @@ machines:
           argv: E:\Gen6.X BigQueryResults
       markDepth: 1
   - 
-    machine: Gen6.5 EOL1
+    machine: Gen6.5 EOL
     directory: C:\1-TestResults
-    list_clean_saveDepth: [6, 3, 3]
+    list_clean_saveDepth: [6, 4, 4]
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
-          remaining: 600
+          remaining: 3600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
           argv: C:\2-BigQueryResults
+        -
+          name: CovertBin
+          action: cv
+          remaining: 3600
+          matchs: ['', '', 'RawImages', '([^\s]+\.bin)$']
+          argv: .jpeg
       markDepth: 1
   - 
     machine: Gen6.5 EOL2
@@ -120,7 +126,7 @@ machines:
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
           remaining: 600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
@@ -133,7 +139,7 @@ machines:
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
           remaining: 600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
@@ -146,7 +152,7 @@ machines:
     ccTasks: 
       Tasks:
         -
-          name: BigQuery
+          name: -BigQuery
           action: co
           remaining: 600
           matchs: ['', '([^\s]+BigQuery\.csv)$']
