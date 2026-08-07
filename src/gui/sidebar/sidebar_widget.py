@@ -1,6 +1,6 @@
 # src/gui/sidebar/sidebar_widget.py
 """
-侧边栏主组件 - 标题行仅显示，图标点击切换
+侧边栏主组件 - Home Item 在顶部，带分隔线
 """
 
 from typing import Optional, Dict
@@ -19,11 +19,11 @@ from .add_task_item import AddTaskItem
 class SidebarWidget(QWidget):
     """侧边栏主组件"""
 
-    task_selected = Signal(str)  # task_id
-    task_add_requested = Signal()  # 请求添加任务
-    home_selected = Signal()  # 主页被选中
-    settings_selected = Signal()  # 设置被选中
-    toggle_collapse = Signal(bool)  # 折叠/展开切换
+    task_selected = Signal(str)
+    task_add_requested = Signal()
+    home_selected = Signal()
+    settings_selected = Signal()
+    toggle_collapse = Signal(bool)
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -42,7 +42,7 @@ class SidebarWidget(QWidget):
         self._load_tasks()
 
     def _setup_ui(self):
-        """设置UI - 标题行仅显示，不可点击"""
+        """设置UI"""
         self.setMinimumWidth(220)
         self.setMaximumWidth(320)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
@@ -50,32 +50,6 @@ class SidebarWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-
-        # 标题栏 - 仅显示 "≡ Auto Archive Manager"，不可点击切换
-        self.title_widget = QWidget()
-        self.title_widget.setFixedHeight(36)
-        self.title_widget.setObjectName("sidebar_title")
-        self.title_widget.setStyleSheet("""
-            QWidget#sidebar_title {
-                background-color: #2c2c2c;
-                border-bottom: 1px solid #3c3c3c;
-            }
-        """)
-        title_layout = QVBoxLayout(self.title_widget)
-        title_layout.setContentsMargins(10, 0, 10, 0)
-
-        self.title_label = QLabel("≡ Auto Archive Manager")
-        self.title_label.setStyleSheet("""
-            QLabel {
-                color: #cccccc;
-                font-size: 13px;
-                font-weight: bold;
-            }
-        """)
-        # 不可点击切换 - 不设置 mousePressEvent
-        title_layout.addWidget(self.title_label)
-
-        layout.addWidget(self.title_widget)
 
         # 滚动区域
         scroll = QScrollArea()
@@ -125,39 +99,61 @@ class SidebarWidget(QWidget):
         """加载任务列表"""
         self._clear_task_items()
 
-        # 添加首页 - 图标点击切换侧边栏
+        # ===== 第1行：Home Item =====
         self.home_item = self._create_home_item()
         self.content_layout.addWidget(self.home_item)
         self.home_item.set_selected(True)
         self._selected_id = "home"
 
-        # 添加任务
+        # ===== 第2行：设置项 =====
+        self.settings_item = self._create_settings_item()
+        self.content_layout.addWidget(self.settings_item)
+
+        # ===== 分隔线 =====
+        self._add_separator()
+
+        # ===== 任务列表 =====
         for task_id, task in self.task_controller.get_all_tasks().items():
             self._add_task_item(task_id, task)
 
-        # 添加"添加任务"项
+        # ===== 添加任务项 =====
         self.add_item = AddTaskItem()
         self.add_item.add_requested.connect(self._on_add_requested)
         self.add_item.task_name_submitted.connect(self._on_task_name_submitted)
         self.add_item.editing_canceled.connect(self._on_editing_canceled)
         self.content_layout.addWidget(self.add_item)
 
-        # 添加弹性空间
+        # 弹性空间
         self.content_layout.addStretch()
 
+    def _add_separator(self):
+        """添加分隔线"""
+        separator = QFrame()
+        separator.setFrameShape(QFrame.HLine)
+        separator.setFrameShadow(QFrame.Sunken)
+        separator.setStyleSheet("""
+            QFrame {
+                background-color: #3c3c3c;
+                max-height: 1px;
+                margin: 4px 10px;
+            }
+        """)
+        self.content_layout.addWidget(separator)
+
     def _create_home_item(self) -> TaskListItem:
-        """创建首页项 - 图标点击切换侧边栏"""
+        """创建首页项"""
         item = TaskListItem(icon="🏠",
                             title="主页",
                             status="home",
                             is_home=True,
-                            is_icon_clickable=True)
+                            is_icon_clickable=True,
+                            is_top_item=True)
         item.clicked.connect(self._on_home_clicked)
         item.icon_clicked.connect(self._on_icon_clicked)
         return item
 
     def _create_settings_item(self) -> TaskListItem:
-        """创建设置项 - 图标点击切换侧边栏"""
+        """创建设置项"""
         item = TaskListItem(icon="⚙️",
                             title="设置",
                             status="settings",
@@ -183,7 +179,7 @@ class SidebarWidget(QWidget):
         self.task_items.clear()
 
     def _add_task_item(self, task_id: str, task: TaskInfo):
-        """添加任务项 - 图标点击切换侧边栏"""
+        """添加任务项"""
         item = TaskListItem(icon=task.status.icon(),
                             title=task.config.task_name,
                             status=task.status.value,
@@ -193,6 +189,7 @@ class SidebarWidget(QWidget):
         item.icon_clicked.connect(self._on_icon_clicked)
         self.task_items[task_id] = item
 
+        # 插入到"添加任务"之前
         index = self.content_layout.count() - 1
         self.content_layout.insertWidget(index, item)
 
@@ -227,11 +224,6 @@ class SidebarWidget(QWidget):
 
     def _on_settings_clicked(self):
         """设置点击回调"""
-        if not self.settings_item:
-            self.settings_item = self._create_settings_item()
-            index = 1
-            self.content_layout.insertWidget(index, self.settings_item)
-
         self._select_item("settings")
         self.settings_selected.emit()
 
@@ -275,17 +267,15 @@ class SidebarWidget(QWidget):
             self.add_item.reset()
 
     def toggle_collapse_mode(self):
-        """切换折叠模式 - 由图标点击触发"""
+        """切换折叠模式"""
         self.is_collapsed = not self.is_collapsed
         if self.is_collapsed:
             self.setMaximumWidth(50)
             self.setMinimumWidth(50)
-            self.title_label.setText("≡")
             self._set_items_text_visible(False)
         else:
             self.setMinimumWidth(220)
             self.setMaximumWidth(320)
-            self.title_label.setText("≡ Auto Archive Manager")
             self._set_items_text_visible(True)
 
         self.toggle_collapse.emit(self.is_collapsed)
@@ -320,17 +310,17 @@ class SidebarWidget(QWidget):
             self.task_items[item_id].set_selected(True)
 
     def select_task(self, task_id: str):
-        """选中任务 (外部调用)"""
+        """选中任务"""
         self._select_item(task_id)
 
     def select_home(self):
-        """选中主页 (外部调用)"""
+        """选中主页"""
         self._select_item("home")
 
     def select_settings(self):
-        """选中设置 (外部调用)"""
+        """选中设置"""
         self._select_item("settings")
 
     def add_task_item(self, task_id: str, task: TaskInfo):
-        """添加任务项 (外部调用)"""
+        """添加任务项"""
         self._add_task_item(task_id, task)

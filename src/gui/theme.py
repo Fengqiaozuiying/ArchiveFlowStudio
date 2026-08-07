@@ -74,7 +74,6 @@ class ThemeManager(QObject):
         for widget in app.topLevelWidgets():
             widget.update()
             widget.repaint()
-            # 递归刷新所有子控件
             self._refresh_widgets(widget)
 
         print(f"[DEBUG] 主题已应用: {theme.value}")
@@ -91,32 +90,19 @@ class ThemeManager(QObject):
         """应用浅色主题调色板 (VSCode 浅色)"""
         palette = QPalette()
 
-        # === 窗口背景 - 浅色 ===
         palette.setColor(QPalette.Window, QColor(243, 243, 243))
         palette.setColor(QPalette.WindowText, QColor(30, 30, 30))
-
-        # === 按钮 ===
         palette.setColor(QPalette.Button, QColor(236, 236, 236))
         palette.setColor(QPalette.ButtonText, QColor(30, 30, 30))
-
-        # === 高亮 ===
         palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
         palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-
-        # === 文本区域 ===
         palette.setColor(QPalette.Text, QColor(30, 30, 30))
         palette.setColor(QPalette.Base, QColor(255, 255, 255))
         palette.setColor(QPalette.AlternateBase, QColor(245, 245, 245))
-
-        # === 工具提示 ===
         palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
         palette.setColor(QPalette.ToolTipText, QColor(30, 30, 30))
-
-        # === 链接 ===
         palette.setColor(QPalette.Link, QColor(0, 122, 204))
         palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
-
-        # === 禁用状态 ===
         palette.setColor(QPalette.Disabled, QPalette.WindowText,
                          QColor(160, 160, 160))
         palette.setColor(QPalette.Disabled, QPalette.Text,
@@ -127,36 +113,25 @@ class ThemeManager(QObject):
         app.setPalette(palette)
         print("[DEBUG] 浅色调色板已应用")
 
+        self._update_title_bar_style(app, is_dark=False)
+
     def _apply_dark_palette(self, app: QApplication):
         """应用深色主题调色板 (VSCode 深色)"""
         palette = QPalette()
 
-        # === 窗口背景 - 深色 ===
         palette.setColor(QPalette.Window, QColor(30, 30, 30))
         palette.setColor(QPalette.WindowText, QColor(204, 204, 204))
-
-        # === 按钮 ===
         palette.setColor(QPalette.Button, QColor(45, 45, 45))
         palette.setColor(QPalette.ButtonText, QColor(204, 204, 204))
-
-        # === 高亮 ===
         palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
         palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-
-        # === 文本区域 ===
         palette.setColor(QPalette.Text, QColor(204, 204, 204))
         palette.setColor(QPalette.Base, QColor(30, 30, 30))
         palette.setColor(QPalette.AlternateBase, QColor(40, 40, 40))
-
-        # === 工具提示 ===
         palette.setColor(QPalette.ToolTipBase, QColor(45, 45, 45))
         palette.setColor(QPalette.ToolTipText, QColor(204, 204, 204))
-
-        # === 链接 ===
         palette.setColor(QPalette.Link, QColor(0, 122, 204))
         palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
-
-        # === 禁用状态 ===
         palette.setColor(QPalette.Disabled, QPalette.WindowText,
                          QColor(80, 80, 80))
         palette.setColor(QPalette.Disabled, QPalette.Text, QColor(80, 80, 80))
@@ -165,6 +140,68 @@ class ThemeManager(QObject):
 
         app.setPalette(palette)
         print("[DEBUG] 深色调色板已应用")
+
+        self._update_title_bar_style(app, is_dark=True)
+
+    def _update_title_bar_style(self, app: QApplication, is_dark: bool):
+        """更新标题栏样式 - 文字加粗"""
+        for widget in app.topLevelWidgets():
+            for child in widget.findChildren(QWidget, "title_bar"):
+                if child:
+                    if is_dark:
+                        child.setStyleSheet("""
+                            QWidget#title_bar {
+                                background-color: #2c2c2c;
+                                border-bottom: 1px solid #3c3c3c;
+                            }
+                            QWidget#title_bar QLabel {
+                                color: #ffffff;
+                                font-size: 13px;
+                                font-weight: bold;
+                            }
+                            QWidget#title_bar QPushButton {
+                                background-color: transparent;
+                                border: none;
+                                border-radius: 0px;
+                                font-size: 14px;
+                                color: #cccccc;
+                            }
+                            QWidget#title_bar QPushButton:hover {
+                                background-color: rgba(255, 255, 255, 0.1);
+                            }
+                            QWidget#title_bar QPushButton#close_btn:hover {
+                                background-color: #e74c3c;
+                                color: white;
+                            }
+                        """)
+                    else:
+                        child.setStyleSheet("""
+                            QWidget#title_bar {
+                                background-color: #e8e8e8;
+                                border-bottom: 1px solid #d0d0d0;
+                            }
+                            QWidget#title_bar QLabel {
+                                color: #1e1e1e;
+                                font-size: 13px;
+                                font-weight: bold;
+                            }
+                            QWidget#title_bar QPushButton {
+                                background-color: transparent;
+                                border: none;
+                                border-radius: 0px;
+                                font-size: 14px;
+                                color: #1e1e1e;
+                            }
+                            QWidget#title_bar QPushButton:hover {
+                                background-color: rgba(128, 128, 128, 0.2);
+                            }
+                            QWidget#title_bar QPushButton#close_btn:hover {
+                                background-color: #e74c3c;
+                                color: white;
+                            }
+                        """)
+                    child.update()
+                    child.repaint()
 
 
 # 全局主题管理器单例

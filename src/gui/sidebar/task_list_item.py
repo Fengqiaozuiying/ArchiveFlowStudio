@@ -1,18 +1,18 @@
 # src/gui/sidebar/task_list_item.py
 """
-任务列表项 - 支持图标点击切换侧边栏
+任务列表项 - 支持顶部项特殊样式
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QSize
-from PySide6.QtGui import QColor, QPainter, QBrush, QPen
+from PySide6.QtGui import QColor
 
 
 class TaskListItem(QWidget):
     """任务列表项"""
 
-    clicked = Signal()  # 整行点击
-    icon_clicked = Signal()  # 图标点击 - 用于切换侧边栏
+    clicked = Signal()
+    icon_clicked = Signal()
 
     def __init__(
             self,
@@ -22,7 +22,8 @@ class TaskListItem(QWidget):
             task_id: str = None,
             is_home: bool = False,
             is_settings: bool = False,
-            is_icon_clickable: bool = False,  # 图标是否可点击切换
+            is_icon_clickable: bool = False,
+            is_top_item: bool = False,  # 是否顶部项
             parent=None):
         super().__init__(parent)
 
@@ -30,6 +31,7 @@ class TaskListItem(QWidget):
         self.is_home = is_home
         self.is_settings = is_settings
         self.is_icon_clickable = is_icon_clickable
+        self.is_top_item = is_top_item
         self._selected = False
         self._text_visible = True
         self._icon_size = 20
@@ -39,7 +41,9 @@ class TaskListItem(QWidget):
 
     def _setup_ui(self, icon: str, title: str, status: str):
         """设置UI"""
-        self.setFixedHeight(32)
+        # 顶部项稍微高一点，视觉上更突出
+        height = 40 if self.is_top_item else 32
+        self.setFixedHeight(height)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         layout = QHBoxLayout(self)
@@ -60,25 +64,26 @@ class TaskListItem(QWidget):
 
         layout.addWidget(self.icon_label)
 
-        # 标题
+        # 标题 - 顶部项使用稍大字体
+        font_size = "14px" if self.is_top_item else "13px"
+        font_weight = "bold" if self.is_top_item else "normal"
         self.title_label = QLabel(title)
-        self.title_label.setStyleSheet("""
-            QLabel {
+        self.title_label.setStyleSheet(f"""
+            QLabel {{
                 color: #cccccc;
-                font-size: 13px;
-                font-weight: normal;
-            }
+                font-size: {font_size};
+                font-weight: {font_weight};
+            }}
         """)
         layout.addWidget(self.title_label)
 
-        # 状态指示器（小圆点）
+        # 状态指示器
         self.status_dot = QLabel("●")
         self.status_dot.setFixedWidth(12)
         self.status_dot.setAlignment(Qt.AlignCenter)
         self.status_dot.setStyleSheet("font-size: 10px;")
         layout.addWidget(self.status_dot)
 
-        # 设置状态颜色
         self._set_status_color(status)
 
     def _setup_style(self):
@@ -95,7 +100,7 @@ class TaskListItem(QWidget):
         """)
 
     def _on_icon_press(self, event):
-        """图标点击事件 - 切换侧边栏"""
+        """图标点击事件"""
         if event.button() == Qt.LeftButton and self.is_icon_clickable:
             self.icon_clicked.emit()
             event.accept()
@@ -104,7 +109,6 @@ class TaskListItem(QWidget):
 
     def _set_status_color(self, status: str):
         """设置状态颜色"""
-        # 主页和设置页不显示状态点
         if self.is_home or self.is_settings:
             self.status_dot.setVisible(False)
             return
@@ -125,7 +129,6 @@ class TaskListItem(QWidget):
         color = color_map.get(status, "#7f8c8d")
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 10px;")
 
-        # 更新图标
         icon_map = {
             "idle": "⏸️",
             "pending": "⏳",
@@ -193,7 +196,7 @@ class TaskListItem(QWidget):
                                    and not (self.is_home or self.is_settings))
 
     def mousePressEvent(self, event):
-        """鼠标点击事件 - 整行点击"""
+        """鼠标点击事件"""
         if event.button() == Qt.LeftButton:
             self.clicked.emit()
             event.accept()
