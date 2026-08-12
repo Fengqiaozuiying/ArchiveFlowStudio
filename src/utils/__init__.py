@@ -147,4 +147,6 @@ __all__ = [
     "MACHINES_CONFIG_PATH",
     "TASKS_CONFIG_PATH",
     "SETTINGS_CONFIG_PATH",
+    "IconLoader",
+    "get_icon_loader",
 ]

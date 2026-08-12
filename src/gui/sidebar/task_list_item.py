@@ -1,30 +1,31 @@
 # src/gui/sidebar/task_list_item.py
 """
-任务列表项 - 支持顶部项特殊样式
+任务列表项 - 使用 QIcon 支持主题切换
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QSize
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon
+
+from ...utils.icon_loader import get_icon_loader
 
 
 class TaskListItem(QWidget):
-    """任务列表项"""
+    """任务列表项 - 使用 QIcon"""
 
     clicked = Signal()
     icon_clicked = Signal()
 
-    def __init__(
-            self,
-            icon: str = "📋",
-            title: str = "",
-            status: str = "pending",
-            task_id: str = None,
-            is_home: bool = False,
-            is_settings: bool = False,
-            is_icon_clickable: bool = False,
-            is_top_item: bool = False,  # 是否顶部项
-            parent=None):
+    def __init__(self,
+                 icon_name: str = "idle",
+                 title: str = "",
+                 status: str = "pending",
+                 task_id: str = None,
+                 is_home: bool = False,
+                 is_settings: bool = False,
+                 is_icon_clickable: bool = False,
+                 is_top_item: bool = False,
+                 parent=None):
         super().__init__(parent)
 
         self.task_id = task_id
@@ -35,36 +36,46 @@ class TaskListItem(QWidget):
         self._selected = False
         self._text_visible = True
         self._icon_size = 20
+        self._status = status
+        self._icon_name = icon_name
 
-        self._setup_ui(icon, title, status)
-        self._setup_style()
+        self._setup_ui(icon_name, title, status)
 
-    def _setup_ui(self, icon: str, title: str, status: str):
+    def _setup_ui(self, icon_name: str, title: str, status: str):
         """设置UI"""
-        # 顶部项稍微高一点，视觉上更突出
         height = 40 if self.is_top_item else 32
         self.setFixedHeight(height)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        # 基础样式
+        self.setStyleSheet("""
+            QWidget {
+                background-color: transparent;
+                border: none;
+                border-radius: 4px;
+            }
+            QWidget:hover {
+                background-color: rgba(255, 255, 255, 0.05);
+            }
+        """)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 4, 10, 4)
         layout.setSpacing(8)
 
-        # 图标 - 可点击切换侧边栏
-        self.icon_label = QLabel(icon)
-        self.icon_label.setFixedWidth(20)
+        # 图标 - 使用 QLabel + QIcon
+        self.icon_label = QLabel()
+        self.icon_label.setFixedSize(self._icon_size, self._icon_size)
         self.icon_label.setAlignment(Qt.AlignCenter)
-        self.icon_label.setStyleSheet("font-size: 14px;")
-
-        if self.is_icon_clickable:
-            self.icon_label.setCursor(Qt.PointingHandCursor)
-            self.icon_label.mousePressEvent = self._on_icon_press
-        else:
-            self.icon_label.setCursor(Qt.ArrowCursor)
-
+        self.icon_label.setCursor(Qt.PointingHandCursor if self.
+                                  is_icon_clickable else Qt.ArrowCursor)
+        self.icon_label.mousePressEvent = self._on_icon_press
         layout.addWidget(self.icon_label)
 
-        # 标题 - 顶部项使用稍大字体
+        # 加载图标
+        self._update_icon(icon_name, status)
+
+        # 标题
         font_size = "14px" if self.is_top_item else "13px"
         font_weight = "bold" if self.is_top_item else "normal"
         self.title_label = QLabel(title)
@@ -77,7 +88,7 @@ class TaskListItem(QWidget):
         """)
         layout.addWidget(self.title_label)
 
-        # 状态指示器
+        # 状态指示器 (小圆点)
         self.status_dot = QLabel("●")
         self.status_dot.setFixedWidth(12)
         self.status_dot.setAlignment(Qt.AlignCenter)
@@ -86,26 +97,41 @@ class TaskListItem(QWidget):
 
         self._set_status_color(status)
 
-    def _setup_style(self):
-        """设置样式"""
-        self.setStyleSheet("""
-            QWidget {
-                background-color: transparent;
-                border: none;
-                border-radius: 4px;
-            }
-            QWidget:hover {
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-        """)
+    def _update_icon(self, icon_name: str = None, status: str = None):
+        """更新图标"""
+        loader = get_icon_loader()
 
-    def _on_icon_press(self, event):
-        """图标点击事件"""
-        if event.button() == Qt.LeftButton and self.is_icon_clickable:
-            self.icon_clicked.emit()
-            event.accept()
+        if icon_name:
+            self._icon_name = icon_name
+        if status:
+            self._status = status
+
+        if self.is_home:
+            icon = loader.get_sidebar_icon("home", self._icon_size)
+        elif self.is_settings:
+            icon = loader.get_sidebar_icon("settings", self._icon_size)
         else:
-            super().mousePressEvent(event)
+            icon = loader.get_task_icon(self._status, self._icon_size)
+
+        # 应用到 QLabel
+        if not icon.isNull():
+            self.icon_label.setPixmap(
+                icon.pixmap(self._icon_size, self._icon_size))
+        else:
+            # 备用文字
+            fallback_map = {
+                "home": "🏠",
+                "settings": "⚙️",
+                "idle": "⏸️",
+                "pending": "⏳",
+                "running": "▶️",
+                "completed": "✅",
+                "failed": "❌",
+                "interrupted": "⏸️"
+            }
+            fallback = fallback_map.get(self._status, "📋")
+            self.icon_label.setText(fallback)
+            self.icon_label.setStyleSheet("font-size: 14px;")
 
     def _set_status_color(self, status: str):
         """设置状态颜色"""
@@ -122,30 +148,18 @@ class TaskListItem(QWidget):
             "completed": "#27ae60",
             "failed": "#e74c3c",
             "interrupted": "#e67e22",
-            "paused": "#3498db",
-            "home": "#2980b9",
-            "settings": "#9b59b6"
+            "paused": "#3498db"
         }
         color = color_map.get(status, "#7f8c8d")
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 10px;")
 
-        icon_map = {
-            "idle": "⏸️",
-            "pending": "⏳",
-            "running": "▶️",
-            "completed": "✅",
-            "failed": "❌",
-            "interrupted": "⏸️",
-            "paused": "⏸️"
-        }
-        if status in icon_map:
-            self.icon_label.setText(icon_map[status])
+        # 更新图标 (状态变化时更新颜色)
+        self._update_icon()
 
-    def set_status(self, status: str, icon: str = None):
+    def set_status(self, status: str, icon_name: str = None):
         """设置状态"""
+        self._status = status
         self._set_status_color(status)
-        if icon:
-            self.icon_label.setText(icon)
 
     def set_title(self, title: str):
         """设置标题"""
@@ -195,6 +209,16 @@ class TaskListItem(QWidget):
         self.status_dot.setVisible(visible
                                    and not (self.is_home or self.is_settings))
 
+    def refresh_icon(self):
+        """刷新图标 (主题切换时调用)"""
+        self._update_icon()
+
+    def _on_icon_press(self, event):
+        """图标点击事件"""
+        if event.button() == Qt.LeftButton and self.is_icon_clickable:
+            self.icon_clicked.emit()
+            event.accept()
+
     def mousePressEvent(self, event):
         """鼠标点击事件"""
         if event.button() == Qt.LeftButton:
@@ -226,3 +250,51 @@ class TaskListItem(QWidget):
                 }
             """)
         super().leaveEvent(event)
+
+
+# 添加 _update_theme_style 方法
+
+    def _update_theme_style(self, is_dark: bool):
+        """更新主题样式"""
+        if is_dark:
+            title_color = "#cccccc"
+            hover_bg = "rgba(255, 255, 255, 0.05)"
+            selected_bg = "rgba(0, 122, 204, 0.3)"
+        else:
+            title_color = "#3b3b3b"
+            hover_bg = "rgba(0, 0, 0, 0.05)"
+            selected_bg = "rgba(0, 122, 204, 0.2)"
+
+        if not self._selected:
+            self.title_label.setStyleSheet(f"""
+                QLabel {{
+                    color: {title_color};
+                    font-size: 13px;
+                    font-weight: normal;
+                }}
+            """)
+            self.setStyleSheet(f"""
+                QWidget {{
+                    background-color: transparent;
+                    border: none;
+                    border-radius: 4px;
+                }}
+                QWidget:hover {{
+                    background-color: {hover_bg};
+                }}
+            """)
+        else:
+            self.title_label.setStyleSheet("""
+                QLabel {
+                    color: #ffffff;
+                    font-size: 13px;
+                    font-weight: bold;
+                }
+            """)
+            self.setStyleSheet(f"""
+                QWidget {{
+                    background-color: {selected_bg};
+                    border: none;
+                    border-radius: 4px;
+                }}
+            """)

@@ -1,12 +1,12 @@
 # src/gui/sidebar/sidebar_widget.py
 """
-侧边栏主组件 - Home Item 在顶部，带分隔线
+侧边栏 - 支持主页/设置/任务三种模式
 """
 
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QScrollArea, QLabel,
-                               QSizePolicy, QFrame)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
+                               QLabel, QSizePolicy, QFrame, QPushButton)
 from PySide6.QtCore import Qt, Signal, QSize
 from PySide6.QtGui import QFont
 
@@ -17,13 +17,17 @@ from .add_task_item import AddTaskItem
 
 
 class SidebarWidget(QWidget):
-    """侧边栏主组件"""
+    """侧边栏 - 支持多种模式"""
 
+    # 信号
     task_selected = Signal(str)
     task_add_requested = Signal()
-    home_selected = Signal()
-    settings_selected = Signal()
-    toggle_collapse = Signal(bool)
+    sidebar_item_clicked = Signal(str)
+
+    # 模式常量
+    MODE_HOME = "home"
+    MODE_SETTINGS = "settings"
+    MODE_TASKS = "tasks"
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -31,58 +35,64 @@ class SidebarWidget(QWidget):
         self.task_controller = task_controller
         self.task_items: Dict[str, TaskListItem] = {}
         self.add_item: Optional[AddTaskItem] = None
-        self.home_item: Optional[TaskListItem] = None
-        self.settings_item: Optional[TaskListItem] = None
+        self.home_items: List[SidebarItem] = []
+        self.settings_items: List[SidebarItem] = []
+        self._current_mode = self.MODE_HOME
         self.is_collapsed = False
-        self._selected_id: Optional[str] = None
-        self._editing_task_id: Optional[str] = None
+
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
         self._setup_ui()
         self._connect_signals()
         self._load_tasks()
 
-    def _setup_ui(self):
-        """设置UI"""
-        self.setMinimumWidth(220)
-        self.setMaximumWidth(320)
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        self.set_mode(self.MODE_HOME)
 
+        from ..theme import get_theme_manager
+        theme_manager = get_theme_manager()
+        theme_manager.theme_changed.connect(self._on_theme_changed)
+
+    def _setup_ui(self):
+        """设置UI - 背景完全透明"""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # 滚动区域
+        # 滚动区域 - 完全透明
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll.setObjectName("sidebar_scroll")
         scroll.setStyleSheet("""
-            QScrollArea {
-                background-color: #252526;
+            QScrollArea#sidebar_scroll {
                 border: none;
+                background-color: transparent;
             }
-            QScrollArea > QWidget > QWidget {
-                background-color: #252526;
+            QScrollArea#sidebar_scroll > QWidget > QWidget {
+                background-color: transparent;
             }
             QScrollBar:vertical {
-                background-color: #252526;
-                width: 8px;
+                background-color: transparent;
+                width: 6px;
+                border-radius: 3px;
             }
             QScrollBar::handle:vertical {
-                background-color: #3c3c3c;
-                border-radius: 4px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background-color: #4c4c4c;
+                border-radius: 3px;
             }
         """)
 
-        # 内容容器
+        # 内容容器 - 完全透明
         self.content_widget = QWidget()
         self.content_widget.setObjectName("sidebar_content")
+        self.content_widget.setStyleSheet("""
+            QWidget#sidebar_content {
+                background-color: transparent;
+            }
+        """)
         self.content_layout = QVBoxLayout(self.content_widget)
-        self.content_layout.setContentsMargins(0, 4, 0, 4)
+        self.content_layout.setContentsMargins(4, 8, 4, 8)
         self.content_layout.setSpacing(2)
 
         scroll.setWidget(self.content_widget)
@@ -99,69 +109,82 @@ class SidebarWidget(QWidget):
         """加载任务列表"""
         self._clear_task_items()
 
-        # ===== 第1行：Home Item =====
-        self.home_item = self._create_home_item()
-        self.content_layout.addWidget(self.home_item)
-        self.home_item.set_selected(True)
-        self._selected_id = "home"
+        self._create_home_items()
+        self._create_settings_items()
 
-        # ===== 第2行：设置项 =====
-        self.settings_item = self._create_settings_item()
-        self.content_layout.addWidget(self.settings_item)
-
-        # ===== 分隔线 =====
-        self._add_separator()
-
-        # ===== 任务列表 =====
         for task_id, task in self.task_controller.get_all_tasks().items():
             self._add_task_item(task_id, task)
 
-        # ===== 添加任务项 =====
         self.add_item = AddTaskItem()
         self.add_item.add_requested.connect(self._on_add_requested)
         self.add_item.task_name_submitted.connect(self._on_task_name_submitted)
         self.add_item.editing_canceled.connect(self._on_editing_canceled)
         self.content_layout.addWidget(self.add_item)
 
-        # 弹性空间
         self.content_layout.addStretch()
 
-    def _add_separator(self):
-        """添加分隔线"""
-        separator = QFrame()
-        separator.setFrameShape(QFrame.HLine)
-        separator.setFrameShadow(QFrame.Sunken)
-        separator.setStyleSheet("""
-            QFrame {
-                background-color: #3c3c3c;
-                max-height: 1px;
-                margin: 4px 10px;
-            }
-        """)
-        self.content_layout.addWidget(separator)
+    def _create_home_items(self):
+        """创建主页侧边栏项"""
+        items = [
+            ("🏠", "欢迎", "welcome"),
+            ("📊", "总览", "overview"),
+            ("❓", "帮助", "help"),
+        ]
 
-    def _create_home_item(self) -> TaskListItem:
-        """创建首页项"""
-        item = TaskListItem(icon="🏠",
-                            title="主页",
-                            status="home",
-                            is_home=True,
-                            is_icon_clickable=True,
-                            is_top_item=True)
-        item.clicked.connect(self._on_home_clicked)
-        item.icon_clicked.connect(self._on_icon_clicked)
-        return item
+        for icon, text, item_id in items:
+            btn = SidebarItem(icon, text, item_id)
+            btn.clicked.connect(self._on_sidebar_item_clicked)
+            self.home_items.append(btn)
+            self.content_layout.addWidget(btn)
+            btn.setVisible(False)
 
-    def _create_settings_item(self) -> TaskListItem:
-        """创建设置项"""
-        item = TaskListItem(icon="⚙️",
-                            title="设置",
-                            status="settings",
-                            is_settings=True,
-                            is_icon_clickable=True)
-        item.clicked.connect(self._on_settings_clicked)
-        item.icon_clicked.connect(self._on_icon_clicked)
-        return item
+    def _create_settings_items(self):
+        """创建设置侧边栏项"""
+        items = [
+            ("🎨", "主题", "theme"),
+            ("🌐", "语言", "language"),
+            ("⏱️", "时间阈值", "time"),
+            ("📦", "压缩", "archive"),
+            ("⏰", "定时", "schedule"),
+        ]
+
+        for icon, text, item_id in items:
+            btn = SidebarItem(icon, text, item_id)
+            btn.clicked.connect(self._on_sidebar_item_clicked)
+            self.settings_items.append(btn)
+            self.content_layout.addWidget(btn)
+            btn.setVisible(False)
+
+    def set_mode(self, mode: str):
+        """切换侧边栏模式"""
+        self._current_mode = mode
+
+        for item in self.home_items:
+            item.setVisible(False)
+        for item in self.settings_items:
+            item.setVisible(False)
+        for item in self.task_items.values():
+            item.setVisible(False)
+        if self.add_item:
+            self.add_item.setVisible(False)
+
+        if mode == self.MODE_HOME:
+            for item in self.home_items:
+                item.setVisible(True)
+        elif mode == self.MODE_SETTINGS:
+            for item in self.settings_items:
+                item.setVisible(True)
+        elif mode == self.MODE_TASKS:
+            for item in self.task_items.values():
+                item.setVisible(True)
+            if self.add_item:
+                self.add_item.setVisible(True)
+
+        self.content_widget.update()
+
+    def _on_sidebar_item_clicked(self, item_id: str):
+        """侧边栏项目点击"""
+        self.sidebar_item_clicked.emit(item_id)
 
     def _clear_task_items(self):
         """清空任务项"""
@@ -169,8 +192,7 @@ class SidebarWidget(QWidget):
         for i in range(self.content_layout.count()):
             widget = self.content_layout.itemAt(i).widget()
             if widget and isinstance(widget, TaskListItem):
-                if not widget.is_home and not widget.is_settings:
-                    items_to_remove.append(widget)
+                items_to_remove.append(widget)
 
         for widget in items_to_remove:
             self.content_layout.removeWidget(widget)
@@ -180,7 +202,7 @@ class SidebarWidget(QWidget):
 
     def _add_task_item(self, task_id: str, task: TaskInfo):
         """添加任务项"""
-        item = TaskListItem(icon=task.status.icon(),
+        item = TaskListItem(icon_name=task.status.value,
                             title=task.config.task_name,
                             status=task.status.value,
                             task_id=task_id,
@@ -189,9 +211,9 @@ class SidebarWidget(QWidget):
         item.icon_clicked.connect(self._on_icon_clicked)
         self.task_items[task_id] = item
 
-        # 插入到"添加任务"之前
         index = self.content_layout.count() - 1
         self.content_layout.insertWidget(index, item)
+        item.setVisible(False)
 
     def _on_task_added(self, task_id: str):
         """任务添加回调"""
@@ -214,33 +236,18 @@ class SidebarWidget(QWidget):
 
     def _on_task_clicked(self, task_id: str):
         """任务点击回调"""
-        self._select_item(task_id)
         self.task_selected.emit(task_id)
 
-    def _on_home_clicked(self):
-        """首页点击回调"""
-        self._select_item("home")
-        self.home_selected.emit()
-
-    def _on_settings_clicked(self):
-        """设置点击回调"""
-        self._select_item("settings")
-        self.settings_selected.emit()
-
     def _on_icon_clicked(self):
-        """图标点击 - 切换折叠模式"""
-        self.toggle_collapse_mode()
+        """图标点击 - 切换折叠"""
+        self.toggle_collapse()
 
     def _on_add_requested(self):
-        """添加任务请求回调"""
-        if self._editing_task_id:
-            self._cancel_editing()
-
-        self.add_item.start_editing()
+        """添加任务请求"""
         self.task_add_requested.emit()
 
     def _on_task_name_submitted(self, name: str):
-        """任务名称提交回调"""
+        """任务名称提交"""
         existing_names = [
             task.config.task_name
             for task in self.task_controller.get_all_tasks().values()
@@ -251,76 +258,172 @@ class SidebarWidget(QWidget):
 
         from ...models.task import TaskConfig
         config = TaskConfig(task_name=name, machine_index=0, directory="")
-        task_id = self.task_controller.add_task(config)
+        self.task_controller.add_task(config)
         self.add_item.reset()
-
-        self._select_item(task_id)
-        self.task_selected.emit(task_id)
 
     def _on_editing_canceled(self):
-        """编辑取消回调"""
+        """编辑取消"""
         self.add_item.reset()
 
-    def _cancel_editing(self):
-        """取消编辑状态"""
-        if self.add_item:
-            self.add_item.reset()
-
-    def toggle_collapse_mode(self):
-        """切换折叠模式"""
+    def toggle_collapse(self):
+        """切换折叠"""
         self.is_collapsed = not self.is_collapsed
         if self.is_collapsed:
-            self.setMaximumWidth(50)
-            self.setMinimumWidth(50)
-            self._set_items_text_visible(False)
+            self.setVisible(False)
         else:
-            self.setMinimumWidth(220)
-            self.setMaximumWidth(320)
-            self._set_items_text_visible(True)
+            self.setVisible(True)
 
-        self.toggle_collapse.emit(self.is_collapsed)
+    def _on_theme_changed(self, theme):
+        """主题变更"""
+        is_dark = (theme.value == "dark")
 
-    def _set_items_text_visible(self, visible: bool):
-        """设置所有项的文本可见性"""
+        # 滚动条样式
+        if is_dark:
+            scroll_style = """
+                QScrollArea#sidebar_scroll {
+                    border: none;
+                    background-color: transparent;
+                }
+                QScrollArea#sidebar_scroll > QWidget > QWidget {
+                    background-color: transparent;
+                }
+                QScrollBar:vertical {
+                    background-color: transparent;
+                    width: 6px;
+                    border-radius: 3px;
+                }
+                QScrollBar::handle:vertical {
+                    background-color: #3c3c3c;
+                    border-radius: 3px;
+                }
+                QScrollBar::handle:vertical:hover {
+                    background-color: #4c4c4c;
+                }
+            """
+        else:
+            scroll_style = """
+                QScrollArea#sidebar_scroll {
+                    border: none;
+                    background-color: transparent;
+                }
+                QScrollArea#sidebar_scroll > QWidget > QWidget {
+                    background-color: transparent;
+                }
+                QScrollBar:vertical {
+                    background-color: transparent;
+                    width: 6px;
+                    border-radius: 3px;
+                }
+                QScrollBar::handle:vertical {
+                    background-color: #d0d0d0;
+                    border-radius: 3px;
+                }
+                QScrollBar::handle:vertical:hover {
+                    background-color: #c0c0c0;
+                }
+            """
+
+        self.findChild(QScrollArea,
+                       "sidebar_scroll").setStyleSheet(scroll_style)
+
+        # 更新任务列表项
         for item in self.task_items.values():
-            item.set_text_visible(visible)
-        if self.home_item:
-            self.home_item.set_text_visible(visible)
-        if self.settings_item:
-            self.settings_item.set_text_visible(visible)
+            item._update_theme_style(is_dark)
         if self.add_item:
-            self.add_item.set_text_visible(visible)
+            self.add_item._update_theme_style(is_dark)
 
-    def _select_item(self, item_id: str):
-        """选中项目"""
-        self._selected_id = item_id
+        # 更新侧边栏项目文字颜色
+        for item in self.home_items:
+            item._update_theme_style(is_dark)
+        for item in self.settings_items:
+            item._update_theme_style(is_dark)
 
-        if self.home_item:
-            self.home_item.set_selected(False)
-        if self.settings_item:
-            self.settings_item.set_selected(False)
-        for item in self.task_items.values():
-            item.set_selected(False)
 
-        if item_id == "home" and self.home_item:
-            self.home_item.set_selected(True)
-        elif item_id == "settings" and self.settings_item:
-            self.settings_item.set_selected(True)
-        elif item_id in self.task_items:
-            self.task_items[item_id].set_selected(True)
+class SidebarItem(QPushButton):
+    """侧边栏项目 - 文字背景透明"""
 
-    def select_task(self, task_id: str):
-        """选中任务"""
-        self._select_item(task_id)
+    clicked = Signal(str)
 
-    def select_home(self):
-        """选中主页"""
-        self._select_item("home")
+    def __init__(self, icon: str, text: str, item_id: str, parent=None):
+        super().__init__(parent)
 
-    def select_settings(self):
-        """选中设置"""
-        self._select_item("settings")
+        self._item_id = item_id
 
-    def add_task_item(self, task_id: str, task: TaskInfo):
-        """添加任务项"""
-        self._add_task_item(task_id, task)
+        self.setFixedHeight(32)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        # 按钮本身背景透明
+        self.setStyleSheet("""
+            QPushButton {
+                background-color: transparent;
+                border: none;
+                border-radius: 4px;
+                padding: 4px 8px;
+            }
+            QPushButton:hover {
+                background-color: rgba(128, 128, 128, 0.1);
+            }
+        """)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 4, 12, 4)
+        layout.setSpacing(8)
+
+        # 图标 - 背景透明
+        self.icon_label = QLabel(icon)
+        self.icon_label.setStyleSheet("""
+            QLabel {
+                background-color: transparent;
+                font-size: 14px;
+            }
+        """)
+        layout.addWidget(self.icon_label)
+
+        # 文字 - 背景透明
+        self.text_label = QLabel(text)
+        self.text_label.setStyleSheet("""
+            QLabel {
+                background-color: transparent;
+                color: #cccccc;
+                font-size: 13px;
+            }
+        """)
+        layout.addWidget(self.text_label)
+
+        layout.addStretch()
+
+    def _update_theme_style(self, is_dark: bool):
+        """更新主题样式"""
+        if is_dark:
+            text_color = "#cccccc"
+            hover_bg = "rgba(255, 255, 255, 0.05)"
+        else:
+            text_color = "#3b3b3b"
+            hover_bg = "rgba(0, 0, 0, 0.05)"
+
+        self.text_label.setStyleSheet(f"""
+            QLabel {{
+                background-color: transparent;
+                color: {text_color};
+                font-size: 13px;
+            }}
+        """)
+
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: none;
+                border-radius: 4px;
+                padding: 4px 8px;
+            }}
+            QPushButton:hover {{
+                background-color: {hover_bg};
+            }}
+        """)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(self._item_id)
+            event.accept()
+        else:
+            super().mousePressEvent(event)

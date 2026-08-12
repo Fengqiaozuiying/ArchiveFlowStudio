@@ -7,9 +7,10 @@ import os
 from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor, QPalette, QFont
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QWidget, QLabel
 
 from ..models.settings import ThemeMode
+from ..utils.icon_loader import get_icon_loader
 
 
 class ThemeManager(QObject):
@@ -49,26 +50,31 @@ class ThemeManager(QObject):
         """应用主题"""
         app = QApplication.instance()
         if not app:
-            print("[DEBUG] 没有 QApplication 实例，跳过主题应用")
             return
 
         # 设置调色板
         if theme == ThemeMode.DARK:
             self._apply_dark_palette(app)
             style_file = "dark_theme.qss"
+            theme_name = "dark"
         else:
             self._apply_light_palette(app)
             style_file = "light_theme.qss"
+            theme_name = "light"
 
         # 加载样式表
         style_path = self._style_path / style_file
         if style_path.exists():
             with open(style_path, 'r', encoding='utf-8') as f:
                 app.setStyleSheet(f.read())
-                print(f"[DEBUG] 加载样式文件: {style_path}")
         else:
-            print(f"[DEBUG] 样式文件不存在: {style_path}")
             app.setStyleSheet("")
+
+        # ===== 更新图标颜色 =====
+        self._update_icons(theme_name)
+
+        # ===== 更新标题栏样式 =====
+        self._update_title_bar_style(app, is_dark=(theme == ThemeMode.DARK))
 
         # 强制刷新所有窗口
         for widget in app.topLevelWidgets():
@@ -77,6 +83,28 @@ class ThemeManager(QObject):
             self._refresh_widgets(widget)
 
         print(f"[DEBUG] 主题已应用: {theme.value}")
+
+    def _update_icons(self, theme_name: str):
+        """更新所有图标颜色"""
+        loader = get_icon_loader()
+        loader.set_theme(theme_name)
+
+        # 查找所有 TaskListItem 并刷新图标
+        app = QApplication.instance()
+        if not app:
+            return
+
+        for widget in app.topLevelWidgets():
+            self._refresh_task_icons(widget)
+
+    def _refresh_task_icons(self, widget: QWidget):
+        """递归刷新任务列表图标"""
+        if hasattr(widget, 'refresh_icon') and callable(widget.refresh_icon):
+            widget.refresh_icon()
+
+        for child in widget.children():
+            if isinstance(child, QWidget):
+                self._refresh_task_icons(child)
 
     def _refresh_widgets(self, widget: QWidget):
         """递归刷新所有子控件"""
@@ -87,9 +115,8 @@ class ThemeManager(QObject):
                 self._refresh_widgets(child)
 
     def _apply_light_palette(self, app: QApplication):
-        """应用浅色主题调色板 (VSCode 浅色)"""
+        """应用浅色主题调色板"""
         palette = QPalette()
-
         palette.setColor(QPalette.Window, QColor(243, 243, 243))
         palette.setColor(QPalette.WindowText, QColor(30, 30, 30))
         palette.setColor(QPalette.Button, QColor(236, 236, 236))
@@ -109,16 +136,11 @@ class ThemeManager(QObject):
                          QColor(160, 160, 160))
         palette.setColor(QPalette.Disabled, QPalette.ButtonText,
                          QColor(160, 160, 160))
-
         app.setPalette(palette)
-        print("[DEBUG] 浅色调色板已应用")
-
-        self._update_title_bar_style(app, is_dark=False)
 
     def _apply_dark_palette(self, app: QApplication):
-        """应用深色主题调色板 (VSCode 深色)"""
+        """应用深色主题调色板"""
         palette = QPalette()
-
         palette.setColor(QPalette.Window, QColor(30, 30, 30))
         palette.setColor(QPalette.WindowText, QColor(204, 204, 204))
         palette.setColor(QPalette.Button, QColor(45, 45, 45))
@@ -137,14 +159,10 @@ class ThemeManager(QObject):
         palette.setColor(QPalette.Disabled, QPalette.Text, QColor(80, 80, 80))
         palette.setColor(QPalette.Disabled, QPalette.ButtonText,
                          QColor(80, 80, 80))
-
         app.setPalette(palette)
-        print("[DEBUG] 深色调色板已应用")
-
-        self._update_title_bar_style(app, is_dark=True)
 
     def _update_title_bar_style(self, app: QApplication, is_dark: bool):
-        """更新标题栏样式 - 文字加粗"""
+        """更新标题栏样式"""
         for widget in app.topLevelWidgets():
             for child in widget.findChildren(QWidget, "title_bar"):
                 if child:
@@ -152,6 +170,8 @@ class ThemeManager(QObject):
                         child.setStyleSheet("""
                             QWidget#title_bar {
                                 background-color: #2c2c2c;
+                                border-top-left-radius: 7px;
+                                border-top-right-radius: 7px;
                                 border-bottom: 1px solid #3c3c3c;
                             }
                             QWidget#title_bar QLabel {
@@ -178,6 +198,8 @@ class ThemeManager(QObject):
                         child.setStyleSheet("""
                             QWidget#title_bar {
                                 background-color: #e8e8e8;
+                                border-top-left-radius: 7px;
+                                border-top-right-radius: 7px;
                                 border-bottom: 1px solid #d0d0d0;
                             }
                             QWidget#title_bar QLabel {
@@ -190,7 +212,7 @@ class ThemeManager(QObject):
                                 border: none;
                                 border-radius: 0px;
                                 font-size: 14px;
-                                color: #1e1e1e;
+                                color: #3b3b3b;
                             }
                             QWidget#title_bar QPushButton:hover {
                                 background-color: rgba(128, 128, 128, 0.2);

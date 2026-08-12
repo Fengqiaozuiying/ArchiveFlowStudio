@@ -1,0 +1,256 @@
+# src/utils/icon_loader.py
+"""
+图标加载器 - 使用 QIcon 支持主题颜色切换
+"""
+
+import re
+from pathlib import Path
+from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtCore import Qt
+
+from .path_utils import get_icons_dir
+
+
+class IconLoader:
+    """图标加载器 - 支持主题颜色切换"""
+
+    # 主题颜色
+    THEME_COLORS = {
+        "dark": {
+            "normal": "#cccccc",  # RGB 204,204,204
+            "selected": "#ffffff",
+            "hover": "#e0e0e0",
+        },
+        "light": {
+            "normal": "#3b3b3b",  # RGB 59,59,59
+            "selected": "#1e1e1e",
+            "hover": "#2d2d2d",
+        }
+    }
+
+    # 状态颜色
+    STATUS_COLORS = {
+        "idle": "#95a5a6",
+        "pending": "#95a5a6",
+        "running": "#f39c12",
+        "completed": "#27ae60",
+        "failed": "#e74c3c",
+        "interrupted": "#e67e22",
+        "paused": "#3498db",
+    }
+
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._init()
+        return cls._instance
+
+    def _init(self):
+        """初始化"""
+        self.icons_dir = get_icons_dir()
+        self._cache = {}
+        self._current_theme = "dark"
+
+    def set_theme(self, theme: str):
+        """设置当前主题"""
+        if self._current_theme != theme:
+            self._current_theme = theme
+            self._cache.clear()
+
+    def get_theme_color(self, state: str = "normal") -> str:
+        """获取当前主题的颜色"""
+        return self.THEME_COLORS.get(self._current_theme,
+                                     {}).get(state, "#cccccc")
+
+    def get_status_color(self, status: str) -> str:
+        """获取状态颜色"""
+        return self.STATUS_COLORS.get(status, "#7f8c8d")
+
+    def _get_colored_pixmap(self,
+                            svg_path: Path,
+                            color: str,
+                            size: int = 20) -> QPixmap:
+        """获取带颜色的 SVG 渲染为 QPixmap"""
+        if not svg_path.exists():
+            return self._get_fallback_pixmap(color, size)
+
+        with open(svg_path, 'r', encoding='utf-8') as f:
+            svg_content = f.read()
+
+        # 替换 currentColor 为目标颜色
+        svg_content = svg_content.replace('currentColor', color)
+        # 也替换其他可能的颜色值
+        import re
+        color_pattern = r'#[0-9a-fA-F]{6}'
+        svg_content = re.sub(color_pattern, color, svg_content)
+
+        renderer = QSvgRenderer(svg_content.encode('utf-8'))
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+
+        return pixmap
+
+    def _get_fallback_pixmap(self, color: str, size: int = 20) -> QPixmap:
+        """获取备用图标"""
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setPen(QColor(color))
+        painter.setBrush(QColor(color))
+        painter.drawEllipse(2, 2, size - 4, size - 4)
+        painter.end()
+        return pixmap
+
+    # ========== 导航图标 ==========
+
+    def get_navigation_icon(self, name: str, size: int = 28) -> QIcon:
+        """
+        获取导航图标 (QIcon)
+        
+        Args:
+            name: 图标名称 (home, settings, tasks)
+            size: 图标大小
+        """
+        cache_key = f"nav_{name}_{self._current_theme}_{size}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        svg_path = self.icons_dir / f"navigation/{name}.svg"
+
+        icon = QIcon()
+
+        # 正常状态 - 使用主题颜色
+        normal_color = self.get_theme_color("normal")
+        normal_pixmap = self._get_colored_pixmap(svg_path, normal_color, size)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
+
+        # 选中状态 - 白色高亮
+        selected_color = "#ffffff"
+        selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
+                                                   size)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
+
+        # 悬停状态
+        hover_color = self.get_theme_color("hover")
+        hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.Off)
+
+        self._cache[cache_key] = icon
+        return icon
+
+    # ========== 任务状态图标 ==========
+
+    def get_task_icon(self, status: str, size: int = 20) -> QIcon:
+        """获取任务状态图标"""
+        cache_key = f"task_{status}_{self._current_theme}_{size}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        icon_map = {
+            "idle": "tasks/idle.svg",
+            "pending": "tasks/pending.svg",
+            "running": "tasks/running.svg",
+            "completed": "tasks/completed.svg",
+            "failed": "tasks/failed.svg",
+            "interrupted": "tasks/interrupted.svg",
+        }
+        svg_path = self.icons_dir / icon_map.get(status, "tasks/idle.svg")
+
+        icon = QIcon()
+
+        # 正常状态 - 使用主题颜色
+        normal_color = self.get_theme_color("normal")
+        normal_pixmap = self._get_colored_pixmap(svg_path, normal_color, size)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
+
+        # 选中状态 - 使用状态颜色
+        if status in self.STATUS_COLORS:
+            selected_color = self.STATUS_COLORS[status]
+        else:
+            selected_color = self.get_theme_color("selected")
+        selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
+                                                   size)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
+
+        # 悬停状态
+        hover_color = self.get_theme_color("hover")
+        hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.Off)
+
+        self._cache[cache_key] = icon
+        return icon
+
+    # ========== 侧边栏图标 ==========
+
+    def get_sidebar_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏图标"""
+        cache_key = f"sidebar_{name}_{self._current_theme}_{size}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        svg_path = self.icons_dir / f"sidebar/{name}.svg"
+
+        icon = QIcon()
+
+        normal_color = self.get_theme_color("normal")
+        normal_pixmap = self._get_colored_pixmap(svg_path, normal_color, size)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
+
+        selected_pixmap = self._get_colored_pixmap(svg_path, "#ffffff", size)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
+
+        hover_color = self.get_theme_color("hover")
+        hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.Off)
+
+        self._cache[cache_key] = icon
+        return icon
+
+    # ========== 通用方法 ==========
+
+    def get_icon_path(self, path: str) -> Path:
+        """获取图标完整路径"""
+        return self.icons_dir / path
+
+    def get_task_icon_path(self, status: str) -> Path:
+        """获取任务状态图标路径"""
+        icon_map = {
+            "idle": "tasks/idle.svg",
+            "pending": "tasks/pending.svg",
+            "running": "tasks/running.svg",
+            "completed": "tasks/completed.svg",
+            "failed": "tasks/failed.svg",
+            "interrupted": "tasks/interrupted.svg",
+        }
+        return self.get_icon_path(icon_map.get(status, "tasks/idle.svg"))
+
+    def get_sidebar_icon_path(self, name: str) -> Path:
+        """获取侧边栏图标路径"""
+        return self.get_icon_path(f"sidebar/{name}.svg")
+
+
+# 全局实例
+_icon_loader = None
+
+
+def get_icon_loader() -> IconLoader:
+    """获取图标加载器单例"""
+    global _icon_loader
+    if _icon_loader is None:
+        _icon_loader = IconLoader()
+    return _icon_loader

@@ -1,77 +1,27 @@
 # src/gui/content/welcome_tab.py
 """
-欢迎页 - 包含欢迎信息和全局设置Tab
+欢迎页 - 仅显示欢迎信息
 """
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                               QTextEdit, QTabWidget, QScrollArea)
-from PySide6.QtCore import Qt, Signal
+                               QTextEdit, QScrollArea)
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 
 from ...utils.constants import APP_NAME, VERSION, AUTHOR
-from .settings_tab import SettingsTab
 
 
 class WelcomeTab(QWidget):
-    """欢迎页 - 包含欢迎信息和全局设置Tab"""
-
-    settings_changed = Signal()  # 设置变更信号
+    """欢迎页 - 仅显示欢迎信息"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
         self._setup_ui()
-        self._connect_signals()
 
     def _setup_ui(self):
         """设置UI"""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        # Tab切换
-        self.tab_widget = QTabWidget()
-        self.tab_widget.setStyleSheet("""
-            QTabWidget::pane {
-                border: none;
-                background-color: #1e1e1e;
-            }
-            QTabBar::tab {
-                padding: 8px 20px;
-                background-color: transparent;
-                color: #888888;
-                border: none;
-                border-bottom: 2px solid transparent;
-            }
-            QTabBar::tab:selected {
-                color: #ffffff;
-                border-bottom: 2px solid #007acc;
-            }
-            QTabBar::tab:hover:!selected {
-                color: #cccccc;
-            }
-        """)
-
-        # Tab 1: 欢迎页
-        self.welcome_widget = self._create_welcome_widget()
-        self.tab_widget.addTab(self.welcome_widget, "🏠 欢迎")
-
-        # Tab 2: 全局设置
-        self.settings_widget = SettingsTab()
-        self.tab_widget.addTab(self.settings_widget, "⚙️ 全局设置")
-
-        layout.addWidget(self.tab_widget)
-
-    def _connect_signals(self):
-        """连接信号"""
-        if hasattr(self.settings_widget, 'settings_changed'):
-            self.settings_widget.settings_changed.connect(
-                self.settings_changed.emit)
-
-    def _create_welcome_widget(self) -> QWidget:
-        """创建欢迎页内容"""
-        widget = QWidget()
-        layout = QVBoxLayout(widget)
         layout.setContentsMargins(40, 40, 40, 40)
 
         # 标题
@@ -137,5 +87,3 @@ class WelcomeTab(QWidget):
 
         # 底部弹簧
         layout.addStretch()
-
-        return widget

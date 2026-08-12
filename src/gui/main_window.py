@@ -1,10 +1,10 @@
 # src/gui/main_window.py
 """
-主窗口 - 整合所有UI组件
+主窗口 - 三列布局，侧边栏和内容区域带圆角边框
 """
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                               QSplitter, QMessageBox, QApplication)
+                               QMessageBox, QApplication, QFrame)
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 
@@ -14,21 +14,25 @@ from ..utils.constants import APP_NAME, VERSION
 from .theme import get_theme_manager, ThemeMode
 from .title_bar import TitleBar
 from .status_bar import StatusBar
+from .navigation.nav_column import NavColumn
 from .sidebar.sidebar_widget import SidebarWidget
 from .content.content_widget import ContentWidget
 
 
 class MainWindow(QMainWindow):
-    """主窗口"""
+    """主窗口 - 三列布局"""
 
     def __init__(self, config_path: str):
         super().__init__()
 
-        self.config_path = config_path
-        self.task_controller = TaskController(config_path)
-
         self.setWindowFlags(Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
+
+        self.config_path = config_path
+        self.task_controller = TaskController(config_path)
+        self.drag_position = None
+        self._current_theme = ThemeMode.LIGHT
+        self._current_mode = "home"
 
         self._setup_ui()
         self._connect_signals()
@@ -39,116 +43,298 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 700)
 
     def _setup_ui(self):
-        """设置UI"""
-        central_widget = QWidget()
-        central_widget.setStyleSheet("""
-            QWidget {
+        """设置UI - 三列布局，带圆角边框"""
+        # 外层容器 (带边框)
+        self.outer_frame = QFrame()
+        self.outer_frame.setObjectName("outer_frame")
+        self.outer_frame.setStyleSheet("""
+            QFrame#outer_frame {
+                background-color: transparent;
+                border: 1px solid #383838;
                 border-radius: 8px;
             }
         """)
-        self.setCentralWidget(central_widget)
+        self.setCentralWidget(self.outer_frame)
 
-        main_layout = QVBoxLayout(central_widget)
+        main_layout = QVBoxLayout(self.outer_frame)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        # 标题栏
-        self.title_bar = TitleBar()
-        main_layout.addWidget(self.title_bar)
+        # 内容容器
+        self.content_widget = QWidget()
+        self.content_widget.setObjectName("content_widget")
+        self.content_widget.setStyleSheet("""
+            QWidget#content_widget {
+                border-radius: 7px;
+            }
+        """)
+        main_layout.addWidget(self.content_widget)
 
-        # 内容区域
-        content_layout = QHBoxLayout()
+        content_layout = QVBoxLayout(self.content_widget)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
 
-        # 侧边栏
+        # 标题栏
+        self.title_bar = TitleBar()
+        self.title_bar.setObjectName("title_bar")
+        content_layout.addWidget(self.title_bar)
+
+        # ===== 三列内容区域 =====
+        inner_layout = QHBoxLayout()
+        inner_layout.setContentsMargins(0, 0, 0, 0)
+        inner_layout.setSpacing(0)
+
+        # 第1列: 总导航列
+        self.nav_column = NavColumn()
+        inner_layout.addWidget(self.nav_column)
+
+        # 第2列: 侧边栏 (带圆角边框)
+        self.sidebar_frame = QFrame()
+        self.sidebar_frame.setObjectName("sidebar_frame")
+        self.sidebar_frame.setFixedWidth(220)  # ← 固定宽度
+        self.sidebar_frame.setStyleSheet("""
+            QFrame#sidebar_frame {
+                border: 1px solid #3c3c3c;
+                border-radius: 8px;
+                background-color: #252526;
+                margin: 4px 0px 4px 4px;
+            }
+        """)
+        sidebar_layout = QVBoxLayout(self.sidebar_frame)
+        sidebar_layout.setContentsMargins(1, 1, 1, 1)
+        sidebar_layout.setSpacing(0)
+
         self.sidebar = SidebarWidget(self.task_controller)
-        content_layout.addWidget(self.sidebar)
+        sidebar_layout.addWidget(self.sidebar)
 
-        # 分割线 - 仅用于视觉分隔，不可双击切换
-        divider = QWidget()
-        divider.setFixedWidth(1)
-        divider.setStyleSheet("background-color: #3c3c3c;")
-        content_layout.addWidget(divider)
+        inner_layout.addWidget(self.sidebar_frame)
 
-        # 内容区域
+        # 第3列: 内容区域 (带圆角边框)
+        self.content_frame = QFrame()
+        self.content_frame.setObjectName("content_frame")
+        self.content_frame.setStyleSheet("""
+            QFrame#content_frame {
+                border: 1px solid #3c3c3c;
+                border-radius: 8px;
+                background-color: transparent;
+                margin: 4px 4px 4px 4px;
+            }
+        """)
+        content_frame_layout = QVBoxLayout(self.content_frame)
+        content_frame_layout.setContentsMargins(1, 1, 1, 1)
+        content_frame_layout.setSpacing(0)
+
         self.content = ContentWidget(self.task_controller)
-        content_layout.addWidget(self.content)
+        content_frame_layout.addWidget(self.content)
 
-        main_layout.addLayout(content_layout)
+        inner_layout.addWidget(self.content_frame)
+
+        content_layout.addLayout(inner_layout)
 
         # 状态栏
         self.status_bar = StatusBar()
-        main_layout.addWidget(self.status_bar)
+        self.status_bar.setObjectName("status_bar")
+        content_layout.addWidget(self.status_bar)
+
+        # 初始显示主页
+        self._show_home()
+        # 应用主题
+        self._update_theme_style(ThemeMode.LIGHT)
 
     def _connect_signals(self):
         """连接信号"""
         self.title_bar.minimize_requested.connect(self.showMinimized)
         self.title_bar.maximize_requested.connect(self._toggle_maximize)
         self.title_bar.close_requested.connect(self.close)
-        # 移除主题切换连接（标题栏没有主题切换按钮）
+
+        self.nav_column.home_clicked.connect(self._on_home_clicked)
+        self.nav_column.settings_clicked.connect(self._on_settings_clicked)
+        self.nav_column.tasks_clicked.connect(self._on_tasks_clicked)
+        self.nav_column.toggle_sidebar.connect(self._toggle_sidebar)
 
         self.sidebar.task_selected.connect(self._on_task_selected)
-        self.sidebar.home_selected.connect(self._on_home_selected)
-        self.sidebar.settings_selected.connect(self._on_settings_selected)
+        self.sidebar.task_add_requested.connect(self._on_task_add_requested)
+        self.sidebar.sidebar_item_clicked.connect(
+            self._on_sidebar_item_clicked)
 
         self.task_controller.task_added.connect(self._on_task_added)
         self.task_controller.task_removed.connect(self._on_task_removed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
 
+        theme_manager = get_theme_manager()
+        theme_manager.theme_changed.connect(self._on_theme_changed)
+
     def _setup_timers(self):
-        """设置定时器 - 并应用全局设置"""
+        """设置定时器"""
         self.status_timer = QTimer()
         self.status_timer.timeout.connect(self._update_status)
         self.status_timer.start(1000)
-
-        # 加载并应用全局设置
         self._apply_global_settings()
 
-    def _toggle_maximize(self):
-        """切换最大化"""
-        if self.isMaximized():
-            self.showNormal()
-        else:
-            self.showMaximized()
+    def _apply_global_settings(self):
+        """应用全局设置"""
+        try:
+            global_settings = self.task_controller.get_global_settings()
+            theme_manager = get_theme_manager()
+            theme = global_settings.theme
 
-    def _toggle_theme(self):
-        """切换主题 - 保留方法但不再被调用"""
-        theme_manager = get_theme_manager()
-        if theme_manager.current_theme == ThemeMode.LIGHT:
-            theme_manager.set_theme(ThemeMode.DARK)
+            if theme == ThemeMode.SYSTEM:
+                import sys
+                if sys.platform == 'win32':
+                    try:
+                        import winreg
+                        key = winreg.OpenKey(
+                            winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+                        )
+                        value, _ = winreg.QueryValueEx(key,
+                                                       "AppsUseLightTheme")
+                        theme = ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
+                    except:
+                        theme = ThemeMode.LIGHT
+                else:
+                    theme = ThemeMode.LIGHT
+
+            theme_manager.set_theme(theme)
+
+        except Exception as e:
+            print(f"[ERROR] 应用全局设置失败: {e}")
+
+    def _on_theme_changed(self, theme: ThemeMode):
+        """主题变更"""
+        self._current_theme = theme
+        self._update_theme_style(theme)
+
+    def _update_theme_style(self, theme: ThemeMode):
+        """更新主题样式"""
+        is_dark = (theme == ThemeMode.DARK)
+
+        if is_dark:
+            bg_color = "#1e1e1e"
+            border_color = "#3c3c3c"
+            sidebar_bg = "#181818"  # RGB 24,24,24
+            sidebar_border = "#3c3c3c"
+            content_bg = "transparent"
+            content_border = "#3c3c3c"
         else:
-            theme_manager.set_theme(ThemeMode.LIGHT)
+            bg_color = "#f3f3f3"
+            border_color = "#d0d0d0"
+            sidebar_bg = "#f8f8f8"  # RGB 248,248,248
+            sidebar_border = "#d0d0d0"
+            content_bg = "transparent"
+            content_border = "#d0d0d0"
+
+        # 内容容器背景
+        self.content_widget.setStyleSheet(f"""
+            QWidget#content_widget {{
+                background-color: {bg_color};
+                border-radius: 7px;
+            }}
+        """)
+
+        # 侧边栏框架 - 保持固定宽度
+        self.sidebar_frame.setStyleSheet(f"""
+            QFrame#sidebar_frame {{
+                border: 1px solid {sidebar_border};
+                border-radius: 8px;
+                background-color: {sidebar_bg};
+                margin: 4px 0px 4px 4px;
+            }}
+        """)
+
+        # 内容框架
+        self.content_frame.setStyleSheet(f"""
+            QFrame#content_frame {{
+                border: 1px solid {content_border};
+                border-radius: 8px;
+                background-color: {content_bg};
+                margin: 4px 4px 4px 4px;
+            }}
+        """)
+
+        # 更新侧边栏内部项目的颜色
+        self.sidebar._on_theme_changed(theme)
+
+        # 强制刷新
+        self.sidebar_frame.update()
+        self.content_frame.update()
+        self.content_widget.update()
+
+    def _toggle_sidebar(self):
+        """切换侧边栏显示/隐藏"""
+        self.sidebar.toggle_collapse()
+        # 切换侧边栏框架可见性
+        self.sidebar_frame.setVisible(not self.sidebar.is_collapsed)
+
+    def _on_home_clicked(self):
+        """主页点击"""
+        self._current_mode = "home"
+        self.sidebar.set_mode(SidebarWidget.MODE_HOME)
+        self.content.show_home()
+        self.nav_column.select_home()
+
+    def _on_settings_clicked(self):
+        """设置点击"""
+        self._current_mode = "settings"
+        self.sidebar.set_mode(SidebarWidget.MODE_SETTINGS)
+        self.content.show_settings()
+        self.nav_column.select_settings()
+
+    def _on_tasks_clicked(self):
+        """任务点击"""
+        self._current_mode = "tasks"
+        self.sidebar.set_mode(SidebarWidget.MODE_TASKS)
+        self.content.show_tasks()
+        self.nav_column.select_tasks()
 
     def _on_task_selected(self, task_id: str):
-        """任务选择回调"""
+        """任务选择"""
         self.content.show_task(task_id)
-        self.sidebar.select_task(task_id)
 
-    def _on_home_selected(self):
-        """主页选择回调"""
-        self.content.show_home()
-        self.sidebar.select_home()
+    def _on_task_add_requested(self):
+        """添加任务请求"""
+        self._on_tasks_clicked()
 
-    def _on_settings_selected(self):
-        """设置选择回调"""
-        self.content.show_settings()
-        self.sidebar.select_settings()
+    def _on_sidebar_item_clicked(self, item_id: str):
+        """侧边栏项目点击"""
+        if self._current_mode == "home":
+            if item_id == "welcome":
+                pass
+            elif item_id == "overview":
+                pass
+            elif item_id == "help":
+                pass
+        elif self._current_mode == "settings":
+            if hasattr(self.content, 'settings_tab'):
+                settings_tab = self.content.settings_tab
+                nav_map = {
+                    "theme": 0,
+                    "language": 1,
+                    "time": 2,
+                    "archive": 3,
+                    "schedule": 4,
+                }
+                index = nav_map.get(item_id)
+                if index is not None and hasattr(settings_tab, '_navigate_to'):
+                    settings_tab._navigate_to(index)
+        elif self._current_mode == "tasks":
+            if item_id in self.task_controller.get_all_tasks():
+                self.content.show_task(item_id)
 
     def _on_task_added(self, task_id: str):
-        """任务添加回调"""
+        """任务添加"""
         task = self.task_controller.get_task(task_id)
         if task:
             self.status_bar.set_status(f"任务 '{task.config.task_name}' 已创建",
                                        "#95a5a6")
 
     def _on_task_removed(self, task_id: str):
-        """任务移除回调"""
+        """任务移除"""
         self.content.remove_task(task_id)
 
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
-        """任务状态变化回调"""
+        """任务状态变化"""
         task = self.task_controller.get_task(task_id)
         if task:
             status_map = {
@@ -169,21 +355,34 @@ class MainWindow(QMainWindow):
         total = len(self.task_controller.get_all_tasks())
         self.status_bar.set_task_count(total, active)
 
+    def _show_home(self):
+        """显示主页"""
+        self.content.show_home()
+
+    def _toggle_maximize(self):
+        """切换最大化"""
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
     def mousePressEvent(self, event):
-        """鼠标按下 - 实现窗口拖动"""
         if event.button() == Qt.LeftButton:
-            self.drag_position = event.globalPos() - self.frameGeometry(
-            ).topLeft()
-            event.accept()
+            if hasattr(self, 'title_bar') and event.pos().y(
+            ) <= self.title_bar.height():
+                self.drag_position = event.globalPos() - self.frameGeometry(
+                ).topLeft()
+                event.accept()
 
     def mouseMoveEvent(self, event):
-        """鼠标移动 - 实现窗口拖动"""
         if hasattr(self, 'drag_position') and event.buttons() == Qt.LeftButton:
             self.move(event.globalPos() - self.drag_position)
             event.accept()
 
+    def mouseReleaseEvent(self, event):
+        self.drag_position = None
+
     def closeEvent(self, event):
-        """关闭事件"""
         active = self.task_controller.get_active_tasks()
         if active:
             reply = QMessageBox.question(
@@ -199,42 +398,3 @@ class MainWindow(QMainWindow):
             print(f"清理资源时出错: {e}")
 
         event.accept()
-
-    def _apply_global_settings(self):
-        """应用全局设置"""
-        try:
-            from ..models.settings import ThemeMode
-            from .theme import get_theme_manager
-
-            # 获取全局设置
-            global_settings = self.task_controller.get_global_settings()
-
-            # 应用主题
-            theme_manager = get_theme_manager()
-            theme = global_settings.theme
-
-            # 如果是跟随系统，检测系统主题
-            if theme == ThemeMode.SYSTEM:
-                import sys
-                if sys.platform == 'win32':
-                    try:
-                        import winreg
-                        key = winreg.OpenKey(
-                            winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                        )
-                        value, _ = winreg.QueryValueEx(key,
-                                                       "AppsUseLightTheme")
-                        theme = ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
-                        print(
-                            f"[DEBUG] 系统主题检测: {'浅色' if value == 1 else '深色'}")
-                    except:
-                        theme = ThemeMode.LIGHT
-                else:
-                    theme = ThemeMode.LIGHT
-
-            theme_manager.set_theme(theme)
-            print(f"[DEBUG] 应用主题: {theme.value}")
-
-        except Exception as e:
-            print(f"[ERROR] 应用全局设置失败: {e}")

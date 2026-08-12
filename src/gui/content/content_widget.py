@@ -1,6 +1,6 @@
 # src/gui/content/content_widget.py
 """
-内容区域主组件
+内容区域主组件 - 管理欢迎页、设置页和任务视图
 """
 
 from typing import Optional
@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt, Signal
 
 from ...controllers.task_controller import TaskController
 from .welcome_tab import WelcomeTab
+from .settings_tab import SettingsTab
 from .task_view import TaskView
 
 
@@ -17,6 +18,11 @@ class ContentWidget(QWidget):
     """内容区域主组件"""
 
     task_selected = Signal(str)
+
+    # 页面索引
+    PAGE_WELCOME = 0
+    PAGE_SETTINGS = 1
+    PAGE_TASK = 2
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -33,34 +39,36 @@ class ContentWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
+        # 堆叠容器
         self.stacked = QStackedWidget()
         layout.addWidget(self.stacked)
 
-        # 欢迎页 (包含欢迎 + 全局设置Tab)
+        # ===== 页面0: 欢迎页 =====
         self.welcome_tab = WelcomeTab()
         self.stacked.addWidget(self.welcome_tab)
 
+        # ===== 页面1: 全局设置页 =====
+        self.settings_tab = SettingsTab()
         # 连接设置变更信号
-        if hasattr(self.welcome_tab, 'settings_changed'):
-            self.welcome_tab.settings_changed.connect(
-                self._on_settings_changed)
+        self.settings_tab.settings_changed.connect(self._on_settings_changed)
+        self.stacked.addWidget(self.settings_tab)
 
     def _on_settings_changed(self):
         """设置变更回调"""
-        # 通知主窗口刷新
+        # 可以在这里添加设置变更后的刷新逻辑
         pass
 
     def show_home(self):
-        """显示主页"""
-        self.stacked.setCurrentWidget(self.welcome_tab)
+        """显示欢迎页"""
+        self.stacked.setCurrentIndex(self.PAGE_WELCOME)
         self.current_task_id = None
 
     def show_settings(self):
-        """显示设置页 - 切换到欢迎页的全局设置Tab"""
-        self.stacked.setCurrentWidget(self.welcome_tab)
-        # 切换到全局设置Tab
-        self.welcome_tab.tab_widget.setCurrentIndex(1)
+        """显示全局设置页"""
+        self.stacked.setCurrentIndex(self.PAGE_SETTINGS)
         self.current_task_id = None
+        # 刷新设置页
+        self.settings_tab._load_settings()
 
     def show_task(self, task_id: str):
         """显示任务详情"""
@@ -76,10 +84,8 @@ class ContentWidget(QWidget):
         view = self.task_views.get(task_id)
         if view:
             self.stacked.setCurrentWidget(view)
-            # 如果任务状态是 PENDING，切换到设置Tab
-            if view.task_info and view.task_info.status.value == "pending":
-                view.tab_widget.setCurrentIndex(2)  # 设置Tab
-            elif view.task_info and view.task_info.status.value == "idle":
+            # 如果任务状态是 IDLE，切换到设置Tab
+            if view.task_info and view.task_info.status.value == "idle":
                 view.tab_widget.setCurrentIndex(2)  # 设置Tab
 
     def refresh_task(self, task_id: str):

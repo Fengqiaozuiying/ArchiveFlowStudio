@@ -21,7 +21,7 @@ from ...utils.path_utils import get_config_path  # ← 使用正确的导入
 class SettingsTab(QWidget):
     """全局设置页"""
 
-    settings_changed = Signal()
+    settings_changed = Signal()  # 确保这个信号存在
 
     def __init__(self, parent=None):
         super().__init__(parent)
