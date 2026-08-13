@@ -4,11 +4,13 @@
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton,
-                               QStyle)
+                               QStyle, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
+from PySide6.QtSvg import QSvgRenderer
 
 from ..utils.constants import APP_NAME, VERSION, AUTHOR
+from ..utils.path_utils import get_icons_dir
 
 
 class TitleBar(QWidget):
@@ -33,6 +35,18 @@ class TitleBar(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 2, 6, 2)
         layout.setSpacing(0)
+
+        # ===== 固定 SVG 图标 =====
+        self.icon_label = QLabel()
+        self.icon_label.setFixedSize(24, 24)
+        self.icon_label.setAlignment(Qt.AlignCenter)
+        self._load_icon()
+        layout.addWidget(self.icon_label)
+
+        # ===== 添加间距 (固定宽度) =====
+        spacer = QWidget()
+        spacer.setFixedWidth(8)  # 8 像素间距
+        layout.addWidget(spacer)
 
         # 标题
         self.title_label = QLabel(f"{APP_NAME} - By {AUTHOR}")
@@ -74,6 +88,30 @@ class TitleBar(QWidget):
 
         # 关闭按钮特殊ID，用于悬停效果
         self.close_btn.setObjectName("close_btn")
+
+    def _load_icon(self):
+        """加载固定 SVG 图标 (不随主题变化)"""
+        try:
+            icons_dir = get_icons_dir()
+            icon_path = icons_dir / "archive_Yingest.svg"
+
+            if icon_path.exists():
+                renderer = QSvgRenderer(str(icon_path))
+                pixmap = QPixmap(24, 24)
+                pixmap.fill(Qt.transparent)
+                painter = QPainter(pixmap)
+                renderer.render(painter)
+                painter.end()
+                self.icon_label.setPixmap(pixmap)
+            else:
+                # 如果 SVG 不存在，使用文字备用
+                self.icon_label.setText("📦")
+                self.icon_label.setStyleSheet("font-size: 18px;")
+                print(f"[DEBUG] 图标文件不存在: {icon_path}")
+        except Exception as e:
+            print(f"[DEBUG] 加载图标失败: {e}")
+            self.icon_label.setText("📦")
+            self.icon_label.setStyleSheet("font-size: 18px;")
 
     def _setup_style(self):
         """设置样式"""
