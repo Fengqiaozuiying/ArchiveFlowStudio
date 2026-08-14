@@ -12,6 +12,7 @@ import sys
 import argparse
 import time
 import traceback
+from pathlib import Path
 
 # 添加项目根目录到路径
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +31,33 @@ if os.path.exists(MODULES_PATH) and MODULES_PATH not in sys.path:
 
 # 导入路径工具
 from src.utils.path_utils import MACHINES_CONFIG_PATH
+from src.utils.path_utils import get_resources_dir
+
+
+def _set_app_icon(app):
+    """
+    设置应用程序图标（任务栏、窗口等）
+    
+    Args:
+        app: QApplication 实例
+    """
+    try:
+        from PySide6.QtGui import QIcon, QPixmap, QPainter
+        from PySide6.QtSvg import QSvgRenderer
+        from src.utils.path_utils import get_resources_dir
+
+        icons_dir = get_resources_dir() / "icons"
+
+        ico_path = icons_dir / "app_icon.ico"
+        if ico_path.exists():
+            icon = QIcon(str(ico_path))
+            app.setWindowIcon(icon)
+            print(f"[DEBUG] 加载图标: {ico_path}")
+            return
+        print("[DEBUG] 未找到图标文件，使用默认图标")
+
+    except Exception as e:
+        print(f"[DEBUG] 设置图标失败: {e}")
 
 
 def run_command_line_mode(argv: list):
@@ -74,7 +102,6 @@ def run_gui_mode():
         from PySide6.QtCore import Qt
     except ImportError:
         print("错误: 未安装PySide6，请运行: pip install PySide6")
-        print("或使用命令行模式运行: python main.py -n任务名 -m0 -d目录")
         sys.exit(1)
 
     # 启用高DPI支持
@@ -85,6 +112,9 @@ def run_gui_mode():
     app.setApplicationName("Auto Archive Manager")
     app.setOrganizationName("Yingest")
     app.setStyle("Fusion")
+
+    # ===== 设置任务栏图标 =====
+    _set_app_icon(app)
 
     # 先加载全局设置，应用主题
     from src.controllers.task_controller import TaskController

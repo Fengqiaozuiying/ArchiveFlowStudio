@@ -23,6 +23,7 @@ class ContentWidget(QWidget):
     PAGE_WELCOME = 0
     PAGE_SETTINGS = 1
     PAGE_TASK = 2
+    PAGE_TASKS_OVERVIEW = 3  # 任务总览页
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -49,13 +50,24 @@ class ContentWidget(QWidget):
 
         # ===== 页面1: 全局设置页 =====
         self.settings_tab = SettingsTab()
-        # 连接设置变更信号
         self.settings_tab.settings_changed.connect(self._on_settings_changed)
         self.stacked.addWidget(self.settings_tab)
 
+        # ===== 页面3: 任务总览页 (空页面，显示任务列表) =====
+        self.tasks_overview = QWidget()
+        tasks_layout = QVBoxLayout(self.tasks_overview)
+        tasks_layout.setContentsMargins(20, 20, 20, 20)
+
+        from PySide6.QtWidgets import QLabel
+        label = QLabel("📋 任务列表")
+        label.setStyleSheet(
+            "font-size: 24px; font-weight: bold; color: #cccccc;")
+        tasks_layout.addWidget(label)
+
+        self.stacked.addWidget(self.tasks_overview)
+
     def _on_settings_changed(self):
         """设置变更回调"""
-        # 可以在这里添加设置变更后的刷新逻辑
         pass
 
     def show_home(self):
@@ -67,8 +79,12 @@ class ContentWidget(QWidget):
         """显示全局设置页"""
         self.stacked.setCurrentIndex(self.PAGE_SETTINGS)
         self.current_task_id = None
-        # 刷新设置页
         self.settings_tab._load_settings()
+
+    def show_tasks(self):
+        """显示任务总览页"""
+        self.stacked.setCurrentIndex(self.PAGE_TASKS_OVERVIEW)
+        self.current_task_id = None
 
     def show_task(self, task_id: str):
         """显示任务详情"""
@@ -84,9 +100,8 @@ class ContentWidget(QWidget):
         view = self.task_views.get(task_id)
         if view:
             self.stacked.setCurrentWidget(view)
-            # 如果任务状态是 IDLE，切换到设置Tab
             if view.task_info and view.task_info.status.value == "idle":
-                view.tab_widget.setCurrentIndex(2)  # 设置Tab
+                view.tab_widget.setCurrentIndex(2)
 
     def refresh_task(self, task_id: str):
         """刷新任务视图"""
