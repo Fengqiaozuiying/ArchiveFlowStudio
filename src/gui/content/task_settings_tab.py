@@ -23,6 +23,7 @@ class TaskSettingsTab(QWidget):
     """任务设置Tab - 提示栏固定在底部"""
 
     settings_changed = Signal()
+    settings_saved = Signal(str)
 
     def __init__(self, task_id: str, controller: TaskController, parent=None):
         super().__init__(parent)
@@ -46,9 +47,9 @@ class TaskSettingsTab(QWidget):
         toolbar = QHBoxLayout()
         toolbar.setContentsMargins(10, 10, 10, 10)
 
-        toolbar.addWidget(QLabel("机器模板:"))
+        toolbar.addWidget(QLabel("模板:"))
         self.machine_combo = QComboBox()
-        self.machine_combo.addItems(["默认", "机器1", "机器2"])
+        self.machine_combo.addItems(self.controller.get_machine_names())
         toolbar.addWidget(self.machine_combo)
 
         load_btn = QPushButton("📥 载入")
@@ -457,6 +458,7 @@ class TaskSettingsTab(QWidget):
         config = task.config
 
         # 通用设置
+        self.machine_combo.setCurrentIndex(config.machine_index)
         self.mode_combo.setCurrentIndex(1 if config.task_mode ==
                                         TaskMode.SCHEDULED else 0)
         self.schedule_spin.setValue(config.schedule_time or 3600)
@@ -507,6 +509,8 @@ class TaskSettingsTab(QWidget):
             self._show_errors(errors)
             return
 
+        self._clear_error_styles()
+
         task = self.controller.get_task(self.task_id)
         if not task:
             return
@@ -517,6 +521,10 @@ class TaskSettingsTab(QWidget):
         # 通用
         config.task_mode = TaskMode.SCHEDULED if self.mode_combo.currentIndex(
         ) == 1 else TaskMode.ONCE
+        config.machine_index = self.machine_combo.currentIndex()
+        machine_names = self.controller.get_machine_names()
+        if 0 <= config.machine_index < len(machine_names):
+            task.machine_name = machine_names[config.machine_index]
         config.schedule_time = self.schedule_spin.value(
         ) if self.mode_combo.currentIndex() == 1 else None
         config.directory = self.source_dir_edit.text().strip()
@@ -563,6 +571,7 @@ class TaskSettingsTab(QWidget):
                 border-radius: 4px;
             }
         """)
+        self.settings_saved.emit(self.task_id)
 
     def _validate_settings(self) -> list:
         """验证设置"""
@@ -613,10 +622,7 @@ class TaskSettingsTab(QWidget):
 
     def _highlight_errors(self, errors: list):
         """高亮错误字段"""
-        # 重置所有样式
-        self.source_dir_edit.setStyleSheet("")
-        self.target_dir_edit.setStyleSheet("")
-        self.zip_args_edit.setStyleSheet("")
+        self._clear_error_styles()
 
         for error in errors:
             if "源文件夹" in error:
@@ -629,6 +635,13 @@ class TaskSettingsTab(QWidget):
                 self.zip_args_edit.setStyleSheet("border: 1px solid #e74c3c;")
             elif "压缩数量" in error:
                 self.zip_qty_spin.setStyleSheet("border: 1px solid #e74c3c;")
+
+    def _clear_error_styles(self):
+        """恢复校验字段的默认样式"""
+        self.source_dir_edit.setStyleSheet("")
+        self.target_dir_edit.setStyleSheet("")
+        self.zip_args_edit.setStyleSheet("")
+        self.zip_qty_spin.setStyleSheet("")
 
     def _on_mode_changed(self, index: int):
         """模式变化"""

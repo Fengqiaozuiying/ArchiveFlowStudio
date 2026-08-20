@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                                QMessageBox, QApplication, QFrame)
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QFont
 
 from ..controllers.task_controller import TaskController
@@ -33,9 +33,15 @@ class MainWindow(QMainWindow):
         self.drag_position = None
         self._current_theme = ThemeMode.LIGHT
         self._current_mode = "home"
+        self._pending_task_settings_id = None
+        self._task_lock_flash_count = 0
+        self._task_lock_flash_timer = QTimer(self)
+        self._task_lock_flash_timer.timeout.connect(
+            self._flash_task_lock_frame)
 
         self._setup_ui()
         self._connect_signals()
+        QApplication.instance().installEventFilter(self)
         self._setup_timers()
 
         self.setWindowTitle(f"{APP_NAME} - v{VERSION}")
@@ -153,6 +159,11 @@ class MainWindow(QMainWindow):
         self.nav_column.toggle_sidebar.connect(self._toggle_sidebar)
 
         self.sidebar.task_selected.connect(self._on_task_selected)
+        self.sidebar.task_name_confirmed.connect(
+            self._start_task_settings_lock)
+        self.content.task_settings_saved.connect(self._on_task_settings_saved)
+        self.sidebar.status_message_requested.connect(
+            self.status_bar.set_status)
         self.sidebar.task_add_requested.connect(self._on_task_add_requested)
         self.sidebar.sidebar_item_clicked.connect(
             self._on_sidebar_item_clicked)
@@ -164,6 +175,11 @@ class MainWindow(QMainWindow):
 
         theme_manager = get_theme_manager()
         theme_manager.theme_changed.connect(self._on_theme_changed)
+        # 侧边栏 - 新信号
+        self.sidebar.task_delete_requested.connect(
+            self._on_task_delete_requested)
+        self.sidebar.task_run_requested.connect(self._on_task_run_requested)
+        self.sidebar.task_stop_requested.connect(self._on_task_stop_requested)
 
     def _setup_timers(self):
         """设置定时器"""
@@ -261,6 +277,64 @@ class MainWindow(QMainWindow):
         self.content_frame.update()
         self.content_widget.update()
 
+        if self._pending_task_settings_id:
+            self._set_task_lock_border("#007acc")
+
+    def _set_task_lock_border(self, color: str):
+        """设置任务详情 Tab 主体区域的锁定边框颜色"""
+        view = self.content.task_views.get(self._pending_task_settings_id)
+        if view:
+            view.set_settings_lock_border(color)
+
+    def _start_task_settings_lock(self, task_id: str):
+        """锁定新建任务，直到设置保存成功"""
+        self._pending_task_settings_id = task_id
+        self._set_task_lock_border("#007acc")
+        self.status_bar.set_status("请保存当前任务后继续", "#f39c12")
+
+    def _on_task_settings_saved(self, task_id: str):
+        """任务设置校验并保存成功，解除新建任务锁定"""
+        if task_id != self._pending_task_settings_id:
+            return
+
+        self._set_task_lock_border("transparent")
+        self._pending_task_settings_id = None
+        self._task_lock_flash_timer.stop()
+        self.status_bar.set_status("就绪", "#95a5a6")
+
+    def _flash_task_lock_frame(self):
+        """执行锁定提示的三次红蓝闪烁"""
+        self._task_lock_flash_count += 1
+        if self._task_lock_flash_count >= 6:
+            self._task_lock_flash_timer.stop()
+            self._set_task_lock_border("#007acc")
+            return
+
+        self._set_task_lock_border("#e74c3c" if self._task_lock_flash_count %
+                                   2 else "#007acc")
+
+    def _reject_locked_click(self):
+        """拒绝锁定期间的外部点击"""
+        self.status_bar.set_status("请保存当前任务后继续", "#e74c3c")
+        self._task_lock_flash_count = 0
+        self._task_lock_flash_timer.start(140)
+        self._set_task_lock_border("#e74c3c")
+
+    def eventFilter(self, watched, event):
+        """新建任务未保存时拦截任务设置页外部点击"""
+        if (self._pending_task_settings_id
+                and event.type() == QEvent.MouseButtonPress):
+            view = self.content.task_views.get(self._pending_task_settings_id)
+            settings_tab = view.settings_tab if view else None
+            if settings_tab:
+                global_pos = event.globalPosition().toPoint()
+                settings_pos = settings_tab.mapFromGlobal(global_pos)
+                if not settings_tab.rect().contains(settings_pos):
+                    self._reject_locked_click()
+                    return True
+
+        return super().eventFilter(watched, event)
+
     def _toggle_sidebar(self):
         """切换侧边栏显示/隐藏"""
         self.sidebar.toggle_collapse()
@@ -294,7 +368,7 @@ class MainWindow(QMainWindow):
 
     def _on_task_add_requested(self):
         """添加任务请求"""
-        self._on_tasks_clicked()
+        pass
 
     def _on_sidebar_item_clicked(self, item_id: str):
         """侧边栏项目点击"""
@@ -373,9 +447,13 @@ class MainWindow(QMainWindow):
                 self.drag_position = event.globalPos() - self.frameGeometry(
                 ).topLeft()
                 event.accept()
+            else:
+                self.drag_position = None
 
     def mouseMoveEvent(self, event):
-        if hasattr(self, 'drag_position') and event.buttons() == Qt.LeftButton:
+        if hasattr(self,
+                   'drag_position') and self.drag_position and event.buttons(
+                   ) == Qt.LeftButton:
             self.move(event.globalPos() - self.drag_position)
             event.accept()
 
@@ -398,3 +476,15 @@ class MainWindow(QMainWindow):
             print(f"清理资源时出错: {e}")
 
         event.accept()
+
+    def _on_task_delete_requested(self, task_id: str):
+        """删除任务请求"""
+        pass  # 已在 sidebar 中处理
+
+    def _on_task_run_requested(self, task_id: str, mode: str):
+        """运行任务请求"""
+        print(f"[DEBUG] 运行任务: {task_id}, 模式: {mode}")
+
+    def _on_task_stop_requested(self, task_id: str):
+        """停止任务请求"""
+        print(f"[DEBUG] 停止任务: {task_id}")

@@ -1,28 +1,34 @@
 # src/gui/sidebar/sidebar_widget.py
 """
-侧边栏 - 支持主页/设置/任务三种模式
+侧边栏 - 任务操作栏 + 分割线 + 任务列表
 """
 
 from typing import Optional, Dict, List
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-                               QLabel, QSizePolicy, QFrame, QPushButton)
+                               QLabel, QSizePolicy, QFrame, QPushButton,
+                               QMessageBox)
 from PySide6.QtCore import Qt, Signal, QSize
 from PySide6.QtGui import QFont
 
 from ...models.task import TaskInfo, TaskStatus
 from ...controllers.task_controller import TaskController
 from .task_list_item import TaskListItem
-from .add_task_item import AddTaskItem
+from .task_action_bar import TaskActionBar
 
 
 class SidebarWidget(QWidget):
-    """侧边栏 - 支持多种模式"""
+    """侧边栏 - 支持主页/设置/任务三种模式"""
 
     # 信号
     task_selected = Signal(str)
     task_add_requested = Signal()
+    task_delete_requested = Signal(str)
+    task_run_requested = Signal(str, str)
+    task_stop_requested = Signal(str)
     sidebar_item_clicked = Signal(str)
+    status_message_requested = Signal(str, str)
+    task_name_confirmed = Signal(str)
 
     # 模式常量
     MODE_HOME = "home"
@@ -34,11 +40,16 @@ class SidebarWidget(QWidget):
 
         self.task_controller = task_controller
         self.task_items: Dict[str, TaskListItem] = {}
-        self.add_item: Optional[AddTaskItem] = None
         self.home_items: List[SidebarItem] = []
         self.settings_items: List[SidebarItem] = []
+        self.home_item: Optional[TaskListItem] = None
+        self.settings_item: Optional[TaskListItem] = None
         self._current_mode = self.MODE_HOME
         self.is_collapsed = False
+        self._selected_id: Optional[str] = None
+        self._selected_task: Optional[TaskInfo] = None
+        self._editing_task_id: Optional[str] = None
+        self._is_dark = True
 
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -53,12 +64,36 @@ class SidebarWidget(QWidget):
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def _setup_ui(self):
-        """设置UI - 背景完全透明"""
+        """设置UI"""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # 滚动区域 - 完全透明
+        # ===== 任务操作栏 =====
+        self.action_bar = TaskActionBar()
+        self.action_bar.add_clicked.connect(self._on_add_clicked)
+        self.action_bar.delete_clicked.connect(self._on_delete_clicked)
+        self.action_bar.run_once_clicked.connect(
+            lambda: self._on_run_clicked("once"))
+        self.action_bar.run_loop_clicked.connect(
+            lambda: self._on_run_clicked("loop"))
+        self.action_bar.stop_clicked.connect(self._on_stop_clicked)
+        layout.addWidget(self.action_bar)
+
+        # ===== 分割线 =====
+        self.divider = QFrame()
+        self.divider.setFrameShape(QFrame.HLine)
+        self.divider.setFrameShadow(QFrame.Sunken)
+        self.divider.setStyleSheet("""
+            QFrame {
+                background-color: #3c3c3c;
+                max-height: 1px;
+                margin: 0px 8px;
+            }
+        """)
+        layout.addWidget(self.divider)
+
+        # ===== 滚动区域 (任务列表) =====
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
@@ -83,7 +118,7 @@ class SidebarWidget(QWidget):
             }
         """)
 
-        # 内容容器 - 完全透明
+        # 内容容器
         self.content_widget = QWidget()
         self.content_widget.setObjectName("sidebar_content")
         self.content_widget.setStyleSheet("""
@@ -92,7 +127,7 @@ class SidebarWidget(QWidget):
             }
         """)
         self.content_layout = QVBoxLayout(self.content_widget)
-        self.content_layout.setContentsMargins(4, 8, 4, 8)
+        self.content_layout.setContentsMargins(0, 8, 0, 8)
         self.content_layout.setSpacing(2)
 
         scroll.setWidget(self.content_widget)
@@ -114,12 +149,6 @@ class SidebarWidget(QWidget):
 
         for task_id, task in self.task_controller.get_all_tasks().items():
             self._add_task_item(task_id, task)
-
-        self.add_item = AddTaskItem()
-        self.add_item.add_requested.connect(self._on_add_requested)
-        self.add_item.task_name_submitted.connect(self._on_task_name_submitted)
-        self.add_item.editing_canceled.connect(self._on_editing_canceled)
-        self.content_layout.addWidget(self.add_item)
 
         self.content_layout.addStretch()
 
@@ -165,8 +194,8 @@ class SidebarWidget(QWidget):
             item.setVisible(False)
         for item in self.task_items.values():
             item.setVisible(False)
-        if self.add_item:
-            self.add_item.setVisible(False)
+        self.action_bar.setVisible(False)
+        self.divider.setVisible(False)
 
         if mode == self.MODE_HOME:
             for item in self.home_items:
@@ -177,8 +206,8 @@ class SidebarWidget(QWidget):
         elif mode == self.MODE_TASKS:
             for item in self.task_items.values():
                 item.setVisible(True)
-            if self.add_item:
-                self.add_item.setVisible(True)
+            self.action_bar.setVisible(True)
+            self.divider.setVisible(True)
 
         self.content_widget.update()
 
@@ -201,7 +230,7 @@ class SidebarWidget(QWidget):
         self.task_items.clear()
 
     def _add_task_item(self, task_id: str, task: TaskInfo):
-        """添加任务项"""
+        """添加任务项 - 添加到列表末尾"""
         item = TaskListItem(icon_name=task.status.value,
                             title=task.config.task_name,
                             status=task.status.value,
@@ -209,17 +238,30 @@ class SidebarWidget(QWidget):
                             is_icon_clickable=True)
         item.clicked.connect(lambda: self._on_task_clicked(task_id))
         item.icon_clicked.connect(self._on_icon_clicked)
+        item.edit_finish_requested.connect(self._finish_editing)
+        item.edit_focus_lost.connect(self._finish_editing)
+        item.edit_cancel_requested.connect(self._cancel_editing)
         self.task_items[task_id] = item
 
-        index = self.content_layout.count() - 1
+        # 获取当前任务数量，插入到末尾 (在stretch之前)
+        task_count = len(self.task_items)
+        index = min(task_count - 1, self.content_layout.count() - 1)
+        if index < 0:
+            index = 0
         self.content_layout.insertWidget(index, item)
-        item.setVisible(False)
+
+        if self._current_mode == self.MODE_TASKS:
+            item.setVisible(True)
+        else:
+            item.setVisible(False)
 
     def _on_task_added(self, task_id: str):
         """任务添加回调"""
         task = self.task_controller.get_task(task_id)
         if task:
             self._add_task_item(task_id, task)
+            self._select_item(task_id)
+            self.task_selected.emit(task_id)
 
     def _on_task_removed(self, task_id: str):
         """任务移除回调"""
@@ -229,41 +271,174 @@ class SidebarWidget(QWidget):
             item.deleteLater()
             del self.task_items[task_id]
 
+        if self._selected_id == task_id:
+            self._selected_id = None
+            self._selected_task = None
+            self.action_bar.set_task_selected(False)
+
+        if self._editing_task_id == task_id:
+            self._editing_task_id = None
+
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
         """任务状态变化回调"""
         if task_id in self.task_items:
             self.task_items[task_id].set_status(status.value, status.icon())
+            if self._selected_id == task_id:
+                self._update_action_bar_state()
 
     def _on_task_clicked(self, task_id: str):
         """任务点击回调"""
+        # 如果有正在编辑的任务，先提交
+        if self._editing_task_id:
+            self._finish_editing()
+
+        self._select_item(task_id)
         self.task_selected.emit(task_id)
 
     def _on_icon_clicked(self):
         """图标点击 - 切换折叠"""
         self.toggle_collapse()
 
-    def _on_add_requested(self):
-        """添加任务请求"""
-        self.task_add_requested.emit()
+    def _on_add_clicked(self):
+        """新建按钮点击 - 创建新任务并进入编辑"""
+        # 如果有正在编辑的任务，先提交
+        if self._editing_task_id:
+            self._finish_editing()
 
-    def _on_task_name_submitted(self, name: str):
-        """任务名称提交"""
-        existing_names = [
+        # 创建新任务
+        from ...models.task import TaskConfig
+        config = TaskConfig(task_name=self._next_default_task_name(),
+                            machine_index=0,
+                            directory="")
+        task_id = self.task_controller.add_task(config)
+
+        # 设置编辑标记
+        self._editing_task_id = task_id
+
+        # 选中任务并切换到设置页
+        self._select_item(task_id)
+        # 使content_widget切换到新任务设置
+        self.task_selected.emit(task_id)
+
+        # 启动任务项编辑
+        if task_id in self.task_items:
+            self.task_items[task_id].start_editing()
+
+    def _next_default_task_name(self) -> str:
+        """生成不重复的新建任务默认名称"""
+        existing_names = {
             task.config.task_name
             for task in self.task_controller.get_all_tasks().values()
-        ]
-        if name in existing_names:
-            self.add_item.show_error("任务名称已存在")
+        }
+        index = 1
+        while f"新建任务{index}" in existing_names:
+            index += 1
+        return f"新建任务{index}"
+
+    def _finish_editing(self):
+        """完成编辑 - 提交当前编辑的任务名称"""
+        if not self._editing_task_id:
             return
 
-        from ...models.task import TaskConfig
-        config = TaskConfig(task_name=name, machine_index=0, directory="")
-        self.task_controller.add_task(config)
-        self.add_item.reset()
+        item = self.task_items.get(self._editing_task_id)
+        if item:
+            name = item.get_edit_text().strip()
+            if not name:
+                name = "新建任务"
 
-    def _on_editing_canceled(self):
-        """编辑取消"""
-        self.add_item.reset()
+            # 检查重名
+            existing_names = [
+                task.config.task_name
+                for tid, task in self.task_controller.get_all_tasks().items()
+                if tid != self._editing_task_id
+            ]
+            if name in existing_names:
+                item.show_edit_error("任务名称已存在")
+                self.status_message_requested.emit(f"新建名称重复：{name}", "#e74c3c")
+                return
+
+            # 更新任务名称
+            task = self.task_controller.get_task(self._editing_task_id)
+            if task:
+                task.config.task_name = name
+                item.finish_editing(name)
+                self.task_name_confirmed.emit(self._editing_task_id)
+
+        self._editing_task_id = None
+
+    def _cancel_editing(self):
+        """取消编辑 - 删除任务"""
+        if self._editing_task_id:
+            self.task_controller.remove_task(self._editing_task_id)
+            self._editing_task_id = None
+
+    def _on_delete_clicked(self):
+        """删除按钮点击"""
+        # 如果有正在编辑的任务，取消编辑
+        if self._editing_task_id:
+            self._cancel_editing()
+            return
+
+        if self._selected_id is None:
+            return
+
+        task = self.task_controller.get_task(self._selected_id)
+        if not task:
+            return
+
+        if task.status in [TaskStatus.RUNNING, TaskStatus.PENDING]:
+            QMessageBox.warning(
+                self, "无法删除", f"任务 '{task.config.task_name}' 正在运行，请先停止任务后再删除。")
+            return
+
+        reply = QMessageBox.question(self, "确认删除",
+                                     f"确定要删除任务 '{task.config.task_name}' 吗？",
+                                     QMessageBox.Yes | QMessageBox.No)
+        if reply == QMessageBox.Yes:
+            self.task_controller.remove_task(self._selected_id)
+            self._selected_id = None
+            self._selected_task = None
+            self.action_bar.set_task_selected(False)
+
+    def _on_run_clicked(self, mode: str):
+        """执行按钮点击"""
+        if self._selected_id is None:
+            return
+        self.task_run_requested.emit(self._selected_id, mode)
+
+    def _on_stop_clicked(self):
+        """停止按钮点击"""
+        if self._selected_id is None:
+            return
+        self.task_stop_requested.emit(self._selected_id)
+
+    def _select_item(self, item_id: Optional[str]):
+        """选中项目"""
+        self._selected_id = item_id
+
+        if self.home_item:
+            self.home_item.set_selected(False)
+        if self.settings_item:
+            self.settings_item.set_selected(False)
+        for item in self.task_items.values():
+            item.set_selected(False)
+
+        if item_id and item_id in self.task_items:
+            self.task_items[item_id].set_selected(True)
+            self._selected_task = self.task_controller.get_task(item_id)
+            self.action_bar.set_task_selected(True)
+            self._update_action_bar_state()
+        else:
+            self._selected_task = None
+            self.action_bar.set_task_selected(False)
+
+    def _update_action_bar_state(self):
+        """更新操作栏状态"""
+        if self._selected_task:
+            is_running = self._selected_task.status in [
+                TaskStatus.RUNNING, TaskStatus.PENDING
+            ]
+            self.action_bar.set_task_running(is_running)
 
     def toggle_collapse(self):
         """切换折叠"""
@@ -276,9 +451,11 @@ class SidebarWidget(QWidget):
     def _on_theme_changed(self, theme):
         """主题变更"""
         is_dark = (theme.value == "dark")
+        self._is_dark = is_dark
 
-        # 滚动条样式
+        # 分割线颜色
         if is_dark:
+            divider_color = "#3c3c3c"
             scroll_style = """
                 QScrollArea#sidebar_scroll {
                     border: none;
@@ -301,6 +478,7 @@ class SidebarWidget(QWidget):
                 }
             """
         else:
+            divider_color = "#d0d0d0"
             scroll_style = """
                 QScrollArea#sidebar_scroll {
                     border: none;
@@ -323,24 +501,41 @@ class SidebarWidget(QWidget):
                 }
             """
 
+        # 更新分割线
+        self.divider.setStyleSheet(f"""
+            QFrame {{
+                background-color: {divider_color};
+                max-height: 1px;
+                margin: 0px 8px;
+            }}
+        """)
+
         self.findChild(QScrollArea,
                        "sidebar_scroll").setStyleSheet(scroll_style)
 
-        # 更新任务列表项
         for item in self.task_items.values():
             item._update_theme_style(is_dark)
-        if self.add_item:
-            self.add_item._update_theme_style(is_dark)
 
-        # 更新侧边栏项目文字颜色
         for item in self.home_items:
             item._update_theme_style(is_dark)
         for item in self.settings_items:
             item._update_theme_style(is_dark)
 
+    def select_task(self, task_id: str):
+        """导航窗格选中任务 (外部调用)"""
+        self._select_item(task_id)
+
+    def select_home(self):
+        """导航窗格选中主页 (外部调用)"""
+        self._select_item("home")
+
+    def select_settings(self):
+        """导航窗格选中设置 (外部调用)"""
+        self._select_item("settings")
+
 
 class SidebarItem(QPushButton):
-    """侧边栏项目 - 文字背景透明"""
+    """侧边栏项目"""
 
     clicked = Signal(str)
 
@@ -352,7 +547,6 @@ class SidebarItem(QPushButton):
         self.setFixedHeight(32)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-        # 按钮本身背景透明
         self.setStyleSheet("""
             QPushButton {
                 background-color: transparent;
@@ -369,7 +563,6 @@ class SidebarItem(QPushButton):
         layout.setContentsMargins(12, 4, 12, 4)
         layout.setSpacing(8)
 
-        # 图标 - 背景透明
         self.icon_label = QLabel(icon)
         self.icon_label.setStyleSheet("""
             QLabel {
@@ -379,7 +572,6 @@ class SidebarItem(QPushButton):
         """)
         layout.addWidget(self.icon_label)
 
-        # 文字 - 背景透明
         self.text_label = QLabel(text)
         self.text_label.setStyleSheet("""
             QLabel {

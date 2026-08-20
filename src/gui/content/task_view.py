@@ -18,6 +18,8 @@ from .task_settings_tab import TaskSettingsTab
 class TaskView(QWidget):
     """任务详情视图"""
 
+    settings_saved = Signal(str)
+
     def __init__(self, task_id: str, controller: TaskController, parent=None):
         super().__init__(parent)
 
@@ -46,6 +48,7 @@ class TaskView(QWidget):
 
         # 中间区域 - Tab切换
         self.tab_widget = QTabWidget()
+        self.tab_widget.setObjectName("task_tabs")
         self.tab_widget.setStyleSheet("""
             QTabWidget::pane {
                 border: none;
@@ -107,10 +110,39 @@ class TaskView(QWidget):
         if self.task_info and self.task_info.status == TaskStatus.IDLE:
             self.tab_widget.setCurrentIndex(2)  # 设置Tab
 
+    def set_settings_lock_border(self, color: str):
+        """设置任务 Tab 主体区域的锁定边框"""
+        border = ("none" if not color or color == "transparent" else
+                  f"2px solid {color}")
+        self.tab_widget.setStyleSheet(f"""
+            QTabWidget#task_tabs::pane {{
+                border: {border};
+                border-radius: 4px;
+                background-color: #252526;
+            }}
+            QTabBar::tab {{
+                padding: 8px 16px;
+                background-color: transparent;
+                color: #888888;
+                border: none;
+            }}
+            QTabBar::tab:selected {{
+                background-color: #2d2d2d;
+                border-bottom: 2px solid #007acc;
+                color: #ffffff;
+            }}
+            QTabBar::tab:hover:!selected {{
+                background-color: #2d2d2d;
+                color: #cccccc;
+            }}
+        """)
+
     def _connect_signals(self):
         """连接信号"""
         self.controller.task_log_received.connect(self._on_log_received)
         self.controller.task_status_changed.connect(self._on_status_changed)
+        self.settings_tab.settings_saved.connect(self.settings_saved.emit)
+        self.settings_tab.settings_saved.connect(self._on_settings_saved)
 
         # 连接开始/停止信号
         if hasattr(self.info_panel, 'start_requested'):
@@ -134,6 +166,12 @@ class TaskView(QWidget):
             # IDLE 状态时切换到设置Tab
             if status == TaskStatus.IDLE:
                 self.tab_widget.setCurrentIndex(2)  # 设置Tab
+
+    def _on_settings_saved(self, task_id: str):
+        """保存任务设置后刷新顶部任务摘要"""
+        if task_id == self.task_id:
+            self.task_info = self.controller.get_task(task_id)
+            self.info_panel.mark_settings_saved()
 
     def _on_start_requested(self, task_id: str):
         """启动任务请求"""

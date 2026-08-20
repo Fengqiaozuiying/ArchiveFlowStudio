@@ -18,6 +18,7 @@ class ContentWidget(QWidget):
     """内容区域主组件"""
 
     task_selected = Signal(str)
+    task_settings_saved = Signal(str)
 
     # 页面索引
     PAGE_WELCOME = 0
@@ -95,6 +96,7 @@ class ContentWidget(QWidget):
             if task:
                 view = TaskView(task_id, self.task_controller)
                 self.task_views[task_id] = view
+                view.settings_saved.connect(self.task_settings_saved.emit)
                 self.stacked.addWidget(view)
 
         view = self.task_views.get(task_id)

@@ -52,9 +52,7 @@ def _set_app_icon(app):
         if ico_path.exists():
             icon = QIcon(str(ico_path))
             app.setWindowIcon(icon)
-            print(f"[DEBUG] 加载图标: {ico_path}")
             return
-        print("[DEBUG] 未找到图标文件，使用默认图标")
 
     except Exception as e:
         print(f"[DEBUG] 设置图标失败: {e}")

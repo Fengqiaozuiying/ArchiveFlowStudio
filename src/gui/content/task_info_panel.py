@@ -22,6 +22,10 @@ class TaskInfoPanel(QWidget):
 
         self.task_id = task_id
         self.controller = controller
+        self._settings_saved = False
+        task = controller.get_task(task_id)
+        self._is_new_task = bool(task
+                                 and task.config.task_name.startswith("新建任务"))
 
         self._setup_ui()
         self._setup_timer()
@@ -58,26 +62,52 @@ class TaskInfoPanel(QWidget):
                 background-color: #555555;
                 color: #888888;
             }
+            QWidget#task_summary,
+            QWidget#task_status,
+            QWidget#task_duration,
+            QLabel#task_name,
+            QLabel#task_machine,
+            QLabel#task_status_label,
+            QLabel#task_duration_label,
+            QLabel#task_count_label {
+                background-color: transparent;
+            }
         """)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 8, 20, 8)
         layout.setSpacing(20)
 
-        # 左侧：机器名称
-        self.machine_label = QLabel("机器: --")
-        self.machine_label.setStyleSheet(
-            "font-size: 14px; font-weight: bold; color: #ffffff;")
-        layout.addWidget(self.machine_label)
+        # 右侧：任务名称和机器类型
+        summary_widget = QWidget()
+        summary_widget.setObjectName("task_summary")
+        summary_layout = QVBoxLayout(summary_widget)
+        summary_layout.setContentsMargins(0, 0, 0, 0)
+        summary_layout.setSpacing(2)
+
+        self.task_name_label = QLabel("")
+        self.task_name_label.setObjectName("task_name")
+        self.task_name_label.setStyleSheet(
+            "font-size: 16px; font-weight: bold; color: #ffffff;")
+        summary_layout.addWidget(self.task_name_label)
+
+        self.machine_label = QLabel("")
+        self.machine_label.setObjectName("task_machine")
+        self.machine_label.setStyleSheet("font-size: 11px; color: #888888;")
+        summary_layout.addWidget(self.machine_label)
+        summary_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        layout.addWidget(summary_widget)
 
         # 中间：状态和进度
         center_widget = QWidget()
+        center_widget.setObjectName("task_status")
         center_layout = QVBoxLayout(center_widget)
         center_layout.setSpacing(4)
 
         # 状态行
         status_layout = QHBoxLayout()
         self.status_label = QLabel("状态: 就绪")
+        self.status_label.setObjectName("task_status_label")
         self.status_label.setStyleSheet("font-size: 13px;")
         status_layout.addWidget(self.status_label)
 
@@ -112,15 +142,18 @@ class TaskInfoPanel(QWidget):
 
         # 右侧：耗时和统计 + 控制按钮
         right_widget = QWidget()
+        right_widget.setObjectName("task_duration")
         right_layout = QVBoxLayout(right_widget)
         right_layout.setSpacing(2)
         right_layout.setAlignment(Qt.AlignRight)
 
         self.duration_label = QLabel("耗时: 00:00:00")
+        self.duration_label.setObjectName("task_duration_label")
         self.duration_label.setStyleSheet("color: #888888; font-size: 12px;")
         right_layout.addWidget(self.duration_label)
 
         self.count_label = QLabel("0 / 0")
+        self.count_label.setObjectName("task_count_label")
         self.count_label.setStyleSheet("color: #888888; font-size: 12px;")
         right_layout.addWidget(self.count_label)
 
@@ -144,7 +177,13 @@ class TaskInfoPanel(QWidget):
             return
 
         # 机器名称
-        self.machine_label.setText(f"机器: {task.machine_name}")
+        self.task_name_label.setText(task.config.task_name)
+        name_width = self.task_name_label.fontMetrics().horizontalAdvance(
+            task.config.task_name)
+        self.task_name_label.setFixedWidth(max(120, int(name_width * 1.5)))
+        show_machine = (self._settings_saved or bool(task.config.directory)
+                        or not self._is_new_task)
+        self.machine_label.setText(task.machine_name if show_machine else "")
 
         # 状态
         status_map = {
@@ -225,6 +264,11 @@ class TaskInfoPanel(QWidget):
 
         # 更新控制按钮
         self._update_control_btn(task)
+
+    def mark_settings_saved(self):
+        """标记任务设置已保存"""
+        self._settings_saved = True
+        self.refresh()
 
     def _update_control_btn(self, task):
         """更新控制按钮"""
