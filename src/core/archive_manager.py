@@ -23,6 +23,7 @@ from ..utils.localization import local
 from ..utils.logger import configure_logging, timed
 from ..utils.helpers import safe_remove, safe_rename, ensure_directory
 from ..models.task import TaskMode
+from .core_Modules import ModuleRegistry
 
 
 class LogFolderDir:
@@ -61,7 +62,11 @@ class LogFolderDir:
 class LogArchiveManager:
     """核心归档管理器"""
 
-    def __init__(self, config_path: str, argv: List[str]):
+    def __init__(self,
+                 config_path: str,
+                 argv: List[str],
+                 config: Optional[AppConfig] = None,
+                 progress_callback=None):
         """
         初始化归档管理器
         
@@ -72,9 +77,13 @@ class LogArchiveManager:
         self.started = False
         self.interrupted = False
         self.stop_event = None
+        self.pause_event = None
+        self.progress_callback = progress_callback
+        self._progress_current = 0
+        self._progress_total = 0
 
         try:
-            self.cfg = AppConfig.loading(Path(config_path), argv)
+            self.cfg = config or AppConfig.loading(Path(config_path), argv)
         except Exception as e:
             configure_logging(Path(os.getcwd()) / 'Logs' / 'Loading', False)
             self.logger = logging.getLogger('ArchiveManager')
@@ -283,7 +292,20 @@ class LogArchiveManager:
         if self.stop_event and self.stop_event.is_set():
             self.interrupted = True
             return True
+        if self.pause_event:
+            while self.pause_event.is_set():
+                if self.stop_event and self.stop_event.is_set():
+                    self.interrupted = True
+                    return True
+                self.pause_event.wait(0.2)
         return self.interrupted
+
+    def _report_progress(self):
+        """报告一个模块处理单元完成。"""
+        self._progress_current += 1
+        if self.progress_callback:
+            self.progress_callback(self._progress_current,
+                                   self._progress_total)
 
     @timed
     def cc_tasks(self) -> None:
@@ -330,6 +352,7 @@ class LogArchiveManager:
                 f"[CC]  [Done] {count}/{self.folder_len} ...{fo.orig_path[-30:]}"
             )
             self._flush_locker("✅")
+            self._report_progress()
 
         self.logger.info(local['CC_Succ'] % (cced, self.cfg.cc_t / 60))
 
@@ -389,6 +412,7 @@ class LogArchiveManager:
                                    (fo.orig_path, time_left))
                 self.logger.info(
                     f"[AR]  [Skip] [{time_left:.1f}mins] {fo.orig_path}")
+                self._report_progress()
                 continue
 
             # 检查CC状态
@@ -405,6 +429,7 @@ class LogArchiveManager:
                             i += 1
                             self._flush_locker(local['CC_Recheck'] %
                                                fo.orig_path)
+                            self._report_progress()
                             continue
                         else:
                             os.remove(mark_path)
@@ -414,6 +439,7 @@ class LogArchiveManager:
                     self.logger.info(local['CC_Check'] % fo.orig_path)
                     i += 1
                     self._flush_locker(local['CC_Check'] % fo.orig_path)
+                    self._report_progress()
                     continue
 
             # 执行压缩
@@ -429,6 +455,7 @@ class LogArchiveManager:
                 self.logger.info(f"[AR]  [Done]  {fo.ac.new_path_name_type}")
                 count += 1
                 i += 1
+                self._report_progress()
             else:
                 if result == -88:
                     self.logger.warning(local['LogA_ConflictErr'])
@@ -438,6 +465,7 @@ class LogArchiveManager:
                     self.logger.error(f"压缩错误: {result}")
                     self._flush_locker(f"⚠︎{result}")
                 self.logger.error(local['AR_Stop'])
+                self._report_progress()
                 continue
 
         self.logger.info(local['AR_Zero'] if count == 0 else local['AR_Succ'] %
@@ -491,10 +519,25 @@ class LogArchiveManager:
     def run(self):
         """运行完整流程"""
         if self.started:
-            if self.cc_tasks:
-                self.cc_tasks()
-            self.archive()
-            self.remove_empty()
+            registry = ModuleRegistry()
+            registry.discover()
+            module_order = getattr(self.cfg, "module_order", None) or None
+            module_settings = getattr(self.cfg, "module_settings", {}) or {}
+            modules = registry.modules(module_order)
+            reportable = {
+                module.name
+                for module in modules if module.name in {"cc", "archive"}
+                and module_settings.get(module.name, {}).get("enabled", True)
+            }
+            self._progress_total = self.folder_len * len(reportable)
+            for module in modules:
+                if self._check_interrupted():
+                    return
+                settings = module_settings.get(module.name, {})
+                if settings.get("enabled", True) is False:
+                    self.logger.info(f"模块已禁用: {module.display_name}")
+                    continue
+                module.execute(self, settings or module.defaults)
 
     def get_folder_count(self) -> int:
         """获取文件夹数量"""

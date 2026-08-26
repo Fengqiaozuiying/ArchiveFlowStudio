@@ -1,0 +1,169 @@
+"""模块总览及默认设置页。"""
+
+import json
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
+                               QLineEdit, QMessageBox, QPushButton, QSpinBox,
+                               QListWidget, QListWidgetItem, QStackedWidget,
+                               QVBoxLayout, QWidget)
+
+from ...core.core_Modules import ModuleRegistry
+
+
+class ModulesTab(QWidget):
+    """展示模块总览、编辑默认值并管理模块执行顺序。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.registry = ModuleRegistry()
+        self.modules = {
+            module.name: module
+            for module in self.registry.discover()
+        }
+        self.controls = {}
+        self.pages = {}
+        self._setup_ui()
+
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        self.stack = QStackedWidget()
+        layout.addWidget(self.stack)
+
+        overview = QWidget()
+        overview_layout = QVBoxLayout(overview)
+        title = QLabel("已加载模块")
+        title.setStyleSheet("font-size: 22px; font-weight: bold;")
+        overview_layout.addWidget(title)
+        overview_layout.addWidget(QLabel("拖拽模块卡片调整任务设置顺序。"))
+
+        self.order_list = QListWidget()
+        self.order_list.setDragDropMode(QListWidget.InternalMove)
+        self.order_list.setDefaultDropAction(Qt.MoveAction)
+        self.order_list.setSpacing(8)
+        self.order_list.setStyleSheet(
+            "QListWidget { border: none; background: transparent; }")
+        for module in self.modules.values():
+            item = QListWidgetItem(self.order_list)
+            item.setData(Qt.UserRole, module.name)
+            item.setSizeHint(self._card_size())
+            self.order_list.addItem(item)
+            self.order_list.setItemWidget(item, self._create_card(module))
+        overview_layout.addWidget(self.order_list)
+
+        save_order = QPushButton("保存模块顺序")
+        save_order.clicked.connect(self._save_order)
+        overview_layout.addWidget(save_order)
+        self.stack.addWidget(overview)
+
+        for module in self.modules.values():
+            self._add_module_page(module)
+
+    @staticmethod
+    def _card_size():
+        from PySide6.QtCore import QSize
+        return QSize(0, 78)
+
+    @staticmethod
+    def _create_card(module):
+        card = QGroupBox()
+        card.setObjectName("module_card")
+        card.setStyleSheet(
+            "QGroupBox#module_card { border: 1px solid #555; border-radius: 6px; }"
+        )
+        layout = QVBoxLayout(card)
+        title = QLabel(module.display_name)
+        title.setStyleSheet("font-size: 16px; font-weight: bold;")
+        layout.addWidget(title)
+        layout.addWidget(QLabel(module.description))
+        settings = ", ".join(setting.label for setting in module.settings)
+        layout.addWidget(QLabel(f"设置：{settings}"))
+        return card
+
+    def _add_module_page(self, module):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        title = QLabel(module.display_name)
+        title.setStyleSheet("font-size: 22px; font-weight: bold;")
+        layout.addWidget(title)
+        layout.addWidget(QLabel(module.description))
+
+        group = QGroupBox("默认设置")
+        form = QFormLayout(group)
+        controls = {}
+        for setting in module.settings:
+            control = self._create_control(setting)
+            form.addRow(setting.label, control)
+            controls[setting.key] = control
+        self.controls[module.name] = controls
+        layout.addWidget(group)
+
+        save_button = QPushButton("保存默认设置")
+        save_button.clicked.connect(lambda: self._save_module(module))
+        layout.addWidget(save_button)
+        layout.addStretch()
+        self.pages[module.name] = page
+        self.stack.addWidget(page)
+
+    @staticmethod
+    def _create_control(setting):
+        if setting.value_type == "boolean":
+            control = QCheckBox()
+            control.setChecked(bool(setting.default))
+        elif setting.value_type == "integer":
+            control = QSpinBox()
+            control.setRange(0, 1000000)
+            control.setValue(int(setting.default or 0))
+        else:
+            control = QLineEdit()
+            value = setting.default
+            control.setText(", ".join(value)
+                            if isinstance(value, list) else str(value or ""))
+        return control
+
+    def show_module(self, module_name=None):
+        """显示模块总览或指定模块设置。"""
+        if not module_name or module_name == "module_overview":
+            self.stack.setCurrentIndex(0)
+        elif module_name in self.pages:
+            self.stack.setCurrentWidget(self.pages[module_name])
+
+    def _save_order(self):
+        order = [
+            self.order_list.item(index).data(Qt.UserRole)
+            for index in range(self.order_list.count())
+        ]
+        try:
+            self.registry.save_module_order(order)
+            QMessageBox.information(self, "成功", "模块顺序已保存")
+        except OSError as error:
+            QMessageBox.critical(self, "错误", f"保存失败: {error}")
+
+    def _save_module(self, module):
+        values = {}
+        for setting in module.settings:
+            control = self.controls[module.name][setting.key]
+            if isinstance(control, QCheckBox):
+                value = control.isChecked()
+            elif isinstance(control, QSpinBox):
+                value = control.value()
+            else:
+                value = control.text().strip()
+                if setting.value_type == "list":
+                    value = [
+                        item.strip() for item in value.split(",")
+                        if item.strip()
+                    ]
+            values[setting.key] = value
+
+        path = self.registry._order_path.parent / f"{module.name}.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"settings": values},
+                                       ensure_ascii=False,
+                                       indent=2),
+                            encoding="utf-8")
+            QMessageBox.information(self, "成功", "模块默认设置已保存")
+        except (OSError, TypeError, ValueError) as error:
+            QMessageBox.critical(self, "错误", f"保存失败: {error}")

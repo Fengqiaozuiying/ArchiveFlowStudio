@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QFont
 
 from ..controllers.task_controller import TaskController
-from ..models.task import TaskStatus
+from ..models.task import TaskStatus, TaskMode
 from ..utils.constants import APP_NAME, VERSION
 from .theme import get_theme_manager, ThemeMode
 from .title_bar import TitleBar
@@ -69,8 +69,10 @@ class MainWindow(QMainWindow):
         # 内容容器
         self.content_widget = QWidget()
         self.content_widget.setObjectName("content_widget")
+        self.content_widget.setAttribute(Qt.WA_StyledBackground, True)
         self.content_widget.setStyleSheet("""
             QWidget#content_widget {
+                background-color: #f3f3f3;
                 border-radius: 7px;
             }
         """)
@@ -118,16 +120,17 @@ class MainWindow(QMainWindow):
         # 第3列: 内容区域 (带圆角边框)
         self.content_frame = QFrame()
         self.content_frame.setObjectName("content_frame")
+        self.content_frame.setAttribute(Qt.WA_StyledBackground, True)
         self.content_frame.setStyleSheet("""
             QFrame#content_frame {
                 border: 1px solid #3c3c3c;
                 border-radius: 8px;
-                background-color: transparent;
+                background-color: #f3f3f3;
                 margin: 4px 4px 4px 4px;
             }
         """)
         content_frame_layout = QVBoxLayout(self.content_frame)
-        content_frame_layout.setContentsMargins(1, 1, 1, 1)
+        content_frame_layout.setContentsMargins(2, 2, 2, 2)
         content_frame_layout.setSpacing(0)
 
         self.content = ContentWidget(self.task_controller)
@@ -156,9 +159,11 @@ class MainWindow(QMainWindow):
         self.nav_column.home_clicked.connect(self._on_home_clicked)
         self.nav_column.settings_clicked.connect(self._on_settings_clicked)
         self.nav_column.tasks_clicked.connect(self._on_tasks_clicked)
+        self.nav_column.modules_clicked.connect(self._on_modules_clicked)
         self.nav_column.toggle_sidebar.connect(self._toggle_sidebar)
 
         self.sidebar.task_selected.connect(self._on_task_selected)
+        self.sidebar.new_task_selected.connect(self._on_new_task_selected)
         self.sidebar.task_name_confirmed.connect(
             self._start_task_settings_lock)
         self.content.task_settings_saved.connect(self._on_task_settings_saved)
@@ -231,14 +236,14 @@ class MainWindow(QMainWindow):
             border_color = "#3c3c3c"
             sidebar_bg = "#181818"  # RGB 24,24,24
             sidebar_border = "#3c3c3c"
-            content_bg = "transparent"
+            content_bg = bg_color
             content_border = "#3c3c3c"
         else:
             bg_color = "#f3f3f3"
             border_color = "#d0d0d0"
             sidebar_bg = "#f8f8f8"  # RGB 248,248,248
             sidebar_border = "#d0d0d0"
-            content_bg = "transparent"
+            content_bg = bg_color
             content_border = "#d0d0d0"
 
         # 内容容器背景
@@ -359,12 +364,31 @@ class MainWindow(QMainWindow):
         """任务点击"""
         self._current_mode = "tasks"
         self.sidebar.set_mode(SidebarWidget.MODE_TASKS)
-        self.content.show_tasks()
+        tasks = self.task_controller.get_all_tasks()
+        if tasks:
+            task_id = next(iter(tasks))
+            self.sidebar.select_task(task_id)
+            self.content.show_task(task_id)
+        else:
+            self.sidebar.select_task("")
+            self.content.show_tasks()
         self.nav_column.select_tasks()
+
+    def _on_modules_clicked(self):
+        """模块导航点击"""
+        self._current_mode = "modules"
+        self.sidebar.set_mode(SidebarWidget.MODE_MODULES)
+        self.sidebar.select_module_overview()
+        self.content.show_modules()
+        self.nav_column.select_modules()
 
     def _on_task_selected(self, task_id: str):
         """任务选择"""
         self.content.show_task(task_id)
+
+    def _on_new_task_selected(self, task_id: str):
+        """新建任务选择，默认打开任务设置页"""
+        self.content.show_task(task_id, initial_tab=2)
 
     def _on_task_add_requested(self):
         """添加任务请求"""
@@ -385,9 +409,7 @@ class MainWindow(QMainWindow):
                 nav_map = {
                     "theme": 0,
                     "language": 1,
-                    "time": 2,
-                    "archive": 3,
-                    "schedule": 4,
+                    "schedule": 2,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):
@@ -395,6 +417,9 @@ class MainWindow(QMainWindow):
         elif self._current_mode == "tasks":
             if item_id in self.task_controller.get_all_tasks():
                 self.content.show_task(item_id)
+        elif self._current_mode == "modules":
+            self.sidebar.select_module(item_id)
+            self.content.modules_tab.show_module(item_id)
 
     def _on_task_added(self, task_id: str):
         """任务添加"""
@@ -417,7 +442,8 @@ class MainWindow(QMainWindow):
                 TaskStatus.RUNNING: ("运行中", "#f39c12"),
                 TaskStatus.COMPLETED: ("已完成", "#27ae60"),
                 TaskStatus.FAILED: ("失败", "#e74c3c"),
-                TaskStatus.INTERRUPTED: ("已中断", "#e67e22")
+                TaskStatus.INTERRUPTED: ("已中断", "#e67e22"),
+                TaskStatus.PAUSED: ("已暂停", "#f39c12")
             }
             text, color = status_map.get(status, (status.value, "#7f8c8d"))
             self.status_bar.set_status(f"任务 '{task.config.task_name}': {text}",
@@ -439,6 +465,13 @@ class MainWindow(QMainWindow):
             self.showNormal()
         else:
             self.showMaximized()
+        self.title_bar.update_maximize_icon(self.isMaximized())
+
+    def changeEvent(self, event):
+        """窗口状态变化时同步标题栏最大化按钮"""
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange:
+            self.title_bar.update_maximize_icon(self.isMaximized())
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -483,8 +516,29 @@ class MainWindow(QMainWindow):
 
     def _on_task_run_requested(self, task_id: str, mode: str):
         """运行任务请求"""
-        print(f"[DEBUG] 运行任务: {task_id}, 模式: {mode}")
+        task = self.task_controller.get_task(task_id)
+        if task and mode == "loop":
+            task.config.task_mode = TaskMode.SCHEDULED
+            task.config.schedule_time = task.config.schedule_time or 3600
+        if self.task_controller.start_task(task_id):
+            label = "循环任务" if mode == "loop" else "单次任务"
+            self.status_bar.set_status(f"{label}已开始", "#27ae60")
+        else:
+            task = self.task_controller.get_task(task_id)
+            name = task.config.task_name if task else task_id
+            self.status_bar.set_status(f"任务 '{name}' 配置无效或无法启动", "#e74c3c")
 
     def _on_task_stop_requested(self, task_id: str):
         """停止任务请求"""
-        print(f"[DEBUG] 停止任务: {task_id}")
+        task = self.task_controller.get_task(task_id)
+        if not task:
+            return
+        reply = QMessageBox.question(self, "确认停止",
+                                     f"确定要停止任务 '{task.config.task_name}' 吗？",
+                                     QMessageBox.Yes | QMessageBox.No)
+        if reply != QMessageBox.Yes:
+            return
+        if self.task_controller.stop_task(task_id):
+            self.status_bar.set_status("正在停止任务", "#e74c3c")
+        else:
+            self.status_bar.set_status("任务当前无法停止", "#e74c3c")

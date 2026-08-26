@@ -44,6 +44,7 @@ class TaskListItem(QWidget):
         self._icon_name = icon_name
         self._title = title
         self._is_editing = False
+        self._is_dark = True
 
         self.setObjectName("task_list_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -346,11 +347,11 @@ class TaskListItem(QWidget):
             """)
             self.title_label.setStyleSheet("""
                 QLabel {
-                    color: #ffffff;
+                    color: %s;
                     font-size: 13px;
                     font-weight: bold;
                 }
-            """)
+            """ % ("#ffffff" if self._is_dark else "#1e1e1e"))
         else:
             self.setStyleSheet("""
                 QWidget#task_list_item {
@@ -364,11 +365,11 @@ class TaskListItem(QWidget):
             """)
             self.title_label.setStyleSheet("""
                 QLabel {
-                    color: #cccccc;
+                    color: %s;
                     font-size: 13px;
                     font-weight: normal;
                 }
-            """)
+            """ % ("#cccccc" if self._is_dark else "#555555"))
 
     def set_selected(self, selected: bool):
         """设置选中状态"""
@@ -434,6 +435,7 @@ class TaskListItem(QWidget):
 
     def _update_theme_style(self, is_dark: bool):
         """更新主题样式"""
+        self._is_dark = is_dark
         if is_dark:
             title_color = "#cccccc"
             hover_bg = "rgba(255, 255, 255, 0.05)"
@@ -468,11 +470,11 @@ class TaskListItem(QWidget):
         elif self._selected:
             self.title_label.setStyleSheet("""
                 QLabel {
-                    color: #ffffff;
+                    color: %s;
                     font-size: 13px;
                     font-weight: bold;
                 }
-            """)
+            """ % ("#ffffff" if is_dark else "#1e1e1e"))
             self.setStyleSheet(f"""
                 QWidget#task_list_item {{
                     background-color: {selected_bg};

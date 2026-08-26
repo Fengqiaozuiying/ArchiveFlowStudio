@@ -1,0 +1,7 @@
+{
+  "settings": {
+    "time_threshold": 10,
+    "target_directory": "",
+    "patterns": []
+  }
+}

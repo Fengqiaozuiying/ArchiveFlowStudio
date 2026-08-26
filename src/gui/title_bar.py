@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton,
                                QStyle, QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
@@ -89,6 +89,9 @@ class TitleBar(QWidget):
         # 关闭按钮特殊ID，用于悬停效果
         self.close_btn.setObjectName("close_btn")
 
+        self.installEventFilter(self)
+        self.title_label.installEventFilter(self)
+
     def _load_icon(self):
         """加载固定 SVG 图标 (不随主题变化)"""
         try:
@@ -147,10 +150,27 @@ class TitleBar(QWidget):
         self._is_maximized = is_maximized
         style = self.style()
         icon = style.standardIcon(
-            QStyle.SP_TitleBarRestoreButton if is_maximized else QStyle.
+            QStyle.SP_TitleBarNormalButton if is_maximized else QStyle.
             SP_TitleBarMaxButton)
         self.max_btn.setIcon(icon)
         self.max_btn.setToolTip("还原" if is_maximized else "最大化")
+
+    def mouseDoubleClickEvent(self, event):
+        """双击标题栏切换最大化状态"""
+        if event.button() == Qt.LeftButton:
+            self.maximize_requested.emit()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def eventFilter(self, watched, event):
+        """支持双击标题文字切换最大化状态"""
+        if (watched is self.title_label
+                and event.type() == QEvent.Type.MouseButtonDblClick
+                and event.button() == Qt.LeftButton):
+            self.maximize_requested.emit()
+            return True
+        return super().eventFilter(watched, event)
 
     def set_window_title(self, title: str):
         """设置窗口标题"""

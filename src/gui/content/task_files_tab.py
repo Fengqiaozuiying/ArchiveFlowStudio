@@ -24,6 +24,26 @@ class TaskFilesTab(QWidget):
         self._setup_ui()
         self._connect_signals()
         self.refresh()
+        from ..theme import get_theme_manager
+        self.apply_theme(get_theme_manager().current_theme.value == "dark")
+
+    def apply_theme(self, is_dark: bool):
+        """更新文件列表主题颜色"""
+        background = "#1e1e1e" if is_dark else "#ffffff"
+        text = "#cccccc" if is_dark else "#1e1e1e"
+        header = "#2d2d2d" if is_dark else "#e8e8e8"
+        border = "#3c3c3c" if is_dark else "#d0d0d0"
+        selected = "#2d2d2d" if is_dark else "#dceeff"
+        self.tree.setStyleSheet(f"""
+            QTreeWidget {{ background-color: {background}; border: 1px solid {border};
+                border-radius: 4px; color: {text}; }}
+            QTreeWidget::item {{ padding: 4px; }}
+            QTreeWidget::item:selected {{ background-color: {selected}; }}
+            QHeaderView::section {{ background-color: {header}; color: {text};
+                padding: 4px 8px; border: none; border-right: 1px solid {border}; }}
+        """)
+        self.stats_label.setStyleSheet(
+            f"color: {'#888888' if is_dark else '#666666'}; font-size: 12px;")
 
     def _setup_ui(self):
         """设置UI"""
@@ -56,27 +76,6 @@ class TaskFilesTab(QWidget):
         self.tree.setColumnWidth(3, 120)
         self.tree.setColumnWidth(4, 120)
         self.tree.setAlternatingRowColors(True)
-        self.tree.setStyleSheet("""
-            QTreeWidget {
-                background-color: #1e1e1e;
-                border: 1px solid #3c3c3c;
-                border-radius: 4px;
-                color: #cccccc;
-            }
-            QTreeWidget::item {
-                padding: 4px;
-            }
-            QTreeWidget::item:selected {
-                background-color: #2d2d2d;
-            }
-            QHeaderView::section {
-                background-color: #2d2d2d;
-                color: #cccccc;
-                padding: 4px 8px;
-                border: none;
-                border-right: 1px solid #3c3c3c;
-            }
-        """)
         layout.addWidget(self.tree)
 
     def _connect_signals(self):

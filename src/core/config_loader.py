@@ -58,6 +58,8 @@ class AppConfig:
     schedule_time: Optional[int] = None
     mark_depth: int = 0
     settings: Optional[TaskSettings] = None
+    module_settings: Dict[str, Dict[str, Any]] = None
+    module_order: List[str] = None
 
     @classmethod
     def loading(cls, config_path: Path, argv: Union[List[str],
@@ -437,4 +439,7 @@ class AppConfig:
                    task_name=task_config.task_name,
                    task_mode=getattr(task_config, 'task_mode', TaskMode.ONCE),
                    schedule_time=getattr(task_config, 'schedule_time', None),
-                   mark_depth=getattr(task_config, 'mark_depth', 0))
+                   mark_depth=getattr(task_config, 'mark_depth', 0),
+                   module_settings=getattr(task_config, 'module_settings', {})
+                   or {},
+                   module_order=getattr(task_config, 'module_order', []) or [])

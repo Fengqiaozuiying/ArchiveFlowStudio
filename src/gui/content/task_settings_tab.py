@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QComboBox, QPushButton, QGroupBox, QGridLayout,
                                QTabWidget, QListWidget, QListWidgetItem,
                                QFileDialog, QMessageBox, QStackedWidget,
-                               QSplitter, QFrame)
+                               QFrame)
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 
@@ -17,6 +17,7 @@ from ...models.task import TaskConfig, TaskMode, CCTaskConfig
 from ...utils.validators import (validate_task_name, validate_directory,
                                  validate_zip_args, validate_zip_qty)
 from ...utils.path_utils import get_config_path
+from ...core.core_Modules import ModuleRegistry
 
 
 class TaskSettingsTab(QWidget):
@@ -31,6 +32,9 @@ class TaskSettingsTab(QWidget):
         self.task_id = task_id
         self.controller = controller
         self.cc_task_items = []
+        self.module_groups = []
+        self.module_controls = {}
+        self.module_enabled = {}
         self._validating = False
 
         self._setup_ui()
@@ -50,11 +54,18 @@ class TaskSettingsTab(QWidget):
         toolbar.addWidget(QLabel("模板:"))
         self.machine_combo = QComboBox()
         self.machine_combo.addItems(self.controller.get_machine_names())
+        for template_name in self.controller.get_machine_templates():
+            if self.machine_combo.findText(template_name) < 0:
+                self.machine_combo.addItem(template_name)
         toolbar.addWidget(self.machine_combo)
 
         load_btn = QPushButton("📥 载入")
         load_btn.clicked.connect(self._load_machine_template)
         toolbar.addWidget(load_btn)
+
+        save_template_btn = QPushButton("保存模板")
+        save_template_btn.clicked.connect(self._save_machine_template)
+        toolbar.addWidget(save_template_btn)
 
         toolbar.addStretch()
 
@@ -78,7 +89,7 @@ class TaskSettingsTab(QWidget):
         main_layout.addLayout(toolbar)
 
         # ========== 分割器 (设置内容 + 提示栏) ==========
-        # 使用 QSplitter 或 QVBoxLayout 分开滚动区域和提示栏
+        # 使用布局分开滚动区域和提示栏
 
         # 内容区域 - 可滚动
         scroll_container = QWidget()
@@ -86,9 +97,11 @@ class TaskSettingsTab(QWidget):
         scroll_layout.setContentsMargins(0, 0, 0, 0)
         scroll_layout.setSpacing(0)
 
-        # 分割器：左侧导航 + 右侧设置
-        splitter = QSplitter(Qt.Horizontal)
-        scroll_layout.addWidget(splitter)
+        # 固定布局：左侧导航 + 普通分隔线 + 右侧设置
+        content_layout = QHBoxLayout()
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        scroll_layout.addLayout(content_layout)
 
         # 左侧：快速定位
         left_widget = QWidget()
@@ -96,7 +109,7 @@ class TaskSettingsTab(QWidget):
         left_layout.setContentsMargins(10, 10, 10, 10)
 
         self.nav_list = QListWidget()
-        self.nav_list.addItems(["📋 通用", "🧹 CC任务", "📦 压缩", "⚙️ 高级"])
+        self.nav_list.addItems(["📋 通用", "🧹 CC任务", "📦 压缩"])
         self.nav_list.setFixedWidth(150)
         self.nav_list.setStyleSheet("""
             QListWidget {
@@ -119,7 +132,14 @@ class TaskSettingsTab(QWidget):
         self.nav_list.currentRowChanged.connect(self._navigate_to)
         left_layout.addWidget(self.nav_list)
 
-        splitter.addWidget(left_widget)
+        left_widget.setFixedWidth(180)
+        content_layout.addWidget(left_widget)
+
+        divider = QFrame()
+        divider.setFrameShape(QFrame.VLine)
+        divider.setFrameShadow(QFrame.Sunken)
+        self.divider = divider
+        content_layout.addWidget(divider)
 
         # 右侧：设置内容 (带滚动)
         right_container = QWidget()
@@ -128,6 +148,7 @@ class TaskSettingsTab(QWidget):
 
         # 滚动区域
         scroll = QScrollArea()
+        self.settings_scroll = scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setStyleSheet("""
@@ -150,6 +171,7 @@ class TaskSettingsTab(QWidget):
         """)
 
         self.scroll_content = QWidget()
+        self.scroll_content.setObjectName("settings_scroll_content")
         self.scroll_layout = QVBoxLayout(self.scroll_content)
         self.scroll_layout.setSpacing(15)
         self.scroll_layout.setContentsMargins(15, 15, 15, 15)
@@ -166,9 +188,12 @@ class TaskSettingsTab(QWidget):
         self.zip_group = self._create_zip_group()
         self.scroll_layout.addWidget(self.zip_group)
 
+        self._create_module_groups()
+
         # 高级设置
         self.advance_group = self._create_advance_group()
         self.scroll_layout.addWidget(self.advance_group)
+        self.nav_list.addItem("⚙️ 高级")
 
         # 底部弹性空间
         self.scroll_layout.addStretch()
@@ -176,11 +201,11 @@ class TaskSettingsTab(QWidget):
         scroll.setWidget(self.scroll_content)
         right_container_layout.addWidget(scroll)
 
-        splitter.addWidget(right_container)
-        splitter.setSizes([180, 600])
+        content_layout.addWidget(right_container, stretch=1)
 
         # ========== 提示栏 (固定在底部) ==========
-        hint_frame = QFrame()
+        self.hint_frame = QFrame()
+        hint_frame = self.hint_frame
         hint_frame.setFixedHeight(50)
         hint_frame.setStyleSheet("""
             QFrame {
@@ -211,6 +236,37 @@ class TaskSettingsTab(QWidget):
         # 添加到主布局 (滚动容器 + 提示栏)
         main_layout.addWidget(scroll_container, stretch=1)  # 可滚动区域占满剩余空间
         main_layout.addWidget(hint_frame)  # 提示栏固定在底部
+
+    def apply_theme(self, is_dark: bool):
+        """更新任务设置页主题颜色"""
+        background = "#1e1e1e" if is_dark else "#ffffff"
+        panel = "#252526" if is_dark else "#f7f7f7"
+        text = "#cccccc" if is_dark else "#1e1e1e"
+        border = "#3c3c3c" if is_dark else "#d0d0d0"
+        selected = "#2d2d2d" if is_dark else "#dceeff"
+        self.nav_list.setStyleSheet(f"""
+            QListWidget {{ background-color: {panel}; border: 1px solid {border};
+                border-radius: 4px; color: {text}; }}
+            QListWidget::item {{ padding: 8px 12px; }}
+            QListWidget::item:selected {{ background-color: {selected}; color: {text}; }}
+            QListWidget::item:hover {{ background-color: {selected}; }}
+        """)
+        self.settings_scroll.setStyleSheet(f"""
+            QScrollArea {{ background-color: {background}; border: 1px solid {border};
+                border-radius: 4px; }}
+            QWidget#settings_scroll_content {{ background-color: {background}; }}
+            QScrollBar:vertical {{ background-color: {background}; width: 8px; }}
+            QScrollBar::handle:vertical {{ background-color: {border}; border-radius: 4px; }}
+        """)
+        self.divider.setStyleSheet(f"QFrame {{ color: {border}; }}")
+        self.hint_frame.setStyleSheet(f"""
+            QFrame {{ background-color: {panel}; border-top: 1px solid {border}; }}
+        """)
+        secondary = "#888888" if is_dark else "#666666"
+        self.hint_label.setStyleSheet(
+            f"QLabel {{ color: {secondary}; font-size: 12px; }}")
+        self.hint_status.setStyleSheet(
+            f"color: {'#555555' if is_dark else '#aaaaaa'}; font-size: 12px;")
 
     # ... 其余方法保持不变 ...
 
@@ -302,6 +358,94 @@ class TaskSettingsTab(QWidget):
             lambda v: self.save_depth_spin.setMinimum(v))
 
         return group
+
+    def _create_module_groups(self):
+        """根据模块协议生成任务级参数区块。"""
+        registry = ModuleRegistry()
+        for module in registry.discover():
+            group = QGroupBox(f"{module.display_name} / {module.name}")
+            layout = QGridLayout(group)
+            enabled = QCheckBox("启用模块")
+            enabled.setChecked(True)
+            layout.addWidget(enabled, 0, 0, 1, 2)
+            controls = {}
+            for row, setting in enumerate(module.settings, start=1):
+                layout.addWidget(QLabel(setting.label), row, 0)
+                control = self._create_module_control(setting)
+                layout.addWidget(control, row, 1)
+                controls[setting.key] = control
+            self.scroll_layout.addWidget(group)
+            self.module_groups.append(group)
+            self.module_controls[module.name] = controls
+            self.module_enabled[module.name] = enabled
+            self.nav_list.addItem(module.display_name)
+
+    @staticmethod
+    def _create_module_control(setting):
+        """创建模块参数控件。"""
+        if setting.value_type == "boolean":
+            control = QCheckBox()
+            control.setChecked(bool(setting.default))
+            return control
+        if setting.value_type == "integer":
+            control = QSpinBox()
+            control.setRange(0, 1000000)
+            control.setValue(int(setting.default or 0))
+            return control
+        if setting.value_type == "choice":
+            control = QComboBox()
+            control.addItems(setting.choices)
+            if setting.default in setting.choices:
+                control.setCurrentText(setting.default)
+            return control
+        control = QLineEdit()
+        value = setting.default
+        control.setText(
+            ", ".join(value) if isinstance(value, list) else str(value or ""))
+        return control
+
+    def _load_module_settings(self, config):
+        """将配置值加载到动态模块控件。"""
+        values = config.module_settings or {}
+        for module_name, controls in self.module_controls.items():
+            module_values = values.get(module_name, {})
+            self.module_enabled[module_name].setChecked(
+                module_values.get("enabled", True))
+            for key, control in controls.items():
+                if key not in module_values:
+                    continue
+                value = module_values[key]
+                if isinstance(control, QCheckBox):
+                    control.setChecked(bool(value))
+                elif isinstance(control, QSpinBox):
+                    control.setValue(int(value))
+                elif isinstance(control, QComboBox):
+                    control.setCurrentText(str(value))
+                else:
+                    control.setText(", ".join(value) if isinstance(
+                        value, list) else str(value))
+
+    def _collect_module_settings(self, config):
+        """收集动态模块控件值。"""
+        result = {}
+        for module_name, controls in self.module_controls.items():
+            values = {"enabled": self.module_enabled[module_name].isChecked()}
+            for key, control in controls.items():
+                if isinstance(control, QCheckBox):
+                    values[key] = control.isChecked()
+                elif isinstance(control, QSpinBox):
+                    values[key] = control.value()
+                elif isinstance(control, QComboBox):
+                    values[key] = control.currentText()
+                else:
+                    text = control.text().strip()
+                    values[key] = [
+                        item.strip() for item in text.split(",")
+                        if item.strip()
+                    ]
+            result[module_name] = values
+        config.module_settings = result
+        config.module_order = list(self.module_controls)
 
     def _create_cc_group(self) -> QGroupBox:
         """创建CC任务设置组"""
@@ -486,6 +630,7 @@ class TaskSettingsTab(QWidget):
         self.zip_threshold_spin.setValue(config.zip_time)
         self.zip_qty_spin.setValue(config.zip_qty)
         self.zip_args_edit.setText(config.zip_args)
+        self._load_module_settings(config)
 
         # 高级设置
         self.disable_cc_check.setChecked(config.ccdisable)
@@ -555,11 +700,14 @@ class TaskSettingsTab(QWidget):
         config.zip_time = self.zip_threshold_spin.value()
         config.zip_qty = self.zip_qty_spin.value()
         config.zip_args = self.zip_args_edit.text().strip()
+        self._collect_module_settings(config)
 
         # 高级
         config.debug = self.debug_check.isChecked()
 
         # 通知控制器更新
+        self.controller.update_task_settings(self.task_id, config)
+        self.controller.save_task(self.task_id)
         self.settings_changed.emit()
         self.hint_label.setText("✅ 设置已保存")
         self.hint_label.setStyleSheet("""
@@ -657,17 +805,85 @@ class TaskSettingsTab(QWidget):
 
     def _load_machine_template(self):
         """加载机器模板"""
-        # TODO: 从配置文件加载机器模板
-        self.hint_label.setText("✅ 已加载机器模板")
+        name = self.machine_combo.currentText().strip()
+        template = self.controller.get_machine_template(name)
+        if not template:
+            QMessageBox.warning(self, "模板不存在", f"未找到机器模板：{name}")
+            return
+        reply = QMessageBox.question(self, "确认载入",
+                                     f"载入模板“{name}”将覆盖当前设置，是否继续？",
+                                     QMessageBox.Yes | QMessageBox.No)
+        if reply != QMessageBox.Yes:
+            return
+
+        start = template.get("start", {})
+        processing = template.get("processing", {})
+        end = template.get("end", {})
+        self.source_dir_edit.setText(start.get("directory", ""))
+        self.list_depth_spin.setValue(start.get("list_depth", 3))
+        self.clean_depth_spin.setValue(end.get("clean_depth", 2))
+        self.save_depth_spin.setValue(processing.get("save_depth", 1))
+        self.cc_enable_check.setChecked(processing.get("cc_enabled", True))
+        self.cc_threshold_spin.setValue(processing.get("cc_time", 10))
+        self.zip_enable_check.setChecked(
+            processing.get("archive_enabled", True))
+        self.zip_threshold_spin.setValue(processing.get("zip_time", 100))
+        self.zip_qty_spin.setValue(processing.get("zip_qty", 50))
+        self.zip_args_edit.setText(processing.get("zip_args", "t7z-mx5-mmt2"))
+        self._set_hint("✅ 已载入机器模板")
+
+    def _save_machine_template(self):
+        """保存当前设置为机器模板。"""
+        name = self.machine_name_edit.text().strip()
+        if not name:
+            self.machine_name_edit.setStyleSheet("border: 1px solid #e74c3c;")
+            self._set_hint("请填写机器名称后再保存模板", error=True)
+            QMessageBox.warning(self, "无法保存", "机器名称不能为空")
+            return
+
+        task = self.controller.get_task(self.task_id)
+        if not task:
+            return
+        self._collect_settings(task.config)
+        result = self.controller.save_machine_template(name, task.config)
+        if result == "exists":
+            reply = QMessageBox.question(self, "模板已存在", f"模板“{name}”已存在，是否覆盖？",
+                                         QMessageBox.Yes | QMessageBox.No)
+            if reply == QMessageBox.Yes:
+                result = self.controller.save_machine_template(name,
+                                                               task.config,
+                                                               overwrite=True)
+        if result == "ok":
+            self._set_hint("✅ 机器模板已保存")
+        else:
+            self._set_hint("保存机器模板失败", error=True)
+
+    def _collect_settings(self, config):
+        """将当前表单值收集到配置对象。"""
+        config.directory = self.source_dir_edit.text().strip()
+        config.list_depth = self.list_depth_spin.value()
+        config.clean_depth = self.clean_depth_spin.value()
+        config.save_depth = self.save_depth_spin.value()
+        config.ccdisable = not self.cc_enable_check.isChecked()
+        config.cc_time = self.cc_threshold_spin.value()
+        config.ardisable = not self.zip_enable_check.isChecked()
+        config.zip_time = self.zip_threshold_spin.value()
+        config.zip_qty = self.zip_qty_spin.value()
+        config.zip_args = self.zip_args_edit.text().strip()
+
+    def _set_hint(self, text: str, error: bool = False):
+        """更新底部提示栏。"""
+        color = "#e74c3c" if error else "#27ae60"
+        self.hint_label.setText(text)
         self.hint_label.setStyleSheet("""
             QLabel {
-                color: #27ae60;
+                color: %s;
                 font-size: 12px;
                 padding: 8px;
                 background-color: #1a3a1a;
                 border-radius: 4px;
             }
-        """)
+        """ % color)
 
     def _add_cc_task(self):
         """添加CC任务"""
@@ -687,7 +903,7 @@ class TaskSettingsTab(QWidget):
         """导航到指定设置组"""
         groups = [
             self.general_group, self.cc_group, self.zip_group,
-            self.advance_group
+            *self.module_groups, self.advance_group
         ]
 
         if 0 <= index < len(groups):
@@ -701,6 +917,7 @@ class TaskSettingsTab(QWidget):
             # 更新提示
             hint_texts = [
                 "通用设置: 配置任务模式、路径和索引深度", "CC任务设置: 配置文件清理任务", "压缩设置: 配置压缩参数",
+                *[f"{group.title()}：配置模块参数" for group in self.module_groups],
                 "高级设置: 调试模式、禁用任务"
             ]
             self.hint_label.setText(f"💡 {hint_texts[index]}")

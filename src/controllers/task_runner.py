@@ -32,6 +32,7 @@ class TaskRunner:
         self.folder_callback = folder_callback
         self.progress_callback = progress_callback
         self._stop_event = threading.Event()
+        self._pause_event = threading.Event()
         self._lam = None
         self._running = False
         self._log_queue: queue.Queue = queue.Queue()
@@ -47,6 +48,22 @@ class TaskRunner:
                     self._lam.stop_event = self._stop_event
             except Exception:
                 pass
+
+    def pause(self):
+        """请求在当前文件夹完成后暂停。"""
+        if not self._running:
+            return False
+        self._pause_event.set()
+        self.status_callback(self.task_id, TaskStatus.PAUSED, "任务将在当前文件夹完成后暂停")
+        return True
+
+    def resume(self):
+        """继续执行暂停任务。"""
+        if not self._running:
+            return False
+        self._pause_event.clear()
+        self.status_callback(self.task_id, TaskStatus.RUNNING, "任务继续执行")
+        return True
 
     def update_config(self, new_config: TaskConfig):
         """更新配置"""
@@ -77,9 +94,15 @@ class TaskRunner:
             app_config = AppConfig.from_task_config(self.task_config, machines)
 
             # 执行任务
-            with LogArchiveManager(self.config_path, argv) as lam:
+            with LogArchiveManager(
+                    self.config_path,
+                    argv,
+                    config=app_config,
+                    progress_callback=lambda current, total: self.
+                    progress_callback(self.task_id, current, total)) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
+                lam.pause_event = self._pause_event
                 lam.logger.addHandler(self._create_queue_handler())
 
                 # 发送文件夹信息

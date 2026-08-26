@@ -161,6 +161,8 @@ class TaskConfig:
     save_depth: int = 1
     cc_tasks: List[Dict[str, Any]] = field(default_factory=list)
     mark_depth: int = 0
+    module_settings: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    module_order: List[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """转换为字典"""
@@ -184,7 +186,9 @@ class TaskConfig:
             'clean_depth': self.clean_depth,
             'save_depth': self.save_depth,
             'cc_tasks': self.cc_tasks,
-            'mark_depth': self.mark_depth
+            'mark_depth': self.mark_depth,
+            'module_settings': self.module_settings,
+            'module_order': self.module_order
         }
 
         if self.settings:
@@ -219,7 +223,9 @@ class TaskConfig:
                    clean_depth=data.get('clean_depth', 2),
                    save_depth=data.get('save_depth', 1),
                    cc_tasks=data.get('cc_tasks', []),
-                   mark_depth=data.get('mark_depth', 0))
+                   mark_depth=data.get('mark_depth', 0),
+                   module_settings=data.get('module_settings', {}),
+                   module_order=data.get('module_order', []))
 
     def to_argv(self) -> List[str]:
         """转换为命令行参数列表"""
@@ -275,6 +281,7 @@ class TaskInfo:
     # 进度信息
     total_folders: int = 0
     processed_folders: int = 0
+    progress_total: int = 0
     current_progress: int = 0
     current_file: str = ""
 
@@ -323,9 +330,10 @@ class TaskInfo:
     @property
     def progress_percent(self) -> float:
         """获取进度百分比"""
-        if self.total_folders == 0:
+        total = self.progress_total or self.total_folders
+        if total == 0:
             return 0.0
-        return (self.processed_folders / self.total_folders) * 100
+        return min(100.0, (self.processed_folders / total) * 100)
 
     @property
     def is_active(self) -> bool:

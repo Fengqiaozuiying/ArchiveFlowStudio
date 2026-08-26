@@ -17,6 +17,7 @@ class NavColumn(QWidget):
 
     home_clicked = Signal()
     settings_clicked = Signal()
+    modules_clicked = Signal()
     tasks_clicked = Signal()
     toggle_sidebar = Signal()
 
@@ -50,15 +51,20 @@ class NavColumn(QWidget):
         self.home_btn.set_selected(True)
         layout.addWidget(self.home_btn, alignment=Qt.AlignHCenter)
 
-        # 设置按钮
-        self.settings_btn = NavIconButton("settings", "设置")
-        self.settings_btn.clicked.connect(self._on_settings_clicked)
-        layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
-
         # 任务按钮
         self.tasks_btn = NavIconButton("tasks", "任务")
         self.tasks_btn.clicked.connect(self._on_tasks_clicked)
         layout.addWidget(self.tasks_btn, alignment=Qt.AlignHCenter)
+
+        # 模块按钮
+        self.modules_btn = NavIconButton("modules", "模块")
+        self.modules_btn.clicked.connect(self._on_modules_clicked)
+        layout.addWidget(self.modules_btn, alignment=Qt.AlignHCenter)
+
+        # 设置按钮
+        self.settings_btn = NavIconButton("settings", "设置")
+        self.settings_btn.clicked.connect(self._on_settings_clicked)
+        layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
 
         layout.addStretch()
 
@@ -76,10 +82,12 @@ class NavColumn(QWidget):
         self.home_btn._load_icon()
         self.settings_btn._load_icon()
         self.tasks_btn._load_icon()
+        self.modules_btn._load_icon()
         # 恢复选中状态
         self.home_btn.set_selected(self._current_selection == "home")
         self.settings_btn.set_selected(self._current_selection == "settings")
         self.tasks_btn.set_selected(self._current_selection == "tasks")
+        self.modules_btn.set_selected(self._current_selection == "modules")
 
     def _on_home_clicked(self):
         """主页点击"""
@@ -105,12 +113,21 @@ class NavColumn(QWidget):
             self._select_item("tasks")
             self.tasks_clicked.emit()
 
+    def _on_modules_clicked(self):
+        """模块点击"""
+        if self._current_selection == "modules":
+            self.toggle_sidebar.emit()
+        else:
+            self._select_item("modules")
+            self.modules_clicked.emit()
+
     def _select_item(self, item_id: str):
         """选中导航项"""
         self._current_selection = item_id
         self.home_btn.set_selected(item_id == "home")
         self.settings_btn.set_selected(item_id == "settings")
         self.tasks_btn.set_selected(item_id == "tasks")
+        self.modules_btn.set_selected(item_id == "modules")
 
     def select_home(self):
         self._select_item("home")
@@ -120,6 +137,9 @@ class NavColumn(QWidget):
 
     def select_tasks(self):
         self._select_item("tasks")
+
+    def select_modules(self):
+        self._select_item("modules")
 
 
 class NavIconButton(QPushButton):
@@ -164,7 +184,12 @@ class NavIconButton(QPushButton):
             self.setIconSize(QSize(self._icon_size, self._icon_size))
         else:
             # 备用文字
-            fallback = {"home": "🏠", "settings": "⚙️", "tasks": "📋"}
+            fallback = {
+                "home": "🏠",
+                "settings": "⚙️",
+                "tasks": "📋",
+                "modules": "🧩"
+            }
             self.setText(fallback.get(self._icon_name, "❓"))
             self.setStyleSheet("""
                 QPushButton {

@@ -74,7 +74,9 @@ class TaskStatus(Enum):
 
     def can_stop(self) -> bool:
         """是否可以停止"""
-        return self in [TaskStatus.RUNNING, TaskStatus.PENDING]
+        return self in [
+            TaskStatus.RUNNING, TaskStatus.PENDING, TaskStatus.PAUSED
+        ]
 
 
 class FolderStatus(Enum):

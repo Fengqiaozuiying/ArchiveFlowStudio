@@ -29,6 +29,21 @@ class TaskLogsTab(QWidget):
 
         self._setup_ui()
         self._connect_signals()
+        from ..theme import get_theme_manager
+        self.apply_theme(get_theme_manager().current_theme.value == "dark")
+
+    def apply_theme(self, is_dark: bool):
+        """更新运行日志主题颜色"""
+        background = "#1e1e1e" if is_dark else "#ffffff"
+        text = "#d4d4d4" if is_dark else "#1e1e1e"
+        border = "#3c3c3c" if is_dark else "#d0d0d0"
+        self.log_text.setStyleSheet(f"""
+            QTextEdit {{ background-color: {background}; border: 1px solid {border};
+                border-radius: 4px; color: {text};
+                font-family: Consolas, "Courier New", monospace; font-size: 12px; }}
+        """)
+        self.line_count_label.setStyleSheet(
+            f"color: {'#888888' if is_dark else '#666666'}; font-size: 12px;")
 
     def _setup_ui(self):
         """设置UI"""
@@ -57,17 +72,6 @@ class TaskLogsTab(QWidget):
         # 日志显示
         self.log_text = QTextEdit()
         self.log_text.setReadOnly(True)
-        self.log_text.setStyleSheet("""
-            QTextEdit {
-                background-color: #1e1e1e;
-                border: 1px solid #3c3c3c;
-                border-radius: 4px;
-                color: #d4d4d4;
-                font-family: Consolas, "Courier New", monospace;
-                font-size: 12px;
-                line-height: 1.4;
-            }
-        """)
         layout.addWidget(self.log_text)
 
     def _connect_signals(self):

@@ -16,6 +16,8 @@ class TaskInfoPanel(QWidget):
 
     start_requested = Signal(str)  # task_id
     stop_requested = Signal(str)  # task_id
+    pause_requested = Signal(str)  # task_id
+    resume_requested = Signal(str)  # task_id
 
     def __init__(self, task_id: str, controller: TaskController, parent=None):
         super().__init__(parent)
@@ -23,12 +25,42 @@ class TaskInfoPanel(QWidget):
         self.task_id = task_id
         self.controller = controller
         self._settings_saved = False
+        self._is_dark = True
         task = controller.get_task(task_id)
         self._is_new_task = bool(task
                                  and task.config.task_name.startswith("新建任务"))
 
         self._setup_ui()
         self._setup_timer()
+        self.refresh()
+
+    def apply_theme(self, is_dark: bool):
+        """更新任务信息面板主题颜色"""
+        self._is_dark = is_dark
+        background = "#2d2d2d" if is_dark else "#ffffff"
+        text = "#cccccc" if is_dark else "#1e1e1e"
+        secondary = "#888888" if is_dark else "#666666"
+        disabled = "#555555" if is_dark else "#d0d0d0"
+        self.setStyleSheet(f"""
+            QWidget {{ background-color: {background}; }}
+            QLabel {{ color: {text}; }}
+            QPushButton:disabled {{ background-color: {disabled}; color: {secondary}; }}
+            QWidget#task_summary, QWidget#task_status, QWidget#task_duration,
+            QLabel#task_name, QLabel#task_machine, QLabel#task_status_label,
+            QLabel#task_duration_label, QLabel#task_count_label {{
+                background-color: transparent;
+            }}
+        """)
+        self.task_name_label.setStyleSheet(
+            f"font-size: 16px; font-weight: bold; color: {text};")
+        self.machine_label.setStyleSheet(
+            f"font-size: 11px; color: {secondary};")
+        self.duration_label.setStyleSheet(
+            f"color: {secondary}; font-size: 12px;")
+        self.count_label.setStyleSheet(f"color: {secondary}; font-size: 12px;")
+        self.progress_label.setStyleSheet(
+            f"background-color: transparent; font-size: 13px; "
+            f"font-weight: bold; color: {secondary};")
         self.refresh()
 
     def _setup_ui(self):
@@ -114,8 +146,10 @@ class TaskInfoPanel(QWidget):
         status_layout.addStretch()
 
         self.progress_label = QLabel("0%")
+        self.progress_label.setObjectName("progress_label")
         self.progress_label.setStyleSheet(
-            "font-size: 13px; font-weight: bold; color: #95a5a6;")
+            "background-color: transparent; font-size: 13px; "
+            "font-weight: bold; color: #95a5a6;")
         status_layout.addWidget(self.progress_label)
 
         center_layout.addLayout(status_layout)
@@ -160,9 +194,19 @@ class TaskInfoPanel(QWidget):
         layout.addWidget(right_widget)
 
         # 控制按钮
+        controls_layout = QHBoxLayout()
+        controls_layout.setSpacing(6)
         self.control_btn = QPushButton("▶ 开始")
         self.control_btn.clicked.connect(self._on_control_clicked)
-        layout.addWidget(self.control_btn)
+        controls_layout.addWidget(self.control_btn)
+
+        self.stop_btn = QPushButton("⏹ 停止")
+        self.stop_btn.setObjectName("stop_btn")
+        self.stop_btn.clicked.connect(
+            lambda: self.stop_requested.emit(self.task_id))
+        self.stop_btn.setStyleSheet("background-color: #e74c3c;")
+        controls_layout.addWidget(self.stop_btn)
+        layout.addLayout(controls_layout)
 
     def _setup_timer(self):
         """设置定时器"""
@@ -208,62 +252,31 @@ class TaskInfoPanel(QWidget):
         self.count_label.setText(
             f"{task.processed_folders} / {task.total_folders}")
 
-        # 进度条颜色
-        if task.status == TaskStatus.COMPLETED:
-            self.progress_bar.setStyleSheet("""
-                QProgressBar {
-                    border: none;
-                    border-radius: 3px;
-                    background-color: #3c3c3c;
-                    height: 6px;
-                }
-                QProgressBar::chunk {
-                    background-color: #27ae60;
-                    border-radius: 3px;
-                }
-            """)
-        elif task.status == TaskStatus.FAILED:
-            self.progress_bar.setStyleSheet("""
-                QProgressBar {
-                    border: none;
-                    border-radius: 3px;
-                    background-color: #3c3c3c;
-                    height: 6px;
-                }
-                QProgressBar::chunk {
-                    background-color: #e74c3c;
-                    border-radius: 3px;
-                }
-            """)
-        elif task.status == TaskStatus.RUNNING:
-            self.progress_bar.setStyleSheet("""
-                QProgressBar {
-                    border: none;
-                    border-radius: 3px;
-                    background-color: #3c3c3c;
-                    height: 6px;
-                }
-                QProgressBar::chunk {
-                    background-color: #f39c12;
-                    border-radius: 3px;
-                }
-            """)
-        else:
-            self.progress_bar.setStyleSheet("""
-                QProgressBar {
-                    border: none;
-                    border-radius: 3px;
-                    background-color: #3c3c3c;
-                    height: 6px;
-                }
-                QProgressBar::chunk {
-                    background-color: #95a5a6;
-                    border-radius: 3px;
-                }
-            """)
+        self._update_progress_style(task.status)
 
         # 更新控制按钮
         self._update_control_btn(task)
+
+    def _update_progress_style(self, status: TaskStatus):
+        """按主题和任务状态更新进度条"""
+        track_color = "#3c3c3c" if self._is_dark else "#d9d9d9"
+        chunk_color = {
+            TaskStatus.COMPLETED: "#27ae60",
+            TaskStatus.FAILED: "#e74c3c",
+            TaskStatus.RUNNING: "#f39c12",
+        }.get(status, "#95a5a6")
+        self.progress_bar.setStyleSheet(f"""
+            QProgressBar {{
+                border: none;
+                border-radius: 3px;
+                background-color: {track_color};
+                height: 6px;
+            }}
+            QProgressBar::chunk {{
+                background-color: {chunk_color};
+                border-radius: 3px;
+            }}
+        """)
 
     def mark_settings_saved(self):
         """标记任务设置已保存"""
@@ -276,17 +289,18 @@ class TaskInfoPanel(QWidget):
             self.control_btn.setText("▶ 开始")
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
+            self.stop_btn.setEnabled(False)
         elif task.status == TaskStatus.PENDING:
             self.control_btn.setText("⏳ 等待中...")
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #555555;")
+            self.stop_btn.setEnabled(True)
         elif task.status == TaskStatus.RUNNING:
-            self.control_btn.setText("⏹ 停止")
+            self.control_btn.setText("Ⅱ 暂停")
             self.control_btn.setEnabled(True)
-            self.control_btn.setObjectName("stop_btn")
             self.control_btn.setStyleSheet("""
                 QPushButton {
-                    background-color: #e74c3c;
+                    background-color: #f39c12;
                     border: none;
                     border-radius: 4px;
                     color: white;
@@ -294,25 +308,35 @@ class TaskInfoPanel(QWidget):
                     padding: 6px 16px;
                 }
                 QPushButton:hover {
-                    background-color: #c0392b;
+                    background-color: #d68910;
                 }
             """)
+            self.stop_btn.setEnabled(True)
+        elif task.status == TaskStatus.PAUSED:
+            self.control_btn.setText("▶ 继续")
+            self.control_btn.setEnabled(True)
+            self.control_btn.setStyleSheet("background-color: #27ae60;")
+            self.stop_btn.setEnabled(True)
         elif task.status == TaskStatus.COMPLETED:
             self.control_btn.setText("✅ 已完成")
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
+            self.stop_btn.setEnabled(False)
         elif task.status == TaskStatus.FAILED:
             self.control_btn.setText("❌ 失败")
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #e74c3c;")
+            self.stop_btn.setEnabled(False)
         elif task.status == TaskStatus.INTERRUPTED:
             self.control_btn.setText("⏹ 已停止")
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #e67e22;")
+            self.stop_btn.setEnabled(False)
         else:
             self.control_btn.setText("▶ 开始")
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #555555;")
+            self.stop_btn.setEnabled(False)
 
     def _on_control_clicked(self):
         """控制按钮点击"""
@@ -324,8 +348,9 @@ class TaskInfoPanel(QWidget):
             # 启动任务
             self.start_requested.emit(self.task_id)
         elif task.status == TaskStatus.RUNNING:
-            # 停止任务
-            self.stop_requested.emit(self.task_id)
+            self.pause_requested.emit(self.task_id)
+        elif task.status == TaskStatus.PAUSED:
+            self.resume_requested.emit(self.task_id)
 
     def _update_duration(self):
         """更新耗时"""

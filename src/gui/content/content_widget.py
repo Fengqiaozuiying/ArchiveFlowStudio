@@ -12,6 +12,7 @@ from ...controllers.task_controller import TaskController
 from .welcome_tab import WelcomeTab
 from .settings_tab import SettingsTab
 from .task_view import TaskView
+from .modules_tab import ModulesTab
 
 
 class ContentWidget(QWidget):
@@ -24,7 +25,8 @@ class ContentWidget(QWidget):
     PAGE_WELCOME = 0
     PAGE_SETTINGS = 1
     PAGE_TASK = 2
-    PAGE_TASKS_OVERVIEW = 3  # 任务总览页
+    PAGE_TASKS_OVERVIEW = 2  # 无任务提示页
+    PAGE_MODULES = 3
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -54,18 +56,23 @@ class ContentWidget(QWidget):
         self.settings_tab.settings_changed.connect(self._on_settings_changed)
         self.stacked.addWidget(self.settings_tab)
 
-        # ===== 页面3: 任务总览页 (空页面，显示任务列表) =====
+        # ===== 页面3: 无任务提示页 =====
         self.tasks_overview = QWidget()
         tasks_layout = QVBoxLayout(self.tasks_overview)
         tasks_layout.setContentsMargins(20, 20, 20, 20)
+        tasks_layout.setAlignment(Qt.AlignCenter)
 
         from PySide6.QtWidgets import QLabel
-        label = QLabel("📋 任务列表")
+        label = QLabel("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务")
+        label.setAlignment(Qt.AlignCenter)
         label.setStyleSheet(
-            "font-size: 24px; font-weight: bold; color: #cccccc;")
+            "font-size: 16px; color: #888888; line-height: 1.5;")
         tasks_layout.addWidget(label)
 
         self.stacked.addWidget(self.tasks_overview)
+
+        self.modules_tab = ModulesTab()
+        self.stacked.addWidget(self.modules_tab)
 
     def _on_settings_changed(self):
         """设置变更回调"""
@@ -83,13 +90,19 @@ class ContentWidget(QWidget):
         self.settings_tab._load_settings()
 
     def show_tasks(self):
-        """显示任务总览页"""
+        """显示任务导航页的空状态"""
         self.stacked.setCurrentIndex(self.PAGE_TASKS_OVERVIEW)
         self.current_task_id = None
 
-    def show_task(self, task_id: str):
+    def show_modules(self):
+        """显示模块页"""
+        self.stacked.setCurrentIndex(self.PAGE_MODULES)
+        self.current_task_id = None
+
+    def show_task(self, task_id: str, initial_tab: Optional[int] = None):
         """显示任务详情"""
         self.current_task_id = task_id
+        view_created = False
 
         if task_id not in self.task_views:
             task = self.task_controller.get_task(task_id)
@@ -98,12 +111,14 @@ class ContentWidget(QWidget):
                 self.task_views[task_id] = view
                 view.settings_saved.connect(self.task_settings_saved.emit)
                 self.stacked.addWidget(view)
+                view_created = True
 
         view = self.task_views.get(task_id)
         if view:
             self.stacked.setCurrentWidget(view)
-            if view.task_info and view.task_info.status.value == "idle":
-                view.tab_widget.setCurrentIndex(2)
+            if view_created or initial_tab is not None:
+                view.tab_widget.setCurrentIndex(0 if initial_tab is
+                                                None else initial_tab)
 
     def refresh_task(self, task_id: str):
         """刷新任务视图"""

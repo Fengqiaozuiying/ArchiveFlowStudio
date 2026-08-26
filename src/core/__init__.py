@@ -15,8 +15,10 @@ from .cc_tasks import CCTasks
 from .archive_task import ArchiveTask
 from .image_converter import convert_image, batch_convert_images
 from .config_loader import AppConfig, ConfigError
+from .core_Modules import ModuleDefinition, ModuleRegistry, SettingDefinition
 
 __all__ = [
     "LogArchiveManager", "CCTasks", "ArchiveTask", "convert_image",
-    "batch_convert_images", "AppConfig", "ConfigError"
+    "batch_convert_images", "AppConfig", "ConfigError", "ModuleDefinition",
+    "ModuleRegistry", "SettingDefinition"
 ]

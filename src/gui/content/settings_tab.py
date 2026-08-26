@@ -58,14 +58,6 @@ class SettingsTab(QWidget):
         lang_group = self._create_language_group()
         content_layout.addWidget(lang_group)
 
-        # 默认时间阈值
-        time_group = self._create_time_group()
-        content_layout.addWidget(time_group)
-
-        # 默认压缩设置
-        zip_group = self._create_zip_group()
-        content_layout.addWidget(zip_group)
-
         # 全局定时
         schedule_group = self._create_schedule_group()
         content_layout.addWidget(schedule_group)
@@ -123,42 +115,6 @@ class SettingsTab(QWidget):
         self.lang_combo = QComboBox()
         self.lang_combo.addItems(["中文 (zh_cn)", "English (en_us)"])
         layout.addWidget(self.lang_combo, 0, 1)
-
-        return group
-
-    def _create_time_group(self) -> QGroupBox:
-        """创建时间阈值设置组"""
-        group = QGroupBox("默认时长阈值")
-        layout = QGridLayout(group)
-
-        layout.addWidget(QLabel("清理时间 (秒):"), 0, 0)
-        self.cc_time_spin = QSpinBox()
-        self.cc_time_spin.setRange(0, 3600)
-        self.cc_time_spin.setToolTip("文件存在超过此时间将被清理")
-        layout.addWidget(self.cc_time_spin, 0, 1)
-
-        layout.addWidget(QLabel("压缩时间 (秒):"), 1, 0)
-        self.zip_time_spin = QSpinBox()
-        self.zip_time_spin.setRange(0, 3600)
-        self.zip_time_spin.setToolTip("文件存在超过此时间将被压缩")
-        layout.addWidget(self.zip_time_spin, 1, 1)
-
-        return group
-
-    def _create_zip_group(self) -> QGroupBox:
-        """创建压缩设置组"""
-        group = QGroupBox("默认压缩设置")
-        layout = QGridLayout(group)
-
-        layout.addWidget(QLabel("单次压缩数量:"), 0, 0)
-        self.zip_qty_spin = QSpinBox()
-        self.zip_qty_spin.setRange(1, 10000)
-        layout.addWidget(self.zip_qty_spin, 0, 1)
-
-        layout.addWidget(QLabel("压缩参数:"), 1, 0)
-        self.zip_args_edit = QLineEdit()
-        self.zip_args_edit.setToolTip("例如: t7z-mx5-mmt2")
-        layout.addWidget(self.zip_args_edit, 1, 1)
 
         return group
 
@@ -232,10 +188,6 @@ class SettingsTab(QWidget):
 
         self.lang_combo.setCurrentIndex(1 if self.settings.language ==
                                         Language.EN_US else 0)
-        self.cc_time_spin.setValue(self.settings.default_cc_time)
-        self.zip_time_spin.setValue(self.settings.default_zip_time)
-        self.zip_qty_spin.setValue(self.settings.default_zip_qty)
-        self.zip_args_edit.setText(self.settings.default_zip_args)
         self.enable_schedule_check.setChecked(
             self.settings.enable_global_schedule)
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
@@ -253,10 +205,6 @@ class SettingsTab(QWidget):
                                             ThemeMode.SYSTEM)
         self.settings.language = Language.EN_US if self.lang_combo.currentIndex(
         ) == 1 else Language.ZH_CN
-        self.settings.default_cc_time = self.cc_time_spin.value()
-        self.settings.default_zip_time = self.zip_time_spin.value()
-        self.settings.default_zip_qty = self.zip_qty_spin.value()
-        self.settings.default_zip_args = self.zip_args_edit.text().strip()
         self.settings.enable_global_schedule = self.enable_schedule_check.isChecked(
         )
         self.settings.global_schedule_time = self.schedule_spin.value()

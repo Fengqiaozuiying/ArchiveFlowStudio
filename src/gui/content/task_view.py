@@ -6,6 +6,7 @@
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QTextEdit,
                                QSplitter, QSizePolicy)
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
 
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskStatus
@@ -13,6 +14,7 @@ from .task_info_panel import TaskInfoPanel
 from .task_files_tab import TaskFilesTab
 from .task_logs_tab import TaskLogsTab
 from .task_settings_tab import TaskSettingsTab
+from ..theme import get_theme_manager
 
 
 class TaskView(QWidget):
@@ -26,9 +28,13 @@ class TaskView(QWidget):
         self.task_id = task_id
         self.controller = controller
         self.task_info = controller.get_task(task_id)
+        self._settings_border_color = "transparent"
 
         self._setup_ui()
         self._connect_signals()
+        theme_manager = get_theme_manager()
+        theme_manager.theme_changed.connect(self._on_theme_changed)
+        self._on_theme_changed(theme_manager.current_theme)
 
     def _setup_ui(self):
         """设置UI"""
@@ -49,27 +55,6 @@ class TaskView(QWidget):
         # 中间区域 - Tab切换
         self.tab_widget = QTabWidget()
         self.tab_widget.setObjectName("task_tabs")
-        self.tab_widget.setStyleSheet("""
-            QTabWidget::pane {
-                border: none;
-                background-color: #252526;
-            }
-            QTabBar::tab {
-                padding: 8px 16px;
-                background-color: transparent;
-                color: #888888;
-                border: none;
-            }
-            QTabBar::tab:selected {
-                background-color: #2d2d2d;
-                border-bottom: 2px solid #007acc;
-                color: #ffffff;
-            }
-            QTabBar::tab:hover:!selected {
-                background-color: #2d2d2d;
-                color: #cccccc;
-            }
-        """)
 
         # 文件列表Tab
         self.files_tab = TaskFilesTab(self.task_id, self.controller)
@@ -88,54 +73,77 @@ class TaskView(QWidget):
         # 底部 - 最新日志
         bottom_line = QWidget()
         bottom_line.setFixedHeight(1)
-        bottom_line.setStyleSheet("background-color: #3c3c3c;")
         layout.addWidget(bottom_line)
 
         self.log_preview = QTextEdit()
         self.log_preview.setReadOnly(True)
-        self.log_preview.setMaximumHeight(60)
-        self.log_preview.setStyleSheet("""
-            QTextEdit {
-                background-color: #1e1e1e;
-                border: none;
-                color: #cccccc;
-                font-family: Consolas;
-                font-size: 11px;
-                padding: 4px 8px;
-            }
-        """)
+        self.log_preview.setFixedHeight(32)
+        self.log_preview.setLineWrapMode(QTextEdit.NoWrap)
+        self.log_preview.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.log_preview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         layout.addWidget(self.log_preview)
+        self._set_tab_style(True)
 
-        # 如果任务是 IDLE 状态，切换到设置Tab
-        if self.task_info and self.task_info.status == TaskStatus.IDLE:
-            self.tab_widget.setCurrentIndex(2)  # 设置Tab
-
-    def set_settings_lock_border(self, color: str):
-        """设置任务 Tab 主体区域的锁定边框"""
-        border = ("none" if not color or color == "transparent" else
-                  f"2px solid {color}")
+    def _set_tab_style(self, is_dark: bool):
+        """按主题更新任务页签和日志预览样式"""
+        pane = "#252526" if is_dark else "#ffffff"
+        selected = "#2d2d2d" if is_dark else "#ffffff"
+        hover = "#3a3a3a" if is_dark else "#e8e8e8"
+        text = "#cccccc" if is_dark else "#555555"
+        selected_text = "#ffffff" if is_dark else "#1e1e1e"
+        preview = "#1e1e1e" if is_dark else "#ffffff"
+        preview_text = "#cccccc" if is_dark else "#3b3b3b"
+        border = "#3c3c3c" if is_dark else "#d0d0d0"
+        settings_border = ("none"
+                           if self._settings_border_color == "transparent" else
+                           f"2px solid {self._settings_border_color}")
         self.tab_widget.setStyleSheet(f"""
-            QTabWidget#task_tabs::pane {{
-                border: {border};
-                border-radius: 4px;
-                background-color: #252526;
+            QTabWidget::pane {{
+                border: {settings_border};
+                background-color: {pane};
             }}
             QTabBar::tab {{
                 padding: 8px 16px;
                 background-color: transparent;
-                color: #888888;
+                color: {text};
                 border: none;
             }}
             QTabBar::tab:selected {{
-                background-color: #2d2d2d;
+                background-color: {selected};
                 border-bottom: 2px solid #007acc;
-                color: #ffffff;
+                color: {selected_text};
             }}
             QTabBar::tab:hover:!selected {{
-                background-color: #2d2d2d;
-                color: #cccccc;
+                background-color: {hover};
+                color: {selected_text};
             }}
         """)
+        self.log_preview.setStyleSheet(f"""
+            QTextEdit {{
+                background-color: {preview};
+                border: none;
+                color: {preview_text};
+                font-family: Consolas;
+                font-size: 11px;
+                padding: 4px 8px;
+            }}
+        """)
+        for child in self.findChildren(QWidget):
+            if child.height() == 1:
+                child.setStyleSheet(f"background-color: {border};")
+
+    def set_settings_lock_border(self, color: str):
+        """设置任务设置页锁定边框"""
+        self._settings_border_color = color or "transparent"
+        self._set_tab_style(get_theme_manager().current_theme.value == "dark")
+
+    def _on_theme_changed(self, theme):
+        is_dark = theme.value == "dark"
+        self._set_tab_style(is_dark)
+        self.info_panel.apply_theme(is_dark)
+        self.files_tab.apply_theme(is_dark)
+        self.logs_tab.apply_theme(is_dark)
+        self.settings_tab.apply_theme(is_dark)
 
     def _connect_signals(self):
         """连接信号"""
@@ -149,23 +157,25 @@ class TaskView(QWidget):
             self.info_panel.start_requested.connect(self._on_start_requested)
         if hasattr(self.info_panel, 'stop_requested'):
             self.info_panel.stop_requested.connect(self._on_stop_requested)
+        if hasattr(self.info_panel, 'pause_requested'):
+            self.info_panel.pause_requested.connect(self._on_pause_requested)
+        if hasattr(self.info_panel, 'resume_requested'):
+            self.info_panel.resume_requested.connect(self._on_resume_requested)
 
     def _on_log_received(self, task_id: str, message: str):
         """日志接收回调"""
         if task_id == self.task_id:
-            # 显示在底部预览
-            self.log_preview.append(message)
-            # 滚动到底部
-            scrollbar = self.log_preview.verticalScrollBar()
-            scrollbar.setValue(scrollbar.maximum())
+            # 预览只显示最新一条，完整日志由日志页负责保存。
+            preview = " ".join(str(message).splitlines()).strip()
+            width = max(120, self.log_preview.viewport().width() - 16)
+            preview = QFontMetrics(self.log_preview.font()).elidedText(
+                preview, Qt.ElideRight, width)
+            self.log_preview.setPlainText(preview)
 
     def _on_status_changed(self, task_id: str, status: TaskStatus):
         """状态变化回调"""
         if task_id == self.task_id:
             self.info_panel.refresh()
-            # IDLE 状态时切换到设置Tab
-            if status == TaskStatus.IDLE:
-                self.tab_widget.setCurrentIndex(2)  # 设置Tab
 
     def _on_settings_saved(self, task_id: str):
         """保存任务设置后刷新顶部任务摘要"""
@@ -180,6 +190,12 @@ class TaskView(QWidget):
     def _on_stop_requested(self, task_id: str):
         """停止任务请求"""
         self.controller.stop_task(task_id)
+
+    def _on_pause_requested(self, task_id: str):
+        self.controller.pause_task(task_id)
+
+    def _on_resume_requested(self, task_id: str):
+        self.controller.resume_task(task_id)
 
     def refresh(self):
         """刷新视图"""

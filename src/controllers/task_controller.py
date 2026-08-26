@@ -21,6 +21,7 @@ from ..models.task import TaskInfo, TaskConfig, TaskStatus, FolderInfo, TaskMode
 from ..models.settings import GlobalSettings
 from ..utils.path_utils import get_config_path, MACHINES_CONFIG_PATH
 from .task_runner import TaskRunner
+from ..core.core_Modules import ModuleRegistry
 
 
 class TaskController(QObject):
@@ -41,6 +42,7 @@ class TaskController(QObject):
         self.config_path = config_path
         self.tasks: Dict[str, TaskInfo] = {}
         self.runners: Dict[str, TaskRunner] = {}
+        self._schedule_timers: Dict[str, threading.Timer] = {}
         self._lock = threading.Lock()
         self._machines_cache = None
         self._is_cleaning = False
@@ -48,6 +50,7 @@ class TaskController(QObject):
 
         # 加载全局设置
         self._load_global_settings()
+        self._load_saved_tasks()
 
     def add_task(self, config: TaskConfig) -> str:
         """添加并启动任务"""
@@ -83,6 +86,7 @@ class TaskController(QObject):
 
     def stop_task(self, task_id: str) -> bool:
         """停止任务"""
+        self._cancel_schedule(task_id)
         if task_id in self.runners:
             self.runners[task_id].stop()
             return True
@@ -91,14 +95,146 @@ class TaskController(QObject):
     def remove_task(self, task_id: str) -> bool:
         """移除任务"""
         if task_id in self.tasks:
+            self._cancel_schedule(task_id)
+            task_name = self.tasks[task_id].config.task_name
             with self._lock:
                 del self.tasks[task_id]
             if task_id in self.runners:
                 self.runners[task_id].stop()
                 del self.runners[task_id]
+            self._delete_task_file(task_name)
             self.task_removed.emit(task_id)
             return True
         return False
+
+    def save_task(self, task_id: str) -> bool:
+        """将任务配置保存到 resources/configs/tasks。"""
+        task = self.tasks.get(task_id)
+        if not task or not task.config.task_name:
+            return False
+
+        task_dir = get_config_path("tasks").parent / "tasks"
+        task_dir.mkdir(parents=True, exist_ok=True)
+        task_path = task_dir / f"{self._safe_task_filename(task.config.task_name)}.json"
+        try:
+            task_path.write_text(json.dumps(task.config.to_dict(),
+                                            ensure_ascii=False,
+                                            indent=2),
+                                 encoding="utf-8")
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            print(f"保存任务失败: {error}")
+            return False
+
+    def get_machine_templates(self) -> Dict[str, dict]:
+        """读取机器模板，不存在时返回空字典。"""
+        path = get_config_path("machines.json")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            templates = data.get("templates", data)
+            return templates if isinstance(templates, dict) else {}
+        except (OSError, TypeError, ValueError):
+            return {}
+
+    def save_machine_template(self,
+                              name: str,
+                              config: TaskConfig,
+                              overwrite: bool = False) -> str:
+        """保存机器模板，返回 ok、exists 或 invalid。"""
+        name = name.strip()
+        if not name:
+            return "invalid"
+
+        templates = self.get_machine_templates()
+        if name in templates and not overwrite:
+            return "exists"
+        templates[name] = {
+            "machine": name,
+            "start": {
+                "directory": config.directory,
+                "list_depth": config.list_depth,
+            },
+            "processing": {
+                "cc_enabled": not config.ccdisable,
+                "cc_time": config.cc_time,
+                "cc_tasks": config.cc_tasks,
+                "archive_enabled": not config.ardisable,
+                "zip_time": config.zip_time,
+                "zip_qty": config.zip_qty,
+                "zip_args": config.zip_args,
+                "save_depth": config.save_depth,
+                "module_settings": config.module_settings,
+                "module_order": config.module_order,
+            },
+            "end": {
+                "clean_depth": config.clean_depth,
+            },
+        }
+        path = get_config_path("machines.json")
+        try:
+            path.write_text(json.dumps({"templates": templates},
+                                       ensure_ascii=False,
+                                       indent=2),
+                            encoding="utf-8")
+            return "ok"
+        except (OSError, TypeError, ValueError):
+            return "invalid"
+
+    def get_machine_template(self, name: str) -> Optional[dict]:
+        """获取指定机器模板。"""
+        return self.get_machine_templates().get(name)
+
+    def _load_saved_tasks(self):
+        """启动时恢复已保存的任务配置。"""
+        task_dir = get_config_path("tasks").parent / "tasks"
+        if not task_dir.exists():
+            return
+
+        for task_path in sorted(task_dir.glob("*.json")):
+            try:
+                config = TaskConfig.from_dict(
+                    json.loads(task_path.read_text(encoding="utf-8")))
+            except (OSError, TypeError, ValueError, KeyError) as error:
+                print(f"跳过无效任务文件 {task_path.name}: {error}")
+                continue
+            if not config.task_name or config.task_name in {
+                    task.config.task_name
+                    for task in self.tasks.values()
+            }:
+                continue
+            self._add_idle_task(config)
+
+    def _add_idle_task(self, config: TaskConfig) -> str:
+        """添加恢复任务，不启动后台线程。"""
+        task_id = str(uuid.uuid4())[:8]
+        task_info = TaskInfo(task_id=task_id,
+                             config=config,
+                             machine_name=self._get_machine_name(
+                                 config.machine_index),
+                             status=TaskStatus.IDLE,
+                             start_time=None)
+        with self._lock:
+            self.tasks[task_id] = task_info
+        self.task_added.emit(task_id)
+        self.task_status_changed.emit(task_id, TaskStatus.IDLE)
+        return task_id
+
+    @staticmethod
+    def _safe_task_filename(task_name: str) -> str:
+        """生成适用于 Windows 文件名的任务名。"""
+        invalid = '<>:"/\\|?*'
+        safe_name = "".join("_" if char in invalid else char
+                            for char in task_name).strip()
+        return safe_name or "未命名任务"
+
+    def _delete_task_file(self, task_name: str):
+        task_dir = get_config_path("tasks").parent / "tasks"
+        task_path = task_dir / f"{self._safe_task_filename(task_name)}.json"
+        try:
+            if task_path.exists():
+                task_path.unlink()
+        except OSError as error:
+            print(f"删除任务文件失败: {error}")
 
     def get_task(self, task_id: str) -> Optional[TaskInfo]:
         """获取任务信息"""
@@ -112,8 +248,8 @@ class TaskController(QObject):
         """获取活动任务"""
         return {
             tid: task
-            for tid, task in self.tasks.items()
-            if task.status in [TaskStatus.PENDING, TaskStatus.RUNNING]
+            for tid, task in self.tasks.items() if task.status in
+            [TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.PAUSED]
         }
 
     def get_completed_tasks(self) -> Dict[str, TaskInfo]:
@@ -154,6 +290,8 @@ class TaskController(QObject):
             return
 
         self._is_cleaning = True
+        for task_id in list(self._schedule_timers):
+            self._cancel_schedule(task_id)
 
         # 停止所有正在运行的任务
         active_tasks = self.get_active_tasks()
@@ -222,6 +360,29 @@ class TaskController(QObject):
                 task.end_time = datetime.now()
             task.error_message = message if status == TaskStatus.FAILED else ""
             self.task_status_changed.emit(task_id, status)
+            if status == TaskStatus.COMPLETED and task.config.task_mode == TaskMode.SCHEDULED:
+                self._schedule_next_run(task_id, task.config.schedule_time)
+
+    def _schedule_next_run(self, task_id: str, delay: Optional[int]):
+        """为定时任务安排下一次运行。"""
+        self._cancel_schedule(task_id)
+        seconds = max(1, int(delay or 3600))
+        timer = threading.Timer(seconds,
+                                self._start_scheduled_task,
+                                args=(task_id, ))
+        timer.daemon = True
+        self._schedule_timers[task_id] = timer
+        timer.start()
+
+    def _start_scheduled_task(self, task_id: str):
+        self._schedule_timers.pop(task_id, None)
+        if task_id in self.tasks and not self._is_cleaning:
+            self.start_task(task_id)
+
+    def _cancel_schedule(self, task_id: str):
+        timer = self._schedule_timers.pop(task_id, None)
+        if timer:
+            timer.cancel()
 
     def _on_log_received(self, task_id: str, message: str):
         """日志回调"""
@@ -246,7 +407,8 @@ class TaskController(QObject):
         if task_id in self.tasks:
             task = self.tasks[task_id]
             task.processed_folders = current
-            task.total_folders = total
+            task.progress_total = total
+            task.total_folders = max(task.total_folders, len(task.folders))
             self.task_progress_updated.emit(task_id, current, total)
 
     def _get_machine_name(self, index: int) -> str:
@@ -312,6 +474,9 @@ class TaskController(QObject):
             return False
 
         task = self.tasks[task_id]
+        if task.status == TaskStatus.PAUSED:
+            return self.resume_task(task_id)
+        self._cancel_schedule(task_id)
 
         # 检查是否可以启动
         if not task.can_start():
@@ -349,6 +514,12 @@ class TaskController(QObject):
             return False
         if not os.path.exists(config.directory):
             return False
+        registry = ModuleRegistry()
+        registry.discover()
+        for module in registry.modules(config.module_order or None):
+            values = config.module_settings.get(module.name, {})
+            if values.get("enabled", True) and module.validate(values):
+                return False
         return True
 
     def stop_task(self, task_id: str) -> bool:
@@ -363,22 +534,22 @@ class TaskController(QObject):
         self.runners[task_id].stop()
         return True
 
+    def pause_task(self, task_id: str) -> bool:
+        """暂停任务，当前文件夹完成后生效。"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner or task.status != TaskStatus.RUNNING:
+            return False
+        return runner.pause()
+
+    def resume_task(self, task_id: str) -> bool:
+        """继续执行暂停任务。"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner or task.status != TaskStatus.PAUSED:
+            return False
+        return runner.resume()
+
     def add_task(self, config: TaskConfig) -> str:
         """添加并启动任务 - 创建为 IDLE 状态"""
-        task_id = str(uuid.uuid4())[:8]
-
-        # 创建任务信息 - 状态为 IDLE
-        task_info = TaskInfo(task_id=task_id,
-                             config=config,
-                             machine_name=self._get_machine_name(
-                                 config.machine_index),
-                             status=TaskStatus.IDLE,
-                             start_time=None)
-
-        with self._lock:
-            self.tasks[task_id] = task_info
-
-        self.task_added.emit(task_id)
-        self.task_status_changed.emit(task_id, TaskStatus.IDLE)
-
-        return task_id
+        return self._add_idle_task(config)

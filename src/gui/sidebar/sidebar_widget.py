@@ -15,13 +15,15 @@ from ...models.task import TaskInfo, TaskStatus
 from ...controllers.task_controller import TaskController
 from .task_list_item import TaskListItem
 from .task_action_bar import TaskActionBar
+from ...core.core_Modules import ModuleRegistry
 
 
 class SidebarWidget(QWidget):
-    """侧边栏 - 支持主页/设置/任务三种模式"""
+    """侧边栏 - 支持主页/设置/模块/任务模式"""
 
     # 信号
     task_selected = Signal(str)
+    new_task_selected = Signal(str)
     task_add_requested = Signal()
     task_delete_requested = Signal(str)
     task_run_requested = Signal(str, str)
@@ -34,6 +36,7 @@ class SidebarWidget(QWidget):
     MODE_HOME = "home"
     MODE_SETTINGS = "settings"
     MODE_TASKS = "tasks"
+    MODE_MODULES = "modules"
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -42,6 +45,7 @@ class SidebarWidget(QWidget):
         self.task_items: Dict[str, TaskListItem] = {}
         self.home_items: List[SidebarItem] = []
         self.settings_items: List[SidebarItem] = []
+        self.module_items: List[SidebarItem] = []
         self.home_item: Optional[TaskListItem] = None
         self.settings_item: Optional[TaskListItem] = None
         self._current_mode = self.MODE_HOME
@@ -146,6 +150,7 @@ class SidebarWidget(QWidget):
 
         self._create_home_items()
         self._create_settings_items()
+        self._create_module_items()
 
         for task_id, task in self.task_controller.get_all_tasks().items():
             self._add_task_item(task_id, task)
@@ -172,8 +177,6 @@ class SidebarWidget(QWidget):
         items = [
             ("🎨", "主题", "theme"),
             ("🌐", "语言", "language"),
-            ("⏱️", "时间阈值", "time"),
-            ("📦", "压缩", "archive"),
             ("⏰", "定时", "schedule"),
         ]
 
@@ -181,6 +184,22 @@ class SidebarWidget(QWidget):
             btn = SidebarItem(icon, text, item_id)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.settings_items.append(btn)
+            self.content_layout.addWidget(btn)
+            btn.setVisible(False)
+
+    def _create_module_items(self):
+        """创建已发现模块侧边栏项"""
+        overview = SidebarItem("☷", "模块总览", "module_overview")
+        overview.clicked.connect(self._on_sidebar_item_clicked)
+        self.module_items.append(overview)
+        self.content_layout.addWidget(overview)
+        overview.setVisible(False)
+
+        registry = ModuleRegistry()
+        for module in registry.discover():
+            btn = SidebarItem("●", module.display_name, module.name)
+            btn.clicked.connect(self._on_sidebar_item_clicked)
+            self.module_items.append(btn)
             self.content_layout.addWidget(btn)
             btn.setVisible(False)
 
@@ -192,6 +211,8 @@ class SidebarWidget(QWidget):
             item.setVisible(False)
         for item in self.settings_items:
             item.setVisible(False)
+        for item in self.module_items:
+            item.setVisible(False)
         for item in self.task_items.values():
             item.setVisible(False)
         self.action_bar.setVisible(False)
@@ -202,6 +223,9 @@ class SidebarWidget(QWidget):
                 item.setVisible(True)
         elif mode == self.MODE_SETTINGS:
             for item in self.settings_items:
+                item.setVisible(True)
+        elif mode == self.MODE_MODULES:
+            for item in self.module_items:
                 item.setVisible(True)
         elif mode == self.MODE_TASKS:
             for item in self.task_items.values():
@@ -307,9 +331,26 @@ class SidebarWidget(QWidget):
 
         # 创建新任务
         from ...models.task import TaskConfig
-        config = TaskConfig(task_name=self._next_default_task_name(),
-                            machine_index=0,
-                            directory="")
+        module_settings = {}
+        for module in ModuleRegistry().discover():
+            values = {
+                setting.key: setting.default
+                for setting in module.settings
+            }
+            values["enabled"] = True
+            module_settings[module.name] = values
+
+        cc_defaults = module_settings.get("cc", {})
+        archive_defaults = module_settings.get("archive", {})
+        config = TaskConfig(
+            task_name=self._next_default_task_name(),
+            machine_index=0,
+            directory="",
+            cc_time=int(cc_defaults.get("time_threshold", 10)),
+            zip_time=int(archive_defaults.get("time_threshold", 100)),
+            zip_qty=int(archive_defaults.get("quantity", 50)),
+            zip_args=str(archive_defaults.get("arguments", "t7z-mx5-mmt2")),
+            module_settings=module_settings)
         task_id = self.task_controller.add_task(config)
 
         # 设置编辑标记
@@ -318,7 +359,7 @@ class SidebarWidget(QWidget):
         # 选中任务并切换到设置页
         self._select_item(task_id)
         # 使content_widget切换到新任务设置
-        self.task_selected.emit(task_id)
+        self.new_task_selected.emit(task_id)
 
         # 启动任务项编辑
         if task_id in self.task_items:
@@ -422,6 +463,8 @@ class SidebarWidget(QWidget):
             self.settings_item.set_selected(False)
         for item in self.task_items.values():
             item.set_selected(False)
+        for item in self.module_items:
+            item.set_selected(False)
 
         if item_id and item_id in self.task_items:
             self.task_items[item_id].set_selected(True)
@@ -431,6 +474,10 @@ class SidebarWidget(QWidget):
         else:
             self._selected_task = None
             self.action_bar.set_task_selected(False)
+
+        for item in self.module_items:
+            if item.property("item_id") == item_id:
+                item.set_selected(True)
 
     def _update_action_bar_state(self):
         """更新操作栏状态"""
@@ -520,6 +567,8 @@ class SidebarWidget(QWidget):
             item._update_theme_style(is_dark)
         for item in self.settings_items:
             item._update_theme_style(is_dark)
+        for item in self.module_items:
+            item._update_theme_style(is_dark)
 
     def select_task(self, task_id: str):
         """导航窗格选中任务 (外部调用)"""
@@ -533,6 +582,14 @@ class SidebarWidget(QWidget):
         """导航窗格选中设置 (外部调用)"""
         self._select_item("settings")
 
+    def select_module_overview(self):
+        """导航窗格默认定位模块总览 (外部调用)"""
+        self._select_item("module_overview")
+
+    def select_module(self, module_name: str):
+        """导航窗格选中指定模块 (外部调用)"""
+        self._select_item(module_name)
+
 
 class SidebarItem(QPushButton):
     """侧边栏项目"""
@@ -543,6 +600,8 @@ class SidebarItem(QPushButton):
         super().__init__(parent)
 
         self._item_id = item_id
+        self.setProperty("item_id", item_id)
+        self._selected = False
 
         self.setFixedHeight(32)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -593,6 +652,11 @@ class SidebarItem(QPushButton):
             text_color = "#3b3b3b"
             hover_bg = "rgba(0, 0, 0, 0.05)"
 
+        selected_color = "#ffffff" if is_dark else "#1e1e1e"
+        text_color = selected_color if self._selected else text_color
+        selected_bg = ("rgba(0, 122, 204, 0.3)"
+                       if is_dark else "rgba(0, 122, 204, 0.2)")
+
         self.text_label.setStyleSheet(f"""
             QLabel {{
                 background-color: transparent;
@@ -603,7 +667,7 @@ class SidebarItem(QPushButton):
 
         self.setStyleSheet(f"""
             QPushButton {{
-                background-color: transparent;
+                background-color: {selected_bg if self._selected else 'transparent'};
                 border: none;
                 border-radius: 4px;
                 padding: 4px 8px;
@@ -612,6 +676,13 @@ class SidebarItem(QPushButton):
                 background-color: {hover_bg};
             }}
         """)
+
+    def set_selected(self, selected: bool):
+        """设置侧边栏项目选中状态"""
+        self._selected = selected
+        from ..theme import get_theme_manager
+        self._update_theme_style(
+            get_theme_manager().current_theme.value == "dark")
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
