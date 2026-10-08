@@ -66,7 +66,12 @@ class ThemeManager(QObject):
         style_path = self._style_path / style_file
         if style_path.exists():
             with open(style_path, 'r', encoding='utf-8') as f:
-                app.setStyleSheet(f.read())
+                qss_content = f.read()
+            check_mark_path = self._style_path / "check_mark.svg"
+            qss_content = qss_content.replace(
+                "@check_mark@",
+                check_mark_path.resolve().as_posix())
+            app.setStyleSheet(qss_content)
         else:
             app.setStyleSheet("")
 
@@ -237,3 +242,31 @@ def get_theme_manager() -> ThemeManager:
         _theme_manager = ThemeManager()
         print("[DEBUG] 主题管理器已创建")
     return _theme_manager
+
+
+def get_nested_colors(is_dark: bool, level: int):
+    """返回交替层级配色 (background, border)。
+
+    层级规则 (从外到内)：
+      section_group (0)   rgb(24,24,24)   border #3c3c3c
+        module_group (1)  rgb(30,30,30)   border #3c3c3c
+          ArrayEditor / StructArrayEditor (2)  rgb(24,24,24)
+            _StructForm (3)  rgb(30,30,30)
+              嵌套 ArrayEditor (4)  rgb(24,24,24)
+    即：黑白交替。Light 主题同样交替。
+    """
+    if is_dark:
+        even_bg = "#181818"  # rgb(24, 24, 24)
+        odd_bg = "#1e1e1e"  # rgb(30, 30, 30)
+        border = "#3c3c3c"
+        fg = "#cccccc"
+        fg_subtle = "#888888"
+    else:
+        even_bg = "#ffffff"
+        odd_bg = "#f5f5f5"
+        border = "#d0d0d0"
+        fg = "#1e1e1e"
+        fg_subtle = "#666666"
+
+    bg = even_bg if level % 2 == 0 else odd_bg
+    return {"bg": bg, "border": border, "fg": fg, "fg_subtle": fg_subtle}

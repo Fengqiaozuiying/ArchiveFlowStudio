@@ -1,0 +1,553 @@
+"""通用数组编辑器组件。
+
+- ArrayEditor: 简单数组 (list[str/int])，每行一个输入框 + 删除按钮
+- StructArrayEditor: 结构体数组，每个元素一个 Tab 页，Tab 内是表单
+
+层级背景黑白交替（见 theme.get_nested_colors）。
+"""
+
+from typing import Any, List, Optional
+
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
+                               QSpinBox, QCheckBox, QComboBox, QPushButton,
+                               QTabWidget, QLabel, QFormLayout)
+from PySide6.QtCore import Signal, Qt
+
+from ...core.core_Modules import SettingDefinition
+from ..theme import get_nested_colors
+
+
+def _is_dark() -> bool:
+    from ..theme import get_theme_manager
+    from ...models.settings import ThemeMode
+    return get_theme_manager().current_theme == ThemeMode.DARK
+
+
+def _apply_container_style(widget: QWidget, level: int):
+    """给容器 widget 应用层级背景色 + 边框。"""
+    colors = get_nested_colors(_is_dark(), level)
+    dark = _is_dark()
+    hover_bg = "rgba(255, 255, 255, 0.08)" if dark else "rgba(0, 0, 0, 0.06)"
+    css = f"""
+        QWidget#array_editor_container {{
+            background-color: {colors['bg']};
+            border: 1px solid {colors['border']};
+            border-radius: 6px;
+        }}
+        QWidget#array_editor_container QLabel {{
+            background-color: transparent;
+            color: {colors['fg']};
+        }}
+        QWidget#array_editor_container QLineEdit,
+        QWidget#array_editor_container QComboBox,
+        QWidget#array_editor_container QSpinBox {{
+            background-color: {colors['bg']};
+            border: 1px solid {colors['border']};
+            border-radius: 4px;
+            padding: 4px 8px;
+            color: {colors['fg']};
+        }}
+        QWidget#array_editor_container QLineEdit:focus,
+        QWidget#array_editor_container QComboBox:focus,
+        QWidget#array_editor_container QSpinBox:focus {{
+            border-color: #007acc;
+        }}
+        QWidget#array_editor_container QPushButton {{
+            background-color: transparent;
+            border: 1px solid {colors['border']};
+            border-radius: 4px;
+            padding: 4px 10px;
+            color: {colors['fg']};
+        }}
+        QWidget#array_editor_container QPushButton:hover {{
+            background-color: {hover_bg};
+            border-color: #007acc;
+            color: #007acc;
+        }}
+        QWidget#array_editor_container QPushButton#del_btn {{
+            border-color: #c0392b;
+            color: #e74c3c;
+        }}
+        QWidget#array_editor_container QPushButton#del_btn:hover {{
+            background-color: #c0392b;
+            color: white;
+        }}
+        QWidget#array_editor_container QTabWidget::pane {{
+            border: 1px solid {colors['border']};
+            border-radius: 4px;
+            background-color: {colors['bg']};
+        }}
+        QWidget#array_editor_container QTabBar::tab {{
+            padding: 5px 12px;
+            background-color: {colors['bg']};
+            border: 1px solid {colors['border']};
+            border-bottom: none;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            margin-right: 2px;
+            color: {colors['fg_subtle']};
+        }}
+        QWidget#array_editor_container QTabBar::tab:selected {{
+            background-color: transparent;
+            color: #007acc;
+            border-bottom: 2px solid #007acc;
+        }}
+        QWidget#array_editor_container QTabBar::tab:hover:!selected {{
+            color: {colors['fg']};
+        }}
+        QWidget#array_editor_container QFormLayout {{
+            background-color: transparent;
+        }}
+    """
+    widget.setStyleSheet(css)
+
+
+# ====================================================================== #
+# 公共工厂函数                                                            #
+# ====================================================================== #
+def create_control(setting: SettingDefinition, value=None, level: int = 2):
+    """根据 SettingDefinition 创建对应控件，支持递归嵌套。
+
+    level 规则：传入的 level 就是该控件自身所在的层级。
+    - 简单控件（QLineEdit/QSpinBox/QCheckBox/QComboBox）：不产生新层级，直接返回
+    - ArrayEditor / StructArrayEditor：容器层级 = level，内部 form/子控件 = level+1
+    - object (QWidget with QFormLayout)：容器层级 = level，内部控件 = level
+    """
+    vt = setting.value_type
+
+    if vt == "list":
+        if setting.schema:
+            ctrl = StructArrayEditor(
+                schema=setting.schema,
+                item_label=setting.item_label or "项",
+                add_label=setting.add_label or "+ 添加",
+                default=setting.default
+                if isinstance(setting.default, dict) else None,
+                items=value if isinstance(value, list) else None,
+                level=level,
+            )
+            return ctrl
+        items = value if isinstance(value, list) else (
+            setting.default if isinstance(setting.default, list) else [])
+        return ArrayEditor(
+            items=items,
+            placeholder=setting.description or "待添加",
+            add_label=setting.add_label or "+ 添加",
+            level=level,
+        )
+
+    if vt == "object" and setting.schema:
+        sub = QWidget()
+        sub.setObjectName("array_editor_container")
+        sub_layout = QFormLayout(sub)
+        sub_layout.setContentsMargins(10, 10, 10, 10)
+        sub_layout.setSpacing(6)
+        data = value if isinstance(value, dict) else (
+            setting.default if isinstance(setting.default, dict) else {})
+        for sub_def in setting.schema:
+            ctrl = create_control(sub_def, data.get(sub_def.key), level)
+            ctrl.setProperty("_field_key", sub_def.key)
+            sub_layout.addRow(QLabel(sub_def.label), ctrl)
+        _apply_container_style(sub, level)
+        return sub
+
+    if vt == "boolean":
+        w = QCheckBox()
+        w.setChecked(bool(value if value is not None else setting.default))
+        return w
+    if vt == "integer":
+        w = QSpinBox()
+        w.setRange(-1000000, 1000000)
+        w.setValue(int(value if value is not None else setting.default or 0))
+        return w
+    if vt == "choice":
+        w = QComboBox()
+        w.addItems(setting.choices)
+        v = str(value if value is not None else setting.default or "")
+        if v:
+            idx = w.findText(v)
+            if idx >= 0:
+                w.setCurrentIndex(idx)
+        return w
+    w = QLineEdit()
+    if value is not None:
+        if isinstance(value, list):
+            w.setText(", ".join(str(x) for x in value))
+        else:
+            w.setText(str(value))
+    elif setting.default is not None:
+        if isinstance(setting.default, list):
+            w.setText(", ".join(str(x) for x in setting.default))
+        else:
+            w.setText(str(setting.default))
+    if setting.description:
+        w.setPlaceholderText(setting.description)
+    return w
+
+
+def _read_control(w) -> Any:
+    if isinstance(w, StructArrayEditor):
+        return w.value()
+    if isinstance(w, ArrayEditor):
+        return w.value()
+    if isinstance(w, QCheckBox):
+        return w.isChecked()
+    if isinstance(w, QSpinBox):
+        return w.value()
+    if isinstance(w, QComboBox):
+        return w.currentText()
+    if isinstance(w, QWidget) and w.property("_field_key") is not None:
+        layout = w.layout()
+        if isinstance(layout, QFormLayout):
+            result = {}
+            for i in range(layout.rowCount()):
+                field_item = layout.itemAt(i, QFormLayout.FieldRole)
+                if field_item:
+                    field = field_item.widget()
+                    if field and field.property("_field_key"):
+                        result[field.property("_field_key")] = \
+                            _read_control(field)
+            return result
+    t = w.text().strip() if hasattr(w, 'text') else ""
+    if not t:
+        return ""
+    if "," in t:
+        return [s.strip() for s in t.split(",") if s.strip()]
+    return t
+
+
+# ====================================================================== #
+# Simple array editor                                                    #
+# ====================================================================== #
+class ArrayEditor(QWidget):
+    """简单数组编辑器 — 每行一个输入框 + 删除按钮，底部 [+添加]。"""
+
+    items_changed = Signal()
+
+    def __init__(self,
+                 parent=None,
+                 items: Optional[List[str]] = None,
+                 placeholder: str = "",
+                 add_label: str = "+ 添加",
+                 level: int = 2):
+        super().__init__(parent)
+        self._rows: List[QWidget] = []
+        self._placeholder_text = placeholder
+        self._add_label = add_label
+        self._level = level
+
+        self.setObjectName("array_editor_container")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.setSpacing(6)
+
+        self._inner = QWidget()
+        self._inner_layout = QVBoxLayout(self._inner)
+        self._inner_layout.setContentsMargins(0, 0, 0, 0)
+        self._inner_layout.setSpacing(4)
+        outer.addWidget(self._inner)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._add_btn = QPushButton(self._add_label)
+        self._add_btn.clicked.connect(lambda: self._add_row(""))
+        btn_row.addWidget(self._add_btn)
+        outer.addLayout(btn_row)
+
+        if items:
+            for v in items:
+                self._add_row(str(v))
+
+        if not self._rows:
+            self._show_placeholder()
+
+        self.apply_theme()
+
+    # ---- placeholder / row management ----
+    def _show_placeholder(self):
+        ph = QLineEdit()
+        ph.setPlaceholderText(self._placeholder_text or "待添加")
+        ph.setEnabled(False)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(ph, 1)
+        self._ph_widget = QWidget()
+        self._ph_widget.setLayout(row)
+        self._inner_layout.insertWidget(0, self._ph_widget)
+
+    def _hide_placeholder(self):
+        if hasattr(self, "_ph_widget") and self._ph_widget is not None:
+            self._inner_layout.removeWidget(self._ph_widget)
+            self._ph_widget.deleteLater()
+            self._ph_widget = None
+
+    def _add_row(self, value: str = ""):
+        self._hide_placeholder()
+        edit = QLineEdit()
+        edit.setPlaceholderText(self._placeholder_text or "")
+        edit.setText(value)
+        edit.editingFinished.connect(self.items_changed.emit)
+
+        btn = QPushButton("删除")
+        btn.setObjectName("del_btn")
+        btn.setFixedWidth(60)
+        btn.clicked.connect(lambda _, e=edit: self._remove_row(e))
+
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(edit, 1)
+        row.addWidget(btn)
+
+        row_widget = QWidget()
+        row_widget.setLayout(row)
+        self._inner_layout.insertWidget(len(self._rows), row_widget)
+        self._rows.append(row_widget)
+        self.items_changed.emit()
+
+    def _remove_row(self, edit: QLineEdit):
+        for w in list(self._rows):
+            row = w.layout()
+            if row.count() >= 2 and row.itemAt(0).widget() is edit:
+                self._inner_layout.removeWidget(w)
+                w.deleteLater()
+                self._rows.remove(w)
+                break
+        if not self._rows:
+            self._show_placeholder()
+        self.items_changed.emit()
+
+    # ---- public API ----
+    def value(self) -> List[str]:
+        result = []
+        for w in self._rows:
+            row = w.layout()
+            if row.count() >= 1:
+                edit = row.itemAt(0).widget()
+                if isinstance(edit, QLineEdit):
+                    t = edit.text().strip()
+                    if t:
+                        result.append(t)
+        return result
+
+    def set_value(self, items: Optional[List[str]]):
+        for w in list(self._rows):
+            self._inner_layout.removeWidget(w)
+            w.deleteLater()
+        self._rows.clear()
+        self._ph_widget = None
+
+        if items:
+            for v in items:
+                self._add_row(str(v))
+        else:
+            self._show_placeholder()
+
+    def apply_theme(self):
+        _apply_container_style(self, self._level)
+
+
+# ====================================================================== #
+# Struct array editor                                                    #
+# ====================================================================== #
+class _StructForm(QWidget):
+    """单个结构体元素的表单容器。"""
+
+    def __init__(self,
+                 schema: List[SettingDefinition],
+                 data: Optional[dict] = None,
+                 level: int = 0,
+                 parent=None):
+        super().__init__(parent)
+        self.schema = schema
+        self.level = level
+        self.controls: dict = {}
+        data = data or {}
+
+        self.setObjectName("array_editor_container")
+        layout = QFormLayout(self)
+        layout.setHorizontalSpacing(12)
+        layout.setVerticalSpacing(6)
+        layout.setContentsMargins(12, 12, 12, 12)
+
+        for sdef in schema:
+            ctrl = create_control(sdef, data.get(sdef.key), level)
+            ctrl.setProperty("_field_key", sdef.key)
+            layout.addRow(QLabel(sdef.label), ctrl)
+            self.controls[sdef.key] = ctrl
+
+        _apply_container_style(self, level)
+
+    def apply_theme(self):
+        _apply_container_style(self, self.level)
+        for ctrl in self.controls.values():
+            if hasattr(ctrl, "apply_theme"):
+                ctrl.apply_theme()
+
+
+class StructArrayEditor(QWidget):
+    """结构体数组编辑器 — 每个元素一个 Tab，Tab 内是表单。"""
+
+    items_changed = Signal()
+
+    def __init__(self,
+                 schema: List[SettingDefinition],
+                 parent=None,
+                 items: Optional[List[dict]] = None,
+                 item_label: str = "项",
+                 add_label: str = "+ 添加",
+                 default: Optional[dict] = None,
+                 level: int = 2):
+        super().__init__(parent)
+        self.schema = schema
+        self.item_label = item_label or "项"
+        self.add_label = add_label or "+ 添加"
+        self.default = default or {}
+        self._level = level
+
+        self.setObjectName("array_editor_container")
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.setSpacing(8)
+
+        self._tabs = QTabWidget()
+        self._tabs.setObjectName("struct_array_tabs")
+        outer.addWidget(self._tabs, 1)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._add_btn = QPushButton(self.add_label)
+        self._add_btn.clicked.connect(self._add_item)
+        btn_row.addWidget(self._add_btn)
+        outer.addLayout(btn_row)
+
+        if items:
+            for item in items:
+                self._add_tab(item)
+        else:
+            self._show_empty_tab()
+
+        self.apply_theme()
+
+    # ---- empty state ----
+    def _show_empty_tab(self):
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        ph = QLabel("待添加")
+        ph.setAlignment(Qt.AlignCenter)
+        ph.setStyleSheet("color: gray; font-size: 14px;")
+        ph.setDisabled(True)
+        layout.addWidget(ph)
+        layout.addStretch()
+        self._tabs.addTab(widget, "待添加")
+        self._tabs.setTabEnabled(0, False)
+        self._empty_widget = widget
+
+    def _clear_empty_tab(self):
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            self._tabs.removeTab(0)
+            self._empty_widget.deleteLater()
+            self._empty_widget = None
+
+    # ---- add / remove ----
+    def _next_label(self) -> str:
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return f"{self.item_label} 1"
+        return f"{self.item_label} {self._tabs.count() + 1}"
+
+    def _add_tab(self, data: dict):
+        self._clear_empty_tab()
+        form = _StructForm(self.schema, data, level=self._level + 1)
+
+        del_btn = QPushButton("✕ 删除")
+        del_btn.setObjectName("del_btn")
+        del_btn.clicked.connect(lambda _, f=form: self._remove_form(f))
+
+        form_main = QVBoxLayout()
+        form_main.setContentsMargins(0, 0, 0, 0)
+        form_main.addWidget(form, 1)
+
+        del_wrap = QHBoxLayout()
+        del_wrap.addStretch()
+        del_wrap.addWidget(del_btn)
+        form_main.addLayout(del_wrap)
+
+        wrapper = QWidget()
+        wrapper.setLayout(form_main)
+
+        idx = self._tabs.addTab(wrapper, self._next_label())
+        self._tabs.setCurrentIndex(idx)
+        self._reorder_labels()
+        self.items_changed.emit()
+
+    def _add_item(self):
+        new_data = dict(self.default) if self.default else {}
+        for sdef in self.schema:
+            if sdef.key not in new_data and sdef.default is not None:
+                if sdef.value_type == "list":
+                    new_data[sdef.key] = list(sdef.default)
+                else:
+                    new_data[sdef.key] = sdef.default
+        self._add_tab(new_data)
+
+    def _remove_form(self, form: _StructForm):
+        for i in range(self._tabs.count()):
+            w = self._tabs.widget(i)
+            if w is not None and form in w.findChildren(_StructForm):
+                self._tabs.removeTab(i)
+                w.deleteLater()
+                break
+        self._reorder_labels()
+        if self._tabs.count() == 0:
+            self._show_empty_tab()
+        self.items_changed.emit()
+
+    def _reorder_labels(self):
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return
+        for i in range(self._tabs.count()):
+            self._tabs.setTabText(i, f"{self.item_label} {i + 1}")
+
+    # ---- data I/O ----
+    def value(self) -> List[dict]:
+        result = []
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return result
+        for i in range(self._tabs.count()):
+            wrapper = self._tabs.widget(i)
+            if wrapper is None:
+                continue
+            forms = wrapper.findChildren(_StructForm)
+            if not forms:
+                continue
+            form = forms[0]
+            row = {}
+            for key, ctrl in form.controls.items():
+                row[key] = _read_control(ctrl)
+            result.append(row)
+        return result
+
+    def set_value(self, items: Optional[List[dict]]):
+        while self._tabs.count() > 0:
+            w = self._tabs.widget(0)
+            self._tabs.removeTab(0)
+            if w is not None:
+                w.deleteLater()
+        self._empty_widget = None
+
+        if items:
+            for item in items:
+                self._add_tab(item)
+        else:
+            self._show_empty_tab()
+
+    def apply_theme(self):
+        _apply_container_style(self, self._level)
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return
+        for i in range(self._tabs.count()):
+            wrapper = self._tabs.widget(i)
+            if wrapper:
+                for form in wrapper.findChildren(_StructForm):
+                    form.apply_theme()

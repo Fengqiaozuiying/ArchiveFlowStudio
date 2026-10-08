@@ -1,8 +1,7 @@
 {
   "order": [
-    "cc",
-    "image_conversion",
+    "file_CDC",
     "archive",
-    "cleanup"
+    "image_conversion"
   ]
 }

@@ -1,29 +1,114 @@
 """压缩模块的元数据和执行适配器。"""
 
+import os
+import time
+from pathlib import Path
+
 from .module_api import ModuleDefinition, SettingDefinition
+from ..archive_manager import LogFolderDir, LogArchiveManager
+from ...utils.localization import local
 
 
-def execute(manager, settings):
-    if settings.get("target_directory"):
-        from pathlib import Path
-        manager.cfg.arc_directory = Path(settings["target_directory"])
-    if "save_depth" in settings:
-        manager.cfg.saveDepth = int(settings["save_depth"])
-    if "time_threshold" in settings:
-        manager.cfg.zip_t = int(settings["time_threshold"])
-    if settings.get("arguments"):
-        manager.cfg.zipArgvs = [
-            f"-{value}" for value in settings["arguments"].split("-") if value
-        ]
-    for folder in getattr(manager, "folder_list", []):
-        base_path = manager.cfg.arc_directory or manager.cfg.directory
-        relative_path = getattr(folder, "relative", None)
-        if relative_path is None:
-            relative_path = Path(folder.orig_path).relative_to(
-                manager.cfg.directory).parts
-        folder.target_path = str(
-            base_path.joinpath(*relative_path[:manager.cfg.saveDepth]))
-    return manager.archive()
+def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
+    if not manager.task_config.is_module_enabled("archive"):
+        manager.logger.info(local['AR_Disabled'])
+        manager._flush_locker(local['AR_Disabled'])
+        return 0
+
+    zip_qty = int(settings.get("quantity", 50))
+    zip_t = int(settings.get("time_threshold", 100))
+
+    if zip_qty <= 0 or zip_t <= 0:
+        manager.logger.info(local['AR_Disabled_Time'])
+        manager._flush_locker(local['AR_Disabled_Time'])
+        return 0
+
+    manager._flush_locker("Archive Ongoing.........")
+    manager.logger.info(local['AR_Start'])
+
+    count = 0
+    i = 0
+
+    for fo in manager.folder_list:
+        if manager._check_interrupted():
+            manager.logger.info("压缩任务被中断")
+            break
+
+        if count >= zip_qty:
+            break
+
+        manager.logger.info(local['AR_Count'] %
+                            (count + 1, zip_qty, i + 1, manager.folder_len))
+        manager.logger.info(f"[AR]  [>>>>] {fo.orig_path}")
+
+        if (time.time() - fo.m_time) <= zip_t:
+            time_left = (zip_t - (time.time() - fo.m_time)) / 60
+            manager.logger.info(local['Zip_TimeCheck'] %
+                                (fo.orig_path, time_left))
+            i += 1
+            manager._flush_locker(local['Zip_TimeCheck'] %
+                                  (fo.orig_path, time_left))
+            manager._report_progress()
+            continue
+
+        cc_mod = manager.task_config.module_settings("file_CDC")
+        cc_tasks_list = (cc_mod.get("cc_tasks") or {}).get("Tasks") or []
+        has_cc_tasks = manager.task_config.is_module_enabled("file_CDC") and \
+            len(cc_tasks_list) > 0
+
+        if has_cc_tasks:
+            if fo.all_cld:
+                mark_path = os.path.join(fo.orig_path, 'CC TimeStamp.txt')
+                try:
+                    change_T = os.path.getmtime(fo.orig_path)
+                    with open(mark_path, 'r') as f:
+                        mark_time = float(f.read())
+                    if abs(mark_time - change_T) > 5:
+                        manager.logger.info(local['CC_Recheck'] % fo.orig_path)
+                        i += 1
+                        manager._flush_locker(local['CC_Recheck'] %
+                                              fo.orig_path)
+                        manager._report_progress()
+                        continue
+                    else:
+                        os.remove(mark_path)
+                except Exception as e:
+                    manager.logger.error(f"读取时间戳失败: {str(e)}")
+            else:
+                manager.logger.info(local['CC_Check'] % fo.orig_path)
+                i += 1
+                manager._flush_locker(local['CC_Check'] % fo.orig_path)
+                manager._report_progress()
+                continue
+
+        fo.ac.create_zip_name()
+        manager._flush_locker(
+            f"[{count + 1}/{min(zip_qty, manager.folder_len)}] "
+            f"{fo.ac.path} ==> {fo.ac.new_path_name_type}  ⋙  ")
+
+        result = fo.ac.run()
+
+        if result == 0:
+            manager._flush_locker("✅")
+            manager.logger.info(f"[AR]  [Done]  {fo.ac.new_path_name_type}")
+            count += 1
+            i += 1
+            manager._report_progress()
+        else:
+            if result == -88:
+                manager.logger.warning(local['LogA_ConflictErr'])
+            else:
+                manager.logger.error(
+                    f"[AR]  [Error]  {fo.ac.new_path_name_type}")
+                manager.logger.error(f"压缩错误: {result}")
+                manager._flush_locker(f"⚠︎{result}")
+            manager.logger.error(local['AR_Stop'])
+            manager._report_progress()
+            continue
+
+    manager.logger.info(local['AR_Zero'] if count == 0 else local['AR_Succ'] %
+                        count)
+    return count
 
 
 MODULE = ModuleDefinition(

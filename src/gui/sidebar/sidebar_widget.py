@@ -331,26 +331,24 @@ class SidebarWidget(QWidget):
 
         # 创建新任务
         from ...models.task import TaskConfig
-        module_settings = {}
-        for module in ModuleRegistry().discover():
+        modules = {}
+        module_order = []
+        registry = ModuleRegistry()
+        registry.discover()
+        for module in registry.modules():
             values = {
                 setting.key: setting.default
                 for setting in module.settings
             }
             values["enabled"] = True
-            module_settings[module.name] = values
+            modules[module.name] = values
+            module_order.append(module.name)
 
-        cc_defaults = module_settings.get("cc", {})
-        archive_defaults = module_settings.get("archive", {})
-        config = TaskConfig(
-            task_name=self._next_default_task_name(),
-            machine_index=0,
-            directory="",
-            cc_time=int(cc_defaults.get("time_threshold", 10)),
-            zip_time=int(archive_defaults.get("time_threshold", 100)),
-            zip_qty=int(archive_defaults.get("quantity", 50)),
-            zip_args=str(archive_defaults.get("arguments", "t7z-mx5-mmt2")),
-            module_settings=module_settings)
+        config = TaskConfig(task_name=self._next_default_task_name(),
+                            machine_index=0,
+                            directory="",
+                            modules=modules,
+                            module_order=module_order)
         task_id = self.task_controller.add_task(config)
 
         # 设置编辑标记

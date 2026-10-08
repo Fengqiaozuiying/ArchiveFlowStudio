@@ -26,6 +26,46 @@ QWidget#status_bar {
     border-top: 1px solid #3c3c3c;
 }
 
+QWidget#status_bar QLabel {
+    color: #cccccc;
+}
+
+/* ========== 侧边栏 ========== */
+QWidget#sidebar_title {
+    background-color: #2d2d2d;
+    border-bottom: 1px solid #3c3c3c;
+}
+
+QWidget#sidebar_title QLabel {
+    color: #cccccc;
+}
+
+QWidget#sidebar_content {
+    background-color: #2d2d2d;
+}
+
+QScrollArea#sidebar_scroll {
+    background-color: #2d2d2d;
+}
+
+/* ========== 任务列表项 ========== */
+QWidget#task_list_item {
+    background-color: transparent;
+}
+
+QWidget#task_list_item:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+QWidget#task_list_item QLabel {
+    color: #cccccc;
+}
+
+/* ========== 内容区域 ========== */
+QWidget#content {
+    background-color: #1e1e1e;
+}
+
 /* ========== 按钮 ========== */
 QPushButton {
     background-color: #3c3c3c;
@@ -59,6 +99,15 @@ QLineEdit, QTextEdit, QPlainTextEdit {
 
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
     border-color: #007acc;
+}
+
+/* ========== 标签 ========== */
+QLabel {
+    color: #cccccc;
+}
+
+QLabel[color="gray"] {
+    color: #888888;
 }
 
 /* ========== 下拉框 ========== */
@@ -159,6 +208,7 @@ QCheckBox::indicator:checked {
     border: 1px solid #007acc;
     border-radius: 3px;
     background-color: #007acc;
+    image: url("@check_mark@");
 }
 
 /* ========== 分组框 ========== */
@@ -201,4 +251,248 @@ QTabBar::tab:selected {
 QTabBar::tab:hover:!selected {
     background-color: #3c3c3c;
     color: #cccccc;
+}
+
+/* ========== 树形视图 ========== */
+QTreeView {
+    background-color: #1e1e1e;
+    alternate-background-color: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    color: #cccccc;
+}
+
+QTreeView::item:selected {
+    background-color: #094771;
+    color: #ffffff;
+}
+
+QTreeView::item:hover {
+    background-color: #2d2d2d;
+}
+
+QHeaderView::section {
+    background-color: #2d2d2d;
+    color: #cccccc;
+    padding: 4px 8px;
+    border: none;
+    border-right: 1px solid #3c3c3c;
+}
+
+/* ========== 列表视图 ========== */
+QListWidget {
+    background-color: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    color: #cccccc;
+}
+
+QListWidget::item:selected {
+    background-color: #094771;
+    color: #ffffff;
+}
+
+QListWidget::item:hover {
+    background-color: #2d2d2d;
+}
+
+/* ========== 分割器 ========== */
+QSplitter::handle {
+    background-color: #3c3c3c;
+    width: 2px;
+}
+
+QSplitter::handle:hover {
+    background-color: #4c4c4c;
+}
+
+/* ========== 菜单 ========== */
+QMenuBar {
+    background-color: #2d2d2d;
+    color: #cccccc;
+}
+
+QMenu {
+    background-color: #2d2d2d;
+    border: 1px solid #3c3c3c;
+    color: #cccccc;
+}
+
+QMenu::item:selected {
+    background-color: #094771;
+    color: #ffffff;
+}
+
+/* ========== 微调框 ========== */
+QSpinBox {
+    background-color: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    color: #cccccc;
+    padding: 4px 8px;
+}
+
+QSpinBox:focus {
+    border-color: #007acc;
+}
+
+/* ========== 日志文本框 ========== */
+QTextEdit#log_view {
+    background-color: #1e1e1e;
+    color: #cccccc;
+    font-family: Consolas, monospace;
+}
+
+/* ========== 设置面板 - 段落分组框 ========== */
+QGroupBox#section_group {
+    background-color: #181818;
+    border: 1px solid #3c3c3c;
+    border-radius: 8px;
+    margin-top: 14px;
+    padding: 14px 12px 12px 12px;
+}
+
+QGroupBox#section_group::title {
+    color: #cccccc;
+    padding: 0 10px;
+    subcontrol-origin: margin;
+    left: 12px;
+}
+
+/* ========== 设置面板 - 模块分组框 ========== */
+QGroupBox#module_group {
+    background-color: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 8px;
+    margin-top: 14px;
+    padding: 14px 12px 12px 12px;
+}
+
+QGroupBox#module_group::title {
+    color: #cccccc;
+    padding: 0 10px;
+    subcontrol-origin: margin;
+    left: 12px;
+}
+
+/* ========== 设置面板 - 子分组框 ========== */
+QGroupBox#sub_card {
+    background-color: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: 6px;
+    margin-top: 10px;
+    padding: 10px 10px 10px 10px;
+}
+
+QGroupBox#sub_card::title {
+    color: #cccccc;
+    padding: 0 8px;
+    subcontrol-origin: margin;
+    left: 10px;
+}
+
+/* ========== 设置面板 - 分组框内输入框 ========== */
+QGroupBox#section_group QLineEdit,
+QGroupBox#section_group QComboBox,
+QGroupBox#section_group QSpinBox,
+QGroupBox#module_group QLineEdit,
+QGroupBox#module_group QComboBox,
+QGroupBox#module_group QSpinBox,
+QGroupBox#sub_card QLineEdit,
+QGroupBox#sub_card QComboBox,
+QGroupBox#sub_card QSpinBox {
+    background-color: #2a2a2a;
+    border: 1px solid #3c3c3c;
+    color: #cccccc;
+}
+
+QGroupBox#section_group QLineEdit:focus,
+QGroupBox#section_group QComboBox:focus,
+QGroupBox#section_group QSpinBox:focus,
+QGroupBox#module_group QLineEdit:focus,
+QGroupBox#module_group QComboBox:focus,
+QGroupBox#module_group QSpinBox:focus,
+QGroupBox#sub_card QLineEdit:focus,
+QGroupBox#sub_card QComboBox:focus,
+QGroupBox#sub_card QSpinBox:focus {
+    border-color: #007acc;
+}
+
+/* ========== 设置面板 - 分组框内标签 ========== */
+QGroupBox#section_group QLabel,
+QGroupBox#module_group QLabel,
+QGroupBox#sub_card QLabel {
+    color: #cccccc;
+    background-color: transparent;
+}
+
+/* ========== 设置面板 - 导航列表 ========== */
+QListWidget#settings_nav {
+    background-color: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    color: #cccccc;
+    outline: none;
+}
+
+QListWidget#settings_nav::item {
+    padding: 8px 12px;
+    color: #cccccc;
+}
+
+QListWidget#settings_nav::item:selected {
+    background-color: #094771;
+    color: #ffffff;
+}
+
+QListWidget#settings_nav::item:hover {
+    background-color: #2d2d2d;
+}
+
+/* ========== 设置面板 - 滚动区 ========== */
+QScrollArea#settings_scroll {
+    background-color: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+}
+
+QScrollArea#settings_scroll QScrollBar:vertical {
+    background-color: #1e1e1e;
+    width: 8px;
+}
+
+QScrollArea#settings_scroll QScrollBar::handle:vertical {
+    background-color: #3c3c3c;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollArea#settings_scroll QScrollBar::handle:vertical:hover {
+    background-color: #4c4c4c;
+}
+
+/* ========== 设置面板 - 底部提示栏 ========== */
+QFrame#hint_frame {
+    background-color: #252526;
+    border-top: 1px solid #3c3c3c;
+}
+
+QLabel#hint_label {
+    color: #888888;
+    font-size: 12px;
+}
+
+QLabel#hint_status {
+    color: #555555;
+    font-size: 12px;
+}
+
+QLabel[class="hint_text"] {
+    color: #888888;
+    font-size: 12px;
+}
+
+/* ========== 设置面板 - 分割线 ========== */
+QFrame#divider {
+    color: #3c3c3c;
 }

@@ -23,6 +23,9 @@ class SettingDefinition:
     required: bool = False
     description: str = ""
     choices: List[str] = field(default_factory=list)
+    schema: List["SettingDefinition"] = field(default_factory=list)
+    item_label: str = ""
+    add_label: str = "+ 添加"
 
 
 @dataclass

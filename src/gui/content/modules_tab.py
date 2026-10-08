@@ -4,9 +4,10 @@ import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
-                               QLineEdit, QMessageBox, QPushButton, QSpinBox,
-                               QListWidget, QListWidgetItem, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QHBoxLayout, QLineEdit, QMessageBox,
+                               QPushButton, QSpinBox, QListWidget,
+                               QListWidgetItem, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
 from ...core.core_Modules import ModuleRegistry
 
@@ -43,13 +44,20 @@ class ModulesTab(QWidget):
         self.order_list.setDefaultDropAction(Qt.MoveAction)
         self.order_list.setSpacing(8)
         self.order_list.setStyleSheet(
-            "QListWidget { border: none; background: transparent; }")
+            "QListWidget { border: none; background: transparent; }"
+            "QListWidget::item:selected { background-color: #007acc; "
+            "border-radius: 6px; }")
         for module in self.modules.values():
             item = QListWidgetItem(self.order_list)
             item.setData(Qt.UserRole, module.name)
             item.setSizeHint(self._card_size())
             self.order_list.addItem(item)
-            self.order_list.setItemWidget(item, self._create_card(module))
+            wrapper = QWidget()
+            wrapper.setStyleSheet("background: transparent;")
+            wrapper_layout = QHBoxLayout(wrapper)
+            wrapper_layout.setContentsMargins(14, 2, 14, 8)
+            wrapper_layout.addWidget(self._create_card(module))
+            self.order_list.setItemWidget(item, wrapper)
         overview_layout.addWidget(self.order_list)
 
         save_order = QPushButton("保存模块顺序")
@@ -63,22 +71,29 @@ class ModulesTab(QWidget):
     @staticmethod
     def _card_size():
         from PySide6.QtCore import QSize
-        return QSize(0, 78)
+        return QSize(0, 96)
 
     @staticmethod
     def _create_card(module):
         card = QGroupBox()
         card.setObjectName("module_card")
+        card.setFixedHeight(86)
         card.setStyleSheet(
             "QGroupBox#module_card { border: 1px solid #555; border-radius: 6px; }"
         )
         layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 7, 12, 7)
+        layout.setSpacing(3)
         title = QLabel(module.display_name)
-        title.setStyleSheet("font-size: 16px; font-weight: bold;")
+        title.setStyleSheet("font-size: 15px; font-weight: bold;")
         layout.addWidget(title)
-        layout.addWidget(QLabel(module.description))
+        description = QLabel(module.description)
+        description.setWordWrap(True)
+        layout.addWidget(description)
         settings = ", ".join(setting.label for setting in module.settings)
-        layout.addWidget(QLabel(f"设置：{settings}"))
+        settings_label = QLabel(f"设置：{settings}")
+        settings_label.setWordWrap(True)
+        layout.addWidget(settings_label)
         return card
 
     def _add_module_page(self, module):

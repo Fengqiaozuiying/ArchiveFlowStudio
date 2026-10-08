@@ -272,46 +272,39 @@ class APIService(QObject):
             "command": "add_task",
             "config": {
                 "task_name": "任务名称",
-                "machine_index": 0,
                 "directory": "C:\\Work",
-                "archive_dir": "D:\\Archive",
+                "list_depth": 3,
                 "debug": false,
-                "ccdisable": false,
-                "ardisable": false,
-                "zip_qty": 50,
-                "zip_args": "t7z-mx5-mmt2",
-                "language": "zh_cn",
-                "cc_time": 10,
-                "zip_time": 100,
-                "wait_time": 5
+                "wait_time": 5,
+                "cleanup_enabled": false,
+                "cleanup_depth": 2,
+                "modules": {
+                    "archive": {
+                        "enabled": true,
+                        "target_directory": "D:\\Archive",
+                        "save_depth": 1,
+                        "time_threshold": 100,
+                        "quantity": 50,
+                        "arguments": "t7z-mx5-mmt2"
+                    },
+                    "file_CDC": {
+                        "enabled": true,
+                        "time_threshold": 10,
+                        "cc_tasks": {"Tasks": [], "markDepth": 0}
+                    }
+                }
             }
         }
         """
         config_data = request.get('config', {})
 
-        # 验证必要参数
         required = ['task_name', 'directory']
         for req in required:
             if req not in config_data:
                 return {'status': 'error', 'message': f'缺少必要参数: {req}'}
 
-        # 创建任务配置
         try:
-            config = TaskConfig(
-                task_name=config_data.get('task_name'),
-                machine_index=config_data.get('machine_index', 0),
-                directory=config_data.get('directory'),
-                archive_dir=config_data.get('archive_dir', ''),
-                debug=config_data.get('debug', False),
-                ccdisable=config_data.get('ccdisable', False),
-                ardisable=config_data.get('ardisable', False),
-                zip_qty=config_data.get('zip_qty', 50),
-                zip_args=config_data.get('zip_args', 't7z-mx5-mmt2'),
-                language=config_data.get('language', 'zh_cn'),
-                cc_time=config_data.get('cc_time', 10),
-                zip_time=config_data.get('zip_time', 100),
-                wait_time=config_data.get('wait_time', 5))
-
+            config = TaskConfig.from_dict(config_data)
             task_id = self.task_manager.add_task(config)
 
             return {
