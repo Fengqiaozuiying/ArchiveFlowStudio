@@ -49,7 +49,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     if not prepared_tasks:
         manager.logger.info(local['CC_Config_Empty'])
         return
-
+    manager.logger.info(local['CC_Config_Loaded'] % len(prepared_tasks))
     cc = CCTasks(folder.orig_path, folder.relative_path, manager.logger)
     ccd, skd, all_ok = cc.run(prepared_tasks, mark_depth)
 
@@ -138,6 +138,7 @@ MODULE = ModuleDefinition(
     ],
     execute=execute,
     order=10,
+    version="2.0",
 )
 
 

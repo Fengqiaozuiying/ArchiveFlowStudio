@@ -345,7 +345,6 @@ class SidebarWidget(QWidget):
             module_order.append(module.name)
 
         config = TaskConfig(task_name=self._next_default_task_name(),
-                            machine_index=0,
                             directory="",
                             modules=modules,
                             module_order=module_order)

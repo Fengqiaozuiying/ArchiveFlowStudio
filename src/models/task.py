@@ -68,10 +68,6 @@ class TaskConfig:
     directory: str = ""
     list_depth: int = 3
 
-    # ========== 高级开关（模块级） ==========
-    disable_cc: bool = False
-    disable_archive: bool = False
-
     # ========== 模块 ==========
     modules: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     module_order: List[str] = field(default_factory=list)
@@ -82,10 +78,6 @@ class TaskConfig:
     cleanup_blacklist: List[str] = field(default_factory=list)
     log_save_enabled: bool = False
     log_save_path: str = ""
-
-    # ========== 旧格式兼容 ==========
-    machine_index: int = 0
-    machine_name: str = ""
 
     # ------------------------------------------------------------------
     # 便捷访问 —— 让 LogArchiveManager 和各模块不用到处 .get
@@ -113,11 +105,11 @@ class TaskConfig:
 
     @property
     def archive_enabled(self) -> bool:
-        return not self.disable_archive and self.is_module_enabled("archive")
+        return self.is_module_enabled("archive")
 
     @property
     def file_cdc_enabled(self) -> bool:
-        return not self.disable_cc and self.is_module_enabled("file_CDC")
+        return self.is_module_enabled("file_CDC")
 
     # ------------------------------------------------------------------
     # 序列化
@@ -133,8 +125,6 @@ class TaskConfig:
             'max_folders_per_run': self.max_folders_per_run,
             'directory': self.directory,
             'list_depth': self.list_depth,
-            'disable_cc': self.disable_cc,
-            'disable_archive': self.disable_archive,
             'modules': self.modules,
             'module_order': self.module_order,
             'cleanup_enabled': self.cleanup_enabled,
@@ -142,59 +132,12 @@ class TaskConfig:
             'cleanup_blacklist': self.cleanup_blacklist,
             'log_save_enabled': self.log_save_enabled,
             'log_save_path': self.log_save_path,
-            'machine_index': self.machine_index,
-            'machine_name': self.machine_name,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> 'TaskConfig':
-        """从 dict 创建，同时兼容旧格式（有 archive_dir / cc_tasks 顶层字段）。"""
-        # ---- 新格式：modules 顶层 ----
         modules = data.get('modules', {}) or {}
         module_order = data.get('module_order', []) or []
-
-        # ---- 旧格式兼容：把 archive_dir / cc_tasks / cc_time / zip_* 搬到 modules ----
-        if "archive_dir" in data and "archive" not in modules:
-            zip_args = data.get('zip_args', 't7z-mx5-mmt2')
-            modules["archive"] = {
-                "enabled": not data.get("ardisable", False),
-                "target_directory": data.get("archive_dir", "") or "",
-                "save_depth": data.get("save_depth", 1),
-                "time_threshold": data.get("zip_time", 100),
-                "quantity": data.get("zip_qty", 50),
-                "arguments": zip_args,
-            }
-
-        if "cc_tasks" in data and "file_CDC" not in modules:
-            cc_tasks_raw = data.get("cc_tasks", {})
-            if isinstance(cc_tasks_raw, list):
-                cc_tasks = {
-                    "Tasks": cc_tasks_raw,
-                    "markDepth": data.get("mark_depth", 0)
-                }
-            else:
-                cc_tasks = cc_tasks_raw
-            modules["file_CDC"] = {
-                "enabled": not data.get("ccdisable", False),
-                "time_threshold": data.get("cc_time", 10),
-                "cc_tasks": cc_tasks,
-            }
-
-        # image_conversion 兜底
-        if "image_conversion" not in modules:
-            old_img = data.get("module_settings",
-                               {}).get("image_conversion", {})
-            modules["image_conversion"] = old_img or {
-                "enabled": False,
-                "patterns": [],
-                "format": "png",
-            }
-
-        # 旧 module_order 兼容
-        if not module_order and "module_order" in data:
-            module_order = data["module_order"]
-        if not module_order and "module_settings" in data:
-            module_order = list(data["module_settings"].keys())
 
         return cls(
             task_name=data.get('task_name', 'General'),
@@ -205,9 +148,6 @@ class TaskConfig:
             max_folders_per_run=data.get('max_folders_per_run', 0),
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
-            disable_cc=data.get('ccdisable', data.get('disable_cc', False)),
-            disable_archive=data.get('ardisable',
-                                     data.get('disable_archive', False)),
             modules=modules,
             module_order=module_order,
             cleanup_enabled=data.get('cleanup_enabled', False),
@@ -215,23 +155,7 @@ class TaskConfig:
             cleanup_blacklist=data.get('cleanup_blacklist', []),
             log_save_enabled=data.get('log_save_enabled', False),
             log_save_path=data.get('log_save_path', ''),
-            machine_index=data.get('machine_index', 0),
-            machine_name=data.get('machine_name', ''),
         )
-
-    # ------------------------------------------------------------------
-    # 旧接口保留（to_argv 等，避免外部一下子崩）
-    # ------------------------------------------------------------------
-
-    def to_argv(self) -> List[str]:
-        argv = [f"-n{self.task_name}", f"-d{self.directory}"]
-        if self.debug:
-            argv.append("--debug")
-        if self.disable_cc:
-            argv.append("--ccdisable")
-        if self.disable_archive:
-            argv.append("--ardisable")
-        return argv
 
 
 @dataclass

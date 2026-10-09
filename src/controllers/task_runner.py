@@ -110,6 +110,8 @@ class TaskRunner:
 
                 lam.run()
 
+                self._stop_log_processor()
+
                 if self._stop_event.is_set():
                     self.status_callback(self.task_id, TaskStatus.INTERRUPTED,
                                          "任务被中断")
@@ -130,7 +132,6 @@ class TaskRunner:
             self.log_callback(self.task_id, traceback.format_exc())
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
-            self._stop_log_processor()
             self._running = False
 
     def _create_queue_handler(self) -> logging.Handler:

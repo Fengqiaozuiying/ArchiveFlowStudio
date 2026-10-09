@@ -1,53 +1,55 @@
 {
   "templates": {
     "Gen6AA": {
+      "schema_version": 2,
       "machine": "Gen6AA",
       "start": {
         "directory": "",
         "list_depth": 4
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "SweepImgs",
-              "action": "cl",
-              "remaining": 3600,
-              "matchs": ["", "Sweep_[1-9]+", "([^\\s]+\\.bmp)$"],
-              "argv": ""
-            }
-          ],
-          "markDepth": 0
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 2,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [
+              {
+                "name": "SweepImgs",
+                "action": "cl",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "Sweep_[1-9]+",
+                  "([^\\s]+\\.bmp)$"
+                ],
+                "argv": ""
+              }
+            ],
+            "markDepth": 0
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 2,
@@ -57,53 +59,53 @@
       }
     },
     "Gen6 Handling EOL": {
+      "schema_version": 2,
       "machine": "Gen6 Handling EOL",
       "start": {
         "directory": "",
         "list_depth": 5
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "FEDumpImgs",
-              "action": "cl",
-              "remaining": 3600,
-              "matchs": ["([^\\s]+___EN\\.bmp)$"],
-              "argv": ""
-            }
-          ],
-          "markDepth": 0
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 3,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [
+              {
+                "name": "FEDumpImgs",
+                "action": "cl",
+                "remaining": 3600,
+                "matchs": [
+                  "([^\\s]+___EN\\.bmp)$"
+                ],
+                "argv": ""
+              }
+            ],
+            "markDepth": 0
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 3,
@@ -113,45 +115,43 @@
       }
     },
     "Gen6X BH Assembly": {
+      "schema_version": 2,
       "machine": "Gen6X BH Assembly",
       "start": {
         "directory": "",
         "list_depth": 4
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 2,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 2,
@@ -161,45 +161,43 @@
       }
     },
     "Gen6X Soldering 3D": {
+      "schema_version": 2,
       "machine": "Gen6X Soldering 3D",
       "start": {
         "directory": "",
         "list_depth": 5
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 2,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 2,
@@ -209,60 +207,66 @@
       }
     },
     "Gen6.5 FoilRemoval": {
+      "schema_version": 2,
       "machine": "Gen6.5 FoilRemoval",
       "start": {
         "directory": "C:\\1-TestResults",
         "list_depth": 6
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 3600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "C:\\2-BigQueryResults"
-            },
-            {
-              "name": "CovertBin",
-              "action": "cv",
-              "remaining": 3600,
-              "matchs": ["", "", "RawImages", "([^\\s]+\\.bin)$"],
-              "argv": ".jpeg"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 4,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [
+              {
+                "name": "-BigQuery",
+                "action": "co",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "([^\\s]+BigQuery\\.csv)$"
+                ],
+                "argv": "C:\\2-BigQueryResults"
+              },
+              {
+                "name": "CovertBin",
+                "action": "cv",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "",
+                  "RawImages",
+                  "([^\\s]+\\.bin)$"
+                ],
+                "argv": ".jpeg"
+              }
+            ],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 4,
@@ -272,45 +276,43 @@
       }
     },
     "Gen6.5 AA Handling": {
+      "schema_version": 2,
       "machine": "Gen6.5 AA Handling",
       "start": {
         "directory": "",
         "list_depth": 4
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 3,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 3,
@@ -320,53 +322,54 @@
       }
     },
     "Gen6.5AA": {
+      "schema_version": 2,
       "machine": "Gen6.5AA",
       "start": {
         "directory": "D:\\1-TestResults",
         "list_depth": 5
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "E:\\Gen6.X BigQueryResults"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 3,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [
+              {
+                "name": "-BigQuery",
+                "action": "co",
+                "remaining": 600,
+                "matchs": [
+                  "",
+                  "([^\\s]+BigQuery\\.csv)$"
+                ],
+                "argv": "E:\\Gen6.X BigQueryResults"
+              }
+            ],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 3,
@@ -376,231 +379,81 @@
       }
     },
     "Gen6.5 EOL": {
+      "schema_version": 2,
       "machine": "Gen6.5 EOL",
       "start": {
         "directory": "C:\\1-TestResults",
         "list_depth": 6
       },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 3600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "C:\\2-BigQueryResults"
-            },
-            {
-              "name": "CovertBin",
-              "action": "cv",
-              "remaining": 3600,
-              "matchs": ["", "", "RawImages", "([^\\s]+\\.bin)$"],
-              "argv": ".jpeg"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 4,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
+      "modules": {
+        "file_CDC": {
+          "enabled": true,
+          "time_threshold": 10,
+          "cc_tasks": {
+            "Tasks": [
+              {
+                "name": "-BigQuery",
+                "action": "co",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "([^\\s]+BigQuery\\.csv)$"
+                ],
+                "argv": "C:\\2-BigQueryResults"
+              },
+              {
+                "name": "CovertBin",
+                "action": "cv",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "",
+                  "RawImages",
+                  "([^\\s]+\\.bin)$"
+                ],
+                "argv": ".jpg"
+              },
+              {
+                "name": "CovertPng",
+                "action": "cv",
+                "remaining": 3600,
+                "matchs": [
+                  "",
+                  "",
+                  "BitmapImages|Blemish",
+                  "([^\\s]+\\.png)$"
+                ],
+                "argv": ".jpg"
+              }
+            ],
+            "markDepth": 1
           },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
+          "_version": "2.0"
         },
-        "module_order": ["cc", "image_conversion", "archive"]
+        "image_conversion": {
+          "enabled": true,
+          "patterns": [],
+          "format": "png",
+          "_version": "1.0"
+        },
+        "archive": {
+          "enabled": true,
+          "target_directory": "",
+          "save_depth": 1,
+          "time_threshold": 100,
+          "quantity": 50,
+          "arguments": "t7z-mx5-mmt2",
+          "_version": "1.0"
+        }
       },
+      "module_order": [
+        "file_CDC",
+        "image_conversion",
+        "archive"
+      ],
       "end": {
         "cleanup_enabled": false,
         "cleanup_depth": 4,
-        "cleanup_blacklist": [],
-        "log_save_enabled": false,
-        "log_save_path": ""
-      }
-    },
-    "Gen6.5 EOL2": {
-      "machine": "Gen6.5 EOL2",
-      "start": {
-        "directory": "C:\\1-TestResults",
-        "list_depth": 6
-      },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "C:\\2-BigQueryResults"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 4,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
-          },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
-        },
-        "module_order": ["cc", "image_conversion", "archive"]
-      },
-      "end": {
-        "cleanup_enabled": false,
-        "cleanup_depth": 4,
-        "cleanup_blacklist": [],
-        "log_save_enabled": false,
-        "log_save_path": ""
-      }
-    },
-    "Gen6.5 EOL3": {
-      "machine": "Gen6.5 EOL3",
-      "start": {
-        "directory": "C:\\1-TestResults",
-        "list_depth": 6
-      },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "C:\\2-BigQueryResults"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 3,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
-          },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
-        },
-        "module_order": ["cc", "image_conversion", "archive"]
-      },
-      "end": {
-        "cleanup_enabled": false,
-        "cleanup_depth": 3,
-        "cleanup_blacklist": [],
-        "log_save_enabled": false,
-        "log_save_path": ""
-      }
-    },
-    "Gen6.5 EOL4": {
-      "machine": "Gen6.5 EOL4",
-      "start": {
-        "directory": "C:\\1-TestResults",
-        "list_depth": 6
-      },
-      "processing": {
-        "cc_enabled": true,
-        "cc_time": 10,
-        "cc_tasks": {
-          "Tasks": [
-            {
-              "name": "-BigQuery",
-              "action": "co",
-              "remaining": 600,
-              "matchs": ["", "([^\\s]+BigQuery\\.csv)$"],
-              "argv": "C:\\2-BigQueryResults"
-            }
-          ],
-          "markDepth": 1
-        },
-        "archive_enabled": true,
-        "zip_time": 100,
-        "zip_qty": 50,
-        "zip_args": "t7z-mx5-mmt2",
-        "save_depth": 3,
-        "module_settings": {
-          "cc": {
-            "enabled": true,
-            "time_threshold": 10,
-            "target_directory": [],
-            "patterns": []
-          },
-          "image_conversion": {
-            "enabled": true,
-            "patterns": [],
-            "format": "png"
-          },
-          "archive": {
-            "enabled": true,
-            "target_directory": [],
-            "save_depth": 1,
-            "time_threshold": 100,
-            "arguments": ["t7z-mx5-mmt2"]
-          }
-        },
-        "module_order": ["cc", "image_conversion", "archive"]
-      },
-      "end": {
-        "cleanup_enabled": false,
-        "cleanup_depth": 3,
         "cleanup_blacklist": [],
         "log_save_enabled": false,
         "log_save_path": ""

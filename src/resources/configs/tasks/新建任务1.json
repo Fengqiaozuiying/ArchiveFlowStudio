@@ -1,70 +1,72 @@
 {
   "task_name": "新建任务1",
-  "machine_index": 0,
-  "directory": "C:/Users/tding1/Downloads/Logs",
-  "archive_dir": "",
-  "debug": false,
-  "ccdisable": false,
-  "ardisable": false,
-  "zip_qty": 50,
-  "zip_args": "t7z-mx5-mmt2",
-  "language": "zh_cn",
-  "cc_time": 10,
-  "zip_time": 100,
-  "wait_time": 5,
   "task_mode": "once",
   "schedule_time": null,
-  "list_depth": 1,
-  "clean_depth": 3,
-  "save_depth": 2,
-  "cc_tasks": {
-    "Tasks": [
-      {
-        "name": "SweepImgs",
-        "action": "cl",
-        "remaining": 3600,
-        "matchs": [
-          "",
-          "Sweep_[1-9]+",
-          "([^\\s]+\\.bmp)$"
-        ],
-        "argv": ""
-      }
-    ],
-    "markDepth": 0
-  },
-  "mark_depth": 0,
-  "module_settings": {
-    "image_conversion": {
-      "enabled": true,
-      "patterns": [],
-      "format": "png"
-    },
-    "cc": {
+  "debug": false,
+  "wait_time": 5,
+  "max_folders_per_run": 1,
+  "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
+  "list_depth": 6,
+  "modules": {
+    "file_CDC": {
       "enabled": true,
       "time_threshold": 10,
-      "target_directory": [],
-      "patterns": []
+      "cc_tasks": {
+        "markDepth": 1,
+        "Tasks": [
+          {
+            "name": "-BigQuery",
+            "action": "co",
+            "remaining": 3600,
+            "matchs": [
+              "([^\\s]+BigQuery\\.csv)$"
+            ],
+            "argv": "C:\\2-BigQueryResults"
+          },
+          {
+            "name": "CovertBin",
+            "action": "co",
+            "remaining": 3600,
+            "matchs": [
+              "RawImages",
+              "([^\\s]+\\.bin)$"
+            ],
+            "argv": ".jpg"
+          },
+          {
+            "name": "CovertPng",
+            "action": "co",
+            "remaining": 3600,
+            "matchs": [
+              "BitmapImages|Blemish",
+              "([^\\s]+\\.png)$"
+            ],
+            "argv": ".jpg"
+          }
+        ]
+      }
     },
     "archive": {
-      "enabled": true,
-      "target_directory": [],
+      "enabled": false,
+      "target_directory": "",
       "save_depth": 1,
       "time_threshold": 100,
       "quantity": 50,
-      "arguments": [
-        "t7z-mx5-mmt2"
-      ]
+      "arguments": "t7z-mx5-mmt2"
+    },
+    "image_conversion": {
+      "enabled": false,
+      "patterns": [],
+      "format": "png"
     }
   },
   "module_order": [
-    "image_conversion",
-    "cc",
-    "archive"
+    "file_CDC",
+    "archive",
+    "image_conversion"
   ],
-  "max_folders_per_run": 0,
   "cleanup_enabled": false,
-  "cleanup_depth": 2,
+  "cleanup_depth": 4,
   "cleanup_blacklist": [],
   "log_save_enabled": false,
   "log_save_path": ""

@@ -615,11 +615,7 @@ if __name__ == "__main__":
     print("Ping:", result)
 
     # 添加任务
-    result = client.add_task({
-        'task_name': '测试任务',
-        'machine_index': 0,
-        'directory': 'C:\\Work'
-    })
+    result = client.add_task({'task_name': '测试任务', 'directory': 'C:\\Work'})
     print("Add Task:", result)
 
     # 列出任务

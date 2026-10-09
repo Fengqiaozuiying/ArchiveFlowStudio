@@ -6,8 +6,7 @@
 from .icon_button import IconButton
 from .collapsible_panel import CollapsiblePanel
 from .settings_group import SettingsGroup
-from .array_editor import (ArrayEditor, StructArrayEditor, create_control,
-                           _read_control)
+from .array_editor import ArrayEditor, StructArrayEditor, create_control, read_control
 
 __all__ = [
     "IconButton",
@@ -16,4 +15,5 @@ __all__ = [
     "ArrayEditor",
     "StructArrayEditor",
     "create_control",
+    "read_control",
 ]

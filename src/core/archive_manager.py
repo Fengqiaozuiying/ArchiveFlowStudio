@@ -255,7 +255,6 @@ class LogArchiveManager:
     # cleanup
     # ==================================================================
 
-    @timed
     def remove_empty(self,
                      working_dir: str = "",
                      rel_path: List[str] = None,
@@ -320,12 +319,24 @@ class LogArchiveManager:
         module_order = self.task_config.module_order or None
         modules = registry.modules(module_order)
 
-        reportable = {
-            module.name
-            for module in modules
-            if self.task_config.is_module_enabled(module.name)
-        }
-        self._progress_total = self.folder_len * len(reportable)
+        enabled_modules = [
+            m for m in modules if self.task_config.is_module_enabled(m.name)
+        ]
+        disabled_modules = [
+            m for m in modules
+            if not self.task_config.is_module_enabled(m.name)
+        ]
+
+        self._progress_total = self.folder_len * len(enabled_modules)
+
+        self.logger.info(f"📂 待处理 {self.folder_len} 个文件夹")
+        self.logger.info(
+            f"🟢 启用模块: {', '.join(m.display_name for m in enabled_modules) or '(无)'}"
+        )
+        if disabled_modules:
+            self.logger.info(
+                f"⚪ 禁用模块: {', '.join(m.display_name for m in disabled_modules)}"
+            )
 
         count = 0
         for folder in self.folder_list:
@@ -333,13 +344,10 @@ class LogArchiveManager:
             self._flush_locker(
                 f"[{count}/{self.folder_len}] {folder.orig_path}.........")
             self.logger.info(f"[Handling]  [>>>>] {folder.orig_path}")
-            for module in modules:
+            for module in enabled_modules:
                 if self._check_interrupted():
                     return
                 self._flush_locker(f"{module.name}  ⋙  ")
-                if not self.task_config.is_module_enabled(module.name):
-                    self.logger.info(f"模块已禁用: {module.display_name}")
-                    continue
                 settings = self.task_config.module_settings(module.name) \
                     or module.defaults
                 module.execute(folder, self, settings)
@@ -347,6 +355,7 @@ class LogArchiveManager:
                 self._report_progress()
 
         if self.task_config.cleanup_enabled and not self._check_interrupted():
+            import time as _time
             self.logger.info("-- 结束阶段: 清理空文件夹 --")
             self.remove_empty(cleanup_depth=self.task_config.cleanup_depth,
                               blacklist=self.task_config.cleanup_blacklist)

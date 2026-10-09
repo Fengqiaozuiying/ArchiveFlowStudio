@@ -185,7 +185,7 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
     return w
 
 
-def _read_control(w) -> Any:
+def read_control(w) -> Any:
     if isinstance(w, StructArrayEditor):
         return w.value()
     if isinstance(w, ArrayEditor):
@@ -196,18 +196,18 @@ def _read_control(w) -> Any:
         return w.value()
     if isinstance(w, QComboBox):
         return w.currentText()
-    if isinstance(w, QWidget) and w.property("_field_key") is not None:
+    if (isinstance(w, QWidget) and w.property("_field_key") is None
+            and isinstance(w.layout(), QFormLayout)):
+        result = {}
         layout = w.layout()
-        if isinstance(layout, QFormLayout):
-            result = {}
-            for i in range(layout.rowCount()):
-                field_item = layout.itemAt(i, QFormLayout.FieldRole)
-                if field_item:
-                    field = field_item.widget()
-                    if field and field.property("_field_key"):
-                        result[field.property("_field_key")] = \
-                            _read_control(field)
-            return result
+        for i in range(layout.rowCount()):
+            field_item = layout.itemAt(i, QFormLayout.FieldRole)
+            if field_item:
+                field = field_item.widget()
+                key = field.property("_field_key") if field else None
+                if field and key is not None:
+                    result[key] = read_control(field)
+        return result
     t = w.text().strip() if hasattr(w, 'text') else ""
     if not t:
         return ""
@@ -524,7 +524,7 @@ class StructArrayEditor(QWidget):
             form = forms[0]
             row = {}
             for key, ctrl in form.controls.items():
-                row[key] = _read_control(ctrl)
+                row[key] = read_control(ctrl)
             result.append(row)
         return result
 

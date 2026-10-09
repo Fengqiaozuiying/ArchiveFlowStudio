@@ -38,10 +38,13 @@ class ModuleDefinition:
     settings: List[SettingDefinition]
     execute: Callable[[Any, Dict[str, Any]], Any]
     order: int = 100
+    version: str = "1.0"
 
     @property
     def defaults(self) -> Dict[str, Any]:
-        return {setting.key: setting.default for setting in self.settings}
+        d = {setting.key: setting.default for setting in self.settings}
+        d.setdefault("enabled", True)
+        return d
 
     def validate(self, values: Optional[Dict[str, Any]] = None) -> List[str]:
         values = values or {}

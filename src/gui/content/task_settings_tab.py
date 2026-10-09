@@ -15,9 +15,9 @@ from PySide6.QtCore import Qt, Signal, QTimer, QPoint
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig, TaskMode
 from ...utils.validators import validate_task_name, validate_directory
-from ...utils.path_utils import get_config_path
+from ...utils.path_utils import get_configs_dir
 from ...core.core_Modules import ModuleRegistry, SettingDefinition
-from ..widgets import ArrayEditor, StructArrayEditor, create_control
+from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
 from ..theme import get_theme_manager, get_nested_colors
 from ...models.settings import ThemeMode
 
@@ -382,6 +382,20 @@ class TaskSettingsTab(QWidget):
         if isinstance(control, ArrayEditor):
             control.set_value(value if isinstance(value, list) else [])
             return
+        if (isinstance(control, QWidget)
+                and control.property("_field_key") is None
+                and isinstance(control.layout(), QFormLayout)):
+            data = value if isinstance(value, dict) else {}
+            layout = control.layout()
+            for i in range(layout.rowCount()):
+                field_item = layout.itemAt(i, QFormLayout.FieldRole)
+                if not field_item:
+                    continue
+                field = field_item.widget()
+                key = field.property("_field_key") if field else None
+                if field and key is not None:
+                    self._set_control_value(field, data.get(key))
+            return
         if isinstance(control, QCheckBox):
             control.setChecked(bool(value))
         elif isinstance(control, QSpinBox):
@@ -396,24 +410,6 @@ class TaskSettingsTab(QWidget):
                 control.setText(str(value))
             else:
                 control.setText("")
-
-    def _get_control_value(self, control):
-        if isinstance(control, StructArrayEditor):
-            return control.value()
-        if isinstance(control, ArrayEditor):
-            return control.value()
-        if isinstance(control, QCheckBox):
-            return control.isChecked()
-        if isinstance(control, QSpinBox):
-            return control.value()
-        if isinstance(control, QComboBox):
-            return control.currentText()
-        text = control.text().strip()
-        if not text:
-            return ""
-        if "," in text:
-            return [s.strip() for s in text.split(",") if s.strip()]
-        return text
 
     def _load_module_settings(self, config):
         values = config.modules or {}
@@ -431,7 +427,7 @@ class TaskSettingsTab(QWidget):
         for module_name, controls in self.module_controls.items():
             values = {"enabled": self.module_enabled[module_name].isChecked()}
             for key, control in controls.items():
-                values[key] = self._get_control_value(control)
+                values[key] = read_control(control)
             result[module_name] = values
         config.modules = result
         config.module_order = list(self.module_controls)
@@ -517,8 +513,8 @@ class TaskSettingsTab(QWidget):
             if not path:
                 task = self.controller.get_task(self.task_id)
                 if task:
-                    default_log_dir = Path(str(
-                        get_config_path())) / "logs" / task.config.task_name
+                    default_log_dir = get_configs_dir(
+                    ) / "logs" / task.config.task_name
                     self.log_save_path_edit.setText(str(default_log_dir))
 
     # ------------------------------------------------------------------ #
@@ -531,7 +527,7 @@ class TaskSettingsTab(QWidget):
         config = task.config
 
         # 通用
-        self.machine_combo.setCurrentIndex(config.machine_index)
+        self.machine_combo.setCurrentIndex(0)
         self.mode_combo.setCurrentIndex(1 if config.task_mode ==
                                         TaskMode.SCHEDULED else 0)
         self.schedule_spin.setValue(config.schedule_time or 3600)
@@ -580,10 +576,10 @@ class TaskSettingsTab(QWidget):
         # 通用
         config.task_mode = TaskMode.SCHEDULED if self.mode_combo.currentIndex(
         ) == 1 else TaskMode.ONCE
-        config.machine_index = self.machine_combo.currentIndex()
         machine_names = self.controller.get_machine_names()
-        if 0 <= config.machine_index < len(machine_names):
-            task.machine_name = machine_names[config.machine_index]
+        idx = self.machine_combo.currentIndex()
+        if 0 <= idx < len(machine_names):
+            task.machine_name = machine_names[idx]
         config.schedule_time = self.schedule_spin.value(
         ) if self.mode_combo.currentIndex() == 1 else None
         config.debug = self.debug_check.isChecked()
@@ -704,8 +700,60 @@ class TaskSettingsTab(QWidget):
             return
         config = task.config
 
+        registry = ModuleRegistry()
+        registry.discover()
+        current = {m.name: m for m in registry.modules()}
+        template_modules = template.get("modules", {}) or {}
+
+        merged = {}
+        skipped = []
+
+        for mod_name, mod_def in current.items():
+            defaults = mod_def.defaults
+            merged[mod_name] = dict(defaults)
+
+            tpl_entry = template_modules.get(mod_name)
+            if not isinstance(tpl_entry, dict):
+                continue
+
+            tpl_version = tpl_entry.get("_version")
+            if tpl_version is not None and tpl_version != mod_def.version:
+                skipped.append(
+                    f"📦 {mod_def.display_name} / {mod_name}: "
+                    f"版本不匹配（模板 v{tpl_version}，当前 v{mod_def.version}）")
+                continue
+
+            type_map = {s.key: s.value_type for s in mod_def.settings}
+            valid_values = {"enabled": tpl_entry.get("enabled", True)}
+            all_ok = True
+            for key, val in tpl_entry.items():
+                if key == "_version":
+                    continue
+                if key == "enabled":
+                    if not isinstance(val, bool):
+                        all_ok = False
+                        skipped.append(
+                            f"📦 {mod_def.display_name} / {mod_name}: "
+                            f"enabled 应为 bool，实际 {type(val).__name__}")
+                        break
+                    continue
+                expected = type_map.get(key)
+                if expected and not self._check_value_type(val, expected):
+                    all_ok = False
+                    skipped.append(
+                        f"📦 {mod_def.display_name} / {mod_name}.{key}: "
+                        f"应为 {expected}，实际 {type(val).__name__}")
+                    break
+                valid_values[key] = val
+
+            if all_ok:
+                merged[mod_name].update(valid_values)
+
+        for mod_name in template_modules:
+            if mod_name not in current:
+                skipped.append(f"📦 {mod_name}: 模板中存在但当前系统未注册该模块，已跳过")
+
         start = template.get("start", {})
-        processing = template.get("processing", {})
         end = template.get("end", {})
 
         self.source_dir_edit.setText(start.get("directory", ""))
@@ -714,68 +762,50 @@ class TaskSettingsTab(QWidget):
         config.directory = start.get("directory", "")
         config.list_depth = start.get("list_depth", 3)
 
-        if processing:
-            modules = config.modules or {}
-
-            cc_enabled = processing.get("cc_enabled", True)
-            cc_time = processing.get("cc_time", 10)
-            cc_tasks = processing.get("cc_tasks", [])
-            archive_enabled = processing.get("archive_enabled", True)
-            zip_time = processing.get("zip_time", 100)
-            zip_qty = processing.get("zip_qty", 50)
-            zip_args = processing.get("zip_args", "")
-            save_depth = processing.get("save_depth", 1)
-            archive_dir = processing.get("archive_dir", "")
-
-            file_cdc_mod = modules.setdefault("file_CDC", {})
-            file_cdc_mod["enabled"] = cc_enabled
-            file_cdc_mod["time_threshold"] = cc_time
-            file_cdc_mod["cc_tasks"] = {
-                "Tasks":
-                cc_tasks if isinstance(cc_tasks, list) else cc_tasks.get(
-                    "Tasks", []),
-                "markDepth":
-                processing.get("mark_depth", 0),
-            }
-
-            archive_mod = modules.setdefault("archive", {})
-            archive_mod["enabled"] = archive_enabled
-            archive_mod["time_threshold"] = zip_time
-            archive_mod["quantity"] = zip_qty
-            archive_mod["arguments"] = zip_args
-            archive_mod["save_depth"] = save_depth
-            archive_mod["target_directory"] = archive_dir
-
-            config.disable_cc = not cc_enabled
-            config.disable_archive = not archive_enabled
-            config.modules = modules
-
-            explicit_modules = processing.get("modules") or processing.get(
-                "module_settings")
-            if explicit_modules:
-                for mod_name, mod_values in explicit_modules.items():
-                    modules[mod_name] = mod_values
-                config.modules = modules
-            self._load_module_settings(config)
+        config.modules = merged
+        config.module_order = list(current.keys())
+        self._load_module_settings(config)
 
         config.cleanup_enabled = end.get("cleanup_enabled", False)
-        config.cleanup_depth = end.get("cleanup_depth",
-                                       end.get("clean_depth", 2))
-        cleanup_blacklist = end.get("cleanup_blacklist", [])
-        config.cleanup_blacklist = cleanup_blacklist
+        config.cleanup_depth = end.get("cleanup_depth", 2)
+        config.cleanup_blacklist = end.get("cleanup_blacklist", [])
         config.log_save_enabled = end.get("log_save_enabled", False)
         config.log_save_path = end.get("log_save_path", "")
 
         self.cleanup_check.setChecked(config.cleanup_enabled)
         self.cleanup_depth_spin.setValue(config.cleanup_depth)
-        self.cleanup_blacklist_edit.setText(", ".join(
-            cleanup_blacklist) if isinstance(cleanup_blacklist, list) else "")
+        self.cleanup_blacklist_edit.setText(
+            ", ".join(config.cleanup_blacklist
+                      ) if isinstance(config.cleanup_blacklist, list) else "")
         self.log_save_check.setChecked(config.log_save_enabled)
         self.log_save_path_edit.setText(config.log_save_path)
 
         self._update_cleanup_state(self.cleanup_check.isChecked())
         self._update_log_save_state(self.log_save_check.isChecked())
-        self._set_hint("✅ 已载入机器模板")
+
+        if skipped:
+            msg = (f"模板载入完成，以下模块已被跳过：\n\n" + "\n".join(f"• {s}"
+                                                       for s in skipped) +
+                   "\n\n建议配置完成后覆盖保存该模板，使其与当前模块版本同步。")
+            QMessageBox.information(self, "模板部分跳过", msg)
+
+        self._set_hint("✅ 已载入机器模板" + ("（部分跳过）" if skipped else ""))
+
+    @staticmethod
+    def _check_value_type(value, value_type: str) -> bool:
+        if value is None:
+            return True
+        if value_type in ("integer", "int"):
+            return isinstance(value, int) and not isinstance(value, bool)
+        if value_type in ("string", "path", "choice"):
+            return isinstance(value, str)
+        if value_type in ("boolean", "bool"):
+            return isinstance(value, bool)
+        if value_type == "list":
+            return isinstance(value, list)
+        if value_type == "object":
+            return isinstance(value, dict)
+        return True
 
     def _save_machine_template(self):
         name = self.machine_name_edit.text().strip()

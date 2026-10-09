@@ -25,4 +25,5 @@ MODULE = ModuleDefinition(
     ],
     execute=execute,
     order=20,
+    version="1.0",
 )

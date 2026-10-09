@@ -223,8 +223,6 @@ class TaskController(QObject):
         task_id = str(uuid.uuid4())[:8]
         task_info = TaskInfo(task_id=task_id,
                              config=config,
-                             machine_name=self._get_machine_name(
-                                 config.machine_index),
                              status=TaskStatus.IDLE,
                              start_time=None)
         with self._lock:
@@ -274,13 +272,25 @@ class TaskController(QObject):
         if name in templates and not overwrite:
             return "exists"
 
+        from ..core.core_Modules import ModuleRegistry
+        registry = ModuleRegistry()
+        registry.discover()
+        versions = {m.name: m.version for m in registry.modules()}
+
+        serialized_modules = {}
+        for mod_name, mod_vals in (config.modules or {}).items():
+            entry = dict(mod_vals) if isinstance(mod_vals, dict) else {}
+            entry["_version"] = versions.get(mod_name, "unknown")
+            serialized_modules[mod_name] = entry
+
         templates[name] = {
+            "schema_version": 2,
             "machine": name,
             "start": {
                 "directory": config.directory,
                 "list_depth": config.list_depth,
             },
-            "modules": config.modules,
+            "modules": serialized_modules,
             "module_order": config.module_order,
             "end": {
                 "cleanup_enabled": config.cleanup_enabled,
@@ -330,12 +340,6 @@ class TaskController(QObject):
 
         if self._machines_cache is None:
             self._machines_cache = []
-
-    def _get_machine_name(self, index: int) -> str:
-        machines = self.get_machines()
-        if 0 <= index < len(machines):
-            return machines[index].get('machine', f'机器{index}')
-        return f'机器{index}'
 
     # ==================================================================
     # 全局设置

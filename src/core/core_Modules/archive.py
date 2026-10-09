@@ -124,4 +124,5 @@ MODULE = ModuleDefinition(
     ],
     execute=execute,
     order=30,
+    version="1.0",
 )
