@@ -44,7 +44,6 @@ class MainWindow(QMainWindow):
         QApplication.instance().installEventFilter(self)
         self._setup_timers()
 
-        self.setWindowTitle(f"{APP_NAME} - v{VERSION}")
         self.resize(1400, 900)
         self.setMinimumSize(1000, 700)
 
@@ -99,7 +98,7 @@ class MainWindow(QMainWindow):
         # 第2列: 侧边栏 (带圆角边框)
         self.sidebar_frame = QFrame()
         self.sidebar_frame.setObjectName("sidebar_frame")
-        self.sidebar_frame.setFixedWidth(220)  # ← 固定宽度
+        self.sidebar_frame.setFixedWidth(220)
         self.sidebar_frame.setStyleSheet("""
             QFrame#sidebar_frame {
                 border: 1px solid #3c3c3c;
@@ -295,7 +294,7 @@ class MainWindow(QMainWindow):
         """锁定新建任务，直到设置保存成功"""
         self._pending_task_settings_id = task_id
         self._set_task_lock_border("#007acc")
-        self.status_bar.set_status("请保存当前任务后继续", "#f39c12")
+        self.status_bar.set_status(self.tr("请保存当前任务后继续"), "#f39c12")
 
     def _on_task_settings_saved(self, task_id: str):
         """任务设置校验并保存成功，解除新建任务锁定"""
@@ -305,7 +304,7 @@ class MainWindow(QMainWindow):
         self._set_task_lock_border("transparent")
         self._pending_task_settings_id = None
         self._task_lock_flash_timer.stop()
-        self.status_bar.set_status("就绪", "#95a5a6")
+        self.status_bar.set_status(self.tr("就绪"), "#95a5a6")
 
     def _flash_task_lock_frame(self):
         """执行锁定提示的三次红蓝闪烁"""
@@ -320,7 +319,7 @@ class MainWindow(QMainWindow):
 
     def _reject_locked_click(self):
         """拒绝锁定期间的外部点击"""
-        self.status_bar.set_status("请保存当前任务后继续", "#e74c3c")
+        self.status_bar.set_status(self.tr("请保存当前任务后继续"), "#e74c3c")
         self._task_lock_flash_count = 0
         self._task_lock_flash_timer.start(140)
         self._set_task_lock_border("#e74c3c")
@@ -338,7 +337,7 @@ class MainWindow(QMainWindow):
                     self._reject_locked_click()
                     return True
 
-        return super().eventFilter(watched, event)
+        return False
 
     def _toggle_sidebar(self):
         """切换侧边栏显示/隐藏"""
@@ -425,8 +424,8 @@ class MainWindow(QMainWindow):
         """任务添加"""
         task = self.task_controller.get_task(task_id)
         if task:
-            self.status_bar.set_status(f"任务 '{task.config.task_name}' 已创建",
-                                       "#95a5a6")
+            self.status_bar.set_status(
+                self.tr("任务 '%1' 已创建", task.config.task_name), "#95a5a6")
 
     def _on_task_removed(self, task_id: str):
         """任务移除"""
@@ -437,17 +436,17 @@ class MainWindow(QMainWindow):
         task = self.task_controller.get_task(task_id)
         if task:
             status_map = {
-                TaskStatus.IDLE: ("就绪", "#95a5a6"),
-                TaskStatus.PENDING: ("等待中", "#95a5a6"),
-                TaskStatus.RUNNING: ("运行中", "#f39c12"),
-                TaskStatus.COMPLETED: ("已完成", "#27ae60"),
-                TaskStatus.FAILED: ("失败", "#e74c3c"),
-                TaskStatus.INTERRUPTED: ("已中断", "#e67e22"),
-                TaskStatus.PAUSED: ("已暂停", "#f39c12")
+                TaskStatus.IDLE: (self.tr("就绪"), "#95a5a6"),
+                TaskStatus.PENDING: (self.tr("等待中"), "#95a5a6"),
+                TaskStatus.RUNNING: (self.tr("运行中"), "#f39c12"),
+                TaskStatus.COMPLETED: (self.tr("已完成"), "#27ae60"),
+                TaskStatus.FAILED: (self.tr("失败"), "#e74c3c"),
+                TaskStatus.INTERRUPTED: (self.tr("已中断"), "#e67e22"),
+                TaskStatus.PAUSED: (self.tr("已暂停"), "#f39c12")
             }
             text, color = status_map.get(status, (status.value, "#7f8c8d"))
-            self.status_bar.set_status(f"任务 '{task.config.task_name}': {text}",
-                                       color)
+            self.status_bar.set_status(
+                self.tr("任务 '%1': %2", task.config.task_name, text), color)
 
     def _update_status(self):
         """更新状态栏"""
@@ -467,11 +466,21 @@ class MainWindow(QMainWindow):
             self.showMaximized()
         self.title_bar.update_maximize_icon(self.isMaximized())
 
+    def _update_window_title(self):
+        self.setWindowTitle(f"{APP_NAME} - v{VERSION}")
+
     def changeEvent(self, event):
         """窗口状态变化时同步标题栏最大化按钮"""
-        super().changeEvent(event)
         if event.type() == QEvent.WindowStateChange:
             self.title_bar.update_maximize_icon(self.isMaximized())
+        elif event.type() == QEvent.LanguageChange:
+            self._update_window_title()
+            self._on_task_status_changed_refresh()
+        super().changeEvent(event)
+
+    def _on_task_status_changed_refresh(self):
+        for task_id, task in self.task_controller.get_all_tasks().items():
+            self._on_task_status_changed(task_id, task.status)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -497,8 +506,9 @@ class MainWindow(QMainWindow):
         active = self.task_controller.get_active_tasks()
         if active:
             reply = QMessageBox.question(
-                self, "确认退出", f"还有 {len(active)} 个任务正在运行，\n"
-                "关闭窗口不会停止这些任务。\n\n确定要退出吗？", QMessageBox.Yes | QMessageBox.No)
+                self, self.tr("确认退出"),
+                self.tr("还有 %1 个任务正在运行，\n关闭窗口不会停止这些任务。\n\n确定要退出吗？",
+                        len(active)), QMessageBox.Yes | QMessageBox.No)
             if reply == QMessageBox.No:
                 event.ignore()
                 return
@@ -511,34 +521,33 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def _on_task_delete_requested(self, task_id: str):
-        """删除任务请求"""
-        pass  # 已在 sidebar 中处理
+        pass
 
     def _on_task_run_requested(self, task_id: str, mode: str):
-        """运行任务请求"""
         task = self.task_controller.get_task(task_id)
         if task and mode == "loop":
             task.config.task_mode = TaskMode.SCHEDULED
             task.config.schedule_time = task.config.schedule_time or 3600
         if self.task_controller.start_task(task_id):
-            label = "循环任务" if mode == "loop" else "单次任务"
-            self.status_bar.set_status(f"{label}已开始", "#27ae60")
+            label = self.tr("循环任务") if mode == "loop" else self.tr("单次任务")
+            self.status_bar.set_status(self.tr("%1已开始", label), "#27ae60")
         else:
             task = self.task_controller.get_task(task_id)
             name = task.config.task_name if task else task_id
-            self.status_bar.set_status(f"任务 '{name}' 配置无效或无法启动", "#e74c3c")
+            self.status_bar.set_status(self.tr("任务 '%1' 配置无效或无法启动", name),
+                                       "#e74c3c")
 
     def _on_task_stop_requested(self, task_id: str):
-        """停止任务请求"""
         task = self.task_controller.get_task(task_id)
         if not task:
             return
-        reply = QMessageBox.question(self, "确认停止",
-                                     f"确定要停止任务 '{task.config.task_name}' 吗？",
-                                     QMessageBox.Yes | QMessageBox.No)
+        reply = QMessageBox.question(
+            self, self.tr("确认停止"),
+            self.tr("确定要停止任务 '%1' 吗？", task.config.task_name),
+            QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
             return
         if self.task_controller.stop_task(task_id):
-            self.status_bar.set_status("正在停止任务", "#e74c3c")
+            self.status_bar.set_status(self.tr("正在停止任务"), "#e74c3c")
         else:
-            self.status_bar.set_status("任务当前无法停止", "#e74c3c")
+            self.status_bar.set_status(self.tr("任务当前无法停止"), "#e74c3c")

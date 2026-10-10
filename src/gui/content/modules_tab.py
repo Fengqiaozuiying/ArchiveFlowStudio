@@ -2,7 +2,7 @@
 
 import json
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QEvent
 from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
                                QHBoxLayout, QLineEdit, QMessageBox,
                                QPushButton, QSpinBox, QListWidget,
@@ -34,10 +34,12 @@ class ModulesTab(QWidget):
 
         overview = QWidget()
         overview_layout = QVBoxLayout(overview)
-        title = QLabel("已加载模块")
-        title.setStyleSheet("font-size: 22px; font-weight: bold;")
-        overview_layout.addWidget(title)
-        overview_layout.addWidget(QLabel("拖拽模块卡片调整任务设置顺序。"))
+        self._overview_title = QLabel(self.tr("已加载模块"))
+        self._overview_title.setStyleSheet(
+            "font-size: 22px; font-weight: bold;")
+        overview_layout.addWidget(self._overview_title)
+        self._overview_hint = QLabel(self.tr("拖拽模块卡片调整任务设置顺序。"))
+        overview_layout.addWidget(self._overview_hint)
 
         self.order_list = QListWidget()
         self.order_list.setDragDropMode(QListWidget.InternalMove)
@@ -60,9 +62,9 @@ class ModulesTab(QWidget):
             self.order_list.setItemWidget(item, wrapper)
         overview_layout.addWidget(self.order_list)
 
-        save_order = QPushButton("保存模块顺序")
-        save_order.clicked.connect(self._save_order)
-        overview_layout.addWidget(save_order)
+        self._save_order_btn = QPushButton(self.tr("保存模块顺序"))
+        self._save_order_btn.clicked.connect(self._save_order)
+        overview_layout.addWidget(self._save_order_btn)
         self.stack.addWidget(overview)
 
         for module in self.modules.values():
@@ -73,8 +75,7 @@ class ModulesTab(QWidget):
         from PySide6.QtCore import QSize
         return QSize(0, 96)
 
-    @staticmethod
-    def _create_card(module):
+    def _create_card(self, module):
         card = QGroupBox()
         card.setObjectName("module_card")
         card.setFixedHeight(86)
@@ -91,7 +92,7 @@ class ModulesTab(QWidget):
         description.setWordWrap(True)
         layout.addWidget(description)
         settings = ", ".join(setting.label for setting in module.settings)
-        settings_label = QLabel(f"设置：{settings}")
+        settings_label = QLabel(self.tr("设置：%1", settings))
         settings_label.setWordWrap(True)
         layout.addWidget(settings_label)
         return card
@@ -104,7 +105,7 @@ class ModulesTab(QWidget):
         layout.addWidget(title)
         layout.addWidget(QLabel(module.description))
 
-        group = QGroupBox("默认设置")
+        group = QGroupBox(self.tr("默认设置"))
         form = QFormLayout(group)
         controls = {}
         for setting in module.settings:
@@ -114,7 +115,7 @@ class ModulesTab(QWidget):
         self.controls[module.name] = controls
         layout.addWidget(group)
 
-        save_button = QPushButton("保存默认设置")
+        save_button = QPushButton(self.tr("保存默认设置"))
         save_button.clicked.connect(lambda: self._save_module(module))
         layout.addWidget(save_button)
         layout.addStretch()
@@ -151,9 +152,10 @@ class ModulesTab(QWidget):
         ]
         try:
             self.registry.save_module_order(order)
-            QMessageBox.information(self, "成功", "模块顺序已保存")
+            QMessageBox.information(self, self.tr("成功"), self.tr("模块顺序已保存"))
         except OSError as error:
-            QMessageBox.critical(self, "错误", f"保存失败: {error}")
+            QMessageBox.critical(self, self.tr("错误"),
+                                 self.tr("保存失败: %1", error))
 
     def _save_module(self, module):
         values = {}
@@ -179,6 +181,17 @@ class ModulesTab(QWidget):
                                        ensure_ascii=False,
                                        indent=2),
                             encoding="utf-8")
-            QMessageBox.information(self, "成功", "模块默认设置已保存")
+            QMessageBox.information(self, self.tr("成功"), self.tr("模块默认设置已保存"))
         except (OSError, TypeError, ValueError) as error:
-            QMessageBox.critical(self, "错误", f"保存失败: {error}")
+            QMessageBox.critical(self, self.tr("错误"),
+                                 self.tr("保存失败: %1", error))
+
+    def _retranslate(self):
+        self._overview_title.setText(self.tr("已加载模块"))
+        self._overview_hint.setText(self.tr("拖拽模块卡片调整任务设置顺序。"))
+        self._save_order_btn.setText(self.tr("保存模块顺序"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

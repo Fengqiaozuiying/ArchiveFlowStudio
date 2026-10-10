@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QLabel,
                                QSizePolicy, QFrame)
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
@@ -46,23 +46,20 @@ class NavColumn(QWidget):
         layout.setAlignment(Qt.AlignTop)
 
         # 主页按钮
-        self.home_btn = NavIconButton("home", "主页")
+        self.home_btn = NavIconButton("home", self.tr("主页"))
         self.home_btn.clicked.connect(self._on_home_clicked)
         self.home_btn.set_selected(True)
         layout.addWidget(self.home_btn, alignment=Qt.AlignHCenter)
 
-        # 任务按钮
-        self.tasks_btn = NavIconButton("tasks", "任务")
+        self.tasks_btn = NavIconButton("tasks", self.tr("任务"))
         self.tasks_btn.clicked.connect(self._on_tasks_clicked)
         layout.addWidget(self.tasks_btn, alignment=Qt.AlignHCenter)
 
-        # 模块按钮
-        self.modules_btn = NavIconButton("modules", "模块")
+        self.modules_btn = NavIconButton("modules", self.tr("模块"))
         self.modules_btn.clicked.connect(self._on_modules_clicked)
         layout.addWidget(self.modules_btn, alignment=Qt.AlignHCenter)
 
-        # 设置按钮
-        self.settings_btn = NavIconButton("settings", "设置")
+        self.settings_btn = NavIconButton("settings", self.tr("设置"))
         self.settings_btn.clicked.connect(self._on_settings_clicked)
         layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
 
@@ -140,6 +137,17 @@ class NavColumn(QWidget):
 
     def select_modules(self):
         self._select_item("modules")
+
+    def _retranslate(self):
+        self.home_btn.setToolTip(self.tr("主页"))
+        self.tasks_btn.setToolTip(self.tr("任务"))
+        self.modules_btn.setToolTip(self.tr("模块"))
+        self.settings_btn.setToolTip(self.tr("设置"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
 
 
 class NavIconButton(QPushButton):

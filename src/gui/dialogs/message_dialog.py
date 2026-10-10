@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QTextEdit, QWidget)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFont, QPixmap, QIcon
 
 
@@ -101,7 +101,7 @@ class MessageDialog(QDialog):
         detail_layout = QVBoxLayout(self.detail_widget)
         detail_layout.setContentsMargins(0, 8, 0, 0)
 
-        self.detail_label = QLabel("详细信息:")
+        self.detail_label = QLabel(self.tr("详细信息:"))
         self.detail_label.setStyleSheet("font-size: 12px; color: #888888;")
         detail_layout.addWidget(self.detail_label)
 
@@ -136,24 +136,24 @@ class MessageDialog(QDialog):
         btn_layout.setSpacing(8)
         btn_layout.addStretch()
 
-        self.btn_ok = QPushButton("确定")
+        self.btn_ok = QPushButton(self.tr("确定"))
         self.btn_ok.clicked.connect(self._on_ok)
         self.btn_ok.setMinimumWidth(80)
         btn_layout.addWidget(self.btn_ok)
 
-        self.btn_cancel = QPushButton("取消")
+        self.btn_cancel = QPushButton(self.tr("取消"))
         self.btn_cancel.clicked.connect(self._on_cancel)
         self.btn_cancel.setMinimumWidth(80)
         self.btn_cancel.setVisible(False)
         btn_layout.addWidget(self.btn_cancel)
 
-        self.btn_yes = QPushButton("是")
+        self.btn_yes = QPushButton(self.tr("是"))
         self.btn_yes.clicked.connect(self._on_yes)
         self.btn_yes.setMinimumWidth(80)
         self.btn_yes.setVisible(False)
         btn_layout.addWidget(self.btn_yes)
 
-        self.btn_no = QPushButton("否")
+        self.btn_no = QPushButton(self.tr("否"))
         self.btn_no.clicked.connect(self._on_no)
         self.btn_no.setMinimumWidth(80)
         self.btn_no.setVisible(False)
@@ -228,13 +228,14 @@ class MessageDialog(QDialog):
             self.title_label.setText(self.title)
         else:
             title_map = {
-                self.TYPE_INFO: "提示",
-                self.TYPE_WARNING: "警告",
-                self.TYPE_ERROR: "错误",
-                self.TYPE_QUESTION: "询问",
-                self.TYPE_SUCCESS: "成功"
+                self.TYPE_INFO: self.tr("提示"),
+                self.TYPE_WARNING: self.tr("警告"),
+                self.TYPE_ERROR: self.tr("错误"),
+                self.TYPE_QUESTION: self.tr("询问"),
+                self.TYPE_SUCCESS: self.tr("成功")
             }
-            self.title_label.setText(title_map.get(self.dialog_type, "提示"))
+            self.title_label.setText(
+                title_map.get(self.dialog_type, self.tr("提示")))
 
         # 消息
         self.message_label.setText(self.message)
@@ -292,6 +293,19 @@ class MessageDialog(QDialog):
         if event.key() == Qt.Key_Escape:
             self._on_cancel()
         super().keyPressEvent(event)
+
+    def _retranslate(self):
+        self.btn_ok.setText(self.tr("确定"))
+        self.btn_cancel.setText(self.tr("取消"))
+        self.btn_yes.setText(self.tr("是"))
+        self.btn_no.setText(self.tr("否"))
+        self.detail_label.setText(self.tr("详细信息:"))
+        self._update_content()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
 
 
 def show_message(title: str,

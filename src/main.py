@@ -1,4 +1,4 @@
-# src/main.py
+﻿# src/main.py
 """
 Auto Archive Manager - 主入口
 
@@ -125,10 +125,13 @@ def run_gui_mode():
     from src.controllers.task_controller import TaskController
     from src.models.settings import ThemeMode
     from src.gui.theme import get_theme_manager
+    from src.utils.translator import init_default_translator
 
     cfg = str(MACHINES_CONFIG_PATH)
     temp_controller = TaskController(cfg)
     global_settings = temp_controller.get_global_settings()
+
+    init_default_translator(global_settings.language.value)
 
     theme_manager = get_theme_manager()
     theme = global_settings.theme

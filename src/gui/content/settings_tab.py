@@ -9,19 +9,19 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QComboBox, QSpinBox, QLineEdit,
                                QCheckBox, QGroupBox, QGridLayout, QPushButton,
                                QMessageBox)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFont
 
 from ...models.settings import GlobalSettings, ThemeMode, Language
 from ...gui.theme import get_theme_manager
 from ...utils.constants import DEFAULT_LANGUAGE
-from ...utils.path_utils import get_config_path  # ← 使用正确的导入
+from ...utils.path_utils import get_config_path
 
 
 class SettingsTab(QWidget):
     """全局设置页"""
 
-    settings_changed = Signal()  # 确保这个信号存在
+    settings_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -72,9 +72,9 @@ class SettingsTab(QWidget):
         # 保存按钮
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        save_btn = QPushButton("保存设置")
-        save_btn.clicked.connect(self._save_settings)
-        save_btn.setStyleSheet("""
+        self.save_btn = QPushButton(self.tr("保存设置"))
+        self.save_btn.clicked.connect(self._save_settings)
+        self.save_btn.setStyleSheet("""
             QPushButton {
                 background-color: #27ae60;
                 color: white;
@@ -87,7 +87,7 @@ class SettingsTab(QWidget):
                 background-color: #1e8449;
             }
         """)
-        btn_layout.addWidget(save_btn)
+        btn_layout.addWidget(self.save_btn)
         content_layout.addLayout(btn_layout)
 
         scroll.setWidget(content)
@@ -95,51 +95,61 @@ class SettingsTab(QWidget):
 
     def _create_theme_group(self) -> QGroupBox:
         """创建主题设置组"""
-        group = QGroupBox("主题设置")
-        layout = QGridLayout(group)
+        self.theme_group = QGroupBox(self.tr("主题设置"))
+        layout = QGridLayout(self.theme_group)
 
-        layout.addWidget(QLabel("主题模式:"), 0, 0)
+        self.theme_label = QLabel(self.tr("主题模式:"))
+        layout.addWidget(self.theme_label, 0, 0)
         self.theme_combo = QComboBox()
-        self.theme_combo.addItems(["跟随系统", "浅色 (Light)", "深色 (Dark)"])
+        self.theme_combo.addItems([
+            self.tr("跟随系统"),
+            self.tr("浅色 (Light)"),
+            self.tr("深色 (Dark)"),
+        ])
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
         layout.addWidget(self.theme_combo, 0, 1)
 
-        return group
+        return self.theme_group
 
     def _create_language_group(self) -> QGroupBox:
         """创建语言设置组"""
-        group = QGroupBox("语言设置")
-        layout = QGridLayout(group)
+        self.lang_group = QGroupBox(self.tr("语言设置"))
+        layout = QGridLayout(self.lang_group)
 
-        layout.addWidget(QLabel("界面语言:"), 0, 0)
+        self.lang_label = QLabel(self.tr("界面语言:"))
+        layout.addWidget(self.lang_label, 0, 0)
         self.lang_combo = QComboBox()
-        self.lang_combo.addItems(["中文 (zh_cn)", "English (en_us)"])
+        self.lang_combo.addItems([
+            self.tr("中文 (zh_cn)"),
+            self.tr("English (en_us)"),
+        ])
         layout.addWidget(self.lang_combo, 0, 1)
 
-        return group
+        return self.lang_group
 
     def _create_schedule_group(self) -> QGroupBox:
         """创建定时设置组"""
-        group = QGroupBox("全局定时设置")
-        layout = QGridLayout(group)
+        self.schedule_group = QGroupBox(self.tr("全局定时设置"))
+        layout = QGridLayout(self.schedule_group)
 
-        self.enable_schedule_check = QCheckBox("启用全局定时")
+        self.enable_schedule_check = QCheckBox(self.tr("启用全局定时"))
         self.enable_schedule_check.toggled.connect(
             lambda checked: self.schedule_spin.setEnabled(checked))
         layout.addWidget(self.enable_schedule_check, 0, 0, 1, 2)
 
-        layout.addWidget(QLabel("定时时间 (秒):"), 1, 0)
+        self.schedule_label = QLabel(self.tr("定时时间 (秒):"))
+        layout.addWidget(self.schedule_label, 1, 0)
         self.schedule_spin = QSpinBox()
         self.schedule_spin.setRange(60, 86400)
         self.schedule_spin.setEnabled(False)
         layout.addWidget(self.schedule_spin, 1, 1)
 
-        return group
+        return self.schedule_group
 
     def _create_hint_group(self) -> QGroupBox:
         """创建提示框"""
-        group = QGroupBox("提示")
-        group.setStyleSheet("""
+        self.hint_group = QGroupBox(self.tr("提示"))
+        self.hint_group.setStyleSheet("""
             QGroupBox {
                 border: 1px solid #3498db;
                 border-radius: 4px;
@@ -149,9 +159,9 @@ class SettingsTab(QWidget):
                 color: #3498db;
             }
         """)
-        layout = QVBoxLayout(group)
+        layout = QVBoxLayout(self.hint_group)
 
-        self.hint_label = QLabel("选择左侧项目查看详细说明")
+        self.hint_label = QLabel(self.tr("选择左侧项目查看详细说明"))
         self.hint_label.setStyleSheet("""
             QLabel {
                 color: #7f8c8d;
@@ -162,7 +172,7 @@ class SettingsTab(QWidget):
         self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)
 
-        return group
+        return self.hint_group
 
     def _load_settings(self):
         """加载设置"""
@@ -178,7 +188,6 @@ class SettingsTab(QWidget):
         except Exception as e:
             print(f"加载设置失败: {e}")
 
-        # 更新UI - 主题索引: system=0, light=1, dark=2
         theme_index = {
             ThemeMode.SYSTEM: 0,
             ThemeMode.LIGHT: 1,
@@ -245,20 +254,43 @@ class SettingsTab(QWidget):
 
             theme_manager.set_theme(theme)
 
-            # 通知设置已更改
+            from ...utils.translator import set_language
+            set_language(self.settings.language.value)
+
             self.settings_changed.emit()
 
-            QMessageBox.information(self, "成功", "设置已保存")
+            QMessageBox.information(self, self.tr("成功"), self.tr("设置已保存"))
 
         except Exception as e:
-            QMessageBox.critical(self, "错误", f"保存失败: {e}")
+            QMessageBox.critical(self, self.tr("错误"),
+                                 self.tr("保存失败: %1", str(e)))
 
     def _on_theme_changed(self, index: int):
         """主题变化"""
         theme = ThemeMode.DARK if index == 1 else ThemeMode.LIGHT
-        # 实时预览
         get_theme_manager().set_theme(theme)
 
     def show_hint(self, text: str):
         """显示提示"""
         self.hint_label.setText(text)
+
+    def _retranslate(self):
+        self.save_btn.setText(self.tr("保存设置"))
+        self.theme_group.setTitle(self.tr("主题设置"))
+        self.theme_label.setText(self.tr("主题模式:"))
+        self.theme_combo.setItemText(0, self.tr("跟随系统"))
+        self.theme_combo.setItemText(1, self.tr("浅色 (Light)"))
+        self.theme_combo.setItemText(2, self.tr("深色 (Dark)"))
+        self.lang_group.setTitle(self.tr("语言设置"))
+        self.lang_label.setText(self.tr("界面语言:"))
+        self.lang_combo.setItemText(0, self.tr("中文 (zh_cn)"))
+        self.lang_combo.setItemText(1, self.tr("English (en_us)"))
+        self.schedule_group.setTitle(self.tr("全局定时设置"))
+        self.enable_schedule_check.setText(self.tr("启用全局定时"))
+        self.schedule_label.setText(self.tr("定时时间 (秒):"))
+        self.hint_group.setTitle(self.tr("提示"))
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
+        super().changeEvent(event)

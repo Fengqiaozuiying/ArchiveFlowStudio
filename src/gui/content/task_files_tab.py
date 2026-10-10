@@ -6,7 +6,7 @@
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QTreeWidgetItem, QLabel, QHeaderView,
                                QPushButton, QComboBox)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QColor
 
 from ...controllers.task_controller import TaskController
@@ -50,26 +50,36 @@ class TaskFilesTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
 
-        # 工具栏
         toolbar = QHBoxLayout()
 
         self.filter_combo = QComboBox()
-        self.filter_combo.addItems(["全部", "等待中", "处理中", "已完成", "错误"])
+        self.filter_combo.addItems([
+            self.tr("全部"),
+            self.tr("等待中"),
+            self.tr("处理中"),
+            self.tr("已完成"),
+            self.tr("错误")
+        ])
         self.filter_combo.currentTextChanged.connect(self._apply_filter)
-        toolbar.addWidget(QLabel("筛选:"))
+        toolbar.addWidget(QLabel(self.tr("筛选:")))
         toolbar.addWidget(self.filter_combo)
 
         toolbar.addStretch()
 
-        self.stats_label = QLabel("总计: 0 | 已完成: 0 | 失败: 0 | 跳过: 0")
+        self.stats_label = QLabel(self.tr("总计: 0 | 已完成: 0 | 失败: 0 | 跳过: 0"))
         self.stats_label.setStyleSheet("color: #888888; font-size: 12px;")
         toolbar.addWidget(self.stats_label)
 
         layout.addLayout(toolbar)
 
-        # 文件夹树
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["序号", "文件夹名", "修改时间", "CC状态", "压缩状态"])
+        self.tree.setHeaderLabels([
+            self.tr("序号"),
+            self.tr("文件夹名"),
+            self.tr("修改时间"),
+            self.tr("CC状态"),
+            self.tr("压缩状态")
+        ])
         self.tree.setColumnWidth(0, 50)
         self.tree.setColumnWidth(1, 250)
         self.tree.setColumnWidth(2, 140)
@@ -101,17 +111,34 @@ class TaskFilesTab(QWidget):
         """添加文件夹项"""
         item = QTreeWidgetItem([
             str(folder.index), folder.name, folder.modified_time,
-            folder.cc_status, folder.archive_status
+            self._tr_status(folder.cc_status),
+            self._tr_status(folder.archive_status)
         ])
 
-        # 设置颜色
         self._set_item_style(item, folder)
 
         self.tree.addTopLevelItem(item)
 
+    def _tr_status(self, status: str) -> str:
+        s = status.strip()
+        mapping = {
+            "等待中": self.tr("等待中"),
+            "处理中": self.tr("处理中"),
+            "压缩中": self.tr("压缩中"),
+            "已完成": self.tr("已完成"),
+            "已处理": self.tr("已处理"),
+            "错误": self.tr("错误"),
+            "跳过": self.tr("跳过"),
+            "✓ 已完成": self.tr("✓ 已完成"),
+            "✓ 完成": self.tr("✓ 完成"),
+            "✗ 错误": self.tr("✗ 错误"),
+        }
+        if s in mapping:
+            return mapping[s]
+        return status
+
     def _set_item_style(self, item: QTreeWidgetItem, folder):
         """设置项目样式"""
-        # 压缩状态颜色
         archive_status = folder.archive_status
         if archive_status == "✓ 已完成":
             item.setForeground(4, QColor("#27ae60"))
@@ -125,7 +152,6 @@ class TaskFilesTab(QWidget):
         elif "跳过" in archive_status:
             item.setForeground(4, QColor("#7f8c8d"))
 
-        # CC状态颜色
         cc_status = folder.cc_status
         if cc_status == "✓ 完成":
             item.setForeground(3, QColor("#27ae60"))
@@ -152,13 +178,15 @@ class TaskFilesTab(QWidget):
         if task_id != self.task_id:
             return
 
-        # 查找并更新对应的项
         index = folder_info.get('index')
         for i in range(self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(i)
             if item.text(0) == str(index):
-                item.setText(3, folder_info.get('cc_status', '等待中'))
-                item.setText(4, folder_info.get('archive_status', '等待中'))
+                item.setText(
+                    3, self._tr_status(folder_info.get('cc_status', '等待中')))
+                item.setText(
+                    4, self._tr_status(folder_info.get('archive_status',
+                                                       '等待中')))
 
                 from ...models.folder import FolderInfo
                 folder = FolderInfo.from_dict(folder_info)
@@ -184,12 +212,12 @@ class TaskFilesTab(QWidget):
         skipped = sum(1 for f in task.folders if "跳过" in f.archive_status)
 
         self.stats_label.setText(
-            f"总计: {len(task.folders)} | 已完成: {completed} | 失败: {failed} | 跳过: {skipped}"
-        )
+            self.tr("总计: %1 | 已完成: %2 | 失败: %3 | 跳过: %4", len(task.folders),
+                    completed, failed, skipped))
 
     def _apply_filter(self, filter_text: str):
         """应用过滤器"""
-        if filter_text == "全部":
+        if filter_text == self.tr("全部"):
             for i in range(self.tree.topLevelItemCount()):
                 self.tree.topLevelItem(i).setHidden(False)
             return
@@ -199,16 +227,43 @@ class TaskFilesTab(QWidget):
             status = item.text(4)
             cc_status = item.text(3)
 
-            if filter_text == "等待中":
-                hidden = not (status == "等待中" and cc_status == "等待中")
-            elif filter_text == "处理中":
-                hidden = not ("处理中" in status or "压缩中" in status
-                              or "已处理" in cc_status)
-            elif filter_text == "已完成":
-                hidden = not (status == "✓ 已完成")
-            elif filter_text == "错误":
-                hidden = not ("✗" in status or "错误" in status)
+            if filter_text == self.tr("等待中"):
+                hidden = not (status == self.tr("等待中")
+                              and cc_status == self.tr("等待中"))
+            elif filter_text == self.tr("处理中"):
+                hidden = not (self.tr("处理中") in status or self.tr("压缩中")
+                              in status or self.tr("已处理") in cc_status)
+            elif filter_text == self.tr("已完成"):
+                hidden = not (status == self.tr("✓ 已完成"))
+            elif filter_text == self.tr("错误"):
+                hidden = not (self.tr("✗") in status
+                              or self.tr("错误") in status)
             else:
                 hidden = False
 
             item.setHidden(hidden)
+
+    def _retranslate(self):
+        self.filter_combo.blockSignals(True)
+        self.filter_combo.clear()
+        self.filter_combo.addItems([
+            self.tr("全部"),
+            self.tr("等待中"),
+            self.tr("处理中"),
+            self.tr("已完成"),
+            self.tr("错误")
+        ])
+        self.filter_combo.blockSignals(False)
+        self.tree.setHeaderLabels([
+            self.tr("序号"),
+            self.tr("文件夹名"),
+            self.tr("修改时间"),
+            self.tr("CC状态"),
+            self.tr("压缩状态")
+        ])
+        self.refresh()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

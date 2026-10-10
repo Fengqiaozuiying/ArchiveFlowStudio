@@ -5,8 +5,8 @@
 
 from typing import Optional
 
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QStackedWidget)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QStackedWidget, QLabel)
+from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
 from .welcome_tab import WelcomeTab
@@ -62,12 +62,11 @@ class ContentWidget(QWidget):
         tasks_layout.setContentsMargins(20, 20, 20, 20)
         tasks_layout.setAlignment(Qt.AlignCenter)
 
-        from PySide6.QtWidgets import QLabel
-        label = QLabel("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务")
-        label.setAlignment(Qt.AlignCenter)
-        label.setStyleSheet(
+        self._no_task_label = QLabel(self.tr("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务"))
+        self._no_task_label.setAlignment(Qt.AlignCenter)
+        self._no_task_label.setStyleSheet(
             "font-size: 16px; color: #888888; line-height: 1.5;")
-        tasks_layout.addWidget(label)
+        tasks_layout.addWidget(self._no_task_label)
 
         self.stacked.addWidget(self.tasks_overview)
 
@@ -136,3 +135,11 @@ class ContentWidget(QWidget):
         if self.current_task_id == task_id:
             self.current_task_id = None
             self.show_home()
+
+    def _retranslate(self):
+        self._no_task_label.setText(self.tr("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

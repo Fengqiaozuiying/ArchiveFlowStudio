@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QPushButton, QLabel,
                                QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QIcon, QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
@@ -38,30 +38,25 @@ class TaskActionBar(QWidget):
         layout.setContentsMargins(8, 4, 8, 4)
         layout.setSpacing(4)
 
-        # 新建按钮 (蓝色)
-        self.add_btn = TaskActionButton("add", "新建")
+        self.add_btn = TaskActionButton("add", self.tr("新建"))
         self.add_btn.clicked.connect(self.add_clicked)
         layout.addWidget(self.add_btn)
 
-        # 删除按钮 (红色)
-        self.delete_btn = TaskActionButton("delete", "删除")
+        self.delete_btn = TaskActionButton("delete", self.tr("删除"))
         self.delete_btn.clicked.connect(self.delete_clicked)
         layout.addWidget(self.delete_btn)
 
         layout.addStretch()
 
-        # 单次执行 (绿色)
-        self.run_once_btn = TaskActionButton("run_once", "单次")
+        self.run_once_btn = TaskActionButton("run_once", self.tr("单次"))
         self.run_once_btn.clicked.connect(self.run_once_clicked)
         layout.addWidget(self.run_once_btn)
 
-        # 循环执行 (绿色)
-        self.run_loop_btn = TaskActionButton("run_loop", "循环")
+        self.run_loop_btn = TaskActionButton("run_loop", self.tr("循环"))
         self.run_loop_btn.clicked.connect(self.run_loop_clicked)
         layout.addWidget(self.run_loop_btn)
 
-        # 停止 (红色)
-        self.stop_btn = TaskActionButton("stop", "停止")
+        self.stop_btn = TaskActionButton("stop", self.tr("停止"))
         self.stop_btn.clicked.connect(self.stop_clicked)
         layout.addWidget(self.stop_btn)
 
@@ -84,6 +79,18 @@ class TaskActionBar(QWidget):
     def set_task_running(self, running: bool):
         """设置任务运行状态"""
         self.stop_btn.setEnabled(running)
+
+    def _retranslate(self):
+        self.add_btn.setToolTip(self.tr("新建"))
+        self.delete_btn.setToolTip(self.tr("删除"))
+        self.run_once_btn.setToolTip(self.tr("单次"))
+        self.run_loop_btn.setToolTip(self.tr("循环"))
+        self.stop_btn.setToolTip(self.tr("停止"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
 
 
 class TaskActionButton(QPushButton):

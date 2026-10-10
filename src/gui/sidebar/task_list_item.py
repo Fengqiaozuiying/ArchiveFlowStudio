@@ -246,19 +246,18 @@ class TaskListItem(QWidget):
         self.title_edit.setStyleSheet("")
 
     def eventFilter(self, watched, event):
-        """标题输入框失去外部焦点时请求提交"""
         app = QApplication.instance()
         if app and event.type() == QEvent.MouseButtonPress:
             if not self._is_editing:
-                return super().eventFilter(watched, event)
+                return False
             click_pos = event.globalPosition().toPoint()
             local_pos = self.mapFromGlobal(click_pos)
             if not self.rect().contains(local_pos):
                 self.edit_focus_lost.emit()
-                return super().eventFilter(watched, event)
+                return False
         if watched is self.title_edit and event.type() == QEvent.FocusOut:
             QTimer.singleShot(0, self._check_edit_focus)
-        return super().eventFilter(watched, event)
+        return False
 
     def _check_edit_focus(self):
         """区分点击确认按钮和真正离开编辑区域"""

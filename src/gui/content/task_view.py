@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QTextEdit,
                                QSplitter, QSizePolicy)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
 
 from ...controllers.task_controller import TaskController
@@ -58,15 +58,15 @@ class TaskView(QWidget):
 
         # 文件列表Tab
         self.files_tab = TaskFilesTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.files_tab, "📁 文件列表")
+        self.tab_widget.addTab(self.files_tab, self.tr("📁 文件列表"))
 
         # 日志Tab
         self.logs_tab = TaskLogsTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.logs_tab, "📋 运行日志")
+        self.tab_widget.addTab(self.logs_tab, self.tr("📋 运行日志"))
 
         # 设置Tab
         self.settings_tab = TaskSettingsTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.settings_tab, "⚙️ 任务设置")
+        self.tab_widget.addTab(self.settings_tab, self.tr("⚙️ 任务设置"))
 
         layout.addWidget(self.tab_widget)
 
@@ -203,3 +203,13 @@ class TaskView(QWidget):
         self.files_tab.refresh()
         self.logs_tab.refresh()
         self.settings_tab.refresh()
+
+    def _retranslate(self):
+        self.tab_widget.setTabText(0, self.tr("📁 文件列表"))
+        self.tab_widget.setTabText(1, self.tr("📋 运行日志"))
+        self.tab_widget.setTabText(2, self.tr("⚙️ 任务设置"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QComboBox, QPushButton, QGroupBox, QGridLayout,
                                QListWidget, QListWidgetItem, QFileDialog,
                                QMessageBox, QFrame, QFormLayout, QTabWidget)
-from PySide6.QtCore import Qt, Signal, QTimer, QPoint
+from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent
 
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig, TaskMode
@@ -52,7 +52,8 @@ class TaskSettingsTab(QWidget):
         toolbar = QHBoxLayout()
         toolbar.setContentsMargins(10, 10, 10, 10)
 
-        toolbar.addWidget(QLabel("机器模板:"))
+        self.machine_label = QLabel(self.tr("机器模板:"))
+        toolbar.addWidget(self.machine_label)
         self.machine_combo = QComboBox()
         self.machine_combo.addItems(self.controller.get_machine_names())
         for template_name in self.controller.get_machine_templates():
@@ -60,18 +61,18 @@ class TaskSettingsTab(QWidget):
                 self.machine_combo.addItem(template_name)
         toolbar.addWidget(self.machine_combo)
 
-        load_btn = QPushButton("📥 载入")
-        load_btn.clicked.connect(self._load_machine_template)
-        toolbar.addWidget(load_btn)
+        self.load_btn = QPushButton(self.tr("📥 载入"))
+        self.load_btn.clicked.connect(self._load_machine_template)
+        toolbar.addWidget(self.load_btn)
 
-        save_template_btn = QPushButton("保存模板")
-        save_template_btn.clicked.connect(self._save_machine_template)
-        toolbar.addWidget(save_template_btn)
+        self.save_template_btn = QPushButton(self.tr("保存模板"))
+        self.save_template_btn.clicked.connect(self._save_machine_template)
+        toolbar.addWidget(self.save_template_btn)
 
         toolbar.addStretch()
 
-        save_btn = QPushButton("💾 保存")
-        save_btn.setStyleSheet("""
+        self.save_btn = QPushButton(self.tr("💾 保存"))
+        self.save_btn.setStyleSheet("""
             QPushButton {
                 background-color: #007acc;
                 color: white;
@@ -82,8 +83,8 @@ class TaskSettingsTab(QWidget):
             }
             QPushButton:hover { background-color: #005a9e; }
         """)
-        save_btn.clicked.connect(self._save_settings)
-        toolbar.addWidget(save_btn)
+        self.save_btn.clicked.connect(self._save_settings)
+        toolbar.addWidget(self.save_btn)
 
         main_layout.addLayout(toolbar)
 
@@ -105,7 +106,11 @@ class TaskSettingsTab(QWidget):
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("settings_nav")
         self.nav_list.setFixedWidth(150)
-        self.nav_list.addItems(["📋 通用", "🎯 开始", "🍵 处理"])
+        self.nav_list.addItems([
+            self.tr("📋 通用"),
+            self.tr("🎯 开始"),
+            self.tr("🍵 处理"),
+        ])
         self.nav_list.currentRowChanged.connect(self._navigate_to)
         left_layout.addWidget(self.nav_list)
 
@@ -149,7 +154,7 @@ class TaskSettingsTab(QWidget):
         self.scroll_layout.addWidget(self.process_group)
         self._create_module_groups()
 
-        self.nav_list.addItem("🏁 结束")
+        self.nav_list.addItem(self.tr("🏁 结束"))
 
         # ---- 4. 结束 ----
         self.end_group = self._create_end_group()
@@ -169,7 +174,7 @@ class TaskSettingsTab(QWidget):
         hint_layout = QHBoxLayout(self.hint_frame)
         hint_layout.setContentsMargins(15, 8, 15, 8)
 
-        self.hint_label = QLabel("💡 提示: 点击左侧列表快速定位设置项")
+        self.hint_label = QLabel(self.tr("💡 提示: 点击左侧列表快速定位设置项"))
         self.hint_label.setObjectName("hint_label")
         hint_layout.addWidget(self.hint_label)
 
@@ -257,46 +262,50 @@ class TaskSettingsTab(QWidget):
     # 1. 通用
     # ------------------------------------------------------------------ #
     def _create_general_group(self) -> QGroupBox:
-        group = QGroupBox("📋 通用 / General")
+        group = QGroupBox(self.tr("📋 通用 / General"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
         layout.setVerticalSpacing(8)
 
-        layout.addWidget(QLabel("名称 / Name:"), 0, 0)
+        layout.addWidget(QLabel(self.tr("名称 / Name:")), 0, 0)
         self.machine_name_edit = QLineEdit()
-        self.machine_name_edit.setPlaceholderText("当前机器名称 (将显示在 info 界面)")
+        self.machine_name_edit.setPlaceholderText(
+            self.tr("当前机器名称 (将显示在 info 界面)"))
         layout.addWidget(self.machine_name_edit, 0, 1, 1, 3)
 
-        layout.addWidget(QLabel("模式 / Mode:"), 1, 0)
+        layout.addWidget(QLabel(self.tr("模式 / Mode:")), 1, 0)
         self.mode_combo = QComboBox()
-        self.mode_combo.addItems(["单次 (Once)", "循环 (Scheduled)"])
+        self.mode_combo.addItems(
+            [self.tr("单次 (Once)"),
+             self.tr("循环 (Scheduled)")])
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         layout.addWidget(self.mode_combo, 1, 1)
 
-        layout.addWidget(QLabel("循环时间 / Schedule:"), 2, 0)
+        layout.addWidget(QLabel(self.tr("循环时间 / Schedule:")), 2, 0)
         self.schedule_spin = QSpinBox()
         self.schedule_spin.setRange(60, 86400)
         self.schedule_spin.setEnabled(False)
         layout.addWidget(self.schedule_spin, 2, 1)
 
-        self.schedule_check = QCheckBox("使用全局设置")
+        self.schedule_check = QCheckBox(self.tr("使用全局设置"))
         self.schedule_check.toggled.connect(
             lambda checked: self.schedule_spin.setEnabled(not checked))
         layout.addWidget(self.schedule_check, 2, 2)
 
-        layout.addWidget(QLabel("(秒)"), 2, 3)
+        layout.addWidget(QLabel(self.tr("(秒)")), 2, 3)
 
-        layout.addWidget(QLabel("高级设置:"), 3, 0)
+        layout.addWidget(QLabel(self.tr("高级设置:")), 3, 0)
         adv_layout = QHBoxLayout()
-        self.debug_check = QCheckBox("调试模式")
-        self.debug_check.setToolTip("启用详细的调试日志")
+        self.debug_check = QCheckBox(self.tr("调试模式"))
+        self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
         adv_layout.addWidget(self.debug_check)
 
-        adv_layout.addWidget(QLabel("单处理文件夹最大数量:"))
+        self.max_folders_label = QLabel(self.tr("单处理文件夹最大数量:"))
+        adv_layout.addWidget(self.max_folders_label)
         self.max_folders_spin = QSpinBox()
         self.max_folders_spin.setRange(0, 100000)
-        self.max_folders_spin.setSpecialValueText("不限制")
+        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
         self.max_folders_spin.setValue(0)
         adv_layout.addWidget(self.max_folders_spin)
         adv_layout.addStretch()
@@ -309,27 +318,27 @@ class TaskSettingsTab(QWidget):
     # 2. 开始
     # ------------------------------------------------------------------ #
     def _create_start_group(self) -> QGroupBox:
-        group = QGroupBox("🎯 开始 / Start")
+        group = QGroupBox(self.tr("🎯 开始 / Start"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
         layout.setVerticalSpacing(8)
 
-        layout.addWidget(QLabel("源文件夹路径 *:"), 0, 0)
+        layout.addWidget(QLabel(self.tr("源文件夹路径 *:")), 0, 0)
         self.source_dir_edit = QLineEdit()
-        self.source_dir_edit.setPlaceholderText("选择需要处理的源文件夹")
+        self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         layout.addWidget(self.source_dir_edit, 0, 1, 1, 2)
-        browse_btn = QPushButton("浏览...")
-        browse_btn.clicked.connect(
+        self.browse_source_btn = QPushButton(self.tr("浏览..."))
+        self.browse_source_btn.clicked.connect(
             lambda: self._browse_directory(self.source_dir_edit))
-        layout.addWidget(browse_btn, 0, 3)
+        layout.addWidget(self.browse_source_btn, 0, 3)
 
-        layout.addWidget(QLabel("文件索引深度:"), 1, 0)
+        layout.addWidget(QLabel(self.tr("文件索引深度:")), 1, 0)
         self.list_depth_spin = QSpinBox()
         self.list_depth_spin.setRange(1, 10)
         self.list_depth_spin.setValue(3)
         layout.addWidget(self.list_depth_spin, 1, 1)
-        layout.addWidget(QLabel("(递归扫描子目录的最大层数)"), 1, 2, 1, 2)
+        layout.addWidget(QLabel(self.tr("(递归扫描子目录的最大层数)")), 1, 2, 1, 2)
 
         self._style_group(group, 0)
         return group
@@ -338,9 +347,9 @@ class TaskSettingsTab(QWidget):
     # 3. 处理
     # ------------------------------------------------------------------ #
     def _create_process_group(self) -> QGroupBox:
-        group = QGroupBox("⚙️ 处理 / Process")
+        group = QGroupBox(self.tr("⚙️ 处理 / Process"))
         group.setObjectName("section_group")
-        hint = QLabel("以下为当前已注册的处理模块，每个模块可独立启用并配置。")
+        hint = QLabel(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
         hint.setProperty("class", "hint_text")
         hint.setWordWrap(True)
         layout = QVBoxLayout(group)
@@ -352,10 +361,11 @@ class TaskSettingsTab(QWidget):
         registry = ModuleRegistry()
         modules = registry.discover()
         for module in modules:
-            group = QGroupBox(f"📦 {module.display_name} / {module.name}")
+            group = QGroupBox(
+                self.tr("📦 %1 / %2", module.display_name, module.name))
             group.setObjectName("module_group")
             layout = QGridLayout(group)
-            enabled = QCheckBox("启用模块")
+            enabled = QCheckBox(self.tr("启用模块"))
             enabled.setChecked(True)
             layout.addWidget(enabled, 0, 0, 1, 2)
             controls = {}
@@ -367,7 +377,7 @@ class TaskSettingsTab(QWidget):
             self.module_controls[module.name] = controls
             self.module_enabled[module.name] = enabled
             self.module_groups.append(group)
-            self.nav_list.addItem(f"　➤ {module.display_name}")
+            self.nav_list.addItem(self.tr("　➤ %1", module.display_name))
             self._style_group(group, 1)
 
         process_layout = self.process_group.layout()
@@ -436,64 +446,60 @@ class TaskSettingsTab(QWidget):
     # 4. 结束
     # ------------------------------------------------------------------ #
     def _create_end_group(self) -> QGroupBox:
-        group = QGroupBox("🏁 结束 / End")
+        group = QGroupBox(self.tr("🏁 结束 / End"))
         group.setObjectName("section_group")
         layout = QVBoxLayout(group)
 
-        # a. 清理空文件夹
-        self.cleanup_check = QCheckBox("清理空文件夹")
-        self.cleanup_check.setToolTip("完成所有任务后清理空的文件夹")
+        self.cleanup_check = QCheckBox(self.tr("清理空文件夹"))
+        self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_check.toggled.connect(self._update_cleanup_state)
         layout.addWidget(self.cleanup_check)
 
-        cleanup_box = QGroupBox("清理空文件夹设置")
-        cleanup_box.setObjectName("sub_card")
-        cleanup_layout = QGridLayout(cleanup_box)
+        self.cleanup_box = QGroupBox(self.tr("清理空文件夹设置"))
+        self.cleanup_box.setObjectName("sub_card")
+        cleanup_layout = QGridLayout(self.cleanup_box)
         cleanup_layout.setHorizontalSpacing(15)
         cleanup_layout.setVerticalSpacing(8)
 
-        cleanup_layout.addWidget(QLabel("清理深度:"), 0, 0)
+        cleanup_layout.addWidget(QLabel(self.tr("清理深度:")), 0, 0)
         self.cleanup_depth_spin = QSpinBox()
         self.cleanup_depth_spin.setRange(1, 10)
         self.cleanup_depth_spin.setValue(2)
         cleanup_layout.addWidget(self.cleanup_depth_spin, 0, 1)
 
-        cleanup_layout.addWidget(QLabel("文件夹黑名单 (跳过):"), 1, 0)
+        cleanup_layout.addWidget(QLabel(self.tr("文件夹黑名单 (跳过):")), 1, 0)
         self.cleanup_blacklist_edit = QLineEdit()
         self.cleanup_blacklist_edit.setPlaceholderText(
-            "多个名称用逗号分隔, 如 .git, cache, temp")
+            self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
         cleanup_layout.addWidget(self.cleanup_blacklist_edit, 1, 1)
 
-        layout.addWidget(cleanup_box)
-        self.cleanup_box = cleanup_box
+        layout.addWidget(self.cleanup_box)
 
-        # b. 日志保存
-        self.log_save_check = QCheckBox("保存日志到文件")
-        self.log_save_check.setToolTip("勾选后任务日志将保存到指定路径")
+        self.log_save_check = QCheckBox(self.tr("保存日志到文件"))
+        self.log_save_check.setToolTip(self.tr("勾选后任务日志将保存到指定路径"))
         self.log_save_check.toggled.connect(self._update_log_save_state)
         layout.addWidget(self.log_save_check)
 
-        log_box = QGroupBox("日志保存设置")
-        log_box.setObjectName("sub_card")
-        log_layout = QGridLayout(log_box)
+        self.log_box = QGroupBox(self.tr("日志保存设置"))
+        self.log_box.setObjectName("sub_card")
+        log_layout = QGridLayout(self.log_box)
         log_layout.setHorizontalSpacing(15)
         log_layout.setVerticalSpacing(8)
 
-        log_layout.addWidget(QLabel("保存路径:"), 0, 0)
+        log_layout.addWidget(QLabel(self.tr("保存路径:")), 0, 0)
         self.log_save_path_edit = QLineEdit()
-        self.log_save_path_edit.setPlaceholderText("留空使用默认路径 (全局log路径\\任务名\\)")
+        self.log_save_path_edit.setPlaceholderText(
+            self.tr("留空使用默认路径 (全局log路径\\任务名\\)"))
         self.log_save_path_edit.setEnabled(False)
         log_layout.addWidget(self.log_save_path_edit, 0, 1)
 
-        log_browse_btn = QPushButton("浏览...")
-        log_browse_btn.clicked.connect(
+        self.log_browse_btn = QPushButton(self.tr("浏览..."))
+        self.log_browse_btn.clicked.connect(
             lambda: self._browse_directory(self.log_save_path_edit))
-        log_browse_btn.setEnabled(False)
-        self.log_browse_btn = log_browse_btn
-        log_layout.addWidget(log_browse_btn, 0, 2)
+        self.log_browse_btn.setEnabled(False)
+        log_layout.addWidget(self.log_browse_btn, 0, 2)
 
-        layout.addWidget(log_box)
-        self.log_box = log_box
+        layout.addWidget(self.log_box)
 
         self._update_cleanup_state(False)
         self._update_log_save_state(False)
@@ -606,16 +612,7 @@ class TaskSettingsTab(QWidget):
         self.controller.update_task_settings(self.task_id, config)
         self.controller.save_task(self.task_id)
         self.settings_changed.emit()
-        self.hint_label.setText("✅ 设置已保存")
-        self.hint_label.setStyleSheet("""
-            QLabel {
-                color: #27ae60;
-                font-size: 12px;
-                padding: 8px;
-                background-color: #1a3a1a;
-                border-radius: 4px;
-            }
-        """)
+        self._set_hint(self.tr("✅ 设置已保存"))
         self.settings_saved.emit(self.task_id)
 
     # ------------------------------------------------------------------ #
@@ -631,36 +628,37 @@ class TaskSettingsTab(QWidget):
 
         source_dir = self.source_dir_edit.text().strip()
         if not source_dir:
-            errors.append("源文件夹路径不能为空")
+            errors.append(self.tr("源文件夹路径不能为空"))
         elif not validate_directory(source_dir, create=False)[0]:
-            errors.append(f"源文件夹路径无效: {source_dir}")
+            errors.append(self.tr("源文件夹路径无效: %1", source_dir))
 
         if self.cleanup_check.isChecked():
             if self.cleanup_depth_spin.value() > self.list_depth_spin.value():
-                errors.append("清理深度必须小于或等于文件索引深度")
+                errors.append(self.tr("清理深度必须小于或等于文件索引深度"))
 
         if self.log_save_check.isChecked():
             log_path = self.log_save_path_edit.text().strip()
             if log_path and not validate_directory(log_path, create=True)[0]:
-                errors.append(f"日志保存路径无效: {log_path}")
+                errors.append(self.tr("日志保存路径无效: %1", log_path))
 
         return errors
 
     def _show_errors(self, errors: list):
-        error_text = "发现以下问题:\n\n" + "\n".join(f"• {e}" for e in errors)
-        QMessageBox.warning(self, "验证失败", error_text)
+        error_text = self.tr("发现以下问题:\n\n") + "\n".join(f"• {e}"
+                                                        for e in errors)
+        QMessageBox.warning(self, self.tr("验证失败"), error_text)
         self._highlight_errors(errors)
 
     def _highlight_errors(self, errors: list):
         self._clear_error_styles()
         for error in errors:
-            if "源文件夹" in error:
+            if self.tr("源文件夹") in error:
                 self.source_dir_edit.setStyleSheet(
                     "border: 1px solid #e74c3c;")
-            elif "清理深度" in error:
+            elif self.tr("清理深度") in error:
                 self.cleanup_depth_spin.setStyleSheet(
                     "border: 1px solid #e74c3c;")
-            elif "日志保存路径" in error:
+            elif self.tr("日志保存路径") in error:
                 self.log_save_path_edit.setStyleSheet(
                     "border: 1px solid #e74c3c;")
 
@@ -679,7 +677,7 @@ class TaskSettingsTab(QWidget):
         self.schedule_check.setEnabled(is_scheduled)
 
     def _browse_directory(self, line_edit: QLineEdit):
-        directory = QFileDialog.getExistingDirectory(self, "选择目录")
+        directory = QFileDialog.getExistingDirectory(self, self.tr("选择目录"))
         if directory:
             line_edit.setText(directory)
 
@@ -687,10 +685,11 @@ class TaskSettingsTab(QWidget):
         name = self.machine_combo.currentText().strip()
         template = self.controller.get_machine_template(name)
         if not template:
-            QMessageBox.warning(self, "模板不存在", f"未找到机器模板：{name}")
+            QMessageBox.warning(self, self.tr("模板不存在"),
+                                self.tr("未找到机器模板：%1", name))
             return
-        reply = QMessageBox.question(self, "确认载入",
-                                     f'载入模板「{name}」将覆盖当前设置，是否继续？',
+        reply = QMessageBox.question(self, self.tr("确认载入"),
+                                     self.tr("载入模板「%1」将覆盖当前设置，是否继续？", name),
                                      QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
             return
@@ -719,8 +718,9 @@ class TaskSettingsTab(QWidget):
             tpl_version = tpl_entry.get("_version")
             if tpl_version is not None and tpl_version != mod_def.version:
                 skipped.append(
-                    f"📦 {mod_def.display_name} / {mod_name}: "
-                    f"版本不匹配（模板 v{tpl_version}，当前 v{mod_def.version}）")
+                    self.tr("📦 %1 / %2: 版本不匹配（模板 v%3，当前 v%4）",
+                            mod_def.display_name, mod_name, tpl_version,
+                            mod_def.version))
                 continue
 
             type_map = {s.key: s.value_type for s in mod_def.settings}
@@ -733,16 +733,18 @@ class TaskSettingsTab(QWidget):
                     if not isinstance(val, bool):
                         all_ok = False
                         skipped.append(
-                            f"📦 {mod_def.display_name} / {mod_name}: "
-                            f"enabled 应为 bool，实际 {type(val).__name__}")
+                            self.tr("📦 %1 / %2: enabled 应为 bool，实际 %3",
+                                    mod_def.display_name, mod_name,
+                                    type(val).__name__))
                         break
                     continue
                 expected = type_map.get(key)
                 if expected and not self._check_value_type(val, expected):
                     all_ok = False
                     skipped.append(
-                        f"📦 {mod_def.display_name} / {mod_name}.{key}: "
-                        f"应为 {expected}，实际 {type(val).__name__}")
+                        self.tr("📦 %1 / %2.%3: 应为 %4，实际 %5",
+                                mod_def.display_name, mod_name, key, expected,
+                                type(val).__name__))
                     break
                 valid_values[key] = val
 
@@ -751,7 +753,7 @@ class TaskSettingsTab(QWidget):
 
         for mod_name in template_modules:
             if mod_name not in current:
-                skipped.append(f"📦 {mod_name}: 模板中存在但当前系统未注册该模块，已跳过")
+                skipped.append(self.tr("📦 %1: 模板中存在但当前系统未注册该模块，已跳过", mod_name))
 
         start = template.get("start", {})
         end = template.get("end", {})
@@ -784,12 +786,14 @@ class TaskSettingsTab(QWidget):
         self._update_log_save_state(self.log_save_check.isChecked())
 
         if skipped:
-            msg = (f"模板载入完成，以下模块已被跳过：\n\n" + "\n".join(f"• {s}"
-                                                       for s in skipped) +
-                   "\n\n建议配置完成后覆盖保存该模板，使其与当前模块版本同步。")
-            QMessageBox.information(self, "模板部分跳过", msg)
+            msg = (self.tr("模板载入完成，以下模块已被跳过：\n\n") +
+                   "\n".join(f"• {s}" for s in skipped) +
+                   self.tr("\n\n建议配置完成后覆盖保存该模板，使其与当前模块版本同步。"))
+            QMessageBox.information(self, self.tr("模板部分跳过"), msg)
 
-        self._set_hint("✅ 已载入机器模板" + ("（部分跳过）" if skipped else ""))
+        self._set_hint(
+            self.tr("✅ 已载入机器模板%1",
+                    self.tr("（部分跳过）") if skipped else ""))
 
     @staticmethod
     def _check_value_type(value, value_type: str) -> bool:
@@ -811,8 +815,8 @@ class TaskSettingsTab(QWidget):
         name = self.machine_name_edit.text().strip()
         if not name:
             self.machine_name_edit.setStyleSheet("border: 1px solid #e74c3c;")
-            self._set_hint("请填写机器名称后再保存模板", error=True)
-            QMessageBox.warning(self, "无法保存", "机器名称不能为空")
+            self._set_hint(self.tr("请填写机器名称后再保存模板"), error=True)
+            QMessageBox.warning(self, self.tr("无法保存"), self.tr("机器名称不能为空"))
             return
 
         task = self.controller.get_task(self.task_id)
@@ -821,16 +825,17 @@ class TaskSettingsTab(QWidget):
         self._collect_settings(task.config)
         result = self.controller.save_machine_template(name, task.config)
         if result == "exists":
-            reply = QMessageBox.question(self, "模板已存在", f'模板「{name}」已存在，是否覆盖？',
+            reply = QMessageBox.question(self, self.tr("模板已存在"),
+                                         self.tr("模板「%1」已存在，是否覆盖？", name),
                                          QMessageBox.Yes | QMessageBox.No)
             if reply == QMessageBox.Yes:
                 result = self.controller.save_machine_template(name,
                                                                task.config,
                                                                overwrite=True)
         if result == "ok":
-            self._set_hint("✅ 机器模板已保存")
+            self._set_hint(self.tr("✅ 机器模板已保存"))
         else:
-            self._set_hint("保存机器模板失败", error=True)
+            self._set_hint(self.tr("保存机器模板失败"), error=True)
 
     def _collect_settings(self, config):
         config.directory = self.source_dir_edit.text().strip()
@@ -873,16 +878,16 @@ class TaskSettingsTab(QWidget):
             self._flash_group(group)
 
             hint_texts = [
-                "通用: 配置名称、模式、循环时间及高级设置",
-                "开始: 配置源文件夹及索引深度",
-                "处理: 配置各个处理模块的详细参数",
+                self.tr("通用: 配置名称、模式、循环时间及高级设置"),
+                self.tr("开始: 配置源文件夹及索引深度"),
+                self.tr("处理: 配置各个处理模块的详细参数"),
             ]
             for module in self.module_groups:
-                hint_texts.append(f"{module.title()}: 配置模块参数")
-            hint_texts.append("结束: 配置清理空文件夹及日志保存")
+                hint_texts.append(self.tr("%1: 配置模块参数", module.title()))
+            hint_texts.append(self.tr("结束: 配置清理空文件夹及日志保存"))
 
             if index < len(hint_texts):
-                self.hint_label.setText(f"💡 {hint_texts[index]}")
+                self.hint_label.setText(self.tr("💡 %1", hint_texts[index]))
                 self.hint_label.setStyleSheet("")
 
     def _flash_group(self, group: QGroupBox):
@@ -935,3 +940,64 @@ class TaskSettingsTab(QWidget):
 
     def refresh(self):
         self._load_settings()
+
+    def _retranslate(self):
+        self.machine_label.setText(self.tr("机器模板:"))
+        self.load_btn.setText(self.tr("📥 载入"))
+        self.save_template_btn.setText(self.tr("保存模板"))
+        self.save_btn.setText(self.tr("💾 保存"))
+
+        self.nav_list.item(0).setText(self.tr("📋 通用"))
+        self.nav_list.item(1).setText(self.tr("🎯 开始"))
+        self.nav_list.item(2).setText(self.tr("🍵 处理"))
+        self.nav_list.item(self.nav_list.count() - 1).setText(self.tr("🏁 结束"))
+
+        self.hint_label.setText(self.tr("💡 提示: 点击左侧列表快速定位设置项"))
+
+        self.general_group.setTitle(self.tr("📋 通用 / General"))
+        self.machine_name_edit.setPlaceholderText(
+            self.tr("当前机器名称 (将显示在 info 界面)"))
+        self.mode_combo.setItemText(0, self.tr("单次 (Once)"))
+        self.mode_combo.setItemText(1, self.tr("循环 (Scheduled)"))
+        self.schedule_check.setText(self.tr("使用全局设置"))
+        self.debug_check.setText(self.tr("调试模式"))
+        self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
+        self.max_folders_label.setText(self.tr("单处理文件夹最大数量:"))
+        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
+
+        self.start_group.setTitle(self.tr("🎯 开始 / Start"))
+        self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
+        self.browse_source_btn.setText(self.tr("浏览..."))
+
+        self.process_group.setTitle(self.tr("⚙️ 处理 / Process"))
+
+        for i, module in enumerate(ModuleRegistry().discover()):
+            if i < len(self.module_groups):
+                self.module_groups[i].setTitle(
+                    self.tr("📦 %1 / %2", module.display_name, module.name))
+            if i < self.nav_list.count() - 1:
+                offset = 3
+                item = self.nav_list.item(offset + i)
+                if item:
+                    item.setText(self.tr("　➤ %1", module.display_name))
+            cb = self.module_enabled.get(module.name)
+            if cb:
+                cb.setText(self.tr("启用模块"))
+
+        self.end_group.setTitle(self.tr("🏁 结束 / End"))
+        self.cleanup_check.setText(self.tr("清理空文件夹"))
+        self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
+        self.cleanup_box.setTitle(self.tr("清理空文件夹设置"))
+        self.cleanup_blacklist_edit.setPlaceholderText(
+            self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
+        self.log_save_check.setText(self.tr("保存日志到文件"))
+        self.log_save_check.setToolTip(self.tr("勾选后任务日志将保存到指定路径"))
+        self.log_box.setTitle(self.tr("日志保存设置"))
+        self.log_save_path_edit.setPlaceholderText(
+            self.tr("留空使用默认路径 (全局log路径\\任务名\\)"))
+        self.log_browse_btn.setText(self.tr("浏览..."))
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
+        super().changeEvent(event)

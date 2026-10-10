@@ -8,7 +8,7 @@ from typing import Optional, Dict, List
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QSizePolicy, QFrame, QPushButton,
                                QMessageBox)
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QFont
 
 from ...models.task import TaskInfo, TaskStatus
@@ -160,9 +160,9 @@ class SidebarWidget(QWidget):
     def _create_home_items(self):
         """创建主页侧边栏项"""
         items = [
-            ("🏠", "欢迎", "welcome"),
-            ("📊", "总览", "overview"),
-            ("❓", "帮助", "help"),
+            ("🏠", self.tr("欢迎"), "welcome"),
+            ("📊", self.tr("总览"), "overview"),
+            ("❓", self.tr("帮助"), "help"),
         ]
 
         for icon, text, item_id in items:
@@ -175,9 +175,9 @@ class SidebarWidget(QWidget):
     def _create_settings_items(self):
         """创建设置侧边栏项"""
         items = [
-            ("🎨", "主题", "theme"),
-            ("🌐", "语言", "language"),
-            ("⏰", "定时", "schedule"),
+            ("🎨", self.tr("主题"), "theme"),
+            ("🌐", self.tr("语言"), "language"),
+            ("⏰", self.tr("定时"), "schedule"),
         ]
 
         for icon, text, item_id in items:
@@ -189,7 +189,7 @@ class SidebarWidget(QWidget):
 
     def _create_module_items(self):
         """创建已发现模块侧边栏项"""
-        overview = SidebarItem("☷", "模块总览", "module_overview")
+        overview = SidebarItem("☷", self.tr("模块总览"), "module_overview")
         overview.clicked.connect(self._on_sidebar_item_clicked)
         self.module_items.append(overview)
         self.content_layout.addWidget(overview)
@@ -369,9 +369,9 @@ class SidebarWidget(QWidget):
             for task in self.task_controller.get_all_tasks().values()
         }
         index = 1
-        while f"新建任务{index}" in existing_names:
+        while self.tr("新建任务%1", index) in existing_names:
             index += 1
-        return f"新建任务{index}"
+        return self.tr("新建任务%1", index)
 
     def _finish_editing(self):
         """完成编辑 - 提交当前编辑的任务名称"""
@@ -382,7 +382,7 @@ class SidebarWidget(QWidget):
         if item:
             name = item.get_edit_text().strip()
             if not name:
-                name = "新建任务"
+                name = self.tr("新建任务")
 
             # 检查重名
             existing_names = [
@@ -391,8 +391,9 @@ class SidebarWidget(QWidget):
                 if tid != self._editing_task_id
             ]
             if name in existing_names:
-                item.show_edit_error("任务名称已存在")
-                self.status_message_requested.emit(f"新建名称重复：{name}", "#e74c3c")
+                item.show_edit_error(self.tr("任务名称已存在"))
+                self.status_message_requested.emit(self.tr("新建名称重复：%1", name),
+                                                   "#e74c3c")
                 return
 
             # 更新任务名称
@@ -426,12 +427,14 @@ class SidebarWidget(QWidget):
 
         if task.status in [TaskStatus.RUNNING, TaskStatus.PENDING]:
             QMessageBox.warning(
-                self, "无法删除", f"任务 '{task.config.task_name}' 正在运行，请先停止任务后再删除。")
+                self, self.tr("无法删除"),
+                self.tr("任务 '%1' 正在运行，请先停止任务后再删除。", task.config.task_name))
             return
 
-        reply = QMessageBox.question(self, "确认删除",
-                                     f"确定要删除任务 '{task.config.task_name}' 吗？",
-                                     QMessageBox.Yes | QMessageBox.No)
+        reply = QMessageBox.question(
+            self, self.tr("确认删除"),
+            self.tr("确定要删除任务 '%1' 吗？", task.config.task_name),
+            QMessageBox.Yes | QMessageBox.No)
         if reply == QMessageBox.Yes:
             self.task_controller.remove_task(self._selected_id)
             self._selected_id = None
@@ -587,6 +590,31 @@ class SidebarWidget(QWidget):
         """导航窗格选中指定模块 (外部调用)"""
         self._select_item(module_name)
 
+    def _retranslate(self):
+        home_texts = [
+            self.tr("欢迎"),
+            self.tr("总览"),
+            self.tr("帮助"),
+        ]
+        for item, text in zip(self.home_items, home_texts):
+            item.set_text(text)
+
+        settings_texts = [
+            self.tr("主题"),
+            self.tr("语言"),
+            self.tr("定时"),
+        ]
+        for item, text in zip(self.settings_items, settings_texts):
+            item.set_text(text)
+
+        if self.module_items:
+            self.module_items[0].set_text(self.tr("模块总览"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
+
 
 class SidebarItem(QPushButton):
     """侧边栏项目"""
@@ -680,6 +708,9 @@ class SidebarItem(QPushButton):
         from ..theme import get_theme_manager
         self._update_theme_style(
             get_theme_manager().current_theme.value == "dark")
+
+    def set_text(self, text: str):
+        self.text_label.setText(text)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

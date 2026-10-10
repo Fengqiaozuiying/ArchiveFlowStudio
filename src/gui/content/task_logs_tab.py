@@ -3,17 +3,9 @@
 任务日志Tab - 显示运行日志
 """
 
-from PySide6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QTextEdit,
-    QPushButton,
-    QFileDialog,
-    QMessageBox,
-    QLabel  # ← 添加 QLabel
-)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTextEdit,
+                               QPushButton, QFileDialog, QMessageBox, QLabel)
+from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
 
@@ -53,17 +45,17 @@ class TaskLogsTab(QWidget):
         # 工具栏
         toolbar = QHBoxLayout()
 
-        clear_btn = QPushButton("清空")
+        clear_btn = QPushButton(self.tr("清空"))
         clear_btn.clicked.connect(self.clear_logs)
         toolbar.addWidget(clear_btn)
 
-        save_btn = QPushButton("保存日志")
+        save_btn = QPushButton(self.tr("保存日志"))
         save_btn.clicked.connect(self.save_logs)
         toolbar.addWidget(save_btn)
 
         toolbar.addStretch()
 
-        self.line_count_label = QLabel("行数: 0")
+        self.line_count_label = QLabel(self.tr("行数: %1", 0))
         self.line_count_label.setStyleSheet("color: #888888; font-size: 12px;")
         toolbar.addWidget(self.line_count_label)
 
@@ -81,7 +73,7 @@ class TaskLogsTab(QWidget):
     def refresh(self):
         """刷新日志"""
         self.log_text.clear()
-        self.line_count_label.setText("行数: 0")
+        self.line_count_label.setText(self.tr("行数: %1", 0))
 
     def _on_log_received(self, task_id: str, message: str):
         """日志接收回调"""
@@ -91,14 +83,13 @@ class TaskLogsTab(QWidget):
         self.log_text.append(message)
         self._update_line_count()
 
-        # 自动滚动到底部
         scrollbar = self.log_text.verticalScrollBar()
         scrollbar.setValue(scrollbar.maximum())
 
     def _update_line_count(self):
         """更新行数"""
         count = self.log_text.document().blockCount()
-        self.line_count_label.setText(f"行数: {count}")
+        self.line_count_label.setText(self.tr("行数: %1", count))
 
     def clear_logs(self):
         """清空日志"""
@@ -108,12 +99,24 @@ class TaskLogsTab(QWidget):
     def save_logs(self):
         """保存日志"""
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "保存日志", f"task_{self.task_id}_log.txt",
-            "文本文件 (*.txt);;所有文件 (*.*)")
+            self, self.tr("保存日志"), f"task_{self.task_id}_log.txt",
+            self.tr("文本文件 (*.txt);;所有文件 (*.*)"))
         if file_path:
             try:
                 with open(file_path, 'w', encoding='utf-8') as f:
                     f.write(self.log_text.toPlainText())
-                QMessageBox.information(self, "成功", f"日志已保存到: {file_path}")
+                QMessageBox.information(self, self.tr("成功"),
+                                        self.tr("日志已保存到: %1", file_path))
             except Exception as e:
-                QMessageBox.critical(self, "错误", f"保存失败: {e}")
+                QMessageBox.critical(self, self.tr("错误"),
+                                     self.tr("保存失败: %1", e))
+
+    def _retranslate(self):
+        self.line_count_label.setText(
+            self.tr("行数: %1",
+                    self.log_text.document().blockCount()))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

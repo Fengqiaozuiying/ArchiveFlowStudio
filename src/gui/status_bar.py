@@ -4,7 +4,7 @@
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QSizePolicy)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFont
 
 
@@ -30,16 +30,16 @@ class StatusBar(QWidget):
         layout.setContentsMargins(10, 2, 10, 2)
         layout.setSpacing(15)
 
-        self.status_label = QLabel("就绪")
+        self.status_label = QLabel(self.tr("就绪"))
         self.status_label.setStyleSheet("color: #27ae60;")
         layout.addWidget(self.status_label)
 
         layout.addStretch()
 
-        self.task_count_label = QLabel("任务: 0 | 活动: 0")
+        self.task_count_label = QLabel(self.tr("任务: %1 | 活动: %2", 0, 0))
         layout.addWidget(self.task_count_label)
 
-        self.api_status_label = QLabel("🔗 外部接口: 运行中")
+        self.api_status_label = QLabel(self.tr("🔗 外部接口: 运行中"))
         self.api_status_label.setStyleSheet("color: #27ae60;")
         layout.addWidget(self.api_status_label)
 
@@ -94,21 +94,31 @@ class StatusBar(QWidget):
 
     def set_task_count(self, total: int, active: int):
         """设置任务统计"""
-        self.task_count_label.setText(f"任务: {total} | 活动: {active}")
+        self.task_count_label.setText(self.tr("任务: %1 | 活动: %2", total,
+                                              active))
 
     def set_api_status(self, running: bool):
         """设置API状态"""
         if running:
-            self.api_status_label.setText("🔗 外部接口: 运行中")
+            self.api_status_label.setText(self.tr("🔗 外部接口: 运行中"))
             self.api_status_label.setStyleSheet("color: #27ae60;")
         else:
-            self.api_status_label.setText("🔗 外部接口: 已停止")
+            self.api_status_label.setText(self.tr("🔗 外部接口: 已停止"))
             self.api_status_label.setStyleSheet("color: #e74c3c;")
 
     def set_status(self, text: str, color: str = "#27ae60"):
         """设置状态文本"""
-        # 处理IDLE状态
-        if "就绪" in text or "IDLE" in text:
+        if text == self.tr("就绪") or "IDLE" in text or text == "就绪":
             color = "#95a5a6"
         self.status_label.setText(text)
         self.status_label.setStyleSheet(f"color: {color};")
+
+    def _retranslate(self):
+        self.status_label.setText(self.tr("就绪"))
+        self.task_count_label.setText(self.tr("任务: %1 | 活动: %2", 0, 0))
+        self.api_status_label.setText(self.tr("🔗 外部接口: 运行中"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

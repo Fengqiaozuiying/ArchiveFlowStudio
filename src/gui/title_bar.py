@@ -63,26 +63,24 @@ class TitleBar(QWidget):
         self.min_btn.setIcon(style.standardIcon(QStyle.SP_TitleBarMinButton))
         self.min_btn.setFixedSize(30, 30)
         self.min_btn.setFlat(True)
-        self.min_btn.setToolTip("最小化")
+        self.min_btn.setToolTip(self.tr("最小化"))
         self.min_btn.clicked.connect(self.minimize_requested)
         layout.addWidget(self.min_btn)
 
-        # 最大化按钮
         self.max_btn = QPushButton()
         self.max_btn.setIcon(style.standardIcon(QStyle.SP_TitleBarMaxButton))
         self.max_btn.setFixedSize(30, 30)
         self.max_btn.setFlat(True)
-        self.max_btn.setToolTip("最大化")
+        self.max_btn.setToolTip(self.tr("最大化"))
         self.max_btn.clicked.connect(self.maximize_requested)
         layout.addWidget(self.max_btn)
 
-        # 关闭按钮
         self.close_btn = QPushButton()
         self.close_btn.setIcon(
             style.standardIcon(QStyle.SP_TitleBarCloseButton))
         self.close_btn.setFixedSize(30, 30)
         self.close_btn.setFlat(True)
-        self.close_btn.setToolTip("关闭")
+        self.close_btn.setToolTip(self.tr("关闭"))
         self.close_btn.clicked.connect(self.close_requested)
         layout.addWidget(self.close_btn)
 
@@ -153,7 +151,8 @@ class TitleBar(QWidget):
             QStyle.SP_TitleBarNormalButton if is_maximized else QStyle.
             SP_TitleBarMaxButton)
         self.max_btn.setIcon(icon)
-        self.max_btn.setToolTip("还原" if is_maximized else "最大化")
+        self.max_btn.setToolTip(
+            self.tr("还原") if is_maximized else self.tr("最大化"))
 
     def mouseDoubleClickEvent(self, event):
         """双击标题栏切换最大化状态"""
@@ -170,8 +169,19 @@ class TitleBar(QWidget):
                 and event.button() == Qt.LeftButton):
             self.maximize_requested.emit()
             return True
-        return super().eventFilter(watched, event)
+        return False
 
     def set_window_title(self, title: str):
         """设置窗口标题"""
         self.title_label.setText(title)
+
+    def _retranslate(self):
+        self.min_btn.setToolTip(self.tr("最小化"))
+        self.max_btn.setToolTip(
+            self.tr("还原") if self._is_maximized else self.tr("最大化"))
+        self.close_btn.setToolTip(self.tr("关闭"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
