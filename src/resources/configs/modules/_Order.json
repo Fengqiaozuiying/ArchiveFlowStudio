@@ -1,7 +1,7 @@
 {
   "order": [
-    "file_CDC",
-    "archive",
-    "image_conversion"
+    "File_Handler",
+    "ImageCompress",
+    "archive"
   ]
 }

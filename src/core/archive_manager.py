@@ -12,13 +12,106 @@ import time
 import shutil
 import logging
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Callable
 
 from .archive_task import ArchiveTask
 from ..utils.localization import local
 from ..utils.logger import configure_logging, timed
 from ..models.task import TaskConfig
 from .core_Modules import ModuleRegistry
+from ..utils.animate import animate
+
+
+class ModuleContext:
+    """
+    模块执行上下文 — 统一日志、动画 tick、进度、翻译接口。
+
+    两种后端:
+        'cli' — 命令行, 内部启动后台动画线程持续渲染
+        'gui' — GUI 界面, tick() 通过外部注入的 callback 发到状态栏
+    """
+
+    def __init__(self,
+                 logger: logging.Logger,
+                 backend: str = 'cli',
+                 tick_callback: Optional[Callable[[str], None]] = None):
+        import threading as _threading
+        self.logger = logger
+        self.backend = backend
+        self._tick_cb = tick_callback
+
+        self._tick_msg = ""
+        self._ani_stop = _threading.Event()
+        self._ani_thread: Optional[_threading.Thread] = None
+        self._ani: Optional[animate] = None
+
+        if backend == 'cli':
+            self._ani = animate(25, 12)
+            self._start_cli_ani_thread()
+
+    def _start_cli_ani_thread(self):
+        import threading as _threading
+
+        def _ani_loop():
+            flash = ""
+            ani = self._ani
+            while not self._ani_stop.is_set():
+                disp = f"{ani.next2()} {ani.timetake()} | {self._tick_msg}"
+                print(flash + disp, end='')
+                flash = "\r" + len(disp) * " " + "\r"
+                self._ani_stop.wait(0.15)
+            print()
+
+        self._ani_thread = _threading.Thread(target=_ani_loop, daemon=True)
+        self._ani_thread.start()
+
+    # ------------------------------------------------------------------
+    # 翻译
+    # ------------------------------------------------------------------
+
+    def tr(self, key: str) -> str:
+        """翻译 key → 当前语言下的字符串"""
+        return local[key]
+
+    # ------------------------------------------------------------------
+    # 正式日志 — 进入日志文件和 GUI 日志 Tab
+    # ------------------------------------------------------------------
+
+    def log(self, msg: str, level: str = 'info'):
+        getattr(self.logger, level)(msg)
+
+    # ------------------------------------------------------------------
+    # 轻量动画 tick — 不进日志, 只显示在底部
+    # ------------------------------------------------------------------
+
+    def tick(self, text: str):
+        """推送一个动画帧"""
+        if self.backend == 'cli':
+            self._tick_msg = text
+        elif self.backend == 'gui':
+            if self._tick_cb:
+                self._tick_cb(text)
+
+    def tick_action(self, action: str, msg: str):
+        """带动作标签的 tick, 与原 FileHandler _msg_put 语义一致"""
+        if len(msg) > 25:
+            msg = ".." + msg[-25:]
+        self.tick(f"[{action}] {msg}")
+
+    def tick_done(self):
+        """模块结束 — CLI 模式下停止后台动画线程"""
+        if self.backend == 'cli':
+            self._ani_stop.set()
+            if self._ani_thread and self._ani_thread.is_alive():
+                self._ani_thread.join(timeout=1.0)
+            self._ani = None
+
+    # ------------------------------------------------------------------
+    # 进度 (可拓展)
+    # ------------------------------------------------------------------
+
+    def progress(self, current: int, total: int):
+        pass
 
 
 class LogFolderDir:
@@ -58,11 +151,15 @@ def _parse_zip_argvs(arg_str: str) -> List[str]:
 class LogArchiveManager:
     """核心归档管理器"""
 
-    def __init__(self, task_config: TaskConfig, progress_callback=None):
+    def __init__(self,
+                 task_config: TaskConfig,
+                 progress_callback=None,
+                 module_context: Optional[ModuleContext] = None):
         """
         Args:
             task_config: 已构建好的任务配置
             progress_callback: 进度回调 (current, total)
+            module_context: 模块执行上下文。传 None 时自动创建 CLI 版。
         """
         self.started = False
         self.interrupted = False
@@ -85,6 +182,12 @@ class LogArchiveManager:
             task_config.debug)
         self.logger = logging.getLogger('ArchiveManager')
         self.logger.propagate = False
+
+        # ---- 模块上下文 (tick / log / tr / progress) ----
+        self.module_context = module_context or ModuleContext(self.logger,
+                                                              backend='cli')
+        if self.module_context.logger is None:
+            self.module_context.logger = self.logger
 
         # 控制台标题
         title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
@@ -158,6 +261,12 @@ class LogArchiveManager:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if hasattr(self, 'module_context') and self.module_context:
+                self.module_context.tick_done()
+        except Exception:
+            pass
+
         if self.started:
             self.locker.close()
             if os.path.exists(self.lockTXT):

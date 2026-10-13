@@ -1,0 +1,401 @@
+"""File_Handler 模块 — 按匹配规则处理文件/文件夹。
+
+本模块独立自包含:
+  - FileHandler 类: 文件处理核心逻辑
+  - MODULE 定义: 注册到模块发现器
+"""
+
+import os
+import re
+import json
+import time
+import shutil
+import logging
+import numpy as np
+from pathlib import Path
+from PIL import Image
+from typing import List, Tuple, Dict, Any, Optional
+
+from .module_api import ModuleDefinition, SettingDefinition
+from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
+from ...utils.localization import local
+
+
+def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
+    ctx: ModuleContext = manager.module_context
+    g_threshold = int(settings.get("time_threshold", 10))
+    if g_threshold < 0:
+        ctx.log(local['CC_Disabled_Time'])
+        return
+
+    if manager._check_interrupted():
+        ctx.log("File_Handler任务被中断")
+        return
+
+    tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
+    raw_tasks = tasks_def.get("task_lists", [])
+    mark_depth = int(tasks_def.get("markDepth", 0))
+
+    prepared_tasks = []
+    for task in raw_tasks:
+        name = task.get('name', '') if isinstance(task, dict) else ''
+        if name.startswith('-'):
+            ctx.log(local['CC_Config_Disabled'] % name[1:])
+            continue
+        l_threshold = task.get('remaining', 0)
+        threshold = l_threshold if l_threshold > 0 else g_threshold
+        prepared_tasks.append([
+            name,
+            task.get('action', ''), threshold,
+            task.get('matchs', []),
+            task.get('targetDir', '')
+        ])
+
+    if not prepared_tasks:
+        ctx.log(local['CC_Config_Empty'])
+        return
+
+    ctx.log(local['CC_Config_Loaded'] % len(prepared_tasks))
+    handler = FileHandler(folder.orig_path, folder.relative_path, ctx)
+    ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
+
+    cc_count, sk_count = ccd, skd
+    all_ccd = handler.all_ccd
+
+    if all_ccd and (cc_count > 0 or sk_count > 0):
+        folder.all_cld = all(all_ccd.values())
+        ctx.log(local['CC_Done'] % (cc_count, folder.orig_path))
+
+    if folder.all_cld:
+        try:
+            change_T = os.path.getmtime(folder.orig_path)
+            with open(os.path.join(folder.orig_path, 'CC TimeStamp.txt'),
+                      'w') as f:
+                f.write(str(change_T))
+        except Exception as e:
+            ctx.log(f"写入时间戳失败: {str(e)}", level='error')
+
+    if sk_count > 0:
+        ctx.log(local['CC_Skip'] % sk_count, level='warning')
+    if sk_count > 0 or not all_ok:
+        ctx.log(local['CC_NotAllDone'], level='warning')
+    else:
+        ctx.log(local['CC_AllDone'] if cc_count > 0 else local['CC_Zero'])
+
+
+MODULE = ModuleDefinition(
+    name="File_Handler",
+    display_name="文件处理",
+    description="按匹配规则处理文件或文件夹，包含复制、删除、剪切、图片转换操作。",
+    settings=[
+        SettingDefinition(
+            "tasks",
+            "任务配置",
+            "object",
+            default={
+                "task_lists": [],
+                "markDepth": 0
+            },
+            schema=[
+                SettingDefinition("markDepth", "标记文件位置深度", "integer", 0),
+                SettingDefinition(
+                    "task_lists",
+                    "任务列表",
+                    "list",
+                    default=[],
+                    item_label="任务",
+                    add_label="+ 添加 处理任务",
+                    schema=[
+                        SettingDefinition("name",
+                                          "任务名称",
+                                          "string",
+                                          "",
+                                          description="以 '-' 开头可禁用该任务"),
+                        SettingDefinition(
+                            "action",
+                            "执行操作",
+                            "choice",
+                            "copy",
+                            choices=["copy", "delete", "cut"],
+                            description="copy=复制, delete=删除, cut=剪切"),
+                        SettingDefinition(
+                            "remaining",
+                            "文件时长阈值(S)",
+                            "integer",
+                            0,
+                            description="0 = 使用全局 time_threshold"),
+                        SettingDefinition("matchs",
+                                          "正则匹配数组",
+                                          "list",
+                                          default=[],
+                                          description="留空则匹配所有文件; 支持正则"),
+                        SettingDefinition("targetDir",
+                                          "目标目录路径",
+                                          "path",
+                                          "",
+                                          description="可选，目标目录路径，复制或剪切是生效.",
+                                          path_mode="directory"),
+                    ]),
+            ]),
+        SettingDefinition("time_threshold", "全局时长阈值(S)", "integer", 10),
+    ],
+    execute=execute,
+    order=10,
+    version="1.0",
+)
+
+# ======================================================================
+# FileHandler — 核心类
+# ======================================================================
+
+
+class FileHandler:
+    """文件处理核心类 — 同步执行, 通过 ModuleContext 报告过程"""
+
+    MARK_PATTERN = re.compile(
+        r'FileHandlerTasks(?:\[(.*?)\])?(?:_(\d+))?\.mark')
+
+    def __init__(self, path: str, relative_path: List[str],
+                 ctx: ModuleContext):
+        self.path = path
+        self.relative = relative_path
+        self.ctx = ctx
+        self.ccd = 0
+        self.skd = 0
+        self.all_ccd: Dict[str, bool] = {}
+        self.done: List[str] = []
+        self.history: List[str] = []
+        self.mark_path = ''
+        self.markDir = ''
+
+    # ------------------------------------------------------------------
+    # mark file 检查 / 更新
+    # ------------------------------------------------------------------
+
+    def _cc_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
+        self.done = []
+        self.history = []
+        self.mark_path = ''
+        self.markDir = path
+
+        for file in Path(path).iterdir():
+            if file.is_file():
+                m = self.MARK_PATTERN.match(file.name)
+                if m:
+                    self.mark_path = str(file)
+                    if m.group(1) is None or m.group(2) is None:
+                        self.done = []
+                    else:
+                        newT = os.path.getmtime(self.markDir)
+                        oldT = int(m.group(2))
+                        if abs(newT - oldT) < 2:
+                            self.done = m.group(1).split('-')
+                    break
+
+        pending = [t for t in tasks if t[0] not in self.done]
+
+        if pending and self.mark_path:
+            try:
+                with open(self.mark_path, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                if content:
+                    mark = json.loads(content)
+                    self.history = mark.get('history', []) if isinstance(
+                        mark, dict) else []
+            except Exception as e:
+                self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
+                             level='error')
+                self.history = []
+
+        return pending
+
+    def _update_mark_file(self) -> bool:
+        try:
+            if self.mark_path and os.path.exists(self.mark_path):
+                if self.done:
+                    tmp = os.path.join(self.markDir,
+                                       'ImageCompressTasks_Saving.mark')
+                    os.rename(self.mark_path, tmp)
+                    mtime = int(os.path.getmtime(self.markDir))
+                    done_str = '-'.join(self.done)
+                    new_path = os.path.join(
+                        self.markDir,
+                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                    os.rename(tmp, new_path)
+                    self.mark_path = new_path
+            else:
+                mtime = int(os.path.getmtime(self.markDir))
+                done_str = '-'.join(self.done) if self.done else ''
+                if self.done:
+                    self.mark_path = os.path.join(
+                        self.markDir,
+                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                else:
+                    self.mark_path = os.path.join(self.markDir,
+                                                  'ImageCompressTasks.mark')
+
+            os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
+            with open(self.mark_path, 'w', encoding='utf-8') as f:
+                json.dump({
+                    'done': self.done,
+                    'history': self.history
+                },
+                          f,
+                          ensure_ascii=False,
+                          indent=2)
+            return True
+        except Exception as e:
+            self.ctx.log(f"写入标记文件失败 {self.mark_path}: {str(e)}", level='error')
+            return False
+
+    # ------------------------------------------------------------------
+    # 单个文件动作
+    # ------------------------------------------------------------------
+
+    def _cc_action(self, path: str, task: Tuple, target_path: str) -> bool:
+        action = task[1]
+
+        try:
+            if action in ['copy', 'cut']:
+                if os.path.isfile(path):
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                    shutil.copyfile(path, target_path)
+                else:
+                    shutil.copytree(path, target_path, dirs_exist_ok=True)
+                self._record_log(f"[CC]  [COPY] {path} -> {target_path}")
+                return True
+
+            if action in ['delete']:
+                if os.path.isfile(path):
+                    os.remove(path)
+                else:
+                    shutil.rmtree(path)
+                self._record_log(f"[CC]  [DEL] {path}")
+                return True
+
+        except Exception as e:
+            self.ctx.log(f"执行 {action} 时出错 {path}: {e}", level='error')
+            return False
+        return False
+
+    # ------------------------------------------------------------------
+    # 递归遍历
+    # ------------------------------------------------------------------
+
+    def _cc_lookup(self,
+                   tasks: List[Tuple],
+                   mark_level: int,
+                   re_ph: List[str] = None):
+        if re_ph is None:
+            re_ph = []
+
+        current_time = int(time.time())
+        ab_ph = os.path.join(self.path, *re_ph)
+
+        if not os.path.exists(ab_ph):
+            self.ctx.log(f"目录不存在: {ab_ph}", level='warning')
+            return
+
+        if mark_level == 0:
+            tasks = self._cc_check(tasks, ab_ph)
+            for task in tasks:
+                self.all_ccd[task[0]] = True
+
+        if not tasks:
+            return
+
+        try:
+            for file_name in os.listdir(ab_ph):
+                file_abph = os.path.join(ab_ph, file_name)
+                updt_tasks = []
+
+                for task in tasks:
+                    name, action, timing, match_str, targetDir = task
+                    match_level = len(match_str)
+
+                    if re.search(match_str[0], file_name):
+                        if match_level == 1:
+                            try:
+                                file_time = int(os.stat(file_abph).st_mtime)
+                            except OSError as e:
+                                self.ctx.log(f"无法获取文件状态 {file_abph}: {e}",
+                                             level='error')
+                                self.skd += 1
+                                self.all_ccd[name] = False
+                                continue
+
+                            if current_time - file_time < timing:
+                                self.all_ccd[name] = False
+                                self.skd += 1
+                                self.ctx.tick_action("SK", file_name)
+                                continue
+
+                            target_path = os.path.join(targetDir,
+                                                       *self.relative, *re_ph,
+                                                       file_name)
+                            if self._cc_action(file_abph, task, target_path):
+                                self.ccd += 1
+                                ts = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
+                                                   time.localtime())
+                                self.history.append(
+                                    f'{ts}[{name}]  [{action}]  {file_name}')
+                                self.ctx.tick_action(action, file_name)
+                            else:
+                                self.skd += 1
+                                self.all_ccd[name] = False
+                                self.ctx.tick_action("X", file_name)
+                        else:
+                            updt_tasks.append((name, action, timing,
+                                               match_str[1:], targetDir))
+
+                if os.path.isdir(file_abph) and updt_tasks:
+                    self._cc_lookup(updt_tasks, mark_level - 1,
+                                    [*re_ph, file_name])
+
+        except Exception as e:
+            self.ctx.log(f"遍历目录时出错 {ab_ph}: {e}", level='error')
+
+        if mark_level == 0:
+            try:
+                for key in self.all_ccd:
+                    if self.all_ccd.get(key, False) and key not in self.done:
+                        self.done.append(key)
+                if not self._update_mark_file():
+                    for key in self.all_ccd:
+                        self.all_ccd[key] = False
+                    self.ctx.log("更新标记文件失败", level='error')
+            except Exception as e:
+                self.ctx.log(f"写入标记文件时出错: {e}", level='error')
+                for key in self.all_ccd:
+                    self.all_ccd[key] = False
+
+    # ------------------------------------------------------------------
+    # 辅助
+    # ------------------------------------------------------------------
+
+    def _record_log(self, msg: str):
+        self.ctx.log(msg)
+
+    # ------------------------------------------------------------------
+    # 同步 run — 替代原有的线程+msg_q模型
+    # ------------------------------------------------------------------
+
+    def run(self, tasks: List[Tuple],
+            mark_level: int) -> Tuple[int, int, bool]:
+        self.ccd = 0
+        self.skd = 0
+        self.all_ccd = {}
+
+        # 启动一个空动画帧, 让 tick 机制有持续输出
+        self.ctx.tick_action("..", "开始扫描...")
+
+        try:
+            self._cc_lookup(tasks, mark_level)
+        except KeyboardInterrupt:
+            self.ctx.log("CC任务被用户中断")
+            return self.ccd, self.skd, False
+        except Exception as e:
+            self.ctx.log(f"运行错误: {e}", level='error')
+            return self.ccd, self.skd, False
+
+        return self.ccd, self.skd, True

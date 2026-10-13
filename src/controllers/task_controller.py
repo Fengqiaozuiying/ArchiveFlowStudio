@@ -28,6 +28,7 @@ class TaskController(QObject):
     task_status_changed = Signal(str, TaskStatus)
     task_progress_updated = Signal(str, int, int)
     task_log_received = Signal(str, str)
+    task_tick_message = Signal(str, str)
     folder_added = Signal(str, dict)
     folder_updated = Signal(str, dict)
     task_settings_updated = Signal(str)
@@ -76,7 +77,8 @@ class TaskController(QObject):
                             status_callback=self._on_status_change,
                             log_callback=self._on_log_received,
                             folder_callback=self._on_folder_info,
-                            progress_callback=self._on_progress_update)
+                            progress_callback=self._on_progress_update,
+                            tick_callback=self._on_tick_message)
 
         self.runners[task_id] = runner
         thread = threading.Thread(target=runner.run, daemon=True)
@@ -428,6 +430,9 @@ class TaskController(QObject):
             task.progress_total = total
             task.total_folders = max(task.total_folders, len(task.folders))
             self.task_progress_updated.emit(task_id, current, total)
+
+    def _on_tick_message(self, task_id: str, text: str):
+        self.task_tick_message.emit(task_id, text)
 
     # ==================================================================
     # 验证

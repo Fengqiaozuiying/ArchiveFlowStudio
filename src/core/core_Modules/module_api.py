@@ -26,6 +26,7 @@ class SettingDefinition:
     schema: List["SettingDefinition"] = field(default_factory=list)
     item_label: str = ""
     add_label: str = "+ 添加"
+    path_mode: str = "directory"
 
 
 @dataclass
@@ -154,6 +155,7 @@ class ModuleRegistry:
                         required=setting.required,
                         description=setting.description,
                         choices=setting.choices,
+                        path_mode=setting.path_mode,
                     )
 
     def modules(

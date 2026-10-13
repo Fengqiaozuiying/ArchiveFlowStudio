@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
                                QWidget)
 
 from ...core.core_Modules import ModuleRegistry
+from ..widgets.array_editor import PathEdit
 
 
 class ModulesTab(QWidget):
@@ -131,6 +132,12 @@ class ModulesTab(QWidget):
             control = QSpinBox()
             control.setRange(0, 1000000)
             control.setValue(int(setting.default or 0))
+        elif setting.value_type == "path":
+            control = PathEdit(
+                path_mode=getattr(setting, 'path_mode', 'directory'),
+                value=str(setting.default or ""),
+                placeholder=setting.description or "",
+            )
         else:
             control = QLineEdit()
             value = setting.default

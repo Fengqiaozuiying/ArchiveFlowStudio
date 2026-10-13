@@ -10,21 +10,27 @@ import time
 from typing import Callable, Optional
 
 from ..models.task import TaskStatus, TaskConfig
-from ..core.archive_manager import LogArchiveManager
+from ..core.archive_manager import LogArchiveManager, ModuleContext
 
 
 class TaskRunner:
     """在独立线程中运行归档任务"""
 
-    def __init__(self, task_config: TaskConfig, task_id: str,
-                 status_callback: Callable, log_callback: Callable,
-                 folder_callback: Callable, progress_callback: Callable):
+    def __init__(self,
+                 task_config: TaskConfig,
+                 task_id: str,
+                 status_callback: Callable,
+                 log_callback: Callable,
+                 folder_callback: Callable,
+                 progress_callback: Callable,
+                 tick_callback: Optional[Callable] = None):
         self.task_config = task_config
         self.task_id = task_id
         self.status_callback = status_callback
         self.log_callback = log_callback
         self.folder_callback = folder_callback
         self.progress_callback = progress_callback
+        self.tick_callback = tick_callback
         self._stop_event = threading.Event()
         self._pause_event = threading.Event()
         self._lam = None
@@ -70,10 +76,18 @@ class TaskRunner:
 
             self._start_log_processor()
 
+            gui_ctx = None
+            if self.tick_callback is not None:
+                gui_ctx = ModuleContext(logger=None,
+                                        backend='gui',
+                                        tick_callback=lambda text: self.
+                                        tick_callback(self.task_id, text))
+
             with LogArchiveManager(
                     self.task_config,
                     progress_callback=lambda current, total: self.
-                    progress_callback(self.task_id, current, total)) as lam:
+                    progress_callback(self.task_id, current, total),
+                    module_context=gui_ctx) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_event

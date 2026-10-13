@@ -8,43 +8,51 @@
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 6,
   "modules": {
-    "file_CDC": {
+    "File_Handler": {
       "enabled": true,
-      "time_threshold": 10,
-      "cc_tasks": {
+      "tasks": {
         "markDepth": 1,
-        "Tasks": [
+        "task_lists": [
           {
-            "name": "-BigQuery",
-            "action": "co",
+            "name": "BigQuery",
+            "action": "copy",
             "remaining": 3600,
             "matchs": [
+              "",
               "([^\\s]+BigQuery\\.csv)$"
             ],
-            "argv": "C:\\2-BigQueryResults"
-          },
+            "targetDir": "C:/Users/tding1/Downloads/First OFF check"
+          }
+        ]
+      },
+      "time_threshold": 10
+    },
+    "ImageCompress": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 1,
+        "task_lists": [
           {
-            "name": "CovertBin",
-            "action": "co",
+            "name": "ConvertBin",
+            "format": "jpg",
             "remaining": 3600,
             "matchs": [
               "RawImages",
               "([^\\s]+\\.bin)$"
-            ],
-            "argv": ".jpg"
+            ]
           },
           {
-            "name": "CovertPng",
-            "action": "co",
+            "name": "ConvertPng",
+            "format": "jpg",
             "remaining": 3600,
             "matchs": [
               "BitmapImages|Blemish",
               "([^\\s]+\\.png)$"
-            ],
-            "argv": ".jpg"
+            ]
           }
         ]
-      }
+      },
+      "time_threshold": 10
     },
     "archive": {
       "enabled": false,
@@ -53,17 +61,12 @@
       "time_threshold": 100,
       "quantity": 50,
       "arguments": "t7z-mx5-mmt2"
-    },
-    "image_conversion": {
-      "enabled": false,
-      "patterns": [],
-      "format": "png"
     }
   },
   "module_order": [
-    "file_CDC",
-    "archive",
-    "image_conversion"
+    "File_Handler",
+    "ImageCompress",
+    "archive"
   ],
   "cleanup_enabled": false,
   "cleanup_depth": 4,

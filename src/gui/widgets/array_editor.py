@@ -10,7 +10,7 @@ from typing import Any, List, Optional
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                                QSpinBox, QCheckBox, QComboBox, QPushButton,
-                               QTabWidget, QLabel, QFormLayout)
+                               QTabWidget, QLabel, QFormLayout, QFileDialog)
 from PySide6.QtCore import Signal, Qt
 
 from ...core.core_Modules import SettingDefinition
@@ -103,6 +103,88 @@ def _apply_container_style(widget: QWidget, level: int):
 
 
 # ====================================================================== #
+# Path Edit 组件（路径选择：文件 / 文件夹）                               #
+# ====================================================================== #
+class PathEdit(QWidget):
+    """路径输入控件 — QLineEdit + 浏览按钮，支持选择文件或文件夹。"""
+
+    path_changed = Signal(str)
+
+    def __init__(self,
+                 path_mode: str = "directory",
+                 value: str = "",
+                 placeholder: str = "",
+                 parent=None):
+        super().__init__(parent)
+        self._path_mode = path_mode
+        self._setup_ui(value, placeholder)
+
+    def _setup_ui(self, value: str, placeholder: str):
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self._edit = QLineEdit()
+        self._edit.setText(value or "")
+        if placeholder:
+            self._edit.setPlaceholderText(placeholder)
+        self._edit.textChanged.connect(self.path_changed.emit)
+        layout.addWidget(self._edit, 1)
+
+        btn_text = "选择文件夹..." if self._path_mode == "directory" else "选择文件..."
+        self._btn = QPushButton(btn_text)
+        self._btn.setFixedWidth(100)
+        self._btn.clicked.connect(self._browse)
+        layout.addWidget(self._btn)
+
+    def _browse(self):
+        current = self._edit.text().strip() or ""
+        if self._path_mode == "directory":
+            path = QFileDialog.getExistingDirectory(self, "选择文件夹", current)
+        else:
+            path, _ = QFileDialog.getOpenFileName(self, "选择文件", current)
+        if path:
+            self._edit.setText(path)
+
+    def text(self) -> str:
+        return self._edit.text().strip()
+
+    def setText(self, value: str):
+        self._edit.setText(value or "")
+
+    def setPlaceholderText(self, text: str):
+        self._edit.setPlaceholderText(text)
+
+    def apply_style(self, bg: str, border: str, fg: str, hover_bg: str):
+        self._edit.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: {bg};
+                border: 1px solid {border};
+                border-radius: 4px;
+                padding: 4px 8px;
+                color: {fg};
+            }}
+            QLineEdit:focus {{
+                border-color: #007acc;
+            }}
+        """)
+        self._btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px solid {border};
+                border-radius: 4px;
+                padding: 4px 10px;
+                color: {fg};
+            }}
+            QPushButton:hover {{
+                background-color: {hover_bg};
+                border-color: #007acc;
+                color: #007acc;
+            }}
+        """)
+
+
+# ====================================================================== #
 # 公共工厂函数                                                            #
 # ====================================================================== #
 def create_control(setting: SettingDefinition, value=None, level: int = 2):
@@ -169,6 +251,15 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
             if idx >= 0:
                 w.setCurrentIndex(idx)
         return w
+    if vt == "path":
+        path_val = str(value if value is not None else (setting.default or ""))
+        placeholder = setting.description or ""
+        w = PathEdit(
+            path_mode=getattr(setting, 'path_mode', 'directory'),
+            value=path_val,
+            placeholder=placeholder,
+        )
+        return w
     w = QLineEdit()
     if value is not None:
         if isinstance(value, list):
@@ -190,6 +281,8 @@ def read_control(w) -> Any:
         return w.value()
     if isinstance(w, ArrayEditor):
         return w.value()
+    if isinstance(w, PathEdit):
+        return w.text()
     if isinstance(w, QCheckBox):
         return w.isChecked()
     if isinstance(w, QSpinBox):
@@ -325,9 +418,7 @@ class ArrayEditor(QWidget):
             if row.count() >= 1:
                 edit = row.itemAt(0).widget()
                 if isinstance(edit, QLineEdit):
-                    t = edit.text().strip()
-                    if t:
-                        result.append(t)
+                    result.append(edit.text().strip())
         return result
 
     def set_value(self, items: Optional[List[str]]):

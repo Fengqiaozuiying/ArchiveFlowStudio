@@ -176,6 +176,8 @@ class MainWindow(QMainWindow):
         self.task_controller.task_removed.connect(self._on_task_removed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
+        self.task_controller.task_tick_message.connect(
+            self.status_bar.on_tick_message)
 
         theme_manager = get_theme_manager()
         theme_manager.theme_changed.connect(self._on_theme_changed)

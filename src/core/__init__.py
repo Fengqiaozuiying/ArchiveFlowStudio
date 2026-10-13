@@ -6,24 +6,25 @@
 - LogArchiveManager: 主管理器（接受 TaskConfig）
 - CCTasks: file_CDC 模块的 CC 任务实现
 - ArchiveTask: 压缩任务
-- convert_image / batch_convert_images: 图像转换
+- ModuleContext: 模块执行上下文
 - ModuleDefinition / ModuleRegistry / SettingDefinition: 模块 API
 """
 
-from .archive_manager import LogArchiveManager, LogFolderDir
+from .archive_manager import LogArchiveManager, LogFolderDir, ModuleContext
 from .archive_task import ArchiveTask
-from .image_converter import convert_image, batch_convert_images
 from .core_Modules import ModuleDefinition, ModuleRegistry, SettingDefinition
-from .core_Modules.file_CDC import CCTasks
+from .core_Modules.file_handler import FileHandler
+from .core_Modules.image_Compress import ImageCompress, convert_image
 
 __all__ = [
     "LogArchiveManager",
     "LogFolderDir",
-    "CCTasks",
+    "ModuleContext",
+    "FileHandler",
     "ArchiveTask",
-    "convert_image",
-    "batch_convert_images",
     "ModuleDefinition",
     "ModuleRegistry",
     "SettingDefinition",
+    "Image_Compress",
+    "convert_image",
 ]
