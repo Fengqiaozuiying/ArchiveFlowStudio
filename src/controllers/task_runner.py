@@ -66,6 +66,7 @@ class TaskRunner:
 
     def run(self):
         self._running = True
+        save_handler: Optional[logging.Handler] = None
 
         try:
             self.status_callback(self.task_id, TaskStatus.RUNNING, "任务启动中...")
@@ -92,6 +93,15 @@ class TaskRunner:
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_event
                 lam.logger.addHandler(self._create_queue_handler())
+
+                if self.task_config.log_save_enabled:
+                    save_handler = self._create_save_file_handler(
+                        lam.logger, self.task_config.log_save_path)
+                    if save_handler:
+                        lam.logger.addHandler(save_handler)
+                        lam.logger.info(
+                            f"[LogSave]  启用额外日志保存 -> {self.task_config.log_save_path}"
+                        )
 
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list
@@ -146,6 +156,12 @@ class TaskRunner:
             self.log_callback(self.task_id, traceback.format_exc())
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
+            if save_handler and self._lam:
+                try:
+                    self._lam.logger.removeHandler(save_handler)
+                    save_handler.close()
+                except Exception:
+                    pass
             self._running = False
 
     def _create_queue_handler(self) -> logging.Handler:
@@ -159,6 +175,8 @@ class TaskRunner:
 
             def emit(self, record):
                 try:
+                    if getattr(record, 'store_log', False):
+                        return
                     msg = self.format(record)
                     if msg and not msg.isspace():
                         self.queue.put_nowait(msg)
@@ -166,6 +184,43 @@ class TaskRunner:
                     pass
 
         return QueueHandler(self._log_queue)
+
+    def _create_save_file_handler(self, logger: logging.Logger,
+                                  save_path: str) -> Optional[logging.Handler]:
+        """
+        创建额外的文件保存 Handler。
+
+        save_path 始终当作目录处理 — 在里面自动生成
+        TaskName_YYYYMMDD_HHMMSS.log。任何异常只打 warning,
+        不影响主任务。
+        """
+        import time as _time
+        from pathlib import Path
+
+        target = (save_path or "").strip()
+        if not target:
+            return None
+
+        try:
+            target_dir = Path(target)
+            target_dir.mkdir(parents=True, exist_ok=True)
+            fname = f"{self.task_config.task_name}_{_time.strftime('%Y%m%d_%H%M%S', _time.localtime())}.log"
+            target_file = target_dir / fname
+
+            handler = logging.FileHandler(str(target_file), encoding='utf-8')
+            handler.setLevel(logging.DEBUG)
+            handler.setFormatter(
+                logging.Formatter(
+                    '[%(asctime)s] [%(levelname)-4s] %(message)s',
+                    datefmt='%Y-%m-%d %H:%M:%S'))
+            return handler
+
+        except Exception as exc:
+            try:
+                logger.warning(f"[LogSave] 无法创建额外日志目录 {save_path}: {exc}")
+            except Exception:
+                pass
+            return None
 
     def _start_log_processor(self):
         self._log_thread = threading.Thread(target=self._process_log_queue,

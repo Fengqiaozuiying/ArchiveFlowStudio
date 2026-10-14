@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QTextEdit,
                                QSplitter, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
+from typing import Optional
 
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskStatus
@@ -29,9 +30,11 @@ class TaskView(QWidget):
         self.controller = controller
         self.task_info = controller.get_task(task_id)
         self._settings_border_color = "transparent"
+        self._tick_active = False
 
         self._setup_ui()
         self._connect_signals()
+
         theme_manager = get_theme_manager()
         theme_manager.theme_changed.connect(self._on_theme_changed)
         self._on_theme_changed(theme_manager.current_theme)
@@ -148,6 +151,7 @@ class TaskView(QWidget):
     def _connect_signals(self):
         """连接信号"""
         self.controller.task_log_received.connect(self._on_log_received)
+        self.controller.task_tick_message.connect(self._on_tick_message)
         self.controller.task_status_changed.connect(self._on_status_changed)
         self.settings_tab.settings_saved.connect(self.settings_saved.emit)
         self.settings_tab.settings_saved.connect(self._on_settings_saved)
@@ -163,19 +167,70 @@ class TaskView(QWidget):
             self.info_panel.resume_requested.connect(self._on_resume_requested)
 
     def _on_log_received(self, task_id: str, message: str):
-        """日志接收回调"""
-        if task_id == self.task_id:
-            # 预览只显示最新一条，完整日志由日志页负责保存。
-            preview = " ".join(str(message).splitlines()).strip()
-            width = max(120, self.log_preview.viewport().width() - 16)
-            preview = QFontMetrics(self.log_preview.font()).elidedText(
-                preview, Qt.ElideRight, width)
-            self.log_preview.setPlainText(preview)
+        """日志接收回调 — 覆盖 tick 动画, 恢复普通样式"""
+        if task_id != self.task_id:
+            return
+
+        self._tick_active = False
+
+        preview = " ".join(str(message).splitlines()).strip()
+        width = max(120, self.log_preview.viewport().width() - 16)
+        preview = QFontMetrics(self.log_preview.font()).elidedText(
+            preview, Qt.ElideRight, width)
+        self.log_preview.setPlainText(preview)
+        self.log_preview.setStyleSheet(self._tick_idle_style())
+
+    def _on_tick_message(self, task_id: str, text: str):
+        """tick 动画帧 — ModuleContext 已拼好完整字符串, 直接显示"""
+        if task_id != self.task_id or not text:
+            return
+
+        self._tick_active = True
+        width = max(120, self.log_preview.viewport().width() - 16)
+        display = QFontMetrics(self.log_preview.font()).elidedText(
+            text, Qt.ElideRight, width)
+        self.log_preview.setPlainText(display)
+        self.log_preview.setStyleSheet(self._tick_active_style())
+
+    def _tick_active_style(self) -> str:
+        is_dark = get_theme_manager().current_theme.value == "dark"
+        bg = "#1e1e1e" if is_dark else "#f5f5f5"
+        fg = "#27ae60" if is_dark else "#16a085"
+        return f"""
+            QTextEdit {{
+                background-color: {bg};
+                border: none;
+                color: {fg};
+                font-family: Consolas;
+                font-size: 11px;
+                font-style: italic;
+                padding: 4px 8px;
+            }}
+        """
+
+    def _tick_idle_style(self) -> str:
+        is_dark = get_theme_manager().current_theme.value == "dark"
+        preview = "#1e1e1e" if is_dark else "#ffffff"
+        preview_text = "#cccccc" if is_dark else "#3b3b3b"
+        return f"""
+            QTextEdit {{
+                background-color: {preview};
+                border: none;
+                color: {preview_text};
+                font-family: Consolas;
+                font-size: 11px;
+                padding: 4px 8px;
+            }}
+        """
 
     def _on_status_changed(self, task_id: str, status: TaskStatus):
-        """状态变化回调"""
-        if task_id == self.task_id:
-            self.info_panel.refresh()
+        """状态变化 — 终态时重置 tick 样式"""
+        if task_id != self.task_id:
+            return
+        if status in (TaskStatus.COMPLETED, TaskStatus.FAILED,
+                      TaskStatus.INTERRUPTED, TaskStatus.PAUSED):
+            self._tick_active = False
+        self.info_panel.refresh()
 
     def _on_settings_saved(self, task_id: str):
         """保存任务设置后刷新顶部任务摘要"""

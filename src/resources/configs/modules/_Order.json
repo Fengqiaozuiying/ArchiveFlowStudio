@@ -1,5 +1,6 @@
 {
   "order": [
+    "Test_Module",
     "File_Handler",
     "Image_Compressor",
     "File_Archiver"

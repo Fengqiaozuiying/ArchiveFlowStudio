@@ -8,8 +8,16 @@
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 6,
   "modules": {
-    "File_Handler": {
+    "Test_Module": {
       "enabled": true,
+      "duration_seconds": 15,
+      "tick_interval": "0.15",
+      "log_every_n_ticks": 40,
+      "store_every_n_ticks": 40,
+      "simulate_failure": false
+    },
+    "File_Handler": {
+      "enabled": false,
       "tasks": {
         "markDepth": 1,
         "task_lists": [
@@ -19,7 +27,7 @@
             "remaining": 3600,
             "matchs": [
               "",
-              "([^\\s]+BigQuery\\.csv)$"
+              "([^\\s]+\\.csv)$"
             ],
             "targetDir": "C:/Users/tding1/Downloads/First OFF check"
           }
@@ -27,34 +35,15 @@
       },
       "time_threshold": 10
     },
-    "ImageCompress": {
+    "Image_Compressor": {
       "enabled": false,
       "tasks": {
-        "markDepth": 1,
-        "task_lists": [
-          {
-            "name": "ConvertBin",
-            "format": "jpg",
-            "remaining": 3600,
-            "matchs": [
-              "RawImages",
-              "([^\\s]+\\.bin)$"
-            ]
-          },
-          {
-            "name": "ConvertPng",
-            "format": "jpg",
-            "remaining": 3600,
-            "matchs": [
-              "BitmapImages|Blemish",
-              "([^\\s]+\\.png)$"
-            ]
-          }
-        ]
+        "markDepth": 0,
+        "task_lists": []
       },
       "time_threshold": 10
     },
-    "archive": {
+    "File_Archiver": {
       "enabled": false,
       "target_directory": "",
       "save_depth": 1,
@@ -64,13 +53,14 @@
     }
   },
   "module_order": [
+    "Test_Module",
     "File_Handler",
-    "ImageCompress",
-    "archive"
+    "Image_Compressor",
+    "File_Archiver"
   ],
   "cleanup_enabled": false,
   "cleanup_depth": 4,
   "cleanup_blacklist": [],
-  "log_save_enabled": false,
-  "log_save_path": ""
+  "log_save_enabled": true,
+  "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1"
 }

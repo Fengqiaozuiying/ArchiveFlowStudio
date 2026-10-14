@@ -11,6 +11,7 @@ import sys
 import time
 import shutil
 import logging
+import threading
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Callable
 
@@ -47,9 +48,20 @@ class ModuleContext:
     """
     模块执行上下文 — 统一日志、动画 tick、进度、翻译接口。
 
-    两种后端:
-        'cli' — 命令行, 内部启动后台动画线程持续渲染
-        'gui' — GUI 界面, tick() 通过外部注入的 callback 发到状态栏
+    三种输出通道:
+        log()        — 正式日志, 进文件 + GUI 日志 Tab
+        tick()       — 轻量动画, 不进日志, 只在底部状态栏/任务视图闪烁
+        store_log()  — 结构化存储日志, 只进文件, 不影响任何 GUI 组件
+
+    tick 架构 (CLI + GUI 统一):
+        ModuleContext 内部起一个 0.15s 后台线程, 自己驱动 animate 循环。
+        模块调用 tick() 只把元数据塞进 self._tick_meta (覆盖式, 永远最新一条)。
+        动画线程每一帧拼出完整字符串 → callback 往上发。
+        这样无论 tick() 被调用多快, 输出帧频率恒定 0.15s, 消息过快自然只发最新。
+
+    输出格式:
+        有进度: |██████████    <        |    (*' v')    | 20155/46292 [50%] <00:01:26> + ReadVPIChannels.csv
+        无进度: |    (*' v')    | 20155M/46292 <00:01:26> + ReadVPIChannels.csv
     """
 
     def __init__(self,
@@ -60,31 +72,90 @@ class ModuleContext:
         self.logger = logger
         self.backend = backend
         self._tick_cb = tick_callback
+        self._current_module: Optional[str] = None
 
-        self._tick_msg = ""
+        self._ani: Optional[animate] = None
         self._ani_stop = _threading.Event()
         self._ani_thread: Optional[_threading.Thread] = None
-        self._ani: Optional[animate] = None
+        self._ani_started = False
 
-        if backend == 'cli':
-            self._ani = animate(25, 12)
-            self._start_cli_ani_thread()
+        self._tick_meta: Dict[str, Any] = {}
+        self._tick_lock = _threading.Lock()
 
-    def _start_cli_ani_thread(self):
+    def _ensure_ani_running(self):
+        """第一次 tick 到来时惰性启动动画线程 (CLI+GUI 通用)"""
+        if self._ani_started:
+            return
+        self._ani_started = True
+        self._ani = animate(25, 12)
+        self._ani.reset()
+        self._ani_stop.clear()
+        self._ani_thread = threading.Thread(target=self._ani_loop, daemon=True)
+        self._ani_thread.start()
+
+    def _ani_loop(self):
         import threading as _threading
+        ani = self._ani
+        is_cli = self.backend == 'cli'
 
-        def _ani_loop():
-            flash = ""
-            ani = self._ani
-            while not self._ani_stop.is_set():
-                disp = f"{ani.next2()} {ani.timetake()} | {self._tick_msg}"
-                print(flash + disp, end='')
-                flash = "\r" + len(disp) * " " + "\r"
+        flash = ""
+        while not self._ani_stop.is_set():
+            output = self._build_frame(ani)
+            if output is None:
                 self._ani_stop.wait(0.15)
+                continue
+
+            if is_cli:
+                print(flash + output, end='')
+                flash = "\r" + len(output) * " " + "\r"
+            else:
+                if self._tick_cb:
+                    self._tick_cb(output)
+
+            self._ani_stop.wait(0.15)
+
+        if is_cli and flash:
             print()
 
-        self._ani_thread = _threading.Thread(target=_ani_loop, daemon=True)
-        self._ani_thread.start()
+    def _build_frame(self, ani: animate) -> Optional[str]:
+        """拼一帧完整字符串。tick_meta 为空返回 None (不输出)"""
+        with self._tick_lock:
+            meta = dict(self._tick_meta)
+        if not meta:
+            return None
+
+        parts = []
+
+        progress = meta.get('progress')
+        if progress is not None:
+            bar = ani.next1(progress)
+            if bar:
+                parts.append(bar)
+
+        parts.append(ani.next2() + '|')
+
+        extra = meta.get('data') or []
+        if extra:
+            parts.append(" ".join(str(d) for d in extra))
+        parts.append(f"[{progress:.0f}%]" if progress is not None else "")
+        parts.append(ani.timetake())
+
+        action = meta.get('action') or ''
+        filename = meta.get('filename') or ''
+        text = meta.get('text') or ''
+
+        tail = ""
+        if action and filename:
+            tail = f"{action} {filename}"
+        elif text:
+            tail = text
+        elif filename:
+            tail = filename
+
+        if tail:
+            parts.append(tail)
+
+        return " ".join(parts)
 
     # ------------------------------------------------------------------
     # 翻译
@@ -102,30 +173,99 @@ class ModuleContext:
         getattr(self.logger, level)(msg)
 
     # ------------------------------------------------------------------
+    # 结构化存储日志 — 只进文件, 不影响 GUI 任何组件
+    # ------------------------------------------------------------------
+
+    def store_log(self,
+                  action: str,
+                  msg: str,
+                  result: Optional[str] = None,
+                  level: str = 'info',
+                  module: Optional[str] = None):
+        """
+        结构化存储日志。只写入日志文件 (RotatingFile + 额外保存文件),
+        不传到 GUI 日志 Tab, 不显示在底部 tick 状态栏。
+
+        自动格式: [时间戳] [模块名] [动作] [结果?] 消息内容
+
+        Args:
+            action: 动作标签, 如 COPY / DELETE / ZIP / SKIP / ERROR
+            msg: 日志内容, 通常是文件路径或操作详情
+            result: 可选, 结果标签, 如 SUCCESS / FAIL / SKIPPED
+            level: 日志级别, info / warning / error / debug
+            module: 可选, 模块名, 不传则使用 _current_module
+        """
+        timestamp = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
+        module_tag = module or self._current_module or 'System'
+
+        structured = f"[{timestamp}] [{module_tag}] [{action}]"
+        if result:
+            structured += f" [{result}]"
+        structured += f" {msg}"
+
+        getattr(self.logger, level)(structured, extra={'store_log': True})
+
+    # ------------------------------------------------------------------
     # 轻量动画 tick — 不进日志, 只显示在底部
     # ------------------------------------------------------------------
 
-    def tick(self, text: str):
-        """推送一个动画帧"""
-        if self.backend == 'cli':
-            self._tick_msg = text
-        elif self.backend == 'gui':
-            if self._tick_cb:
-                self._tick_cb(text)
+    def tick(self,
+             text: str = "",
+             action: str = "",
+             filename: str = "",
+             progress: Optional[float] = None,
+             data: Optional[list] = None):
+        """
+        推送一个 tick 元数据, 由内部 0.15s 动画线程统一渲染。
+
+        参数:
+            text:     纯文字 fallback (兼容旧调用方式)
+            action:   动作符号/缩写, 如 "+" "zip" "COPY"
+            filename: 当前文件名 (长于 25 字符自动截断)
+            progress: 进度百分比 0~100, None 则不画进度条
+            data:     额外数据数组, 如 ["20155/46292", "128M"]
+
+        调用方式示例:
+            ctx.tick("处理 xxx.csv")                  # 旧兼容
+            ctx.tick(action="+", filename="xxx.csv")  # 推荐新方式
+            ctx.tick(action="zip", filename="a.zip", progress=75.0, data=["120/160"])
+        """
+        self._ensure_ani_running()
+
+        if filename and len(filename) > 25:
+            filename = ".." + filename[-25:]
+
+        meta = {
+            'text': text,
+            'action': action,
+            'filename': filename,
+            'progress': progress,
+            'data': data,
+        }
+        with self._tick_lock:
+            self._tick_meta.update(meta)
 
     def tick_action(self, action: str, msg: str):
-        """带动作标签的 tick, 与原 FileHandler _msg_put 语义一致"""
+        """兼容旧调用: tick_action("COPY", "file.csv")"""
         if len(msg) > 25:
             msg = ".." + msg[-25:]
-        self.tick(f"[{action}] {msg}")
+        with self._tick_lock:
+            self._tick_meta['action'] = action
+            self._tick_meta['filename'] = msg
+            self._tick_meta['text'] = ""
+        self._ensure_ani_running()
 
     def tick_done(self):
-        """模块结束 — CLI 模式下停止后台动画线程"""
-        if self.backend == 'cli':
+        """停止动画线程, 清空 tick 元数据"""
+        if self._ani_started:
             self._ani_stop.set()
             if self._ani_thread and self._ani_thread.is_alive():
                 self._ani_thread.join(timeout=1.0)
-            self._ani = None
+            self._ani_started = False
+            self._ani_thread = None
+        self._ani = None
+        with self._tick_lock:
+            self._tick_meta.clear()
 
     # ------------------------------------------------------------------
     # 进度 (可拓展)
@@ -216,7 +356,8 @@ class LogArchiveManager:
             os.system(f"title {title}")
 
         # 锁文件
-        self.lockTXT = os.path.join(task_config.directory, local['ArchiveManager.Lock_File'])
+        self.lockTXT = os.path.join(task_config.directory,
+                                    local['ArchiveManager.Lock_File'])
 
     # ==================================================================
     # context manager
@@ -229,7 +370,8 @@ class LogArchiveManager:
             except OSError:
                 try:
                     from tkinter import messagebox
-                    messagebox.showwarning("⚠︎", local['ArchiveManager.LogA_ConflictErr'])
+                    messagebox.showwarning(
+                        "⚠︎", local['ArchiveManager.LogA_ConflictErr'])
                 except Exception:
                     pass
                 self.logger.warning(local['ArchiveManager.LogA_ConflictErr'])
@@ -255,7 +397,8 @@ class LogArchiveManager:
                 f"已加载模块:\n" + "\n".join(mod_lines))
 
         self.logger.info(local['ArchiveManager.LogA_Start'])
-        self.logger.info(f"{local['ArchiveManager.LogA_SeldD']} {self._directory}")
+        self.logger.info(
+            f"{local['ArchiveManager.LogA_SeldD']} {self._directory}")
 
         with open(self.lockTXT, 'w', encoding='utf-8') as fs:
             fs.write(local['ArchiveManager.Lock_Content'])
@@ -269,7 +412,8 @@ class LogArchiveManager:
             self.locker.close()
             os.remove(self.lockTXT)
         else:
-            self.logger.info(local['ArchiveManager.LogA_GOF'] % self.folder_len)
+            self.logger.info(local['ArchiveManager.LogA_GOF'] %
+                             self.folder_len)
             for i, fo in enumerate(self.folder_list):
                 m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(fo.m_time))
@@ -480,7 +624,9 @@ class LogArchiveManager:
                 self._flush_locker(f"{module.name}  ⋙  ")
                 settings = self.task_config.module_settings(module.name) \
                     or module.defaults
+                self.module_context._current_module = module.name
                 module.execute(folder, self, settings)
+                self.module_context._current_module = None
                 self._flush_locker("✅")
                 self._report_progress()
 
