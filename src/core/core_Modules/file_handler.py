@@ -18,7 +18,32 @@ from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.localization import local
+from ...utils.module_localization import module_local as local
+
+MODULE_TRANSLATIONS = {
+    "display_name": "文件处理",
+    "description": "按匹配规则处理文件或文件夹，包含复制、删除、剪切、图片转换操作。",
+    "Task_Interrupt": "File_Handler任务被中断",
+    "CC_Disabled": "CC任务已禁用",
+    "CC_Disabled_Time": "CC任务已禁用 (时间设置)",
+    "CC_Config_Disabled": "CC任务 %s 已禁用",
+    "CC_Config_Empty": "没有CC任务配置",
+    "CC_Config_Loaded": "已加载 %d 个CC任务",
+    "CC_Start": "CC任务开始执行...",
+    "CC_Done": "已处理 %d 个文件，目录: %s",
+    "CC_Succ": "CC任务完成: 处理 %d 个文件，耗时 %.1f 分钟",
+    "CC_Skip": "跳过 %d 个文件",
+    "CC_AllDone": "所有文件处理完成",
+    "CC_Zero": "没有文件需要处理",
+    "CC_NotAllDone": "部分文件未处理完成",
+    "CC_Recheck": "文件已更改，重新检查: %s",
+    "CC_Check": "CC任务未完成: %s",
+    "File_TargetExist": "目标文件已存在: %s",
+    "File_MergeFail": "合并文件夹失败: %s -> %s",
+    "File_RenameErr": "重命名失败: %s",
+    "File_DelStart": "删除源文件: %s",
+    "File_DelErr": "删除源文件失败: %s",
+}
 
 
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
@@ -29,7 +54,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         return
 
     if manager._check_interrupted():
-        ctx.log("File_Handler任务被中断")
+        ctx.log(local['Task_Interrupt'])
         return
 
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
@@ -85,8 +110,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
 MODULE = ModuleDefinition(
     name="File_Handler",
-    display_name="文件处理",
-    description="按匹配规则处理文件或文件夹，包含复制、删除、剪切、图片转换操作。",
+    display_name="文件处理模块",
+    description="按匹配规则处理文件或文件夹，包含复制、删除、剪切、操作。",
     settings=[
         SettingDefinition(
             "tasks",
@@ -142,6 +167,7 @@ MODULE = ModuleDefinition(
     execute=execute,
     order=10,
     version="1.0",
+    module_translations=MODULE_TRANSLATIONS,
 )
 
 # ======================================================================
@@ -256,13 +282,13 @@ class FileHandler:
         action = task[1]
 
         try:
-            if action in ['copy', 'cut']:
+            if action in ['copy']:
                 if os.path.isfile(path):
                     os.makedirs(os.path.dirname(target_path), exist_ok=True)
                     shutil.copyfile(path, target_path)
                 else:
                     shutil.copytree(path, target_path, dirs_exist_ok=True)
-                self._record_log(f"[CC]  [COPY] {path} -> {target_path}")
+                self._record_log(f"[COPY] {path} -> {target_path}")
                 return True
 
             if action in ['delete']:
@@ -270,7 +296,18 @@ class FileHandler:
                     os.remove(path)
                 else:
                     shutil.rmtree(path)
-                self._record_log(f"[CC]  [DEL] {path}")
+                self._record_log(f"[DEL] {path}")
+                return True
+
+            if action in ['cut']:
+                if os.path.isfile(path):
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                    shutil.copyfile(path, target_path)
+                    os.remove(path)
+                else:
+                    shutil.copytree(path, target_path, dirs_exist_ok=True)
+                    shutil.rmtree(path)
+                self._record_log(f"[CUT] {path}")
                 return True
 
         except Exception as e:
@@ -374,7 +411,8 @@ class FileHandler:
     # ------------------------------------------------------------------
 
     def _record_log(self, msg: str):
-        self.ctx.log(msg)
+        #self.ctx.log(msg)
+        self.ctx.tick(msg)
 
     # ------------------------------------------------------------------
     # 同步 run — 替代原有的线程+msg_q模型

@@ -15,11 +15,32 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any, Callable
 
 from .archive_task import ArchiveTask
-from ..utils.localization import local
+from ..utils.module_localization import module_local as local
 from ..utils.logger import configure_logging, timed
 from ..models.task import TaskConfig
 from .core_Modules import ModuleRegistry
 from ..utils.animate import animate
+
+ARCHIVE_MANAGER_TRANSLATIONS = {
+    "Lock_File": ".processinglock.By_Yingest.txt",
+    "Lock_Content":
+    "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
+    "LogA_ConflictErr": "另一个压缩进程进行中, 请在其完成后重试！",
+    "LogA_Start": "--> Archive Tools:开始运行！",
+    "LogA_SeldD": "路径选择为 ",
+    "LogA_NoF": "完成扫描：无待处理文件夹！",
+    "LogA_GOF": "完成扫描：一共%d个文件夹待处理",
+    "LogA_Done": "--> Archive Tools:运行结束!",
+    "LogA_Interrupt": "收到键盘终止信号，程序结束！",
+    "LogA_DoneIssue": "清理压缩结束，但发生了一些错误！",
+    "LogA_DoneWait": ">>> 窗口将在%s秒后关闭...",
+    "LogF_tarExist": "重命名目标文件夹:'%s' 存在,\n 请重命名或将其删除后点击确认",
+    "LogF_DelStart": "开始删除文件夹: '%s' 。。。",
+    "LogF_DelErr": "压缩已完成, 但是无法删除:\n'%s'.",
+}
+
+local.register_module_translations('ArchiveManager',
+                                   ARCHIVE_MANAGER_TRANSLATIONS)
 
 
 class ModuleContext:
@@ -195,7 +216,7 @@ class LogArchiveManager:
             os.system(f"title {title}")
 
         # 锁文件
-        self.lockTXT = os.path.join(task_config.directory, local['Lock_File'])
+        self.lockTXT = os.path.join(task_config.directory, local['ArchiveManager.Lock_File'])
 
     # ==================================================================
     # context manager
@@ -208,10 +229,10 @@ class LogArchiveManager:
             except OSError:
                 try:
                     from tkinter import messagebox
-                    messagebox.showwarning("⚠︎", local['LogA_ConflictErr'])
+                    messagebox.showwarning("⚠︎", local['ArchiveManager.LogA_ConflictErr'])
                 except Exception:
                     pass
-                self.logger.warning(local['LogA_ConflictErr'])
+                self.logger.warning(local['ArchiveManager.LogA_ConflictErr'])
                 sys.exit(2)
 
         self.logger.info("""
@@ -233,22 +254,22 @@ class LogArchiveManager:
                 f"目录: {self._directory}\n列表深度: {self._list_depth}\n"
                 f"已加载模块:\n" + "\n".join(mod_lines))
 
-        self.logger.info(local['LogA_Start'])
-        self.logger.info(f"{local['LogA_SeldD']} {self._directory}")
+        self.logger.info(local['ArchiveManager.LogA_Start'])
+        self.logger.info(f"{local['ArchiveManager.LogA_SeldD']} {self._directory}")
 
         with open(self.lockTXT, 'w', encoding='utf-8') as fs:
-            fs.write(local['Lock_Content'])
+            fs.write(local['ArchiveManager.Lock_Content'])
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
 
         self.folder_list = self._get_all_folders()
         self.folder_len = len(self.folder_list)
 
         if self.folder_len == 0:
-            self.logger.info(local['LogA_NoF'])
+            self.logger.info(local['ArchiveManager.LogA_NoF'])
             self.locker.close()
             os.remove(self.lockTXT)
         else:
-            self.logger.info(local['LogA_GOF'] % self.folder_len)
+            self.logger.info(local['ArchiveManager.LogA_GOF'] % self.folder_len)
             for i, fo in enumerate(self.folder_list):
                 m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(fo.m_time))
@@ -273,16 +294,16 @@ class LogArchiveManager:
                 os.remove(self.lockTXT)
 
         if exc_type is None:
-            self.logger.info(local['LogA_Done'])
+            self.logger.info(local['ArchiveManager.LogA_Done'])
         elif exc_type == KeyboardInterrupt or self.interrupted:
             print("")
-            self.logger.info(local['LogA_Interrupt'])
+            self.logger.info(local['ArchiveManager.LogA_Interrupt'])
         else:
             self.logger.error(f"错误: {exc_type.__name__} - {exc_val}")
-            self.logger.info(local['LogA_DoneIssue'])
+            self.logger.info(local['ArchiveManager.LogA_DoneIssue'])
 
         if self._wait_t > 0:
-            print(local['LogA_DoneWait'] % self._wait_t)
+            print(local['ArchiveManager.LogA_DoneWait'] % self._wait_t)
             time.sleep(self._wait_t)
 
         self.logger.info('')

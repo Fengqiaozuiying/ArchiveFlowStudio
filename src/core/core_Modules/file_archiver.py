@@ -6,7 +6,23 @@ from pathlib import Path
 
 from .module_api import ModuleDefinition, SettingDefinition
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.localization import local
+from ...utils.module_localization import module_local as local
+
+MODULE_TRANSLATIONS = {
+    "display_name": "压缩文件",
+    "description": "按时间和数量限制将文件夹压缩到目标目录。",
+    "AR_Start": "压缩任务开始执行...",
+    "AR_Count": "正在压缩 [%d/%d] [%d/%d]",
+    "AR_Done": "压缩完成: %s",
+    "AR_Succ": "压缩任务完成: 处理 %d 个文件",
+    "AR_Zero": "没有文件需要压缩",
+    "AR_Disabled": "压缩任务已禁用",
+    "AR_Disabled_Time": "压缩任务已禁用 (时间/数量设置)",
+    "AR_Stop": "压缩任务停止",
+    "AR_Error": "压缩错误",
+    "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)",
+    "Zip_Error": "压缩错误",
+}
 
 
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
@@ -100,7 +116,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             manager._report_progress()
         else:
             if result == -88:
-                ctx.log(local['LogA_ConflictErr'], level='warning')
+                ctx.log(local['ArchiveManager.LogA_ConflictErr'],
+                        level='warning')
             else:
                 ctx.log(f"[AR]  [Error]  {fo.ac.new_path_name_type}",
                         level='error')
@@ -115,8 +132,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
 
 MODULE = ModuleDefinition(
-    name="archive",
-    display_name="压缩文件",
+    name="File_Archiver",
+    display_name="文件压缩模块",
     description="按时间和数量限制将文件夹压缩到目标目录。",
     settings=[
         SettingDefinition("target_directory",
@@ -132,4 +149,5 @@ MODULE = ModuleDefinition(
     execute=execute,
     order=30,
     version="1.0",
+    module_translations=MODULE_TRANSLATIONS,
 )

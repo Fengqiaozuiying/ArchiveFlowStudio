@@ -19,7 +19,24 @@ from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.localization import local
+from ...utils.module_localization import module_local as local
+
+MODULE_TRANSLATIONS = {
+    "display_name": "图片压缩",
+    "description": "按匹配规则压缩图片,支持 BMP/JPG/PNG/TIFF/WebP 等格式",
+    "CC_Disabled": "CC任务已禁用",
+    "CC_Disabled_Time": "CC任务已禁用 (时间设置)",
+    "CC_Config_Disabled": "CC任务 %s 已禁用",
+    "CC_Config_Empty": "没有CC任务配置",
+    "CC_Config_Loaded": "已加载 %d 个CC任务",
+    "CC_Start": "CC任务开始执行...",
+    "CC_Done": "已处理 %d 个文件，目录: %s",
+    "CC_Succ": "CC任务完成: 处理 %d 个文件，耗时 %.1f 分钟",
+    "CC_Skip": "跳过 %d 个文件",
+    "CC_AllDone": "所有文件处理完成",
+    "CC_Zero": "没有文件需要处理",
+    "CC_NotAllDone": "部分文件未处理完成",
+}
 
 # ======================================================================
 # 图像转换 (自包含)
@@ -153,8 +170,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
 
 MODULE = ModuleDefinition(
-    name="ImageCompress",
-    display_name="图片压缩",
+    name="Image_Compressor",
+    display_name="图片压缩模块",
     description="按匹配规则压缩图片,支持 BMP/JPG/PNG/TIFF/WebP 等格式",
     settings=[
         SettingDefinition(
@@ -204,6 +221,7 @@ MODULE = ModuleDefinition(
     execute=execute,
     order=10,
     version="1.0",
+    module_translations=MODULE_TRANSLATIONS,
 )
 
 # ======================================================================

@@ -73,6 +73,15 @@ def is_language_available(lang_code: str) -> bool:
     return lang_code.lower() in _TRANSLATIONS
 
 
+def _sync_module_localization(lang_code: str):
+    """将 Translator 的语言切换同步到 ModuleLocalizationManager (无 Qt 依赖)"""
+    try:
+        from .module_localization import module_local
+        module_local.change_language(lang_code)
+    except Exception as e:
+        print(f"Warning: cannot sync ModuleLocalization: {e}")
+
+
 def set_language(lang_code: str) -> bool:
     """
     切换应用语言。
@@ -105,16 +114,19 @@ def set_language(lang_code: str) -> bool:
 
     if lang_code == "zh_cn":
         _CURRENT_LANG = lang_code
+        _sync_module_localization(lang_code)
         return True
 
     qm_path = _TRANSLATIONS.get(lang_code)
     if qm_path and _INSTANCE.load(str(qm_path)):
         app.installTranslator(_INSTANCE)
         _CURRENT_LANG = lang_code
+        _sync_module_localization(lang_code)
         return True
 
     _INSTANCE = None
     _CURRENT_LANG = "zh_cn"
+    _sync_module_localization("zh_cn")
     return False
 
 

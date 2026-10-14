@@ -40,6 +40,7 @@ class ModuleDefinition:
     execute: Callable[[Any, Dict[str, Any]], Any]
     order: int = 100
     version: str = "1.0"
+    module_translations: Optional[Dict[str, str]] = None
 
     @property
     def defaults(self) -> Dict[str, Any]:
@@ -78,9 +79,39 @@ class ModuleRegistry:
             definition = getattr(module, "MODULE", None)
             if isinstance(definition, ModuleDefinition):
                 self._modules[definition.name] = definition
+                self._register_module_translations(definition)
         self._load_default_settings()
         self._load_module_order()
         return self.modules()
+
+    def _register_module_translations(self, definition: ModuleDefinition):
+        """将模块的 module_translations (或全局 MODULE_TRANSLATIONS) 注册到 ModuleLocalizationManager."""
+        translations = definition.module_translations
+
+        if translations is None:
+            module_obj = None
+            for mod_name, mod_def in self._modules.items():
+                if mod_def is definition:
+                    try:
+                        import importlib
+                        module_obj = importlib.import_module(
+                            f"{self.package_name}.{mod_name}")
+                        break
+                    except Exception:
+                        break
+
+            if module_obj is not None:
+                module_trans = getattr(module_obj, "MODULE_TRANSLATIONS", None)
+                if isinstance(module_trans, dict):
+                    translations = module_trans
+
+        if translations:
+            try:
+                from ...utils.module_localization import module_local
+                module_local.register_module_translations(
+                    definition.name, translations)
+            except Exception:
+                pass
 
     @property
     def _order_path(self) -> Path:

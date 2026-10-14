@@ -1,7 +1,7 @@
 {
   "order": [
     "File_Handler",
-    "ImageCompress",
-    "archive"
+    "Image_Compressor",
+    "File_Archiver"
   ]
 }

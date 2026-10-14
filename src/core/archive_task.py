@@ -15,7 +15,7 @@ from typing import List, Optional
 from queue import Queue
 
 from ..utils.animate import animate
-from ..utils.localization import local
+from ..utils.module_localization import module_local as local
 
 
 class ArchiveTask:
@@ -212,7 +212,7 @@ class ArchiveTask:
         try:
             # 检查目标路径
             if os.path.exists(workpath):
-                self.logger.error(local['LogF_tarExist'] % workpath)
+                self.logger.error(local['ArchiveManager.LogF_tarExist'] % workpath)
                 try:
                     if self._merge_folders(workpath, self.path):
                         self._safe_remove(workpath)
@@ -310,11 +310,11 @@ class ArchiveTask:
                 if self.delete:
                     print(
                         f"{time.strftime('[%H:%M:%S]', time.localtime())}  " +
-                        local['LogF_DelStart'] % workpath)
+                        local['ArchiveManager.LogF_DelStart'] % workpath)
                     if self._safe_remove(workpath):
                         self.logger.info(f"[AR]  [Deleted] {workpath}")
                     else:
-                        self.logger.error(local['LogF_DelErr'] % workpath)
+                        self.logger.error(local['ArchiveManager.LogF_DelErr'] % workpath)
                         return -90
             else:
                 self.logger.error(f"7-Zip返回错误码: {returncode}")
