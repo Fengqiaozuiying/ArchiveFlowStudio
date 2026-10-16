@@ -4,9 +4,9 @@ import os
 import time
 from pathlib import Path
 
-from .module_api import ModuleDefinition, SettingDefinition
+from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_localization import module_local as local
+from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "display_name": "压缩文件",
@@ -25,24 +25,87 @@ MODULE_TRANSLATIONS = {
 }
 
 
+def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
+    errors = []
+
+    quantity = values.get("quantity")
+    if quantity is not None and quantity != "":
+        try:
+            q = int(quantity)
+            if q < 0:
+                errors.append(
+                    ValidationError(
+                        key="quantity",
+                        message="单次压缩数量不能为负数",
+                    ))
+            elif q > 10000:
+                errors.append(
+                    ValidationError(
+                        key="quantity",
+                        message="单次压缩数量过大 (上限 10000)",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="quantity",
+                    message="单次压缩数量必须是整数",
+                ))
+
+    time_threshold = values.get("time_threshold")
+    if time_threshold is not None and time_threshold != "":
+        try:
+            t = int(time_threshold)
+            if t < 0:
+                errors.append(
+                    ValidationError(
+                        key="time_threshold",
+                        message="文件存在时长阈值不能为负数",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="time_threshold",
+                    message="文件存在时长阈值必须是整数",
+                ))
+
+    save_depth = values.get("save_depth")
+    if save_depth is not None and save_depth != "":
+        try:
+            d = int(save_depth)
+            if d < 0 or d > 10:
+                errors.append(
+                    ValidationError(
+                        key="save_depth",
+                        message="保存文件索引深度应在 0 ~ 10 之间",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="save_depth",
+                    message="保存文件索引深度必须是整数",
+                ))
+
+    return errors
+
+
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
 
     if not manager.task_config.is_module_enabled("archive"):
-        ctx.log(local['AR_Disabled'])
-        manager._flush_locker(local['AR_Disabled'])
+        ctx.log(m_tr['AR_Disabled'])
+        manager._flush_locker(m_tr['AR_Disabled'])
         return 0
 
     zip_qty = int(settings.get("quantity", 50))
     zip_t = int(settings.get("time_threshold", 100))
 
     if zip_qty <= 0 or zip_t <= 0:
-        ctx.log(local['AR_Disabled_Time'])
-        manager._flush_locker(local['AR_Disabled_Time'])
+        ctx.log(m_tr['AR_Disabled_Time'])
+        manager._flush_locker(m_tr['AR_Disabled_Time'])
         return 0
 
     manager._flush_locker("Archive Ongoing.........")
-    ctx.log(local['AR_Start'])
+    ctx.log(m_tr['AR_Start'])
 
     count = 0
     i = 0
@@ -55,16 +118,16 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         if count >= zip_qty:
             break
 
-        ctx.log(local['AR_Count'] %
+        ctx.log(m_tr['AR_Count'] %
                 (count + 1, zip_qty, i + 1, manager.folder_len))
         ctx.log(f"[AR]  [>>>>] {fo.orig_path}")
 
         if (time.time() - fo.m_time) <= zip_t:
             time_left = (zip_t - (time.time() - fo.m_time)) / 60
-            ctx.log(local['Zip_TimeCheck'] % (fo.orig_path, time_left))
+            ctx.log(m_tr['Zip_TimeCheck'] % (fo.orig_path, time_left))
             ctx.tick_action("wait", fo.orig_path)
             i += 1
-            manager._flush_locker(local['Zip_TimeCheck'] %
+            manager._flush_locker(m_tr['Zip_TimeCheck'] %
                                   (fo.orig_path, time_left))
             manager._report_progress()
             continue
@@ -82,9 +145,9 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                     with open(mark_path, 'r') as f:
                         mark_time = float(f.read())
                     if abs(mark_time - change_T) > 5:
-                        ctx.log(local['CC_Recheck'] % fo.orig_path)
+                        ctx.log(m_tr['CC_Recheck'] % fo.orig_path)
                         i += 1
-                        manager._flush_locker(local['CC_Recheck'] %
+                        manager._flush_locker(m_tr['CC_Recheck'] %
                                               fo.orig_path)
                         manager._report_progress()
                         continue
@@ -93,9 +156,9 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                 except Exception as e:
                     ctx.log(f"读取时间戳失败: {str(e)}", level='error')
             else:
-                ctx.log(local['CC_Check'] % fo.orig_path)
+                ctx.log(m_tr['CC_Check'] % fo.orig_path)
                 i += 1
-                manager._flush_locker(local['CC_Check'] % fo.orig_path)
+                manager._flush_locker(m_tr['CC_Check'] % fo.orig_path)
                 manager._report_progress()
                 continue
 
@@ -116,18 +179,18 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             manager._report_progress()
         else:
             if result == -88:
-                ctx.log(local['ArchiveManager.LogA_ConflictErr'],
+                ctx.log(m_tr['ArchiveManager.LogA_ConflictErr'],
                         level='warning')
             else:
                 ctx.log(f"[AR]  [Error]  {fo.ac.new_path_name_type}",
                         level='error')
                 ctx.log(f"压缩错误: {result}", level='error')
                 manager._flush_locker(f"⚠︎{result}")
-            ctx.log(local['AR_Stop'], level='error')
+            ctx.log(m_tr['AR_Stop'], level='error')
             manager._report_progress()
             continue
 
-    ctx.log(local['AR_Zero'] if count == 0 else local['AR_Succ'] % count)
+    ctx.log(m_tr['AR_Zero'] if count == 0 else m_tr['AR_Succ'] % count)
     return count
 
 

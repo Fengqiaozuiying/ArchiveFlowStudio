@@ -17,9 +17,9 @@ from pathlib import Path
 from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
-from .module_api import ModuleDefinition, SettingDefinition
+from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_localization import module_local as local
+from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "display_name": "图片压缩",
@@ -107,11 +107,109 @@ def _convert_bin(input_path: str, output_path: str, save_format: str) -> int:
 # ======================================================================
 
 
+def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
+    errors = []
+
+    g_threshold = values.get("time_threshold")
+    if g_threshold is not None and g_threshold != "":
+        try:
+            t = int(g_threshold)
+            if t < 0:
+                errors.append(
+                    ValidationError(
+                        key="time_threshold",
+                        message="全局时长阈值不能为负数",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="time_threshold",
+                    message="全局时长阈值必须是整数",
+                ))
+
+    tasks_obj = values.get("tasks") or {}
+    if not isinstance(tasks_obj, dict):
+        return errors
+
+    mark_depth = tasks_obj.get("markDepth")
+    if mark_depth is not None and mark_depth != "":
+        try:
+            d = int(mark_depth)
+            if d < 0 or d > 10:
+                errors.append(
+                    ValidationError(
+                        key="tasks.markDepth",
+                        message="标记文件位置深度应在 0 ~ 10 之间",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="tasks.markDepth",
+                    message="标记文件位置深度必须是整数",
+                ))
+
+    task_lists = tasks_obj.get("task_lists", [])
+    if not isinstance(task_lists, list):
+        return errors
+
+    valid_formats = {"jpg", "png"}
+
+    for idx, task in enumerate(task_lists):
+        if not isinstance(task, dict):
+            continue
+        scope = f"tasks.task_lists[{idx}]"
+
+        name = str(task.get("name", "") or "").strip()
+        if name.startswith("-"):
+            continue
+
+        fmt = str(task.get("format", "") or "").strip().lower()
+        if fmt and fmt not in valid_formats:
+            errors.append(
+                ValidationError(
+                    key=f"{scope}.format",
+                    message=f"压缩格式无效: {fmt}，应为 jpg 或 png",
+                ))
+
+        remaining = task.get("remaining")
+        if remaining is not None and remaining != "":
+            try:
+                r = int(remaining)
+                if r < 0:
+                    errors.append(
+                        ValidationError(
+                            key=f"{scope}.remaining",
+                            message="文件时长阈值不能为负数",
+                        ))
+            except (ValueError, TypeError):
+                errors.append(
+                    ValidationError(
+                        key=f"{scope}.remaining",
+                        message="文件时长阈值必须是整数",
+                    ))
+
+        matchs = task.get("matchs", [])
+        if isinstance(matchs, list):
+            for m_idx, pattern in enumerate(matchs):
+                if not pattern:
+                    continue
+                try:
+                    re.compile(str(pattern))
+                except re.error as exc:
+                    errors.append(
+                        ValidationError(
+                            key=f"{scope}.matchs[{m_idx}]",
+                            message=f"正则表达式无效: {exc}",
+                        ))
+
+    return errors
+
+
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
     g_threshold = int(settings.get("time_threshold", 10))
     if g_threshold < 0:
-        ctx.log(local['CC_Disabled_Time'])
+        ctx.log(m_tr['CC_Disabled_Time'])
         return
 
     if manager._check_interrupted():
@@ -126,7 +224,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(local['CC_Config_Disabled'] % name[1:])
+            ctx.log(m_tr['CC_Config_Disabled'] % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
@@ -138,10 +236,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ])
 
     if not prepared_tasks:
-        ctx.log(local['CC_Config_Empty'])
+        ctx.log(m_tr['CC_Config_Empty'])
         return
 
-    ctx.log(local['CC_Config_Loaded'] % len(prepared_tasks))
+    ctx.log(m_tr['CC_Config_Loaded'] % len(prepared_tasks))
     handler = ImageCompress(folder.orig_path, folder.relative, ctx)
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
@@ -150,7 +248,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
-        ctx.log(local['CC_Done'] % (cc_count, folder.orig_path))
+        ctx.log(m_tr['CC_Done'] % (cc_count, folder.orig_path))
 
     if folder.all_cld:
         try:
@@ -162,11 +260,11 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"写入时间戳失败: {str(e)}", level='error')
 
     if sk_count > 0:
-        ctx.log(local['CC_Skip'] % sk_count, level='warning')
+        ctx.log(m_tr['CC_Skip'] % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(local['CC_NotAllDone'], level='warning')
+        ctx.log(m_tr['CC_NotAllDone'], level='warning')
     else:
-        ctx.log(local['CC_AllDone'] if cc_count > 0 else local['CC_Zero'])
+        ctx.log(m_tr['CC_AllDone'] if cc_count > 0 else m_tr['CC_Zero'])
 
 
 MODULE = ModuleDefinition(

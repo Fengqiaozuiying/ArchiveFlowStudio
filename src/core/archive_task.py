@@ -15,7 +15,7 @@ from typing import List, Optional
 from queue import Queue
 
 from ..utils.animate import animate
-from ..utils.module_localization import module_local as local
+from ..utils.module_translator import module_translation as m_tr
 
 
 class ArchiveTask:

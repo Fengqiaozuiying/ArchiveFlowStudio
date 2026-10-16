@@ -203,7 +203,6 @@ class TaskView(QWidget):
                 color: {fg};
                 font-family: Consolas;
                 font-size: 11px;
-                font-style: italic;
                 padding: 4px 8px;
             }}
         """

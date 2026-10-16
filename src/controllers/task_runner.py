@@ -9,8 +9,16 @@ import logging
 import time
 from typing import Callable, Optional
 
+from PySide6.QtCore import QCoreApplication
+
 from ..models.task import TaskStatus, TaskConfig
 from ..core.archive_manager import LogArchiveManager, ModuleContext
+
+
+def _tr_ph(text: str, *args) -> str:
+    for i, arg in enumerate(args, 1):
+        text = text.replace(f"%{i}", str(arg))
+    return text
 
 
 class TaskRunner:
@@ -51,14 +59,18 @@ class TaskRunner:
         if not self._running:
             return False
         self._pause_event.set()
-        self.status_callback(self.task_id, TaskStatus.PAUSED, "任务将在当前文件夹完成后暂停")
+        self.status_callback(
+            self.task_id, TaskStatus.PAUSED,
+            QCoreApplication.translate("TaskRunner", "任务将在当前文件夹完成后暂停"))
         return True
 
     def resume(self):
         if not self._running:
             return False
         self._pause_event.clear()
-        self.status_callback(self.task_id, TaskStatus.RUNNING, "任务继续执行")
+        self.status_callback(
+            self.task_id, TaskStatus.RUNNING,
+            QCoreApplication.translate("TaskRunner", "任务继续执行"))
         return True
 
     def update_config(self, new_config: TaskConfig):
@@ -69,10 +81,15 @@ class TaskRunner:
         save_handler: Optional[logging.Handler] = None
 
         try:
-            self.status_callback(self.task_id, TaskStatus.RUNNING, "任务启动中...")
+            self.status_callback(
+                self.task_id, TaskStatus.RUNNING,
+                QCoreApplication.translate("TaskRunner", "任务启动中..."))
             self.log_callback(self.task_id, "=" * 60)
-            self.log_callback(self.task_id,
-                              f"任务 [{self.task_config.task_name}] 开始执行")
+            self.log_callback(
+                self.task_id,
+                _tr_ph(
+                    QCoreApplication.translate("TaskRunner", "任务 [%1] 开始执行"),
+                    self.task_config.task_name))
             self.log_callback(self.task_id, "=" * 60)
 
             self._start_log_processor()
@@ -99,13 +116,20 @@ class TaskRunner:
                         lam.logger, self.task_config.log_save_path)
                     if save_handler:
                         lam.logger.addHandler(save_handler)
-                        lam.logger.info(
-                            f"[LogSave]  启用额外日志保存 -> {self.task_config.log_save_path}"
-                        )
+                        # lam.logger.info(
+                        #     _tr_ph(
+                        #         QCoreApplication.translate(
+                        #             "TaskRunner", "[LogSave]  启用额外日志保存 -> %1"),
+                        #         self.task_config.log_save_path))
 
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list
-                    self.log_callback(self.task_id, f"找到 {len(folders)} 个文件夹")
+                    # self.log_callback(
+                    #     self.task_id,
+                    #     _tr_ph(
+                    #         QCoreApplication.translate("TaskRunner",
+                    #                                    "找到 %1 个文件夹"),
+                    #         len(folders)))
 
                     for i, folder in enumerate(folders):
                         if self._stop_event.is_set():
@@ -127,9 +151,12 @@ class TaskRunner:
                     self.progress_callback(self.task_id, 0, len(folders))
 
                 if self._stop_event.is_set():
-                    self.status_callback(self.task_id, TaskStatus.INTERRUPTED,
-                                         "任务被中断")
-                    self.log_callback(self.task_id, "任务被用户中断")
+                    self.status_callback(
+                        self.task_id, TaskStatus.INTERRUPTED,
+                        QCoreApplication.translate("TaskRunner", "任务被中断"))
+                    self.log_callback(
+                        self.task_id,
+                        QCoreApplication.translate("TaskRunner", "任务被用户中断"))
                     return
 
                 lam.run()
@@ -137,22 +164,33 @@ class TaskRunner:
                 self._stop_log_processor()
 
                 if self._stop_event.is_set():
-                    self.status_callback(self.task_id, TaskStatus.INTERRUPTED,
-                                         "任务被中断")
-                    self.log_callback(self.task_id, "任务被用户中断")
+                    self.status_callback(
+                        self.task_id, TaskStatus.INTERRUPTED,
+                        QCoreApplication.translate("TaskRunner", "任务被中断"))
+                    self.log_callback(
+                        self.task_id,
+                        QCoreApplication.translate("TaskRunner", "任务被用户中断"))
                 else:
-                    self.status_callback(self.task_id, TaskStatus.COMPLETED,
-                                         "任务完成")
+                    self.status_callback(
+                        self.task_id, TaskStatus.COMPLETED,
+                        QCoreApplication.translate("TaskRunner", "任务完成"))
                     self.log_callback(self.task_id, "=" * 60)
                     self.log_callback(
                         self.task_id,
-                        f"任务 [{self.task_config.task_name}] 执行完成")
+                        _tr_ph(
+                            QCoreApplication.translate("TaskRunner",
+                                                       "任务 [%1] 执行完成"),
+                            self.task_config.task_name))
                     self.log_callback(self.task_id, "=" * 60)
 
         except Exception as e:
             import traceback
-            error_msg = f"任务执行失败: {str(e)}"
-            self.log_callback(self.task_id, f"错误: {error_msg}")
+            error_msg = _tr_ph(
+                QCoreApplication.translate("TaskRunner", "任务执行失败: %1"), str(e))
+            self.log_callback(
+                self.task_id,
+                _tr_ph(QCoreApplication.translate("TaskRunner", "错误: %1"),
+                       error_msg))
             self.log_callback(self.task_id, traceback.format_exc())
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
@@ -178,6 +216,11 @@ class TaskRunner:
                     if getattr(record, 'store_log', False):
                         return
                     msg = self.format(record)
+                    module_name = getattr(record, 'from_module', None)
+                    if module_name:
+                        ts = time.strftime('%H:%M:%S',
+                                           time.localtime(record.created))
+                        msg = f"<{ts}> [{module_name}] {msg}"
                     if msg and not msg.isspace():
                         self.queue.put_nowait(msg)
                 except Exception:
@@ -217,7 +260,11 @@ class TaskRunner:
 
         except Exception as exc:
             try:
-                logger.warning(f"[LogSave] 无法创建额外日志目录 {save_path}: {exc}")
+                logger.warning(
+                    _tr_ph(
+                        QCoreApplication.translate(
+                            "TaskRunner", "[LogSave] 无法创建额外日志目录 %1: %2"),
+                        save_path, exc))
             except Exception:
                 pass
             return None

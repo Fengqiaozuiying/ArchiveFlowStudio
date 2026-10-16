@@ -16,21 +16,20 @@ from pathlib import Path
 from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
-from .module_api import ModuleDefinition, SettingDefinition
+from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_localization import module_local as local
+from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "display_name": "文件处理",
     "description": "按匹配规则处理文件或文件夹，包含复制、删除、剪切、图片转换操作。",
     "Task_Interrupt": "File_Handler任务被中断",
-    "CC_Disabled": "CC任务已禁用",
-    "CC_Disabled_Time": "CC任务已禁用 (时间设置)",
-    "CC_Config_Disabled": "CC任务 %s 已禁用",
-    "CC_Config_Empty": "没有CC任务配置",
-    "CC_Config_Loaded": "已加载 %d 个CC任务",
-    "CC_Start": "CC任务开始执行...",
-    "CC_Done": "已处理 %d 个文件，目录: %s",
+    "Task_Disabled": "File_Handler任务 %s 已禁用",
+    "No_Tasks_Configured": "没有可执行任务",
+    "Tasks_Config_Loaded": "已加载 %d 个文件处理任务",
+    "Done": "已处理 %d 个文件，目录: %s",
+    "InvidPath": "无效目录: %s",
+    "OSError": "无法获取文件状态 %s: %s",
     "CC_Succ": "CC任务完成: 处理 %d 个文件，耗时 %.1f 分钟",
     "CC_Skip": "跳过 %d 个文件",
     "CC_AllDone": "所有文件处理完成",
@@ -46,15 +45,134 @@ MODULE_TRANSLATIONS = {
 }
 
 
+def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
+    errors = []
+
+    g_threshold = values.get("time_threshold")
+    if g_threshold is not None and g_threshold != "":
+        try:
+            t = int(g_threshold)
+            if t < 0:
+                errors.append(
+                    ValidationError(
+                        key="time_threshold",
+                        message="全局时长阈值不能为负数",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="time_threshold",
+                    message="全局时长阈值必须是整数",
+                ))
+
+    tasks_obj = values.get("tasks") or {}
+    if not isinstance(tasks_obj, dict):
+        return errors
+
+    mark_depth = tasks_obj.get("markDepth")
+    if mark_depth is not None and mark_depth != "":
+        try:
+            d = int(mark_depth)
+            if d < 0 or d > 10:
+                errors.append(
+                    ValidationError(
+                        key="tasks.markDepth",
+                        message="标记文件位置深度应在 0 ~ 10 之间",
+                    ))
+        except (ValueError, TypeError):
+            errors.append(
+                ValidationError(
+                    key="tasks.markDepth",
+                    message="标记文件位置深度必须是整数",
+                ))
+
+    task_lists = tasks_obj.get("task_lists", [])
+    if not isinstance(task_lists, list):
+        return errors
+
+    min_depth = None
+    for idx, task in enumerate(task_lists):
+        if not isinstance(task, dict):
+            continue
+        scope = f"tasks.task_lists[{idx}]"
+
+        name = str(task.get("name", "") or "").strip()
+        if name.startswith("-"):
+            continue
+
+        action = str(task.get("action", "") or "").strip()
+        if action not in ("copy", "cut", "delete"):
+            errors.append(
+                ValidationError(
+                    key=f"{scope}.action",
+                    message=f"操作类型无效: {action or '(空)'}，应为 copy/cut/delete",
+                ))
+
+        if action in ("copy", "cut"):
+            target_dir = str(task.get("targetDir", "") or "").strip()
+            if not target_dir:
+                errors.append(
+                    ValidationError(
+                        key=f"{scope}.targetDir",
+                        message=f"任务 \"{name or idx}\" 选择了 {action}，目标文件夹不能为空",
+                    ))
+            else:
+                p = Path(target_dir)
+                if p.exists() and not p.is_dir():
+                    errors.append(
+                        ValidationError(
+                            key=f"{scope}.targetDir",
+                            message=f"目标路径不是文件夹: {target_dir}",
+                        ))
+
+        remaining = task.get("remaining")
+        if remaining is not None and remaining != "":
+            try:
+                r = int(remaining)
+                if r < 0:
+                    errors.append(
+                        ValidationError(
+                            key=f"{scope}.remaining",
+                            message="文件时长阈值不能为负数",
+                        ))
+            except (ValueError, TypeError):
+                errors.append(
+                    ValidationError(
+                        key=f"{scope}.remaining",
+                        message="文件时长阈值必须是整数",
+                    ))
+
+        matchs = task.get("matchs", [])
+        if isinstance(matchs, list):
+            for m_idx, pattern in enumerate(matchs):
+                if not pattern:
+                    continue
+                try:
+                    re.compile(str(pattern))
+                except re.error as exc:
+                    errors.append(
+                        ValidationError(
+                            key=f"{scope}.matchs[{m_idx}]",
+                            message=f"正则表达式无效: {exc}",
+                        ))
+            min_depth = len(matchs) if min_depth is None else min(
+                min_depth, len(matchs))
+    if min_depth <= mark_depth:
+        errors.append(
+            ValidationError(
+                key="tasks.markDepth",
+                message=f"标记文件位置深度 {mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
+            ))
+
+    return errors
+
+
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
     g_threshold = int(settings.get("time_threshold", 10))
-    if g_threshold < 0:
-        ctx.log(local['CC_Disabled_Time'])
-        return
 
     if manager._check_interrupted():
-        ctx.log(local['Task_Interrupt'])
+        ctx.log(m_tr['Task_Interrupt'])
         return
 
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
@@ -65,7 +183,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(local['CC_Config_Disabled'] % name[1:])
+            ctx.log(m_tr['Task_Disabled'] % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
@@ -77,10 +195,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ])
 
     if not prepared_tasks:
-        ctx.log(local['CC_Config_Empty'])
+        ctx.log(m_tr['No_Tasks_Configured'])
         return
 
-    ctx.log(local['CC_Config_Loaded'] % len(prepared_tasks))
+    ctx.log(m_tr['Tasks_Config_Loaded'] % len(prepared_tasks))
     handler = FileHandler(folder.orig_path, folder.relative_path, ctx)
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
@@ -89,7 +207,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
-        ctx.log(local['CC_Done'] % (cc_count, folder.orig_path))
+        ctx.log(m_tr['Done'] % (cc_count, folder.orig_path))
 
     if folder.all_cld:
         try:
@@ -101,11 +219,11 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"写入时间戳失败: {str(e)}", level='error')
 
     if sk_count > 0:
-        ctx.log(local['CC_Skip'] % sk_count, level='warning')
+        ctx.log(m_tr['CC_Skip'] % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(local['CC_NotAllDone'], level='warning')
+        ctx.log(m_tr['CC_NotAllDone'], level='warning')
     else:
-        ctx.log(local['CC_AllDone'] if cc_count > 0 else local['CC_Zero'])
+        ctx.log(m_tr['CC_AllDone'] if cc_count > 0 else m_tr['CC_Zero'])
 
 
 MODULE = ModuleDefinition(
@@ -162,7 +280,7 @@ MODULE = ModuleDefinition(
                                           path_mode="directory"),
                     ]),
             ]),
-        SettingDefinition("time_threshold", "全局时长阈值(S)", "integer", 10),
+        SettingDefinition("time_threshold", "全局时阈(S)", "integer", 10),
     ],
     execute=execute,
     order=10,
@@ -177,9 +295,8 @@ MODULE = ModuleDefinition(
 
 class FileHandler:
     """文件处理核心类 — 同步执行, 通过 ModuleContext 报告过程"""
-
-    MARK_PATTERN = re.compile(
-        r'FileHandlerTasks(?:\[(.*?)\])?(?:_(\d+))?\.mark')
+    MARK_PREFIX = 'FileHandlerTasks'
+    MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
 
     def __init__(self, path: str, relative_path: List[str],
                  ctx: ModuleContext):
@@ -240,13 +357,13 @@ class FileHandler:
             if self.mark_path and os.path.exists(self.mark_path):
                 if self.done:
                     tmp = os.path.join(self.markDir,
-                                       'ImageCompressTasks_Saving.mark')
+                                       f'{self.MARK_PREFIX}_Saving.mark')
                     os.rename(self.mark_path, tmp)
                     mtime = int(os.path.getmtime(self.markDir))
                     done_str = '-'.join(self.done)
                     new_path = os.path.join(
                         self.markDir,
-                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
                     os.rename(tmp, new_path)
                     self.mark_path = new_path
             else:
@@ -255,10 +372,10 @@ class FileHandler:
                 if self.done:
                     self.mark_path = os.path.join(
                         self.markDir,
-                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
                 else:
                     self.mark_path = os.path.join(self.markDir,
-                                                  'ImageCompressTasks.mark')
+                                                  f'{self.MARK_PREFIX}.mark')
 
             os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
             with open(self.mark_path, 'w', encoding='utf-8') as f:
@@ -330,7 +447,8 @@ class FileHandler:
         ab_ph = os.path.join(self.path, *re_ph)
 
         if not os.path.exists(ab_ph):
-            self.ctx.log(f"目录不存在: {ab_ph}", level='warning')
+            self.ctx.log(m_tr['File_Handler.InvidPath'] % ab_ph,
+                         level='warning')
             return
 
         if mark_level == 0:
@@ -355,16 +473,26 @@ class FileHandler:
                             try:
                                 file_time = int(os.stat(file_abph).st_mtime)
                             except OSError as e:
-                                self.ctx.log(f"无法获取文件状态 {file_abph}: {e}",
+                                self.ctx.log(m_tr['File_Handler.OSError'] %
+                                             file_abph % e,
                                              level='error')
                                 self.skd += 1
                                 self.all_ccd[name] = False
+                                data = [
+                                    str(self.ccd),
+                                    str(self.skd),
+                                    str(len(self.all_ccd))
+                                ]
+                                self.ctx.tick(action="X",
+                                              filename=file_name,
+                                              data=data)
                                 continue
 
                             if current_time - file_time < timing:
                                 self.all_ccd[name] = False
                                 self.skd += 1
-                                self.ctx.tick_action("SK", file_name)
+                                self.ctx.tick(action='[SKIP]',
+                                              filename=file_name)
                                 continue
 
                             target_path = os.path.join(targetDir,
@@ -412,7 +540,7 @@ class FileHandler:
 
     def _record_log(self, msg: str):
         #self.ctx.log(msg)
-        self.ctx.tick(msg)
+        self.ctx.tick(filename=msg)
 
     # ------------------------------------------------------------------
     # 同步 run — 替代原有的线程+msg_q模型
@@ -425,7 +553,7 @@ class FileHandler:
         self.all_ccd = {}
 
         # 启动一个空动画帧, 让 tick 机制有持续输出
-        self.ctx.tick_action("..", "开始扫描...")
+        self.ctx.tick(action="..", filename="开始扫描...")
 
         try:
             self._cc_lookup(tasks, mark_level)

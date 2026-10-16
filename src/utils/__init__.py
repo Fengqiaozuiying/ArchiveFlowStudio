@@ -4,7 +4,7 @@
 """
 
 from .logger import configure_logging, get_logger, timed
-from .module_localization import ModuleLocalizationManager, module_local
+from .module_translator import ModuleTranslationManager, module_translation
 from .animate import animate
 from .constants import *
 from .helpers import (
@@ -61,8 +61,8 @@ __all__ = [
     "get_logger",
     "timed",
     # 模块本地化
-    "ModuleLocalizationManager",
-    "module_local",
+    "ModuleTranslationManager",
+    "module_translation",
     # 动画
     "animate",
     # 常量

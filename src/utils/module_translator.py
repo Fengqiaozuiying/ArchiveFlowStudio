@@ -1,10 +1,10 @@
-# src/utils/module_localization.py
+# src/utils/module_translator.py
 """
 模块本地化工具 - 专为 ArchiveManager 和 Module 设计
 
 与 Qt Translator 互补:
     - Translator      → GUI (QWidget), 基于 .qm 文件
-    - ModuleLocalization → ArchiveManager + Module, 基于 JSON, 无 Qt 依赖
+    - ModuleTranslator → ArchiveManager + Module, 基于 JSON, 无 Qt 依赖
 
 设计要点:
     1. 无 Qt 依赖 — run_command_line_mode 不需载入 PySide6
@@ -23,29 +23,29 @@ from .constants import DEFAULT_LANGUAGE
 from .path_utils import get_locales_dir
 
 
-class ModuleLocalizationManager:
+class ModuleTranslationManager:
     """
     模块本地化管理器
 
     用法:
         # 在 module_api 或模块发现时
-        module_local.register_module_translations("archive", {
+        m_tr.register_module_translations("archive", {
             "AR_Start": "压缩任务开始执行...",   # fallback 值
             "AR_Stop": "压缩任务停止",
         })
 
         # 在模块内使用 (和原来一样)
-        from src.utils.module_localization import module_local as local
+        from src.utils.module_translator import module_translation as m_tr
         ctx.log(local["AR_Start"])
         ctx.log(local["archive.AR_Start"])   # 也可以带模块前缀
 
         # 切换语言
-        module_local.change_language("en_us")
+        module_translation.change_language("en_us")
 
         # 订阅语言变化
         def on_lang(lang):
             print(f"Language changed to {lang}")
-        module_local.add_change_language_callback(on_lang)
+        module_translation.add_change_language_callback(on_lang)
     """
 
     def __init__(self,
@@ -170,7 +170,7 @@ class ModuleLocalizationManager:
             try:
                 cb(self.language)
             except Exception as e:
-                print(f"ModuleLocalization callback error: {e}")
+                print(f"ModuleTranslator callback error: {e}")
 
     def refresh(self):
         """重新加载当前语言 JSON 文件"""
@@ -262,20 +262,21 @@ class ModuleLocalizationManager:
 # 全局单例
 # ------------------------------------------------------------------
 
-_module_local_instance: Optional[ModuleLocalizationManager] = None
+_module_translation_instance: Optional[ModuleTranslationManager] = None
 
 
-def get_module_localization() -> ModuleLocalizationManager:
-    global _module_local_instance
-    if _module_local_instance is None:
-        _module_local_instance = ModuleLocalizationManager()
-    return _module_local_instance
+def get_module_translator() -> ModuleTranslationManager:
+    global _module_translation_instance
+    if _module_translation_instance is None:
+        _module_translation_instance = ModuleTranslationManager()
+    return _module_translation_instance
 
 
-def _init_module_local_instance() -> ModuleLocalizationManager:
-    inst = ModuleLocalizationManager()
-    _module_local_instance = inst
+def _init_module_translation_instance() -> ModuleTranslationManager:
+    inst = ModuleTranslationManager()
+    _module_translation_instance = inst
     return inst
 
 
-module_local: ModuleLocalizationManager = _init_module_local_instance()
+module_translation: ModuleTranslationManager = _init_module_translation_instance(
+)

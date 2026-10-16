@@ -9,15 +9,16 @@
   "list_depth": 6,
   "modules": {
     "Test_Module": {
-      "enabled": true,
-      "duration_seconds": 15,
+      "enabled": false,
+      "duration_seconds": 5,
       "tick_interval": "0.15",
       "log_every_n_ticks": 40,
       "store_every_n_ticks": 40,
+      "enable_phase2": true,
       "simulate_failure": false
     },
     "File_Handler": {
-      "enabled": false,
+      "enabled": true,
       "tasks": {
         "markDepth": 1,
         "task_lists": [
@@ -58,7 +59,7 @@
     "Image_Compressor",
     "File_Archiver"
   ],
-  "cleanup_enabled": false,
+  "cleanup_enabled": true,
   "cleanup_depth": 4,
   "cleanup_blacklist": [],
   "log_save_enabled": true,

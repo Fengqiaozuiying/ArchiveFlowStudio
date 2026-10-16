@@ -16,7 +16,11 @@ from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig, TaskMode
 from ...utils.validators import validate_task_name, validate_directory
 from ...utils.path_utils import get_configs_dir
-from ...core.core_Modules import ModuleRegistry, SettingDefinition
+from ...core.core_Modules import (
+    ModuleRegistry,
+    SettingDefinition,
+    ValidationError,
+)
 from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
 from ..theme import get_theme_manager, get_nested_colors
 from ...models.settings import ThemeMode
@@ -641,17 +645,200 @@ class TaskSettingsTab(QWidget):
             if log_path and not validate_directory(log_path, create=True)[0]:
                 errors.append(self.tr("日志保存路径无效: %1", log_path))
 
+        registry = ModuleRegistry()
+        for module_def in registry.discover():
+            enabled_cb = self.module_enabled.get(module_def.name)
+            if enabled_cb and not enabled_cb.isChecked():
+                continue
+            controls = self.module_controls.get(module_def.name, {})
+            values = self._read_module_values(controls)
+            for err in module_def.validate(values):
+                errors.append(err)
+
         return errors
 
+    def _read_module_values(self, controls: dict) -> dict:
+        result = {}
+        for key, control in controls.items():
+            result[key] = read_control(control)
+        return result
+
+    def _parse_key_path(self, key_path: str) -> list:
+        if not key_path:
+            return []
+        tokens = []
+        buf = ""
+        i = 0
+        while i < len(key_path):
+            c = key_path[i]
+            if c == '.':
+                if buf:
+                    tokens.append(buf)
+                    buf = ""
+                i += 1
+            elif c == '[':
+                if buf:
+                    tokens.append(buf)
+                    buf = ""
+                j = key_path.find(']', i)
+                if j > i:
+                    num_str = key_path[i + 1:j]
+                    try:
+                        tokens.append(int(num_str))
+                    except ValueError:
+                        tokens.append(num_str)
+                    i = j + 1
+                else:
+                    i += 1
+            else:
+                buf += c
+                i += 1
+        if buf:
+            tokens.append(buf)
+        return tokens
+
+    def _resolve_control(self, module_name: str, key_path: str):
+        controls = self.module_controls.get(module_name)
+        if controls is None:
+            return None
+        tokens = self._parse_key_path(key_path)
+        if not tokens:
+            return None
+        return self._resolve_into(controls, tokens)
+
+    def _resolve_into(self, container, tokens: list):
+        if not tokens:
+            return container
+        head = tokens[0]
+        rest = tokens[1:]
+
+        if isinstance(container, dict):
+            if isinstance(head, str) and head in container:
+                return self._resolve_into(container[head], rest)
+            return None
+
+        if isinstance(container, StructArrayEditor):
+            if isinstance(head, int):
+                sub = container.get_form_controls(head)
+                if sub is not None:
+                    if not rest:
+                        return container
+                    return self._resolve_into(sub, rest)
+            return None
+
+        if isinstance(container, ArrayEditor):
+            if isinstance(head, int):
+                edit = container.get_row_edit(head)
+                if edit is not None:
+                    if not rest:
+                        return edit
+                    return self._resolve_into(edit, rest)
+            return None
+
+        if (isinstance(container, QWidget)
+                and container.property("_field_key") is None
+                and isinstance(container.layout(), QFormLayout)):
+            layout = container.layout()
+            if isinstance(head, str):
+                for i in range(layout.rowCount()):
+                    field_item = layout.itemAt(i, QFormLayout.FieldRole)
+                    if not field_item:
+                        continue
+                    field = field_item.widget()
+                    if field and field.property("_field_key") == head:
+                        if not rest:
+                            return field
+                        return self._resolve_into(field, rest)
+            return None
+
+        return None
+
+    def _highlight_module_control(self, module_name: str, key_path: str):
+        ctrl = self._resolve_control(module_name, key_path)
+        if ctrl is None:
+            return
+        ctrl.setStyleSheet("border: 2px solid #e74c3c;")
+        parent = ctrl.parent()
+        while parent is not None:
+            if isinstance(parent, StructArrayEditor):
+                tokens = self._parse_key_path(key_path)
+                for tok in tokens:
+                    if isinstance(tok, int):
+                        parent.select_tab(tok)
+                        break
+                break
+            parent = parent.parent()
+
+    def _clear_module_error_styles(self):
+        for controls in self.module_controls.values():
+            self._clear_controls_recursive(controls)
+
+    def _clear_controls_recursive(self, container):
+        if isinstance(container, dict):
+            for ctrl in container.values():
+                self._clear_controls_recursive(ctrl)
+            return
+        if isinstance(container, StructArrayEditor):
+            for i in range(container.tab_count()):
+                sub = container.get_form_controls(i)
+                if sub is not None:
+                    self._clear_controls_recursive(sub)
+            return
+        if isinstance(container, ArrayEditor):
+            for i in range(container.row_count()):
+                edit = container.get_row_edit(i)
+                if edit is not None:
+                    edit.setStyleSheet("")
+            return
+        if (isinstance(container, QWidget)
+                and container.property("_field_key") is None
+                and isinstance(container.layout(), QFormLayout)):
+            layout = container.layout()
+            for i in range(layout.rowCount()):
+                field_item = layout.itemAt(i, QFormLayout.FieldRole)
+                if field_item:
+                    field = field_item.widget()
+                    if field:
+                        self._clear_controls_recursive(field)
+            return
+        if isinstance(container, QWidget):
+            container.setStyleSheet("")
+
+    def _format_error_text(self, errors: list) -> str:
+        lines = []
+        for e in errors:
+            if isinstance(e, ValidationError):
+                mod_display = ""
+                if e.module:
+                    try:
+                        for m in ModuleRegistry().discover():
+                            if m.name == e.module:
+                                mod_display = m.display_name
+                                break
+                    except Exception:
+                        pass
+                    if not mod_display:
+                        mod_display = e.module
+                header = f"[{mod_display}] " if mod_display else ""
+                lines.append(f"• {header}{e.message}")
+            else:
+                lines.append(f"• {e}")
+        return "\n".join(lines)
+
     def _show_errors(self, errors: list):
-        error_text = self.tr("发现以下问题:\n\n") + "\n".join(f"• {e}"
-                                                        for e in errors)
-        QMessageBox.warning(self, self.tr("验证失败"), error_text)
+        QMessageBox.warning(
+            self,
+            self.tr("验证失败"),
+            self.tr("发现以下问题:\n\n") + self._format_error_text(errors),
+        )
         self._highlight_errors(errors)
 
     def _highlight_errors(self, errors: list):
         self._clear_error_styles()
         for error in errors:
+            if isinstance(error, ValidationError):
+                self._highlight_module_control(error.module, error.key)
+                continue
             if self.tr("源文件夹") in error:
                 self.source_dir_edit.setStyleSheet(
                     "border: 1px solid #e74c3c;")
@@ -666,6 +853,7 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setStyleSheet("")
         self.cleanup_depth_spin.setStyleSheet("")
         self.log_save_path_edit.setStyleSheet("")
+        self._clear_module_error_styles()
 
     # ------------------------------------------------------------------ #
     # 公共方法

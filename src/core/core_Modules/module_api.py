@@ -2,6 +2,10 @@
 
 模块只依赖一个管理器上下文，因此后续模块可以独立加入此目录，
 而不需要修改主流程。
+
+模块可以导出一个固定名称的 paraCheck 函数来做自定义参数校验:
+    def paraCheck(module_def: ModuleDefinition, values: dict) -> list[ValidationError]:
+        ...
 """
 
 from dataclasses import dataclass, field
@@ -30,6 +34,19 @@ class SettingDefinition:
 
 
 @dataclass
+class ValidationError:
+    """校验错误，携带 key 用于 UI 高亮定位。"""
+
+    key: str
+    message: str
+    module: str = ""
+
+
+ParaCheckFunc = Callable[["ModuleDefinition", Dict[str, Any]],
+                         List[ValidationError]]
+
+
+@dataclass
 class ModuleDefinition:
     """处理模块的元数据、校验和执行入口。"""
 
@@ -41,6 +58,7 @@ class ModuleDefinition:
     order: int = 100
     version: str = "1.0"
     module_translations: Optional[Dict[str, str]] = None
+    paraCheck: Optional[ParaCheckFunc] = None
 
     @property
     def defaults(self) -> Dict[str, Any]:
@@ -48,17 +66,37 @@ class ModuleDefinition:
         d.setdefault("enabled", True)
         return d
 
-    def validate(self, values: Optional[Dict[str, Any]] = None) -> List[str]:
+    def validate(
+            self,
+            values: Optional[Dict[str, Any]] = None) -> List[ValidationError]:
+        """调用模块自定义的 paraCheck 进行参数校验。
+
+        没有 paraCheck 时返回空列表。paraCheck 抛出的异常会被捕获并转换为
+        一条 key="" 的 ValidationError。
+        """
+        if self.paraCheck is None:
+            return []
         values = values or {}
-        errors = []
-        for setting in self.settings:
-            value = values.get(setting.key, setting.default)
-            if setting.required and (value is None or value == ""):
-                errors.append(f"{self.name}.{setting.key} 不能为空")
-            if setting.choices and value not in setting.choices:
-                errors.append(
-                    f"{self.name}.{setting.key} 必须是: {', '.join(setting.choices)}"
+        try:
+            raw = self.paraCheck(self, values) or []
+        except Exception as exc:
+            return [
+                ValidationError(
+                    key="",
+                    message=f"paraCheck 执行异常: {exc}",
+                    module=self.name,
                 )
+            ]
+        errors: List[ValidationError] = []
+        for item in raw:
+            if isinstance(item, ValidationError):
+                if not item.module:
+                    item = ValidationError(
+                        key=item.key,
+                        message=item.message,
+                        module=self.name,
+                    )
+                errors.append(item)
         return errors
 
 
@@ -78,6 +116,10 @@ class ModuleRegistry:
                 f"{self.package_name}.{info.name}")
             definition = getattr(module, "MODULE", None)
             if isinstance(definition, ModuleDefinition):
+                if definition.paraCheck is None:
+                    custom = getattr(module, "paraCheck", None)
+                    if callable(custom):
+                        definition.paraCheck = custom
                 self._modules[definition.name] = definition
                 self._register_module_translations(definition)
         self._load_default_settings()
@@ -85,7 +127,7 @@ class ModuleRegistry:
         return self.modules()
 
     def _register_module_translations(self, definition: ModuleDefinition):
-        """将模块的 module_translations (或全局 MODULE_TRANSLATIONS) 注册到 ModuleLocalizationManager."""
+        """将模块的 module_translations (或全局 MODULE_TRANSLATIONS) 注册到 ModuleTranslationManager."""
         translations = definition.module_translations
 
         if translations is None:
@@ -93,7 +135,6 @@ class ModuleRegistry:
             for mod_name, mod_def in self._modules.items():
                 if mod_def is definition:
                     try:
-                        import importlib
                         module_obj = importlib.import_module(
                             f"{self.package_name}.{mod_name}")
                         break
@@ -107,8 +148,8 @@ class ModuleRegistry:
 
         if translations:
             try:
-                from ...utils.module_localization import module_local
-                module_local.register_module_translations(
+                from ...utils.module_translator import module_translation
+                module_translation.register_module_translations(
                     definition.name, translations)
             except Exception:
                 pass

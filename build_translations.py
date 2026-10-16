@@ -248,6 +248,20 @@ EN_TRANSLATIONS = {
     "关闭": "Close",
     "还原": "Restore",
     "版本 %1 - 作者: %2": "Version %1 - Author: %2",
+    "任务将在当前文件夹完成后暂停": "Pausing after current folder finishes",
+    "任务继续执行": "Task resumed",
+    "任务启动中...": "Task starting...",
+    "任务 [%1] 开始执行": "Task [%1] started",
+    "[LogSave]  启用额外日志保存 -> %1": "[LogSave] Additional log save enabled -> %1",
+    "找到 %1 个文件夹": "Found %1 folder(s)",
+    "任务被中断": "Task interrupted",
+    "任务被用户中断": "Task interrupted by user",
+    "任务完成": "Task completed",
+    "任务 [%1] 执行完成": "Task [%1] completed",
+    "任务执行失败: %1": "Task failed: %1",
+    "错误: %1": "Error: %1",
+    "[LogSave] 无法创建额外日志目录 %1: %2":
+    "[LogSave] Cannot create log directory %1: %2",
 }
 
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}
@@ -259,12 +273,17 @@ def run_lupdate():
     ts_zh = str(LOCALES / "app_zh.ts")
     ts_en = str(LOCALES / "app_en.ts")
 
-    result = subprocess.run(
-        [LUPDATE] + py_files +
-        ["-extensions", "py", "-ts", ts_zh, ts_en, "-no-obsolete"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8")
+    result = subprocess.run([LUPDATE] + py_files + [
+        "-extensions",
+        "py",
+        "-ts",
+        ts_zh,
+        ts_en,
+        "-no-obsolete",
+    ],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8")
     print(result.stdout.strip())
     if result.returncode != 0:
         print(result.stderr)

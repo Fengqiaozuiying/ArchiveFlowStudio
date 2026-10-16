@@ -1,5 +1,15 @@
 """可扩展核心处理模块。"""
 
-from .module_api import ModuleDefinition, ModuleRegistry, SettingDefinition
+from .module_api import (
+    ModuleDefinition,
+    ModuleRegistry,
+    SettingDefinition,
+    ValidationError,
+)
 
-__all__ = ["ModuleDefinition", "ModuleRegistry", "SettingDefinition"]
+__all__ = [
+    "ModuleDefinition",
+    "ModuleRegistry",
+    "SettingDefinition",
+    "ValidationError",
+]

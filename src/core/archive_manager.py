@@ -16,13 +16,20 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any, Callable
 
 from .archive_task import ArchiveTask
-from ..utils.module_localization import module_local as local
+from ..utils.module_translator import module_translation as m_tr
 from ..utils.logger import configure_logging, timed
 from ..models.task import TaskConfig
 from .core_Modules import ModuleRegistry
 from ..utils.animate import animate
 
 ARCHIVE_MANAGER_TRANSLATIONS = {
+    "Start": "开始阶段",
+    "Handler": "处理阶段",
+    "End": "结束阶段",
+    "HandleFolders": "待处理 %d 个文件夹",
+    "EnabledModules": "启用模块",
+    "DisabledModules": "禁用模块",
+    "FolderList": "待处理文件夹列表",
     "Lock_File": ".processinglock.By_Yingest.txt",
     "Lock_Content":
     "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
@@ -40,8 +47,8 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "LogF_DelErr": "压缩已完成, 但是无法删除:\n'%s'.",
 }
 
-local.register_module_translations('ArchiveManager',
-                                   ARCHIVE_MANAGER_TRANSLATIONS)
+m_tr.register_module_translations('ArchiveManager',
+                                  ARCHIVE_MANAGER_TRANSLATIONS)
 
 
 class ModuleContext:
@@ -142,15 +149,14 @@ class ModuleContext:
 
         action = meta.get('action') or ''
         filename = meta.get('filename') or ''
-        text = meta.get('text') or ''
 
         tail = ""
         if action and filename:
             tail = f"{action} {filename}"
-        elif text:
-            tail = text
         elif filename:
             tail = filename
+        elif action:
+            tail = action
 
         if tail:
             parts.append(tail)
@@ -163,14 +169,17 @@ class ModuleContext:
 
     def tr(self, key: str) -> str:
         """翻译 key → 当前语言下的字符串"""
-        return local[key]
+        return m_tr[key]
 
     # ------------------------------------------------------------------
     # 正式日志 — 进入日志文件和 GUI 日志 Tab
     # ------------------------------------------------------------------
 
     def log(self, msg: str, level: str = 'info'):
-        getattr(self.logger, level)(msg)
+        extra = {}
+        if self._current_module:
+            extra['from_module'] = self._current_module
+        getattr(self.logger, level)(msg, extra=extra if extra else None)
 
     # ------------------------------------------------------------------
     # 结构化存储日志 — 只进文件, 不影响 GUI 任何组件
@@ -210,7 +219,6 @@ class ModuleContext:
     # ------------------------------------------------------------------
 
     def tick(self,
-             text: str = "",
              action: str = "",
              filename: str = "",
              progress: Optional[float] = None,
@@ -219,15 +227,13 @@ class ModuleContext:
         推送一个 tick 元数据, 由内部 0.15s 动画线程统一渲染。
 
         参数:
-            text:     纯文字 fallback (兼容旧调用方式)
             action:   动作符号/缩写, 如 "+" "zip" "COPY"
             filename: 当前文件名 (长于 25 字符自动截断)
             progress: 进度百分比 0~100, None 则不画进度条
             data:     额外数据数组, 如 ["20155/46292", "128M"]
 
         调用方式示例:
-            ctx.tick("处理 xxx.csv")                  # 旧兼容
-            ctx.tick(action="+", filename="xxx.csv")  # 推荐新方式
+            ctx.tick(action="+", filename="xxx.csv")
             ctx.tick(action="zip", filename="a.zip", progress=75.0, data=["120/160"])
         """
         self._ensure_ani_running()
@@ -236,7 +242,6 @@ class ModuleContext:
             filename = ".." + filename[-25:]
 
         meta = {
-            'text': text,
             'action': action,
             'filename': filename,
             'progress': progress,
@@ -246,13 +251,12 @@ class ModuleContext:
             self._tick_meta.update(meta)
 
     def tick_action(self, action: str, msg: str):
-        """兼容旧调用: tick_action("COPY", "file.csv")"""
+        """薄包装 — 等价于 tick(action=action, filename=msg)"""
         if len(msg) > 25:
             msg = ".." + msg[-25:]
         with self._tick_lock:
             self._tick_meta['action'] = action
             self._tick_meta['filename'] = msg
-            self._tick_meta['text'] = ""
         self._ensure_ani_running()
 
     def tick_done(self):
@@ -357,7 +361,7 @@ class LogArchiveManager:
 
         # 锁文件
         self.lockTXT = os.path.join(task_config.directory,
-                                    local['ArchiveManager.Lock_File'])
+                                    m_tr['ArchiveManager.Lock_File'])
 
     # ==================================================================
     # context manager
@@ -371,10 +375,10 @@ class LogArchiveManager:
                 try:
                     from tkinter import messagebox
                     messagebox.showwarning(
-                        "⚠︎", local['ArchiveManager.LogA_ConflictErr'])
+                        "⚠︎", m_tr['ArchiveManager.LogA_ConflictErr'])
                 except Exception:
                     pass
-                self.logger.warning(local['ArchiveManager.LogA_ConflictErr'])
+                self.logger.warning(m_tr['ArchiveManager.LogA_ConflictErr'])
                 sys.exit(2)
 
         self.logger.info("""
@@ -396,24 +400,23 @@ class LogArchiveManager:
                 f"目录: {self._directory}\n列表深度: {self._list_depth}\n"
                 f"已加载模块:\n" + "\n".join(mod_lines))
 
-        self.logger.info(local['ArchiveManager.LogA_Start'])
+        self.logger.info(m_tr['ArchiveManager.LogA_Start'])
         self.logger.info(
-            f"{local['ArchiveManager.LogA_SeldD']} {self._directory}")
+            f"{m_tr['ArchiveManager.LogA_SeldD']} {self._directory}")
 
         with open(self.lockTXT, 'w', encoding='utf-8') as fs:
-            fs.write(local['ArchiveManager.Lock_Content'])
+            fs.write(m_tr['ArchiveManager.Lock_Content'])
         self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
 
         self.folder_list = self._get_all_folders()
         self.folder_len = len(self.folder_list)
 
         if self.folder_len == 0:
-            self.logger.info(local['ArchiveManager.LogA_NoF'])
+            self.logger.info(m_tr['ArchiveManager.LogA_NoF'])
             self.locker.close()
             os.remove(self.lockTXT)
         else:
-            self.logger.info(local['ArchiveManager.LogA_GOF'] %
-                             self.folder_len)
+            self.logger.info(m_tr['ArchiveManager.LogA_GOF'] % self.folder_len)
             for i, fo in enumerate(self.folder_list):
                 m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(fo.m_time))
@@ -438,16 +441,16 @@ class LogArchiveManager:
                 os.remove(self.lockTXT)
 
         if exc_type is None:
-            self.logger.info(local['ArchiveManager.LogA_Done'])
+            self.logger.info(m_tr['ArchiveManager.LogA_Done'])
         elif exc_type == KeyboardInterrupt or self.interrupted:
             print("")
-            self.logger.info(local['ArchiveManager.LogA_Interrupt'])
+            self.logger.info(m_tr['ArchiveManager.LogA_Interrupt'])
         else:
             self.logger.error(f"错误: {exc_type.__name__} - {exc_val}")
-            self.logger.info(local['ArchiveManager.LogA_DoneIssue'])
+            self.logger.info(m_tr['ArchiveManager.LogA_DoneIssue'])
 
         if self._wait_t > 0:
-            print(local['ArchiveManager.LogA_DoneWait'] % self._wait_t)
+            print(m_tr['ArchiveManager.LogA_DoneWait'] % self._wait_t)
             time.sleep(self._wait_t)
 
         self.logger.info('')
@@ -587,7 +590,9 @@ class LogArchiveManager:
     def run(self):
         if not self.started:
             return
-
+        pre_fix = "=" * 20
+        self.logger.info(pre_fix + " " + m_tr["ArchiveManager.Start"] + " " +
+                         pre_fix)
         registry = ModuleRegistry()
         registry.discover()
         module_order = self.task_config.module_order or None
@@ -603,36 +608,50 @@ class LogArchiveManager:
 
         self._progress_total = self.folder_len * len(enabled_modules)
 
-        self.logger.info(f"📂 待处理 {self.folder_len} 个文件夹")
-        self.logger.info(
-            f"🟢 启用模块: {', '.join(m.display_name for m in enabled_modules) or '(无)'}"
-        )
+        self.logger.info("📂 " + m_tr["ArchiveManager.HandleFolders"] %
+                         self.folder_len)
+        if enabled_modules:
+            self.logger.info(
+                f"🟢 {m_tr['ArchiveManager.EnabledModules']}: {', '.join(m.display_name for m in enabled_modules)}"
+            )
         if disabled_modules:
             self.logger.info(
-                f"⚪ 禁用模块: {', '.join(m.display_name for m in disabled_modules)}"
+                f"⚪ {m_tr['ArchiveManager.DisabledModules']}: {', '.join(m.display_name for m in disabled_modules)}"
             )
+        if enabled_modules:
+            if self.folder_list:
+                self.logger.info(m_tr['ArchiveManager.FolderList'] + ":")
+                for i, folder in enumerate(self.folder_list):
+                    self.logger.info(
+                        f"  [{i + 1}/{len(self.folder_list)}] {folder.orig_path}"
+                    )
+            self.logger.info(pre_fix + " " + m_tr["ArchiveManager.Handler"] +
+                             " " + pre_fix)
+            count = 0
+            for folder in self.folder_list:
+                count += 1
+                self._flush_locker(
+                    f"[{count}/{self.folder_len}] {folder.orig_path} ⋙")
+                self.logger.info(f"⋙⋙⋙ {folder.orig_path}")
+                for module in enabled_modules:
+                    if self._check_interrupted():
+                        return
+                    self._flush_locker(f"{module.name}  ⋙  ")
+                    settings = self.task_config.module_settings(module.name) \
+                        or module.defaults
+                    self.module_context._current_module = module.name
+                    module.execute(folder, self, settings)
+                    self.module_context._current_module = None
+                    self._flush_locker("✅")
+                    self._report_progress()
+                self._flush_locker("-" * 50)
+                if count < self.folder_len:
+                    self.logger.info("-" * 50)
 
-        count = 0
-        for folder in self.folder_list:
-            count += 1
-            self._flush_locker(
-                f"[{count}/{self.folder_len}] {folder.orig_path}.........")
-            self.logger.info(f"[Handling]  [>>>>] {folder.orig_path}")
-            for module in enabled_modules:
-                if self._check_interrupted():
-                    return
-                self._flush_locker(f"{module.name}  ⋙  ")
-                settings = self.task_config.module_settings(module.name) \
-                    or module.defaults
-                self.module_context._current_module = module.name
-                module.execute(folder, self, settings)
-                self.module_context._current_module = None
-                self._flush_locker("✅")
-                self._report_progress()
-
+        self.logger.info(pre_fix + " " + m_tr["ArchiveManager.End"] + " " +
+                         pre_fix)
         if self.task_config.cleanup_enabled and not self._check_interrupted():
             import time as _time
-            self.logger.info("-- 结束阶段: 清理空文件夹 --")
             self.remove_empty(cleanup_depth=self.task_config.cleanup_depth,
                               blacklist=self.task_config.cleanup_blacklist)
 

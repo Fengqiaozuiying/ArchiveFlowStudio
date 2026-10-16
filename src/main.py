@@ -1,4 +1,4 @@
-﻿# src/main.py
+# src/main.py
 """
 Auto Archive Manager - 主入口
 

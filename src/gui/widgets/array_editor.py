@@ -434,6 +434,18 @@ class ArrayEditor(QWidget):
         else:
             self._show_placeholder()
 
+    def row_count(self) -> int:
+        return len(self._rows)
+
+    def get_row_edit(self, index: int) -> Optional[QLineEdit]:
+        if 0 <= index < len(self._rows):
+            row = self._rows[index].layout()
+            if row is not None and row.count() >= 1:
+                w = row.itemAt(0).widget()
+                if isinstance(w, QLineEdit):
+                    return w
+        return None
+
     def apply_theme(self):
         _apply_container_style(self, self._level)
 
@@ -632,6 +644,26 @@ class StructArrayEditor(QWidget):
                 self._add_tab(item)
         else:
             self._show_empty_tab()
+
+    def tab_count(self) -> int:
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return 0
+        return self._tabs.count()
+
+    def get_form_controls(self, tab_index: int) -> Optional[dict]:
+        if hasattr(self, "_empty_widget") and self._empty_widget is not None:
+            return None
+        wrapper = self._tabs.widget(tab_index)
+        if wrapper is None:
+            return None
+        forms = wrapper.findChildren(_StructForm)
+        if not forms:
+            return None
+        return forms[0].controls
+
+    def select_tab(self, tab_index: int):
+        if 0 <= tab_index < self._tabs.count():
+            self._tabs.setCurrentIndex(tab_index)
 
     def apply_theme(self):
         _apply_container_style(self, self._level)
