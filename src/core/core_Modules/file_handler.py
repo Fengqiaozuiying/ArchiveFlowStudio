@@ -21,22 +21,24 @@ from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
 from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
-    "display_name": "文件处理",
-    "description": "按匹配规则处理文件或文件夹，包含复制、删除、剪切、图片转换操作。",
+    "Start": "开始处理文件..",
     "Task_Interrupt": "File_Handler任务被中断",
     "Task_Disabled": "File_Handler任务 %s 已禁用",
     "No_Tasks_Configured": "没有可执行任务",
     "Tasks_Config_Loaded": "已加载 %d 个文件处理任务",
+    "Keyboard_Interrupt": "收到键盘中断信号，程序终止！",
     "Done": "已处理 %d 个文件，目录: %s",
     "InvidPath": "无效目录: %s",
     "OSError": "无法获取文件状态 %s: %s",
-    "CC_Succ": "CC任务完成: 处理 %d 个文件，耗时 %.1f 分钟",
-    "CC_Skip": "跳过 %d 个文件",
-    "CC_AllDone": "所有文件处理完成",
-    "CC_Zero": "没有文件需要处理",
-    "CC_NotAllDone": "部分文件未处理完成",
+    "Action_Error": "执行 [%s] %s操作失败: %s",
+    "Lookup_Error": "遍历目录时出错 %s: %s",
+    "Update_Mark_File_Failed": "更新标记文件失败",
+    "Write_Mark_File_Failed": "写入标记文件失败: %s",
+    "Skip": "跳过 %d 个文件",
+    "AllDone": "所有文件处理完成",
+    "Zero": "没有文件需要处理",
+    "NotAllDone": "部分文件未处理完成",
     "CC_Recheck": "文件已更改，重新检查: %s",
-    "CC_Check": "CC任务未完成: %s",
     "File_TargetExist": "目标文件已存在: %s",
     "File_MergeFail": "合并文件夹失败: %s -> %s",
     "File_RenameErr": "重命名失败: %s",
@@ -209,21 +211,21 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         folder.all_cld = all(all_ccd.values())
         ctx.log(m_tr['Done'] % (cc_count, folder.orig_path))
 
-    if folder.all_cld:
-        try:
-            change_T = os.path.getmtime(folder.orig_path)
-            with open(os.path.join(folder.orig_path, 'CC TimeStamp.txt'),
-                      'w') as f:
-                f.write(str(change_T))
-        except Exception as e:
-            ctx.log(f"写入时间戳失败: {str(e)}", level='error')
+    # if folder.all_cld:
+    #     try:
+    #         change_T = os.path.getmtime(folder.orig_path)
+    #         with open(os.path.join(folder.orig_path, 'CC TimeStamp.txt'),
+    #                   'w') as f:
+    #             f.write(str(change_T))
+    #     except Exception as e:
+    #         ctx.log(f"写入时间戳失败: {str(e)}", level='error')
 
     if sk_count > 0:
-        ctx.log(m_tr['CC_Skip'] % sk_count, level='warning')
+        ctx.log(m_tr['Skip'] % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(m_tr['CC_NotAllDone'], level='warning')
+        ctx.log(m_tr['NotAllDone'], level='warning')
     else:
-        ctx.log(m_tr['CC_AllDone'] if cc_count > 0 else m_tr['CC_Zero'])
+        ctx.log(m_tr['AllDone'] if cc_count > 0 else m_tr['Zero'])
 
 
 MODULE = ModuleDefinition(
@@ -307,7 +309,8 @@ class FileHandler:
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
         self.done: List[str] = []
-        self.history: List[str] = []
+        self.history: Dict[str, str] = {}
+        self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
 
@@ -317,7 +320,8 @@ class FileHandler:
 
     def _cc_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
         self.done = []
-        self.history = []
+        self.history: Dict[str, str] = {}
+        self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = path
 
@@ -343,14 +347,25 @@ class FileHandler:
                     content = f.read().strip()
                 if content:
                     mark = json.loads(content)
-                    self.history = mark.get('history', []) if isinstance(
-                        mark, dict) else []
+                    raw_history = mark.get('history') if isinstance(
+                        mark, dict) else None
+                    if isinstance(raw_history, dict):
+                        self.history = raw_history
+                        self._history_keys = set(raw_history.values())
+                    elif isinstance(raw_history, list):
+                        self.history = {k: "" for k in raw_history}
+                        self._history_keys = set(raw_history)
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
-                self.history = []
+                self.history = {}
+                self._history_keys = set()
 
         return pending
+
+    @staticmethod
+    def _history_key(action: str, file_name: str) -> str:
+        return f"{action}|{file_name}"
 
     def _update_mark_file(self) -> bool:
         try:
@@ -405,7 +420,7 @@ class FileHandler:
                     shutil.copyfile(path, target_path)
                 else:
                     shutil.copytree(path, target_path, dirs_exist_ok=True)
-                self._record_log(f"[COPY] {path} -> {target_path}")
+                self._record_log(action="COPY", msg=f"{path} -> {target_path}")
                 return True
 
             if action in ['delete']:
@@ -413,7 +428,7 @@ class FileHandler:
                     os.remove(path)
                 else:
                     shutil.rmtree(path)
-                self._record_log(f"[DEL] {path}")
+                self._record_log(action="[DELETE]", msg=f"{path}")
                 return True
 
             if action in ['cut']:
@@ -424,11 +439,12 @@ class FileHandler:
                 else:
                     shutil.copytree(path, target_path, dirs_exist_ok=True)
                     shutil.rmtree(path)
-                self._record_log(f"[CUT] {path}")
+                self._record_log(action="[CUT]", msg=f"{path}-> {target_path}")
                 return True
 
         except Exception as e:
-            self.ctx.log(f"执行 {action} 时出错 {path}: {e}", level='error')
+            self.ctx.log(m_tr['File_Handler.Action_Error'] % action % path % e,
+                         level='error')
             return False
         return False
 
@@ -446,6 +462,7 @@ class FileHandler:
         current_time = int(time.time())
         ab_ph = os.path.join(self.path, *re_ph)
 
+        # 检查目录是否存在
         if not os.path.exists(ab_ph):
             self.ctx.log(m_tr['File_Handler.InvidPath'] % ab_ph,
                          level='warning')
@@ -454,7 +471,7 @@ class FileHandler:
         if mark_level == 0:
             tasks = self._cc_check(tasks, ab_ph)
             for task in tasks:
-                self.all_ccd[task[0]] = True
+                self.all_ccd[task[0]] = True  # Init for all tasks clean status
 
         if not tasks:
             return
@@ -478,21 +495,17 @@ class FileHandler:
                                              level='error')
                                 self.skd += 1
                                 self.all_ccd[name] = False
-                                data = [
-                                    str(self.ccd),
-                                    str(self.skd),
-                                    str(len(self.all_ccd))
-                                ]
-                                self.ctx.tick(action="X",
-                                              filename=file_name,
-                                              data=data)
+                                self._tick_log('[ERROR]', file_name)
                                 continue
 
                             if current_time - file_time < timing:
                                 self.all_ccd[name] = False
                                 self.skd += 1
-                                self.ctx.tick(action='[SKIP]',
-                                              filename=file_name)
+                                self._tick_log('[SKIP]', file_name)
+                                continue
+                            if self._history_key(
+                                    action, file_name) in self._history_keys:
+                                self._tick_log('[DONE]', file_name)
                                 continue
 
                             target_path = os.path.join(targetDir,
@@ -500,15 +513,18 @@ class FileHandler:
                                                        file_name)
                             if self._cc_action(file_abph, task, target_path):
                                 self.ccd += 1
-                                ts = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
-                                                   time.localtime())
-                                self.history.append(
-                                    f'{ts}[{name}]  [{action}]  {file_name}')
-                                self.ctx.tick_action(action, file_name)
+                                ts = time.strftime(
+                                    '%Y-%m-%d %H:%M:%S.'
+                                ) + f"{int((time.time() % 1) * 1000):03d}"
+                                key = self._history_key(action, file_name)
+                                self.history[ts] = key
+                                self._history_keys.add(key)
+                                self._tick_log(f"[{action.upper()}] ",
+                                               file_name)
                             else:
                                 self.skd += 1
                                 self.all_ccd[name] = False
-                                self.ctx.tick_action("X", file_name)
+                                self._tick_log('[ERROR]', file_name)
                         else:
                             updt_tasks.append((name, action, timing,
                                                match_str[1:], targetDir))
@@ -518,7 +534,8 @@ class FileHandler:
                                     [*re_ph, file_name])
 
         except Exception as e:
-            self.ctx.log(f"遍历目录时出错 {ab_ph}: {e}", level='error')
+            self.ctx.log(m_tr['File_Handler.Lookup_Error'] % ab_ph % e,
+                         level='error')
 
         if mark_level == 0:
             try:
@@ -528,9 +545,11 @@ class FileHandler:
                 if not self._update_mark_file():
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
-                    self.ctx.log("更新标记文件失败", level='error')
+                    self.ctx.log(m_tr['File_Handler.Update_Mark_File_Failed'],
+                                 level='error')
             except Exception as e:
-                self.ctx.log(f"写入标记文件时出错: {e}", level='error')
+                self.ctx.log(m_tr['File_Handler.Write_Mark_File_Failed'] % e,
+                             level='error')
                 for key in self.all_ccd:
                     self.all_ccd[key] = False
 
@@ -538,9 +557,15 @@ class FileHandler:
     # 辅助
     # ------------------------------------------------------------------
 
-    def _record_log(self, msg: str):
-        #self.ctx.log(msg)
-        self.ctx.tick(filename=msg)
+    def _record_log(self, action: str, msg: str):
+        self.ctx.store_log(action=action, msg=msg)
+
+    def _tick_log(self, action: str, filename: str):
+        data = [
+            "✓" + str(self.ccd), "✗" + str(self.skd),
+            "✔" + str(len(self.all_ccd))
+        ]
+        self.ctx.tick(action=action, filename=filename, data=data)
 
     # ------------------------------------------------------------------
     # 同步 run — 替代原有的线程+msg_q模型
@@ -553,12 +578,12 @@ class FileHandler:
         self.all_ccd = {}
 
         # 启动一个空动画帧, 让 tick 机制有持续输出
-        self.ctx.tick(action="..", filename="开始扫描...")
+        self.ctx.tick(action="..", filename=m_tr['File_Handler.Start'])
 
         try:
             self._cc_lookup(tasks, mark_level)
         except KeyboardInterrupt:
-            self.ctx.log("CC任务被用户中断")
+            self.ctx.log(m_tr['File_Handler.Keyboard_Interrupt'])
             return self.ccd, self.skd, False
         except Exception as e:
             self.ctx.log(f"运行错误: {e}", level='error')

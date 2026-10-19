@@ -6,9 +6,10 @@ TaskConfig 是 LogArchiveManager 接受的唯一运行时配置对象。
 模块级参数统一放入 modules 字典，各模块自行解析。
 """
 
-from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Any
+from dataclasses import dataclass, field, replace
+from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime
+import copy
 
 from .enums import TaskStatus, TaskMode
 from .folder import FolderInfo, FolderStats
@@ -157,6 +158,15 @@ class TaskConfig:
             log_save_path=data.get('log_save_path', ''),
         )
 
+    def clone(self) -> 'TaskConfig':
+        """深拷贝，用于记录运行时配置快照"""
+        return replace(
+            self,
+            modules=copy.deepcopy(self.modules),
+            module_order=copy.deepcopy(self.module_order),
+            cleanup_blacklist=copy.deepcopy(self.cleanup_blacklist),
+        )
+
 
 @dataclass
 class TaskInfo:
@@ -182,6 +192,59 @@ class TaskInfo:
     tree_view: Any = None
     progress_bar: Any = None
     labels: Dict[str, Any] = field(default_factory=dict)
+
+    running_config: Optional[TaskConfig] = None
+
+    # ------------------------------------------------------------------
+    # 模块生效状态对比
+    # ------------------------------------------------------------------
+
+    def _enabled_in(self, cfg: Optional[TaskConfig], mod_name: str) -> bool:
+        if cfg is None:
+            return False
+        return cfg.is_module_enabled(mod_name)
+
+    def get_module_effective_state(self, mod_name: str) -> str:
+        """
+        返回某个模块当前的生效状态标签:
+
+        - "active"         — 运行中生效 (任务空闲或配置没变)
+        - "pending_add"    — 下次运行才会启用
+        - "pending_remove" — 下次运行才会禁用
+        - "inactive"       — 两边都没启用 (空闲态)
+        """
+        is_active_run = self.status.is_active()
+
+        cur_settings = self.config.modules.get(mod_name)
+        cur_enabled = self.config.is_module_enabled(mod_name)
+
+        if not is_active_run or self.running_config is None:
+            return "active" if cur_enabled else "inactive"
+
+        run_settings = self.running_config.modules.get(mod_name)
+        run_enabled = self.running_config.is_module_enabled(mod_name)
+
+        if cur_enabled == run_enabled:
+            return "active" if cur_enabled else "inactive"
+
+        if cur_enabled and not run_enabled:
+            return "pending_add"
+        return "pending_remove"
+
+    def has_pending_changes(self) -> bool:
+        """是否存在"下次运行才生效"的模块变化"""
+        if self.running_config is None or not self.status.is_active():
+            return False
+
+        all_names = set(self.config.modules.keys()) | set(
+            self.running_config.modules.keys())
+
+        for mod_name in all_names:
+            cur = self.config.is_module_enabled(mod_name)
+            run = self.running_config.is_module_enabled(mod_name)
+            if cur != run:
+                return True
+        return False
 
     def __post_init__(self):
         if self.start_time is None:

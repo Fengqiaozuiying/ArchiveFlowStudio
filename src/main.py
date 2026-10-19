@@ -1,4 +1,4 @@
-# src/main.py
+﻿# src/main.py
 """
 Auto Archive Manager - 主入口
 
@@ -84,6 +84,10 @@ def run_command_line_mode(task_name: str):
     -<-<-<-<                  -- by Yingest >->->->-
     """)
 
+    from src.utils.logger import configure_logging
+    from src.utils.constants import LOG_DIR_NAME
+    configure_logging(Path(os.getcwd()) / LOG_DIR_NAME, debug=False)
+
     try:
         from src.core.archive_manager import LogArchiveManager
 
@@ -111,6 +115,10 @@ def run_gui_mode():
     except ImportError:
         print("错误: 未安装PySide6，请运行: pip install PySide6")
         sys.exit(1)
+
+    from src.utils.logger import configure_logging
+    from src.utils.constants import LOG_DIR_NAME
+    configure_logging(Path(os.getcwd()) / LOG_DIR_NAME, debug=False)
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)

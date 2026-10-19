@@ -127,6 +127,55 @@ class ArchiveStatus(Enum):
         }.get(self, self.value)
 
 
+class ModuleExecStatus(Enum):
+    """模块执行状态枚举"""
+    WAITING = "waiting"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+    def display_name(self) -> str:
+        return {
+            ModuleExecStatus.WAITING: "等待中",
+            ModuleExecStatus.RUNNING: "进行中",
+            ModuleExecStatus.COMPLETED: "已完成",
+            ModuleExecStatus.FAILED: "失败",
+            ModuleExecStatus.SKIPPED: "跳过",
+        }.get(self, self.value)
+
+    def icon(self) -> str:
+        return {
+            ModuleExecStatus.WAITING: "⏳",
+            ModuleExecStatus.RUNNING: "🔄",
+            ModuleExecStatus.COMPLETED: "✅",
+            ModuleExecStatus.FAILED: "❌",
+            ModuleExecStatus.SKIPPED: "⏭️",
+        }.get(self, "•")
+
+    def is_finished(self) -> bool:
+        return self in [
+            ModuleExecStatus.COMPLETED, ModuleExecStatus.FAILED,
+            ModuleExecStatus.SKIPPED
+        ]
+
+
+class FolderOverallStatus(Enum):
+    """文件夹整体状态（决定整行颜色）"""
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    ERROR = "error"
+
+    def color(self) -> str:
+        return {
+            FolderOverallStatus.PENDING: "#cccccc",
+            FolderOverallStatus.RUNNING: "#f39c12",
+            FolderOverallStatus.DONE: "#27ae60",
+            FolderOverallStatus.ERROR: "#e74c3c",
+        }.get(self, "#cccccc")
+
+
 class TaskMode(Enum):
     """任务模式枚举"""
     ONCE = "once"  # 单次执行

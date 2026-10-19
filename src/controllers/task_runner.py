@@ -45,6 +45,7 @@ class TaskRunner:
         self._running = False
         self._log_queue: queue.Queue = queue.Queue()
         self._log_thread: Optional[threading.Thread] = None
+        self._folder_lock = threading.Lock()
 
     def stop(self):
         self._stop_event.set()
@@ -76,6 +77,36 @@ class TaskRunner:
     def update_config(self, new_config: TaskConfig):
         self.task_config = new_config
 
+    def _on_folder_module_status(self, folder_index: int, module_name: str,
+                                 display_name: str, action: str, extra: dict):
+        """核心层 → GUI 层的文件夹模块状态桥接"""
+        from ..models.enums import ModuleExecStatus
+        from datetime import datetime
+
+        status_value = {
+            "start": ModuleExecStatus.RUNNING.value,
+            "done": ModuleExecStatus.COMPLETED.value,
+            "fail": ModuleExecStatus.FAILED.value,
+            "skip": ModuleExecStatus.SKIPPED.value,
+        }.get(action, ModuleExecStatus.WAITING.value)
+
+        error_message = extra.get("error_message", "") if isinstance(
+            extra, dict) else ""
+
+        with self._folder_lock:
+            folder_info = {
+                'index': folder_index,
+                'module_update': {
+                    'module_name': module_name,
+                    'display_name': display_name,
+                    'action': action,
+                    'status': status_value,
+                    'error_message': error_message,
+                    'timestamp': datetime.now().isoformat(),
+                }
+            }
+        self.folder_callback(self.task_id, folder_info)
+
     def run(self):
         self._running = True
         save_handler: Optional[logging.Handler] = None
@@ -105,7 +136,9 @@ class TaskRunner:
                     self.task_config,
                     progress_callback=lambda current, total: self.
                     progress_callback(self.task_id, current, total),
-                    module_context=gui_ctx) as lam:
+                    module_context=gui_ctx,
+                    folder_status_callback=self._on_folder_module_status
+            ) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_event
@@ -233,8 +266,8 @@ class TaskRunner:
         """
         创建额外的文件保存 Handler。
 
-        save_path 始终当作目录处理 — 在里面自动生成
-        TaskName_YYYYMMDD_HHMMSS.log。任何异常只打 warning,
+        save_path 始终当作目录处理 — 在里面自动按 YYYY-MM-DD 创建子文件夹,
+        文件名 TaskName_HHMMSS.log。任何异常只打 warning,
         不影响主任务。
         """
         import time as _time
@@ -245,10 +278,12 @@ class TaskRunner:
             return None
 
         try:
-            target_dir = Path(target)
-            target_dir.mkdir(parents=True, exist_ok=True)
-            fname = f"{self.task_config.task_name}_{_time.strftime('%Y%m%d_%H%M%S', _time.localtime())}.log"
-            target_file = target_dir / fname
+            base_dir = Path(target)
+            today_dir = base_dir / _time.strftime('%Y-%m-%d',
+                                                  _time.localtime())
+            today_dir.mkdir(parents=True, exist_ok=True)
+            fname = f"{self.task_config.task_name}_{_time.strftime('%H%M%S', _time.localtime())}.log"
+            target_file = today_dir / fname
 
             handler = logging.FileHandler(str(target_file), encoding='utf-8')
             handler.setLevel(logging.DEBUG)

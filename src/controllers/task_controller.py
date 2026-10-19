@@ -70,6 +70,8 @@ class TaskController(QObject):
 
         task.status = TaskStatus.PENDING
         task.start_time = datetime.now()
+        task.running_config = task.config.clone()
+        task._folder_offset = len(task.folders)
         self.task_status_changed.emit(task_id, TaskStatus.PENDING)
 
         runner = TaskRunner(task_config=task.config,
@@ -402,6 +404,7 @@ class TaskController(QObject):
                     TaskStatus.INTERRUPTED
             ]:
                 task.end_time = datetime.now()
+                task.running_config = None
             task.error_message = message if status == TaskStatus.FAILED else ""
             self.task_status_changed.emit(task_id, status)
             if status == TaskStatus.COMPLETED and task.config.task_mode == TaskMode.SCHEDULED:
@@ -414,7 +417,19 @@ class TaskController(QObject):
     def _on_folder_info(self, task_id: str, folder_info: dict):
         if task_id in self.tasks:
             task = self.tasks[task_id]
-            folder = FolderInfo(index=folder_info.get('index', 0),
+            offset = getattr(task, '_folder_offset', 0)
+
+            module_update = folder_info.get('module_update')
+            index = folder_info.get('index', 0) + offset
+
+            if module_update is not None:
+                self._apply_module_update(task, index, module_update)
+                folder_info['index'] = index
+                self.folder_updated.emit(task_id, folder_info)
+                return
+
+            folder_info['index'] = index
+            folder = FolderInfo(index=index,
                                 path=folder_info.get('path', ''),
                                 name=folder_info.get('name', ''),
                                 modified_time=folder_info.get(
@@ -423,12 +438,40 @@ class TaskController(QObject):
             task.total_folders = len(task.folders)
             self.folder_added.emit(task_id, folder_info)
 
+    def _apply_module_update(self, task, folder_index: int,
+                             module_update: dict):
+        """将模块状态更新应用到 task.folders 中对应的 FolderInfo"""
+        from ..models.enums import ModuleExecStatus
+        from datetime import datetime
+
+        folder = next((f for f in task.folders if f.index == folder_index),
+                      None)
+        if folder is None:
+            return
+
+        mod_name = module_update.get('module_name', '')
+        display_name = module_update.get('display_name', '')
+        action = module_update.get('action', '')
+        status_value = module_update.get('status',
+                                         ModuleExecStatus.WAITING.value)
+        error_message = module_update.get('error_message', '')
+
+        if action == "start":
+            folder.set_module_running(mod_name, display_name)
+        elif action == "done":
+            folder.set_module_completed(mod_name)
+        elif action == "fail":
+            folder.set_module_failed(mod_name, error_message)
+        elif action == "skip":
+            folder.set_module_skipped(mod_name, error_message)
+
     def _on_progress_update(self, task_id: str, current: int, total: int):
         if task_id in self.tasks:
             task = self.tasks[task_id]
-            task.processed_folders = current
+            offset = getattr(task, '_folder_offset', 0)
+            task.processed_folders = offset + current
             task.progress_total = total
-            task.total_folders = max(task.total_folders, len(task.folders))
+            task.total_folders = len(task.folders)
             self.task_progress_updated.emit(task_id, current, total)
 
     def _on_tick_message(self, task_id: str, text: str):

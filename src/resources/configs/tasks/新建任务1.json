@@ -9,7 +9,7 @@
   "list_depth": 6,
   "modules": {
     "Test_Module": {
-      "enabled": false,
+      "enabled": true,
       "duration_seconds": 5,
       "tick_interval": "0.15",
       "log_every_n_ticks": 40,
@@ -31,6 +31,18 @@
               "([^\\s]+\\.csv)$"
             ],
             "targetDir": "C:/Users/tding1/Downloads/First OFF check"
+          },
+          {
+            "name": "Test2",
+            "action": "copy",
+            "remaining": 0,
+            "matchs": [
+              "",
+              "",
+              "",
+              "([^\\s]+\\.png)$"
+            ],
+            "targetDir": "C:/Users/tding1/Desktop/123"
           }
         ]
       },

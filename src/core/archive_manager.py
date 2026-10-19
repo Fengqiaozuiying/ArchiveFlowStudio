@@ -17,7 +17,7 @@ from typing import List, Optional, Dict, Any, Callable
 
 from .archive_task import ArchiveTask
 from ..utils.module_translator import module_translation as m_tr
-from ..utils.logger import configure_logging, timed
+from ..utils.logger import timed
 from ..models.task import TaskConfig
 from .core_Modules import ModuleRegistry
 from ..utils.animate import animate
@@ -195,7 +195,8 @@ class ModuleContext:
         结构化存储日志。只写入日志文件 (RotatingFile + 额外保存文件),
         不传到 GUI 日志 Tab, 不显示在底部 tick 状态栏。
 
-        自动格式: [时间戳] [模块名] [动作] [结果?] 消息内容
+        自动格式: [模块名] [动作] [结果?] 消息内容
+        (时间戳和日志级别由外层 handler 的 formatter 统一添加, 避免重复)
 
         Args:
             action: 动作标签, 如 COPY / DELETE / ZIP / SKIP / ERROR
@@ -204,15 +205,18 @@ class ModuleContext:
             level: 日志级别, info / warning / error / debug
             module: 可选, 模块名, 不传则使用 _current_module
         """
-        timestamp = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
         module_tag = module or self._current_module or 'System'
 
-        structured = f"[{timestamp}] [{module_tag}] [{action}]"
+        structured = f"[{module_tag}] [{action}]"
         if result:
             structured += f" [{result}]"
         structured += f" {msg}"
 
-        getattr(self.logger, level)(structured, extra={'store_log': True})
+        getattr(self.logger, level)(structured,
+                                    extra={
+                                        'store_log': True,
+                                        'file_only': True
+                                    })
 
     # ------------------------------------------------------------------
     # 轻量动画 tick — 不进日志, 只显示在底部
@@ -319,18 +323,23 @@ class LogArchiveManager:
     def __init__(self,
                  task_config: TaskConfig,
                  progress_callback=None,
-                 module_context: Optional[ModuleContext] = None):
+                 module_context: Optional[ModuleContext] = None,
+                 folder_status_callback=None):
         """
         Args:
             task_config: 已构建好的任务配置
             progress_callback: 进度回调 (current, total)
             module_context: 模块执行上下文。传 None 时自动创建 CLI 版。
+            folder_status_callback: 文件夹模块状态回调 (folder_index, module_name, display_name, action, extra)
+                action: "start" / "done" / "fail" / "skip"
+                extra: dict, 可选的附加信息 (error_message 等)
         """
         self.started = False
         self.interrupted = False
         self.stop_event = None
         self.pause_event = None
         self.progress_callback = progress_callback
+        self.folder_status_callback = folder_status_callback
         self._progress_current = 0
         self._progress_total = 0
 
@@ -342,9 +351,6 @@ class LogArchiveManager:
         self._wait_t = task_config.wait_time
 
         # ---- 日志 ----
-        configure_logging(
-            Path(os.getcwd()) / 'Logs' / task_config.task_name,
-            task_config.debug)
         self.logger = logging.getLogger('ArchiveManager')
         self.logger.propagate = False
 
@@ -379,6 +385,9 @@ class LogArchiveManager:
                 except Exception:
                     pass
                 self.logger.warning(m_tr['ArchiveManager.LogA_ConflictErr'])
+                logging.getLogger().error(
+                    f"[{self.task_config.task_name}] 锁文件冲突，任务已跳过: {self._directory}"
+                )
                 sys.exit(2)
 
         self.logger.info("""
@@ -415,6 +424,9 @@ class LogArchiveManager:
             self.logger.info(m_tr['ArchiveManager.LogA_NoF'])
             self.locker.close()
             os.remove(self.lockTXT)
+            logging.getLogger().info(
+                f"[{self.task_config.task_name}] 启动 (目标 {self._directory}) — 无待处理文件夹"
+            )
         else:
             self.logger.info(m_tr['ArchiveManager.LogA_GOF'] % self.folder_len)
             for i, fo in enumerate(self.folder_list):
@@ -424,6 +436,9 @@ class LogArchiveManager:
                     f" · [{i+1}/{self.folder_len}] [{m_time_str}] {fo.orig_path}"
                 )
             self.logger.info("")
+            logging.getLogger().info(
+                f"[{self.task_config.task_name}] 启动 (目标 {self._directory}) — 共 {self.folder_len} 个文件夹"
+            )
             self.started = True
 
         return self
@@ -442,12 +457,17 @@ class LogArchiveManager:
 
         if exc_type is None:
             self.logger.info(m_tr['ArchiveManager.LogA_Done'])
+            logging.getLogger().info(f"[{self.task_config.task_name}] 正常完成")
         elif exc_type == KeyboardInterrupt or self.interrupted:
             print("")
             self.logger.info(m_tr['ArchiveManager.LogA_Interrupt'])
+            logging.getLogger().warning(f"[{self.task_config.task_name}] 被中断")
         else:
             self.logger.error(f"错误: {exc_type.__name__} - {exc_val}")
             self.logger.info(m_tr['ArchiveManager.LogA_DoneIssue'])
+            logging.getLogger().error(
+                f"[{self.task_config.task_name}] 异常结束: {exc_type.__name__} - {exc_val}"
+            )
 
         if self._wait_t > 0:
             print(m_tr['ArchiveManager.LogA_DoneWait'] % self._wait_t)
@@ -527,6 +547,21 @@ class LogArchiveManager:
         if self.progress_callback:
             self.progress_callback(self._progress_current,
                                    self._progress_total)
+
+    def _notify_folder_status(self,
+                              folder_index: int,
+                              module_name: str,
+                              display_name: str,
+                              action: str,
+                              extra: Optional[Dict[str, Any]] = None):
+        """安全地调用 folder_status_callback, 异常只打 warning"""
+        if self.folder_status_callback is None:
+            return
+        try:
+            self.folder_status_callback(folder_index, module_name,
+                                        display_name, action, extra or {})
+        except Exception as exc:
+            self.logger.warning(f"folder_status_callback 调用失败: {exc}")
 
     # ==================================================================
     # cleanup
@@ -628,11 +663,11 @@ class LogArchiveManager:
             self.logger.info(pre_fix + " " + m_tr["ArchiveManager.Handler"] +
                              " " + pre_fix)
             count = 0
-            for folder in self.folder_list:
+            for folder_idx, folder in enumerate(self.folder_list, start=1):
                 count += 1
                 self._flush_locker(
                     f"[{count}/{self.folder_len}] {folder.orig_path} ⋙")
-                self.logger.info(f"⋙⋙⋙ {folder.orig_path}")
+                self.logger.info(f"  ⋙⋙⋙ {folder.orig_path}")
                 for module in enabled_modules:
                     if self._check_interrupted():
                         return
@@ -640,8 +675,27 @@ class LogArchiveManager:
                     settings = self.task_config.module_settings(module.name) \
                         or module.defaults
                     self.module_context._current_module = module.name
-                    module.execute(folder, self, settings)
+
+                    self._notify_folder_status(folder_idx, module.name,
+                                               module.display_name, "start")
+                    module_error = None
+                    try:
+                        module.execute(folder, self, settings)
+                    except Exception as exc:
+                        module_error = f"{type(exc).__name__}: {exc}"
+                        self.logger.error(
+                            f"模块 [{module.name}] 执行异常: {module_error}")
+
                     self.module_context._current_module = None
+
+                    if module_error:
+                        self._notify_folder_status(
+                            folder_idx, module.name, module.display_name,
+                            "fail", {"error_message": module_error})
+                    else:
+                        self._notify_folder_status(folder_idx, module.name,
+                                                   module.display_name, "done")
+
                     self._flush_locker("✅")
                     self._report_progress()
                 self._flush_locker("-" * 50)

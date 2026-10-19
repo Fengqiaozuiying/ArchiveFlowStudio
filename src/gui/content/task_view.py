@@ -167,18 +167,11 @@ class TaskView(QWidget):
             self.info_panel.resume_requested.connect(self._on_resume_requested)
 
     def _on_log_received(self, task_id: str, message: str):
-        """日志接收回调 — 覆盖 tick 动画, 恢复普通样式"""
+        """日志接收回调 — 只写入 Run log Tab, 不刷新底部 tick 区域"""
         if task_id != self.task_id:
             return
 
         self._tick_active = False
-
-        preview = " ".join(str(message).splitlines()).strip()
-        width = max(120, self.log_preview.viewport().width() - 16)
-        preview = QFontMetrics(self.log_preview.font()).elidedText(
-            preview, Qt.ElideRight, width)
-        self.log_preview.setPlainText(preview)
-        self.log_preview.setStyleSheet(self._tick_idle_style())
 
     def _on_tick_message(self, task_id: str, text: str):
         """tick 动画帧 — ModuleContext 已拼好完整字符串, 直接显示"""

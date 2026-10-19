@@ -40,6 +40,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
     formatter_orig = logging.Formatter('\n%(message)s')
     formatter_title = logging.Formatter('--%(message)s>----------------------')
     formatter_end = logging.Formatter('%(message)s')
+    formatter_store = logging.Formatter('%(message)s')
 
     # 自定义过滤器
     class LevelFilter(logging.Filter):
@@ -51,6 +52,9 @@ def configure_logging(log_dir: Path, debug: bool = False):
             super().__init__()
 
         def filter(self, record):
+            if getattr(record, 'store_log', False):
+                record.formatter = formatter_store
+                return True
             if record.levelno == self.level:
                 record.formatter = self.formatter
             msg = record.getMessage()
