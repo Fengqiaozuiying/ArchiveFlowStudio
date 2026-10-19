@@ -74,7 +74,7 @@ class ModuleContext:
     def __init__(self,
                  logger: logging.Logger,
                  backend: str = 'cli',
-                 tick_callback: Optional[Callable[[str], None]] = None):
+                 tick_callback: Optional[Callable[[str, str], None]] = None):
         import threading as _threading
         self.logger = logger
         self.backend = backend
@@ -88,6 +88,13 @@ class ModuleContext:
 
         self._tick_meta: Dict[str, Any] = {}
         self._tick_lock = _threading.Lock()
+
+    def _cb(self, msg_type: str, text: str, color: str = ""):
+        if self._tick_cb:
+            try:
+                self._tick_cb(msg_type, text, color)
+            except Exception as exc:
+                self.logger.warning(f"tick_callback 调用失败: {exc}")
 
     def _ensure_ani_running(self):
         """第一次 tick 到来时惰性启动动画线程 (CLI+GUI 通用)"""
@@ -116,8 +123,7 @@ class ModuleContext:
                 print(flash + output, end='')
                 flash = "\r" + len(output) * " " + "\r"
             else:
-                if self._tick_cb:
-                    self._tick_cb(output)
+                self._cb('tick', output)
 
             self._ani_stop.wait(0.15)
 
@@ -264,7 +270,7 @@ class ModuleContext:
         self._ensure_ani_running()
 
     def tick_done(self):
-        """停止动画线程, 清空 tick 元数据"""
+        """停止动画线程, 清空 tick 元数据, 通知 GUI 动画结束"""
         if self._ani_started:
             self._ani_stop.set()
             if self._ani_thread and self._ani_thread.is_alive():
@@ -274,6 +280,14 @@ class ModuleContext:
         self._ani = None
         with self._tick_lock:
             self._tick_meta.clear()
+        self._cb('stop', '')
+
+    def status(self, text: str, color: str = ""):
+        """推送一条静态状态文本 — 不启动动画线程, 直接显示"""
+        if self.backend == 'cli':
+            print(text)
+        else:
+            self._cb('static', text, color)
 
     # ------------------------------------------------------------------
     # 进度 (可拓展)

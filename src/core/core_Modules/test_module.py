@@ -247,7 +247,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
 MODULE = ModuleDefinition(
     name="Test_Module",
-    display_name="测试模块 (Log/Tick/Store)",
+    display_name="测试模块",
     description="验证 ModuleContext 三通道输出。阶段1无进度条, 阶段2带进度条+data数组。",
     settings=[
         SettingDefinition("duration_seconds",

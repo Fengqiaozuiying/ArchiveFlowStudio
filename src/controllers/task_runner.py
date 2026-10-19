@@ -129,8 +129,8 @@ class TaskRunner:
             if self.tick_callback is not None:
                 gui_ctx = ModuleContext(logger=None,
                                         backend='gui',
-                                        tick_callback=lambda text: self.
-                                        tick_callback(self.task_id, text))
+                                        tick_callback=lambda t, x, c="": self.
+                                        tick_callback(self.task_id, t, x, c))
 
             with LogArchiveManager(
                     self.task_config,

@@ -28,7 +28,7 @@ class TaskController(QObject):
     task_status_changed = Signal(str, TaskStatus)
     task_progress_updated = Signal(str, int, int)
     task_log_received = Signal(str, str)
-    task_tick_message = Signal(str, str)
+    task_tick_message = Signal(str, str, str, str)
     folder_added = Signal(str, dict)
     folder_updated = Signal(str, dict)
     task_settings_updated = Signal(str)
@@ -474,8 +474,12 @@ class TaskController(QObject):
             task.total_folders = len(task.folders)
             self.task_progress_updated.emit(task_id, current, total)
 
-    def _on_tick_message(self, task_id: str, text: str):
-        self.task_tick_message.emit(task_id, text)
+    def _on_tick_message(self,
+                         task_id: str,
+                         msg_type: str,
+                         text: str,
+                         color: str = ""):
+        self.task_tick_message.emit(task_id, msg_type, text, color or "")
 
     # ==================================================================
     # 验证

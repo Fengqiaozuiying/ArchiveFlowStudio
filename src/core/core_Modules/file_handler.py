@@ -210,22 +210,19 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
         ctx.log(m_tr['Done'] % (cc_count, folder.orig_path))
-
-    # if folder.all_cld:
-    #     try:
-    #         change_T = os.path.getmtime(folder.orig_path)
-    #         with open(os.path.join(folder.orig_path, 'CC TimeStamp.txt'),
-    #                   'w') as f:
-    #             f.write(str(change_T))
-    #     except Exception as e:
-    #         ctx.log(f"写入时间戳失败: {str(e)}", level='error')
+    ctx.tick_done()
 
     if sk_count > 0:
         ctx.log(m_tr['Skip'] % sk_count, level='warning')
+        ctx.status(m_tr['Skip'] % sk_count, color="#f39c12")
     if sk_count > 0 or not all_ok:
         ctx.log(m_tr['NotAllDone'], level='warning')
+        ctx.status(m_tr['NotAllDone'], color="#f39c12")
     else:
         ctx.log(m_tr['AllDone'] if cc_count > 0 else m_tr['Zero'])
+        ctx.status(m_tr['AllDone'],
+                   color="#27ae60") if cc_count > 0 else ctx.status(
+                       m_tr['Zero'], color="#f39c12")
 
 
 MODULE = ModuleDefinition(

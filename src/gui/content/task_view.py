@@ -173,27 +173,61 @@ class TaskView(QWidget):
 
         self._tick_active = False
 
-    def _on_tick_message(self, task_id: str, text: str):
-        """tick 动画帧 — ModuleContext 已拼好完整字符串, 直接显示"""
-        if task_id != self.task_id or not text:
+    def _on_tick_message(self,
+                         task_id: str,
+                         msg_type: str,
+                         text: str,
+                         color: str = ""):
+        """tick 消息 — 分 tick/static/stop 三类分别渲染"""
+        if task_id != self.task_id:
             return
 
-        self._tick_active = True
-        width = max(120, self.log_preview.viewport().width() - 16)
-        display = QFontMetrics(self.log_preview.font()).elidedText(
-            text, Qt.ElideRight, width)
-        self.log_preview.setPlainText(display)
-        self.log_preview.setStyleSheet(self._tick_active_style())
+        if msg_type == 'stop':
+            self._tick_active = False
+            self.log_preview.setStyleSheet(self._tick_idle_style())
+            return
+
+        if msg_type == 'tick':
+            self._tick_active = True
+            width = max(120, self.log_preview.viewport().width() - 16)
+            display = QFontMetrics(self.log_preview.font()).elidedText(
+                text, Qt.ElideRight, width)
+            self.log_preview.setPlainText(display)
+            self.log_preview.setStyleSheet(self._tick_active_style())
+            return
+
+        if msg_type == 'static':
+            self._tick_active = False
+            width = max(120, self.log_preview.viewport().width() - 16)
+            display = QFontMetrics(self.log_preview.font()).elidedText(
+                text, Qt.ElideRight, width)
+            self.log_preview.setPlainText(display)
+            self.log_preview.setStyleSheet(
+                self._static_style(color or "#ffffff"))
 
     def _tick_active_style(self) -> str:
         is_dark = get_theme_manager().current_theme.value == "dark"
         bg = "#1e1e1e" if is_dark else "#f5f5f5"
-        fg = "#27ae60" if is_dark else "#16a085"
+        fg = "#ffffff" if is_dark else "#333333"
         return f"""
             QTextEdit {{
                 background-color: {bg};
                 border: none;
                 color: {fg};
+                font-family: Consolas;
+                font-size: 11px;
+                padding: 4px 8px;
+            }}
+        """
+
+    def _static_style(self, color: str = "#ffffff") -> str:
+        is_dark = get_theme_manager().current_theme.value == "dark"
+        bg = "#1e1e1e" if is_dark else "#f5f5f5"
+        return f"""
+            QTextEdit {{
+                background-color: {bg};
+                border: none;
+                color: {color};
                 font-family: Consolas;
                 font-size: 11px;
                 padding: 4px 8px;
