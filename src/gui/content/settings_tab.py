@@ -62,6 +62,10 @@ class SettingsTab(QWidget):
         schedule_group = self._create_schedule_group()
         content_layout.addWidget(schedule_group)
 
+        # 任务管理
+        task_group = self._create_task_mgmt_group()
+        content_layout.addWidget(task_group)
+
         # 提示框
         hint_group = self._create_hint_group()
         content_layout.addWidget(hint_group)
@@ -132,19 +136,36 @@ class SettingsTab(QWidget):
         self.schedule_group = QGroupBox(self.tr("全局定时设置"))
         layout = QGridLayout(self.schedule_group)
 
-        self.enable_schedule_check = QCheckBox(self.tr("启用全局定时"))
-        self.enable_schedule_check.toggled.connect(
-            lambda checked: self.schedule_spin.setEnabled(checked))
-        layout.addWidget(self.enable_schedule_check, 0, 0, 1, 2)
+        hint = QLabel(self.tr("此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处"))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #888;")
+        layout.addWidget(hint, 0, 0, 1, 2)
 
-        self.schedule_label = QLabel(self.tr("定时时间 (秒):"))
+        self.schedule_label = QLabel(self.tr("全局定时时间 (秒):"))
         layout.addWidget(self.schedule_label, 1, 0)
         self.schedule_spin = QSpinBox()
         self.schedule_spin.setRange(60, 86400)
-        self.schedule_spin.setEnabled(False)
         layout.addWidget(self.schedule_spin, 1, 1)
 
         return self.schedule_group
+
+    def _create_task_mgmt_group(self) -> QGroupBox:
+        self.task_mgmt_group = QGroupBox(self.tr("任务管理"))
+        layout = QGridLayout(self.task_mgmt_group)
+
+        self.max_completed_label = QLabel(self.tr("已完成任务上限:"))
+        layout.addWidget(self.max_completed_label, 0, 0)
+        self.max_completed_spin = QSpinBox()
+        self.max_completed_spin.setRange(0, 9999)
+        self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
+        layout.addWidget(self.max_completed_spin, 0, 1)
+
+        hint = QLabel(self.tr("超过此数量时，最早完成的任务会自动清理"))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #888;")
+        layout.addWidget(hint, 1, 0, 1, 2)
+
+        return self.task_mgmt_group
 
     def _create_hint_group(self) -> QGroupBox:
         """创建提示框"""
@@ -197,10 +218,9 @@ class SettingsTab(QWidget):
 
         self.lang_combo.setCurrentIndex(1 if self.settings.language ==
                                         Language.EN_US else 0)
-        self.enable_schedule_check.setChecked(
-            self.settings.enable_global_schedule)
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
-        self.schedule_spin.setEnabled(self.settings.enable_global_schedule)
+        self.max_completed_spin.setValue(
+            getattr(self.settings, 'max_completed_tasks', 10) or 0)
 
     def _save_settings(self):
         """保存设置"""
@@ -214,9 +234,8 @@ class SettingsTab(QWidget):
                                             ThemeMode.SYSTEM)
         self.settings.language = Language.EN_US if self.lang_combo.currentIndex(
         ) == 1 else Language.ZH_CN
-        self.settings.enable_global_schedule = self.enable_schedule_check.isChecked(
-        )
         self.settings.global_schedule_time = self.schedule_spin.value()
+        self.settings.max_completed_tasks = self.max_completed_spin.value()
 
         try:
             import json
@@ -286,8 +305,9 @@ class SettingsTab(QWidget):
         self.lang_combo.setItemText(0, self.tr("中文 (zh_cn)"))
         self.lang_combo.setItemText(1, self.tr("English (en_us)"))
         self.schedule_group.setTitle(self.tr("全局定时设置"))
-        self.enable_schedule_check.setText(self.tr("启用全局定时"))
-        self.schedule_label.setText(self.tr("定时时间 (秒):"))
+        self.schedule_label.setText(self.tr("全局定时时间 (秒):"))
+        self.task_mgmt_group.setTitle(self.tr("任务管理"))
+        self.max_completed_label.setText(self.tr("已完成任务上限:"))
         self.hint_group.setTitle(self.tr("提示"))
 
     def changeEvent(self, event):

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
 from PySide6.QtCore import Qt, QTimer, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
-from ...models.task import TaskStatus
+from ...models.enums import TaskStatus
 
 
 class TaskInfoPanel(QWidget):
@@ -227,17 +227,8 @@ class TaskInfoPanel(QWidget):
         self.machine_label.setText(task.machine_name if show_machine else "")
 
         # 状态
-        status_map = {
-            TaskStatus.IDLE: (self.tr("就绪"), "#95a5a6"),
-            TaskStatus.PENDING: (self.tr("等待中"), "#95a5a6"),
-            TaskStatus.RUNNING: (self.tr("运行中"), "#f39c12"),
-            TaskStatus.COMPLETED: (self.tr("已完成"), "#27ae60"),
-            TaskStatus.FAILED: (self.tr("失败"), "#e74c3c"),
-            TaskStatus.INTERRUPTED: (self.tr("已中断"), "#e67e22"),
-            TaskStatus.PAUSED: (self.tr("已暂停"), "#3498db")
-        }
-        status_text, color = status_map.get(task.status,
-                                            (self.tr("未知"), "#7f8c8d"))
+        status_text = task.status.display_name()
+        color = task.status.dot_color()
         self.status_label.setText(self.tr("状态: %1", status_text))
         self.status_label.setStyleSheet(f"font-size: 13px; color: {color};")
 
@@ -258,11 +249,7 @@ class TaskInfoPanel(QWidget):
     def _update_progress_style(self, status: TaskStatus):
         """按主题和任务状态更新进度条"""
         track_color = "#3c3c3c" if self._is_dark else "#d9d9d9"
-        chunk_color = {
-            TaskStatus.COMPLETED: "#27ae60",
-            TaskStatus.FAILED: "#e74c3c",
-            TaskStatus.RUNNING: "#f39c12",
-        }.get(status, "#95a5a6")
+        chunk_color = status.progress_bar_color()
         self.progress_bar.setStyleSheet(f"""
             QProgressBar {{
                 border: none;
@@ -282,18 +269,28 @@ class TaskInfoPanel(QWidget):
         self.refresh()
 
     def _update_control_btn(self, task):
-        """更新控制按钮"""
-        if task.status == TaskStatus.IDLE:
+        """更新控制按钮 (根据当前状态显示 开始/暂停/继续)"""
+        s = task.status
+
+        if s == TaskStatus.IDLE:
             self.control_btn.setText(self.tr("▶ 开始"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
-        elif task.status == TaskStatus.PENDING:
-            self.control_btn.setText(self.tr("⏳ 等待中..."))
+
+        elif s == TaskStatus.COUNTDOWN:
+            self.control_btn.setText(self.tr("▶ 立即执行"))
+            self.control_btn.setEnabled(True)
+            self.control_btn.setStyleSheet("background-color: #3498db;")
+            self.stop_btn.setEnabled(True)
+
+        elif s == TaskStatus.PENDING:
+            self.control_btn.setText(self.tr("⏳ 启动中..."))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #555555;")
             self.stop_btn.setEnabled(True)
-        elif task.status == TaskStatus.RUNNING:
+
+        elif s == TaskStatus.RUNNING:
             self.control_btn.setText(self.tr("Ⅱ 暂停"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("""
@@ -305,31 +302,55 @@ class TaskInfoPanel(QWidget):
                     font-weight: bold;
                     padding: 6px 16px;
                 }
-                QPushButton:hover {
-                    background-color: #d68910;
+                QPushButton:hover { background-color: #d68910; }
+            """)
+            self.stop_btn.setEnabled(True)
+
+        elif s == TaskStatus.PAUSING:
+            self.control_btn.setText(self.tr("Ⅱ 暂停中..."))
+            self.control_btn.setEnabled(False)
+            self.control_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #e67e22;
+                    border: none;
+                    border-radius: 4px;
+                    color: white;
+                    font-weight: bold;
+                    padding: 6px 16px;
                 }
             """)
             self.stop_btn.setEnabled(True)
-        elif task.status == TaskStatus.PAUSED:
+
+        elif s == TaskStatus.WAITING_RESUME:
             self.control_btn.setText(self.tr("▶ 继续"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(True)
-        elif task.status == TaskStatus.COMPLETED:
+
+        elif s == TaskStatus.STOPPING:
+            self.control_btn.setText(self.tr("⏹ 停止中..."))
+            self.control_btn.setEnabled(False)
+            self.control_btn.setStyleSheet("background-color: #c0392b;")
+            self.stop_btn.setEnabled(False)
+
+        elif s == TaskStatus.COMPLETED:
             self.control_btn.setText(self.tr("✅ 已完成"))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
-        elif task.status == TaskStatus.FAILED:
+
+        elif s == TaskStatus.FAILED:
             self.control_btn.setText(self.tr("❌ 失败"))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #e74c3c;")
             self.stop_btn.setEnabled(False)
-        elif task.status == TaskStatus.INTERRUPTED:
+
+        elif s == TaskStatus.INTERRUPTED:
             self.control_btn.setText(self.tr("⏹ 已停止"))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #e67e22;")
             self.stop_btn.setEnabled(False)
+
         else:
             self.control_btn.setText(self.tr("▶ 开始"))
             self.control_btn.setEnabled(False)
@@ -337,17 +358,19 @@ class TaskInfoPanel(QWidget):
             self.stop_btn.setEnabled(False)
 
     def _on_control_clicked(self):
-        """控制按钮点击"""
+        """控制按钮点击 - 按当前状态派发正确信号"""
         task = self.controller.get_task(self.task_id)
         if not task:
             return
+        s = task.status
 
-        if task.status == TaskStatus.IDLE:
-            # 启动任务
+        if s in (TaskStatus.IDLE, TaskStatus.WAITING_RESUME):
             self.start_requested.emit(self.task_id)
-        elif task.status == TaskStatus.RUNNING:
+        elif s == TaskStatus.COUNTDOWN:
+            self.start_requested.emit(self.task_id)
+        elif s == TaskStatus.RUNNING:
             self.pause_requested.emit(self.task_id)
-        elif task.status == TaskStatus.PAUSED:
+        elif s == TaskStatus.WAITING_RESUME:
             self.resume_requested.emit(self.task_id)
 
     def _update_duration(self):

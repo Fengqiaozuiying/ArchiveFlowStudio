@@ -388,21 +388,31 @@ class LogArchiveManager:
     # ==================================================================
 
     def __enter__(self):
+        is_gui = (hasattr(self, 'module_context') and self.module_context
+                  and getattr(self.module_context, 'backend', None) == 'gui')
+
         if os.path.exists(self.lockTXT):
             try:
                 os.remove(self.lockTXT)
             except OSError:
-                try:
-                    from tkinter import messagebox
-                    messagebox.showwarning(
-                        "⚠︎", m_tr['ArchiveManager.LogA_ConflictErr'])
-                except Exception:
-                    pass
+                if not is_gui:
+                    try:
+                        from tkinter import messagebox
+                        messagebox.showwarning(
+                            "⚠︎", m_tr['ArchiveManager.LogA_ConflictErr'])
+                    except Exception:
+                        pass
                 self.logger.warning(m_tr['ArchiveManager.LogA_ConflictErr'])
                 logging.getLogger().error(
                     f"[{self.task_config.task_name}] 锁文件冲突，任务已跳过: {self._directory}"
                 )
-                sys.exit(2)
+                if not is_gui:
+                    sys.exit(2)
+                else:
+                    self.started = False
+                    self.folder_list = []
+                    self.folder_len = 0
+                    return self
 
         self.logger.info("""
     -<-<-<-<                                >->->->-  
@@ -465,9 +475,15 @@ class LogArchiveManager:
             pass
 
         if self.started:
-            self.locker.close()
-            if os.path.exists(self.lockTXT):
-                os.remove(self.lockTXT)
+            try:
+                self.locker.close()
+            except Exception:
+                pass
+            try:
+                if os.path.exists(self.lockTXT):
+                    os.remove(self.lockTXT)
+            except Exception:
+                pass
 
         if exc_type is None:
             self.logger.info(m_tr['ArchiveManager.LogA_Done'])
@@ -483,7 +499,9 @@ class LogArchiveManager:
                 f"[{self.task_config.task_name}] 异常结束: {exc_type.__name__} - {exc_val}"
             )
 
-        if self._wait_t > 0:
+        is_gui = (hasattr(self, 'module_context') and self.module_context
+                  and getattr(self.module_context, 'backend', None) == 'gui')
+        if self._wait_t > 0 and not is_gui:
             print(m_tr['ArchiveManager.LogA_DoneWait'] % self._wait_t)
             time.sleep(self._wait_t)
 

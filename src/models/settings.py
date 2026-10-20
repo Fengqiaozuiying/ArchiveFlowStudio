@@ -61,6 +61,9 @@ class GlobalSettings:
     log_level: str = "info"  # 日志级别
     log_retention_days: int = 30  # 日志保留天数
 
+    # 任务管理
+    max_completed_tasks: int = 10  # 最多保留多少个已完成任务
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -73,7 +76,8 @@ class GlobalSettings:
             'global_schedule_time': self.global_schedule_time,
             'enable_global_schedule': self.enable_global_schedule,
             'log_level': self.log_level,
-            'log_retention_days': self.log_retention_days
+            'log_retention_days': self.log_retention_days,
+            'max_completed_tasks': self.max_completed_tasks
         }
 
     @classmethod
@@ -90,7 +94,8 @@ class GlobalSettings:
                    enable_global_schedule=data.get('enable_global_schedule',
                                                    False),
                    log_level=data.get('log_level', 'info'),
-                   log_retention_days=data.get('log_retention_days', 30))
+                   log_retention_days=data.get('log_retention_days', 30),
+                   max_completed_tasks=data.get('max_completed_tasks', 10))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

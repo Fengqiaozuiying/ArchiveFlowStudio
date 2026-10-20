@@ -37,7 +37,6 @@ class ThemeManager(QObject):
         self._apply_theme(theme)
         self.theme_changed.emit(theme)
         self._applied = True
-        print(f"[DEBUG] 主题已设置: {theme.value}")
 
     def toggle_theme(self):
         """切换主题"""
@@ -86,8 +85,6 @@ class ThemeManager(QObject):
             widget.update()
             widget.repaint()
             self._refresh_widgets(widget)
-
-        print(f"[DEBUG] 主题已应用: {theme.value}")
 
     def _update_icons(self, theme_name: str):
         """更新所有图标颜色"""
@@ -240,7 +237,6 @@ def get_theme_manager() -> ThemeManager:
     global _theme_manager
     if _theme_manager is None:
         _theme_manager = ThemeManager()
-        print("[DEBUG] 主题管理器已创建")
     return _theme_manager
 
 

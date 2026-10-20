@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
 from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QFont
 
-from ...models.task import TaskInfo, TaskStatus
+from ...models.task import TaskInfo
+from ...models.enums import TaskStatus
 from ...controllers.task_controller import TaskController
 from .task_list_item import TaskListItem
 from .task_action_bar import TaskActionBar
@@ -28,6 +29,8 @@ class SidebarWidget(QWidget):
     task_delete_requested = Signal(str)
     task_run_requested = Signal(str, str)
     task_stop_requested = Signal(str)
+    task_pause_requested = Signal(str)
+    task_resume_requested = Signal(str)
     sidebar_item_clicked = Signal(str)
     status_message_requested = Signal(str, str)
     task_name_confirmed = Signal(str)
@@ -77,8 +80,7 @@ class SidebarWidget(QWidget):
         self.action_bar = TaskActionBar()
         self.action_bar.add_clicked.connect(self._on_add_clicked)
         self.action_bar.delete_clicked.connect(self._on_delete_clicked)
-        self.action_bar.run_once_clicked.connect(
-            lambda: self._on_run_clicked("once"))
+        self.action_bar.run_once_clicked.connect(self._on_run_once_btn_clicked)
         self.action_bar.run_loop_clicked.connect(
             lambda: self._on_run_clicked("loop"))
         self.action_bar.stop_clicked.connect(self._on_stop_clicked)
@@ -143,6 +145,7 @@ class SidebarWidget(QWidget):
         self.task_controller.task_removed.connect(self._on_task_removed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
+        self.task_controller.countdown_tick.connect(self._on_countdown_tick)
 
     def _load_tasks(self):
         """加载任务列表"""
@@ -255,19 +258,19 @@ class SidebarWidget(QWidget):
 
     def _add_task_item(self, task_id: str, task: TaskInfo):
         """添加任务项 - 添加到列表末尾"""
-        item = TaskListItem(icon_name=task.status.value,
+        item = TaskListItem(icon_name="idle",
                             title=task.config.task_name,
                             status=task.status.value,
-                            task_id=task_id,
-                            is_icon_clickable=True)
+                            task_id=task_id)
+        item._status = task.status
+        item.set_task_status(task.status)
         item.clicked.connect(lambda: self._on_task_clicked(task_id))
-        item.icon_clicked.connect(self._on_icon_clicked)
+        item.icon_clicked.connect(self._on_sidebar_icon_clicked)
         item.edit_finish_requested.connect(self._finish_editing)
         item.edit_focus_lost.connect(self._finish_editing)
         item.edit_cancel_requested.connect(self._cancel_editing)
         self.task_items[task_id] = item
 
-        # 获取当前任务数量，插入到末尾 (在stretch之前)
         task_count = len(self.task_items)
         index = min(task_count - 1, self.content_layout.count() - 1)
         if index < 0:
@@ -306,22 +309,43 @@ class SidebarWidget(QWidget):
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
         """任务状态变化回调"""
         if task_id in self.task_items:
-            self.task_items[task_id].set_status(status.value, status.icon())
+            self.task_items[task_id].set_task_status(status)
             if self._selected_id == task_id:
                 self._update_action_bar_state()
 
-    def _on_task_clicked(self, task_id: str):
-        """任务点击回调"""
-        # 如果有正在编辑的任务，先提交
-        if self._editing_task_id:
-            self._finish_editing()
+    def _on_countdown_tick(self, task_id: str, remaining: int):
+        """倒计时每秒 tick"""
+        if task_id in self.task_items:
+            self.task_items[task_id].set_countdown(remaining)
 
-        self._select_item(task_id)
-        self.task_selected.emit(task_id)
+    def _on_sidebar_icon_clicked(self):
+        """侧边栏任务图标点击 → 由当前状态决定行为"""
+        if self._selected_id is None:
+            return
+        task = self.task_controller.get_task(self._selected_id)
+        if not task:
+            return
+        s = task.status
+        if s in (TaskStatus.RUNNING, TaskStatus.PAUSING):
+            self.task_pause_requested.emit(self._selected_id)
+        elif s == TaskStatus.WAITING_RESUME:
+            self.task_resume_requested.emit(self._selected_id)
+        elif s == TaskStatus.IDLE:
+            self.task_run_requested.emit(self._selected_id, "once")
+        elif s == TaskStatus.COUNTDOWN:
+            self.task_run_requested.emit(self._selected_id, "now")
+        elif s in (TaskStatus.STOPPING, TaskStatus.INTERRUPTED):
+            self.task_stop_requested.emit(self._selected_id)
 
     def _on_icon_clicked(self):
-        """图标点击 - 切换折叠"""
         self.toggle_collapse()
+
+    def _on_task_clicked(self, task_id: str):
+        """任务点击回调"""
+        if self._editing_task_id:
+            self._finish_editing()
+        self._select_item(task_id)
+        self.task_selected.emit(task_id)
 
     def _on_add_clicked(self):
         """新建按钮点击 - 创建新任务并进入编辑"""
@@ -425,7 +449,7 @@ class SidebarWidget(QWidget):
         if not task:
             return
 
-        if task.status in [TaskStatus.RUNNING, TaskStatus.PENDING]:
+        if task.status.is_active():
             QMessageBox.warning(
                 self, self.tr("无法删除"),
                 self.tr("任务 '%1' 正在运行，请先停止任务后再删除。", task.config.task_name))
@@ -452,6 +476,31 @@ class SidebarWidget(QWidget):
         if self._selected_id is None:
             return
         self.task_stop_requested.emit(self._selected_id)
+
+    def _on_run_once_btn_clicked(self):
+        """run_once_btn 点击 → 根据当前状态决定行为"""
+        if self._selected_id is None:
+            return
+        task = self.task_controller.get_task(self._selected_id)
+        if not task:
+            return
+        s = task.status
+
+        if s == TaskStatus.RUNNING:
+            # 运行中 → 请求暂停
+            self.task_pause_requested.emit(self._selected_id)
+        elif s == TaskStatus.PAUSING:
+            # PAUSING → 取消暂停请求 (继续运行)
+            self.task_resume_requested.emit(self._selected_id)
+        elif s == TaskStatus.WAITING_RESUME:
+            # 等待中 → 继续执行
+            self.task_resume_requested.emit(self._selected_id)
+        elif s == TaskStatus.COUNTDOWN:
+            # 倒计时中 → 立即执行
+            self.task_run_requested.emit(self._selected_id, "now")
+        elif s.can_start_once():
+            # 其他可启动状态 → 单次运行
+            self.task_run_requested.emit(self._selected_id, "once")
 
     def _select_item(self, item_id: Optional[str]):
         """选中项目"""
@@ -480,12 +529,64 @@ class SidebarWidget(QWidget):
                 item.set_selected(True)
 
     def _update_action_bar_state(self):
-        """更新操作栏状态"""
-        if self._selected_task:
-            is_running = self._selected_task.status in [
-                TaskStatus.RUNNING, TaskStatus.PENDING
-            ]
-            self.action_bar.set_task_running(is_running)
+        """根据当前选中任务状态更新操作栏按钮"""
+        if not self._selected_task:
+            self.action_bar.set_task_selected(False)
+            return
+        task = self._selected_task
+        s = task.status
+
+        self.action_bar.set_task_selected(True)
+
+        # run_loop 按钮: 空闲+终态可点击
+        self.action_bar.run_loop_btn.setEnabled(s.can_start_loop())
+        # stop 按钮
+        self.action_bar.stop_btn.setEnabled(s.can_stop())
+        self.action_bar.delete_btn.setEnabled(s.is_idle())
+
+        # run_once_btn 根据状态切换图标和功能
+        # 参考:
+        #   IDLE / COMPLETED / FAILED / INTERRUPTED → MODE_RUN 绿色三角 "单次运行"
+        #   COUNTDOWN                                → MODE_RUN 绿色三角 "立即执行"
+        #   RUNNING                                  → MODE_PAUSE 黄色双竖 "暂停"
+        #   PAUSING                                  → MODE_PAUSE 黄色双竖闪烁 "暂停"
+        #   WAITING_RESUME                           → MODE_RESUME 绿色三角 "继续"
+        #   STOPPING                                 → MODE_PAUSE 黄色双竖但禁用
+
+        mode = TaskActionBar.MODE_RUN
+        if s == TaskStatus.RUNNING:
+            mode = TaskActionBar.MODE_PAUSE
+        elif s == TaskStatus.PAUSING:
+            mode = TaskActionBar.MODE_PAUSE
+        elif s == TaskStatus.WAITING_RESUME:
+            mode = TaskActionBar.MODE_RESUME
+        elif s == TaskStatus.STOPPING:
+            mode = TaskActionBar.MODE_PAUSE
+
+        self.action_bar.set_run_btn_mode(mode)
+
+        # run_once_btn 是否可点击
+        if mode == TaskActionBar.MODE_PAUSE:
+            # RUNNING 时可以暂停, PAUSING 时可以取消暂停请求
+            self.action_bar.run_once_btn.setEnabled(s in (TaskStatus.RUNNING,
+                                                          TaskStatus.PAUSING))
+        elif mode == TaskActionBar.MODE_RESUME:
+            self.action_bar.run_once_btn.setEnabled(True)
+        else:
+            self.action_bar.run_once_btn.setEnabled(
+                s.can_start_once() or s == TaskStatus.COUNTDOWN)
+
+        # 闪烁效果
+        self.action_bar.stop_blink()
+        if s == TaskStatus.PAUSING:
+            self.action_bar.start_run_btn_blink()
+        elif s == TaskStatus.STOPPING:
+            self.action_bar.start_stop_blink()
+
+        # run_loop tooltip
+        self.action_bar.run_loop_btn.setToolTip(
+            self.tr("循环运行中")
+            if task.loop_enabled and s != TaskStatus.IDLE else self.tr("循环运行"))
 
     def toggle_collapse(self):
         """切换折叠"""

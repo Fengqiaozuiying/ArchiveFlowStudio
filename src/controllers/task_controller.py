@@ -1,6 +1,17 @@
 # src/controllers/task_controller.py
 """
-任务控制器 - 管理所有任务的创建、运行、监控和销毁
+任务控制器 - 管理所有任务的创建、运行、监控、销毁
+
+运行状态机 (核心迁移):
+    IDLE ──start_task()──▶ PENDING → RUNNING
+    RUNNING ──request_pause()──▶ PAUSING ──模块完成──▶ WAITING_RESUME
+    PAUSING ──cancel_pause()──▶ RUNNING
+    WAITING_RESUME ──resume()──▶ RUNNING
+    PENDING/RUNNING/PAUSING/WAITING_RESUME/COUNTDOWN ──stop()──▶ STOPPING → INTERRUPTED
+    RUNNING ──正常完成──▶ COMPLETED
+    COMPLETED + loop_enabled ──▶ COUNTDOWN ──倒计时到0──▶ PENDING → RUNNING
+
+进度百分比 = (已完成模块数 / 总模块数) × 文件夹数
 """
 
 import uuid
@@ -13,15 +24,20 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from ..models.task import TaskInfo, TaskConfig, TaskStatus, FolderInfo, TaskMode
+from ..models.task import TaskInfo, TaskConfig, FolderInfo, TaskMode
+from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..utils.path_utils import get_config_path
 from .task_runner import TaskRunner
 from ..core.core_Modules import ModuleRegistry
 
 
+def _loop_state_path() -> str:
+    return str(get_config_path("tasks").parent / "tasks" / "_loop_state.json")
+
+
 class TaskController(QObject):
-    """任务控制器 - 管理所有任务"""
+    """任务控制器"""
 
     task_added = Signal(str)
     task_removed = Signal(str)
@@ -32,6 +48,11 @@ class TaskController(QObject):
     folder_added = Signal(str, dict)
     folder_updated = Signal(str, dict)
     task_settings_updated = Signal(str)
+    task_module_progress = Signal(str, int,
+                                  int)  # task_id, modules_done, modules_total
+
+    # 倒计时每秒 tick 信号 — 让 UI 更新剩余秒数
+    countdown_tick = Signal(str, int)  # task_id, remaining_seconds
 
     def __init__(self, config_path: str):
         super().__init__()
@@ -39,6 +60,8 @@ class TaskController(QObject):
         self.tasks: Dict[str, TaskInfo] = {}
         self.runners: Dict[str, TaskRunner] = {}
         self._schedule_timers: Dict[str, threading.Timer] = {}
+        self._countdown_timers: Dict[str, threading.Timer] = {}  # 每秒 tick
+        self._countdown_remaining: Dict[str, int] = {}  # 当前剩余秒数
         self._lock = threading.Lock()
         self._machines_cache = None
         self._is_cleaning = False
@@ -52,26 +75,92 @@ class TaskController(QObject):
     # ==================================================================
 
     def add_task(self, config: TaskConfig) -> str:
-        """添加任务为 IDLE 状态"""
-        return self._add_idle_task(config)
+        tid = self._add_idle_task(config)
+        self._cleanup_old_completed_tasks()
+        return tid
 
-    def start_task(self, task_id: str) -> bool:
-        """从 IDLE/PAUSED 启动任务"""
-        if task_id not in self.tasks:
+    def start_task_once(self, task_id: str) -> bool:
+        """单次运行 — 从任意可运行状态触发一次执行"""
+        task = self.tasks.get(task_id)
+        if not task:
             return False
+        if task.status == TaskStatus.COUNTDOWN:
+            self._stop_countdown(task_id)
+        else:
+            task.loop_enabled = False
+        return self._trigger_run(task_id, loop_mode=task.loop_enabled)
 
-        task = self.tasks[task_id]
-        if task.status == TaskStatus.PAUSED:
-            return self.resume_task(task_id)
-        self._cancel_schedule(task_id)
-
+    def start_task_loop(self, task_id: str) -> bool:
+        """开启循环运行 — 进入倒计时状态"""
+        task = self.tasks.get(task_id)
+        if not task:
+            return False
+        if not task.status.can_start_loop():
+            return False
         if not self._validate_task_config(task.config):
             return False
 
+        task.loop_enabled = True
+        task.config.task_mode = TaskMode.SCHEDULED
+        delay = self._resolve_schedule_time(task)
+        task.config.schedule_time = delay
+        self.save_task(task_id)
+        self._save_loop_state()
+
+        task.status = TaskStatus.COUNTDOWN
+        task.pause_requested = False
+        task.stop_requested = False
+        task.error_message = ""
+        self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
+
+        self._start_countdown(task_id, delay)
+        return True
+
+    def trigger_run_now(self, task_id: str) -> bool:
+        """倒计时中被手动触发 — 立即停止倒计时并执行一轮"""
+        task = self.tasks.get(task_id)
+        if not task or task.status != TaskStatus.COUNTDOWN:
+            return False
+        self._stop_countdown(task_id)
+        return self._trigger_run(task_id, loop_mode=task.loop_enabled)
+
+    def stop_loop(self, task_id: str) -> bool:
+        """停止循环模式 (从 COUNTDOWN 或 RUNNING 等任意状态)"""
+        task = self.tasks.get(task_id)
+        if not task:
+            return False
+        task.loop_enabled = False
+        self._save_loop_state()
+
+        if task.status == TaskStatus.COUNTDOWN:
+            self._stop_countdown(task_id)
+            task.status = TaskStatus.IDLE
+            self.task_status_changed.emit(task_id, TaskStatus.IDLE)
+            return True
+        return self.stop_task(task_id)
+
+    def _trigger_run(self, task_id: str, loop_mode: bool) -> bool:
+        task = self.tasks.get(task_id)
+        if not task:
+            return False
+        if not self._validate_task_config(task.config):
+            return False
+
+        self._cancel_schedule(task_id)
+        self._stop_countdown(task_id)
+
         task.status = TaskStatus.PENDING
         task.start_time = datetime.now()
+        task.end_time = None
         task.running_config = task.config.clone()
+        task.pause_requested = False
+        task.stop_requested = False
+        task.current_run_modules_done = 0
+        task.current_run_total_modules = 0
+        task.forced_interrupted_modules = set()
         task._folder_offset = len(task.folders)
+        task.processed_folders = 0
+        task.progress_total = 0
         self.task_status_changed.emit(task_id, TaskStatus.PENDING)
 
         runner = TaskRunner(task_config=task.config,
@@ -80,42 +169,72 @@ class TaskController(QObject):
                             log_callback=self._on_log_received,
                             folder_callback=self._on_folder_info,
                             progress_callback=self._on_progress_update,
+                            module_callback=self._on_module_progress,
                             tick_callback=self._on_tick_message)
 
         self.runners[task_id] = runner
         thread = threading.Thread(target=runner.run, daemon=True)
         thread.start()
-
         return True
 
-    def stop_task(self, task_id: str) -> bool:
-        """停止任务"""
-        self._cancel_schedule(task_id)
-        if task_id in self.runners:
-            self.runners[task_id].stop()
-            return True
-        return False
+    # ==================================================================
+    # 暂停 / 继续 / 停止
+    # ==================================================================
 
-    def pause_task(self, task_id: str) -> bool:
-        """暂停任务"""
+    def request_pause_task(self, task_id: str) -> bool:
+        """发出暂停请求 (PAUSING)"""
         task = self.tasks.get(task_id)
         runner = self.runners.get(task_id)
-        if not task or not runner or task.status != TaskStatus.RUNNING:
+        if not task or not runner or not task.status.can_pause():
             return False
-        return runner.pause()
+        task.pause_requested = True
+        return runner.request_pause()
+
+    def cancel_pause_task(self, task_id: str) -> bool:
+        """取消待暂停 — 从 PAUSING 回到 RUNNING"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner or task.status != TaskStatus.PAUSING:
+            return False
+        task.pause_requested = False
+        return runner.cancel_pause()
 
     def resume_task(self, task_id: str) -> bool:
-        """继续暂停任务"""
+        """从 WAITING_RESUME 继续"""
         task = self.tasks.get(task_id)
         runner = self.runners.get(task_id)
-        if not task or not runner or task.status != TaskStatus.PAUSED:
+        if not task or not runner or not task.status.can_resume():
             return False
+        task.pause_requested = False
         return runner.resume()
 
+    def stop_task(self, task_id: str) -> bool:
+        """强制停止"""
+        self._cancel_schedule(task_id)
+        self._stop_countdown(task_id)
+
+        task = self.tasks.get(task_id)
+        if task:
+            task.stop_requested = True
+            if task.status in (TaskStatus.RUNNING, TaskStatus.PENDING,
+                               TaskStatus.PAUSING, TaskStatus.WAITING_RESUME):
+                task.status = TaskStatus.STOPPING
+                self.task_status_changed.emit(task_id, TaskStatus.STOPPING)
+            elif task.status == TaskStatus.COUNTDOWN:
+                task.status = TaskStatus.IDLE
+                self.task_status_changed.emit(task_id, TaskStatus.IDLE)
+                return True
+
+        runner = self.runners.get(task_id)
+        if runner:
+            runner.stop()
+            return True
+        return task is not None
+
     def remove_task(self, task_id: str) -> bool:
-        """移除任务"""
         if task_id in self.tasks:
             self._cancel_schedule(task_id)
+            self._stop_countdown(task_id)
             task_name = self.tasks[task_id].config.task_name
             with self._lock:
                 del self.tasks[task_id]
@@ -123,30 +242,70 @@ class TaskController(QObject):
                 self.runners[task_id].stop()
                 del self.runners[task_id]
             self._delete_task_file(task_name)
+            self._save_loop_state()
             self.task_removed.emit(task_id)
             return True
         return False
 
-    def update_task_settings(self, task_id: str, config: TaskConfig) -> bool:
-        """更新任务设置"""
-        if task_id not in self.tasks:
+    # ==================================================================
+    # 简化 API (供 main_window / GUI 层调用)
+    # ==================================================================
+
+    def start_task(self, task_id: str) -> bool:
+        """单次启动"""
+        return self.start_task_once(task_id)
+
+    def start_loop(self, task_id: str) -> bool:
+        """启动循环倒计时"""
+        return self.start_task_loop(task_id)
+
+    def request_pause(self, task_id: str) -> bool:
+        """GUI 层暂停请求"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner:
             return False
+        if task.status == TaskStatus.RUNNING:
+            task.pause_requested = True
+            task.status = TaskStatus.PAUSING
+            self.task_status_changed.emit(task_id, TaskStatus.PAUSING)
+            runner.request_pause()
+            return True
+        return False
 
-        task = self.tasks[task_id]
-        task.config = config
-
-        if task_id in self.runners:
-            self.runners[task_id].update_config(config)
-
-        self.task_settings_updated.emit(task_id)
+    def request_resume(self, task_id: str) -> bool:
+        """GUI 层恢复请求 — WAITING_RESUME → RUNNING"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner or task.status != TaskStatus.WAITING_RESUME:
+            return False
+        task.pause_requested = False
+        task.status = TaskStatus.RUNNING
+        self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
+        runner.resume()
         return True
 
-    def clear_completed_tasks(self) -> int:
-        """清除已完成任务"""
-        completed = self.get_completed_tasks()
-        for task_id in list(completed.keys()):
-            self.remove_task(task_id)
-        return len(completed)
+    def cancel_pause(self, task_id: str) -> bool:
+        """GUI 层取消暂停 — PAUSING → RUNNING"""
+        task = self.tasks.get(task_id)
+        runner = self.runners.get(task_id)
+        if not task or not runner or task.status != TaskStatus.PAUSING:
+            return False
+        task.pause_requested = False
+        task.status = TaskStatus.RUNNING
+        self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
+        runner.cancel_pause()
+        return True
+
+    def update_task_settings(self, task_id: str, config: TaskConfig) -> bool:
+        if task_id not in self.tasks:
+            return False
+        task = self.tasks[task_id]
+        task.config = config
+        if task_id in self.runners:
+            self.runners[task_id].update_config(config)
+        self.task_settings_updated.emit(task_id)
+        return True
 
     # ==================================================================
     # 任务查询
@@ -161,15 +320,20 @@ class TaskController(QObject):
     def get_active_tasks(self) -> Dict[str, TaskInfo]:
         return {
             tid: task
-            for tid, task in self.tasks.items() if task.status in
-            [TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.PAUSED]
+            for tid, task in self.tasks.items() if task.status.is_active()
         }
 
     def get_completed_tasks(self) -> Dict[str, TaskInfo]:
         return {
             tid: task
-            for tid, task in self.tasks.items() if task.status in
-            [TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.INTERRUPTED]
+            for tid, task in self.tasks.items() if task.status.is_finished()
+        }
+
+    def get_countdown_tasks(self) -> Dict[str, TaskInfo]:
+        return {
+            tid: task
+            for tid, task in self.tasks.items()
+            if task.status == TaskStatus.COUNTDOWN
         }
 
     def get_task_count(self) -> int:
@@ -178,19 +342,14 @@ class TaskController(QObject):
     def get_active_count(self) -> int:
         return len(self.get_active_tasks())
 
-    def get_completed_count(self) -> int:
-        return len(self.get_completed_tasks())
-
     # ==================================================================
     # 持久化
     # ==================================================================
 
     def save_task(self, task_id: str) -> bool:
-        """将任务配置保存到 tasks/ 目录。"""
         task = self.tasks.get(task_id)
         if not task or not task.config.task_name:
             return False
-
         task_dir = get_config_path("tasks").parent / "tasks"
         task_dir.mkdir(parents=True, exist_ok=True)
         task_path = task_dir / f"{self._safe_task_filename(task.config.task_name)}.json"
@@ -200,8 +359,7 @@ class TaskController(QObject):
                                             indent=2),
                                  encoding="utf-8")
             return True
-        except (OSError, TypeError, ValueError) as error:
-            print(f"保存任务失败: {error}")
+        except (OSError, TypeError, ValueError):
             return False
 
     def _load_saved_tasks(self):
@@ -209,19 +367,53 @@ class TaskController(QObject):
         if not task_dir.exists():
             return
 
+        loop_state = self._load_loop_state()
+
         for task_path in sorted(task_dir.glob("*.json")):
+            if task_path.name.startswith("_"):
+                continue
             try:
                 config = TaskConfig.from_dict(
                     json.loads(task_path.read_text(encoding="utf-8")))
-            except (OSError, TypeError, ValueError, KeyError) as error:
-                print(f"跳过无效任务文件 {task_path.name}: {error}")
+            except (OSError, TypeError, ValueError, KeyError):
                 continue
-            if not config.task_name or config.task_name in {
-                    task.config.task_name
-                    for task in self.tasks.values()
-            }:
+            if not config.task_name or config.task_name.startswith(
+                    "_") or config.task_name in {
+                        t.config.task_name
+                        for t in self.tasks.values()
+                    }:
                 continue
-            self._add_idle_task(config)
+            tid = self._add_idle_task(config)
+            loop_entry = loop_state.get(config.task_name)
+            if loop_entry:
+                if isinstance(loop_entry, dict):
+                    self.tasks[tid].loop_enabled = bool(
+                        loop_entry.get('enabled'))
+                    saved_interval = loop_entry.get('interval')
+                    if saved_interval:
+                        config.schedule_time = int(saved_interval)
+                else:
+                    self.tasks[tid].loop_enabled = True
+                if self.tasks[tid].loop_enabled:
+                    delayed = threading.Timer(1.0,
+                                              self._delayed_start_countdown,
+                                              args=(tid, ))
+                    delayed.daemon = True
+                    self._schedule_timers[tid] = delayed
+                    delayed.start()
+
+        self._cleanup_old_completed_tasks()
+
+    def _delayed_start_countdown(self, task_id: str):
+        self._schedule_timers.pop(task_id, None)
+        task = self.tasks.get(task_id)
+        if not task or not task.loop_enabled or task.status != TaskStatus.IDLE:
+            return
+        delay = self._resolve_schedule_time(task)
+        task.config.schedule_time = delay
+        task.status = TaskStatus.COUNTDOWN
+        self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
+        self._start_countdown(task_id, delay)
 
     def _add_idle_task(self, config: TaskConfig) -> str:
         task_id = str(uuid.uuid4())[:8]
@@ -238,18 +430,80 @@ class TaskController(QObject):
     @staticmethod
     def _safe_task_filename(task_name: str) -> str:
         invalid = '<>:"/\\|?*'
-        safe_name = "".join("_" if char in invalid else char
-                            for char in task_name).strip()
-        return safe_name or "未命名任务"
+        return "".join("_" if c in invalid else c
+                       for c in task_name).strip() or "未命名任务"
 
     def _delete_task_file(self, task_name: str):
         task_dir = get_config_path("tasks").parent / "tasks"
-        task_path = task_dir / f"{self._safe_task_filename(task_name)}.json"
+        p = task_dir / f"{self._safe_task_filename(task_name)}.json"
         try:
-            if task_path.exists():
-                task_path.unlink()
-        except OSError as error:
-            print(f"删除任务文件失败: {error}")
+            if p.exists():
+                p.unlink()
+        except OSError:
+            pass
+
+    def _load_loop_state(self) -> Dict[str, bool]:
+        try:
+            with open(_loop_state_path(), 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                return {k: bool(v) for k, v in data.items()}
+        except Exception:
+            return {}
+
+    def _save_loop_state(self):
+        state = {
+            t.config.task_name: {
+                'enabled': True,
+                'interval': self._resolve_schedule_time(t)
+            }
+            for tid, t in self.tasks.items() if t.loop_enabled
+        }
+        try:
+            p = _loop_state_path()
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'w', encoding='utf-8') as f:
+                json.dump(state, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    # ==================================================================
+    # 倒计时调度
+    # ==================================================================
+
+    def _start_countdown(self, task_id: str, total_seconds: int):
+        self._stop_countdown(task_id)
+        self._countdown_remaining[task_id] = total_seconds
+
+        def _tick():
+            if task_id not in self._countdown_remaining:
+                return
+            remaining = self._countdown_remaining[task_id]
+            self.countdown_tick.emit(task_id, remaining)
+            if remaining <= 0:
+                self._countdown_timers.pop(task_id, None)
+                self._countdown_remaining.pop(task_id, None)
+                task = self.tasks.get(task_id)
+                if task and task.status == TaskStatus.COUNTDOWN:
+                    self._trigger_run(task_id, loop_mode=task.loop_enabled)
+                return
+            self._countdown_remaining[task_id] = remaining - 1
+            t = threading.Timer(1.0, _tick)
+            t.daemon = True
+            self._countdown_timers[task_id] = t
+            t.start()
+
+        _tick()
+
+    def _stop_countdown(self, task_id: str):
+        t = self._countdown_timers.pop(task_id, None)
+        self._countdown_remaining.pop(task_id, None)
+        if t:
+            t.cancel()
+
+    def _cancel_schedule(self, task_id: str):
+        t = self._schedule_timers.pop(task_id, None)
+        if t:
+            t.cancel()
 
     # ==================================================================
     # 机器模板
@@ -259,8 +513,8 @@ class TaskController(QObject):
         path = get_config_path("machines.json")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            templates = data.get("templates", data)
-            return templates if isinstance(templates, dict) else {}
+            return data.get("templates", data) if isinstance(
+                data.get("templates"), dict) else data
         except (OSError, TypeError, ValueError):
             return {}
 
@@ -271,7 +525,6 @@ class TaskController(QObject):
         name = name.strip()
         if not name:
             return "invalid"
-
         templates = self.get_machine_templates()
         if name in templates and not overwrite:
             return "exists"
@@ -292,7 +545,7 @@ class TaskController(QObject):
             "machine": name,
             "start": {
                 "directory": config.directory,
-                "list_depth": config.list_depth,
+                "list_depth": config.list_depth
             },
             "modules": serialized_modules,
             "module_order": config.module_order,
@@ -311,16 +564,8 @@ class TaskController(QObject):
                                        indent=2),
                             encoding="utf-8")
             return "ok"
-        except (OSError, TypeError, ValueError):
+        except Exception:
             return "invalid"
-
-    def get_machine_template(self, name: str) -> Optional[dict]:
-        return self.get_machine_templates().get(name)
-
-    def get_machines(self) -> List[dict]:
-        if self._machines_cache is None:
-            self._load_machines()
-        return self._machines_cache or []
 
     def get_machine_names(self) -> List[str]:
         return [
@@ -328,22 +573,10 @@ class TaskController(QObject):
             for i, m in enumerate(self.get_machines())
         ]
 
-    def _load_machines(self):
-        try:
-            path = get_config_path("machines.json")
-            if path.exists():
-                data = json.loads(path.read_text(encoding="utf-8"))
-                templates = data.get("templates", data)
-                if isinstance(templates, dict):
-                    self._machines_cache = [{
-                        "machine": name,
-                        **template
-                    } for name, template in templates.items()]
-        except Exception as e:
-            print(f"加载机器配置失败: {e}")
-
+    def get_machines(self) -> List[dict]:
         if self._machines_cache is None:
-            self._machines_cache = []
+            self._machines_cache = list(self.get_machine_templates().values())
+        return self._machines_cache
 
     # ==================================================================
     # 全局设置
@@ -351,113 +584,139 @@ class TaskController(QObject):
 
     def _load_global_settings(self):
         try:
+            from ..models.settings import GlobalSettings
             settings_path = get_config_path("settings.json")
             if settings_path.exists():
                 with open(settings_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    self._global_settings = GlobalSettings.from_dict(data)
+                    self._global_settings = GlobalSettings.from_dict(
+                        json.load(f))
             else:
                 self._global_settings = GlobalSettings()
-        except Exception as e:
-            print(f"加载全局设置失败: {e}")
+        except Exception:
             self._global_settings = GlobalSettings()
 
     def get_global_settings(self) -> GlobalSettings:
         self._load_global_settings()
         return self._global_settings or GlobalSettings()
 
-    # ==================================================================
-    # 调度
-    # ==================================================================
-
-    def _cancel_schedule(self, task_id: str):
-        timer = self._schedule_timers.pop(task_id, None)
-        if timer:
-            timer.cancel()
-
-    def _schedule_next_run(self, task_id: str, delay: Optional[int]):
-        self._cancel_schedule(task_id)
-        seconds = max(1, int(delay or 3600))
-        timer = threading.Timer(seconds,
-                                self._start_scheduled_task,
-                                args=(task_id, ))
-        timer.daemon = True
-        self._schedule_timers[task_id] = timer
-        timer.start()
-
-    def _start_scheduled_task(self, task_id: str):
-        self._schedule_timers.pop(task_id, None)
-        if task_id in self.tasks and not self._is_cleaning:
-            self.start_task(task_id)
+    def _resolve_schedule_time(self, task) -> int:
+        if task.config.use_global_schedule:
+            gs = self.get_global_settings()
+            if gs.global_schedule_time:
+                return max(1, int(gs.global_schedule_time))
+        ts = task.config.schedule_time
+        return max(1, int(ts or 3600))
 
     # ==================================================================
-    # 回调
+    # 回调 (全部跨线程, 状态变更需回主线程)
     # ==================================================================
 
     def _on_status_change(self, task_id: str, status: TaskStatus,
                           message: str):
-        if task_id in self.tasks:
-            task = self.tasks[task_id]
-            task.status = status
-            if status in [
-                    TaskStatus.COMPLETED, TaskStatus.FAILED,
-                    TaskStatus.INTERRUPTED
-            ]:
-                task.end_time = datetime.now()
-                task.running_config = None
-            task.error_message = message if status == TaskStatus.FAILED else ""
-            self.task_status_changed.emit(task_id, status)
-            if status == TaskStatus.COMPLETED and task.config.task_mode == TaskMode.SCHEDULED:
-                self._schedule_next_run(task_id, task.config.schedule_time)
+        task = self.tasks.get(task_id)
+        if not task:
+            return
+
+        old_status = task.status
+        task.status = status
+
+        # 状态后处理
+        if status in (TaskStatus.RUNNING, TaskStatus.PENDING,
+                      TaskStatus.PAUSING, TaskStatus.WAITING_RESUME):
+            task.error_message = ""
+            if task.start_time is None or old_status.is_finished():
+                task.start_time = datetime.now()
+
+        if status == TaskStatus.PAUSING:
+            task.pause_requested = True
+        elif status == TaskStatus.WAITING_RESUME:
+            task.pause_requested = True
+        elif status in (TaskStatus.RUNNING, TaskStatus.PENDING):
+            task.pause_requested = False
+
+        if status == TaskStatus.STOPPING:
+            task.stop_requested = True
+
+        if status.is_finished():
+            task.end_time = datetime.now()
+            task.running_config = None
+            task.pause_requested = False
+            task.stop_requested = False
+            task.total_folders = len(task.folders)
+
+            if status == TaskStatus.COMPLETED:
+                task.current_run_total_modules = max(
+                    task.current_run_total_modules,
+                    task.current_run_modules_done)
+                task.current_run_modules_done = task.current_run_total_modules
+
+            if status == TaskStatus.COMPLETED and task.loop_enabled:
+                delay = self._resolve_schedule_time(task)
+                task.status = TaskStatus.COUNTDOWN
+                self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
+                self._start_countdown(task_id, delay)
+                return
+
+        task.error_message = message if status == TaskStatus.FAILED else ""
+        self.task_status_changed.emit(task_id, status)
+
+        if status.is_finished():
+            self._cleanup_old_completed_tasks()
 
     def _on_log_received(self, task_id: str, message: str):
         if task_id in self.tasks:
             self.task_log_received.emit(task_id, message)
 
-    def _on_folder_info(self, task_id: str, folder_info: dict):
+    def _on_module_progress(self, task_id: str, info: dict):
         if task_id in self.tasks:
             task = self.tasks[task_id]
-            offset = getattr(task, '_folder_offset', 0)
+            task.current_run_modules_done = info.get('modules_done', 0)
+            task.current_run_total_modules = info.get('modules_total', 0)
+            self.task_module_progress.emit(task_id,
+                                           info.get('modules_done', 0),
+                                           info.get('modules_total', 0))
 
-            module_update = folder_info.get('module_update')
-            index = folder_info.get('index', 0) + offset
+    def _on_folder_info(self, task_id: str, folder_info: dict):
+        task = self.tasks.get(task_id)
+        if not task:
+            return
 
-            if module_update is not None:
-                self._apply_module_update(task, index, module_update)
-                folder_info['index'] = index
-                self.folder_updated.emit(task_id, folder_info)
-                return
+        offset = getattr(task, '_folder_offset', 0)
+        module_update = folder_info.get('module_update')
+        index = folder_info.get('index', 0) + offset
 
+        if module_update is not None:
+            self._apply_module_update(task, index, module_update)
             folder_info['index'] = index
-            folder = FolderInfo(index=index,
-                                path=folder_info.get('path', ''),
-                                name=folder_info.get('name', ''),
-                                modified_time=folder_info.get(
-                                    'modified_time', ''))
-            task.folders.append(folder)
-            task.total_folders = len(task.folders)
-            self.folder_added.emit(task_id, folder_info)
+            self.folder_updated.emit(task_id, folder_info)
+            return
+
+        folder_info['index'] = index
+        folder = FolderInfo(index=index,
+                            path=folder_info.get('path', ''),
+                            name=folder_info.get('name', ''),
+                            modified_time=folder_info.get('modified_time', ''))
+        task.folders.append(folder)
+        task.total_folders = len(task.folders)
+        self.folder_added.emit(task_id, folder_info)
 
     def _apply_module_update(self, task, folder_index: int,
                              module_update: dict):
-        """将模块状态更新应用到 task.folders 中对应的 FolderInfo"""
         from ..models.enums import ModuleExecStatus
-        from datetime import datetime
-
         folder = next((f for f in task.folders if f.index == folder_index),
                       None)
         if folder is None:
             return
 
         mod_name = module_update.get('module_name', '')
-        display_name = module_update.get('display_name', '')
         action = module_update.get('action', '')
         status_value = module_update.get('status',
                                          ModuleExecStatus.WAITING.value)
         error_message = module_update.get('error_message', '')
 
         if action == "start":
-            folder.set_module_running(mod_name, display_name)
+            folder.set_module_running(mod_name,
+                                      module_update.get('display_name', ''))
         elif action == "done":
             folder.set_module_completed(mod_name)
         elif action == "fail":
@@ -466,13 +725,14 @@ class TaskController(QObject):
             folder.set_module_skipped(mod_name, error_message)
 
     def _on_progress_update(self, task_id: str, current: int, total: int):
-        if task_id in self.tasks:
-            task = self.tasks[task_id]
-            offset = getattr(task, '_folder_offset', 0)
-            task.processed_folders = offset + current
-            task.progress_total = total
-            task.total_folders = len(task.folders)
-            self.task_progress_updated.emit(task_id, current, total)
+        task = self.tasks.get(task_id)
+        if not task:
+            return
+        offset = getattr(task, '_folder_offset', 0)
+        task.processed_folders = offset + current
+        task.progress_total = total
+        task.total_folders = len(task.folders)
+        self.task_progress_updated.emit(task_id, current, total)
 
     def _on_tick_message(self,
                          task_id: str,
@@ -482,13 +742,11 @@ class TaskController(QObject):
         self.task_tick_message.emit(task_id, msg_type, text, color or "")
 
     # ==================================================================
-    # 验证
+    # 验证 / 清理
     # ==================================================================
 
     def _validate_task_config(self, config: TaskConfig) -> bool:
-        if not config.task_name:
-            return False
-        if not config.directory:
+        if not config.task_name or not config.directory:
             return False
         if not os.path.exists(config.directory):
             return False
@@ -496,45 +754,55 @@ class TaskController(QObject):
         registry.discover()
         for module in registry.modules(config.module_order or None):
             values = config.module_settings(module.name)
-            errors = module.validate(values)
-            if errors:
+            if module.validate(values):
                 return False
         return True
 
-    # ==================================================================
-    # 清理
-    # ==================================================================
+    def _cleanup_old_completed_tasks(self):
+        gs = self.get_global_settings()
+        max_count = max(0, int(getattr(gs, 'max_completed_tasks', 10) or 10))
+        if max_count <= 0:
+            return
+
+        completed = [(tid, t) for tid, t in self.tasks.items()
+                     if t.status.is_finished()]
+        if len(completed) <= max_count:
+            return
+
+        completed.sort(
+            key=lambda x: x[1].end_time or x[1].start_time or datetime.min)
+
+        to_remove = completed[:len(completed) - max_count]
+        for tid, task in to_remove:
+            with self._lock:
+                self.tasks.pop(tid, None)
+            self._delete_task_file(task.config.task_name)
+            self.task_removed.emit(tid)
+        self._save_loop_state()
 
     def cleanup(self):
         if self._is_cleaning:
             return
-
         self._is_cleaning = True
+
         for task_id in list(self._schedule_timers):
             self._cancel_schedule(task_id)
+        for task_id in list(self._countdown_timers):
+            self._stop_countdown(task_id)
 
-        active_tasks = self.get_active_tasks()
-        for task_id in active_tasks.keys():
-            if task_id in self.runners:
-                try:
-                    self.runners[task_id].stop()
-                except Exception as e:
-                    print(f"停止任务 {task_id} 时出错: {e}")
+        for task_id, runner in list(self.runners.items()):
+            try:
+                runner.stop()
+            except Exception:
+                pass
 
+        active = self.get_active_tasks()
         wait_count = 0
-        while wait_count < 50:
-            active = self.get_active_tasks()
-            if not active:
-                break
+        while wait_count < 50 and self.get_active_tasks():
             time.sleep(0.1)
             wait_count += 1
 
-        for task_id in list(self.tasks.keys()):
-            if task_id in self.runners:
-                try:
-                    del self.runners[task_id]
-                except KeyError:
-                    pass
-
+        self._save_loop_state()
+        self.runners.clear()
         self.tasks.clear()
         self._is_cleaning = False

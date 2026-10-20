@@ -9,7 +9,8 @@ from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QFont
 
 from ..controllers.task_controller import TaskController
-from ..models.task import TaskStatus, TaskMode
+from ..models.enums import TaskStatus
+from ..models.task import TaskMode
 from ..utils.constants import APP_NAME, VERSION
 from .theme import get_theme_manager, ThemeMode
 from .title_bar import TitleBar
@@ -22,7 +23,7 @@ from .content.content_widget import ContentWidget
 class MainWindow(QMainWindow):
     """主窗口 - 三列布局"""
 
-    def __init__(self, config_path: str):
+    def __init__(self, config_path: str, global_settings=None):
         super().__init__()
 
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -30,8 +31,9 @@ class MainWindow(QMainWindow):
 
         self.config_path = config_path
         self.task_controller = TaskController(config_path)
+        self._global_settings = global_settings
         self.drag_position = None
-        self._current_theme = ThemeMode.LIGHT
+        self._current_theme = None
         self._current_mode = "home"
         self._pending_task_settings_id = None
         self._task_lock_flash_count = 0
@@ -144,11 +146,6 @@ class MainWindow(QMainWindow):
         self.status_bar.setObjectName("status_bar")
         content_layout.addWidget(self.status_bar)
 
-        # 初始显示主页
-        self._show_home()
-        # 应用主题
-        self._update_theme_style(ThemeMode.LIGHT)
-
     def _connect_signals(self):
         """连接信号"""
         self.title_bar.minimize_requested.connect(self.showMinimized)
@@ -176,6 +173,11 @@ class MainWindow(QMainWindow):
         self.task_controller.task_removed.connect(self._on_task_removed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
+        self.task_controller.task_module_progress.connect(
+            self._on_task_module_progress)
+        self.task_controller.task_progress_updated.connect(
+            self._on_task_progress_updated)
+        self.task_controller.countdown_tick.connect(self._on_countdown_tick)
 
         theme_manager = get_theme_manager()
         theme_manager.theme_changed.connect(self._on_theme_changed)
@@ -184,6 +186,10 @@ class MainWindow(QMainWindow):
             self._on_task_delete_requested)
         self.sidebar.task_run_requested.connect(self._on_task_run_requested)
         self.sidebar.task_stop_requested.connect(self._on_task_stop_requested)
+        self.sidebar.task_pause_requested.connect(
+            self._on_task_pause_requested)
+        self.sidebar.task_resume_requested.connect(
+            self._on_task_resume_requested)
 
     def _setup_timers(self):
         """设置定时器"""
@@ -191,11 +197,16 @@ class MainWindow(QMainWindow):
         self.status_timer.timeout.connect(self._update_status)
         self.status_timer.start(1000)
         self._apply_global_settings()
+        self._show_home()
 
     def _apply_global_settings(self):
         """应用全局设置"""
         try:
-            global_settings = self.task_controller.get_global_settings()
+            if self._global_settings is not None:
+                global_settings = self._global_settings
+            else:
+                global_settings = self.task_controller.get_global_settings()
+
             theme_manager = get_theme_manager()
             theme = global_settings.theme
 
@@ -217,7 +228,6 @@ class MainWindow(QMainWindow):
                     theme = ThemeMode.LIGHT
 
             theme_manager.set_theme(theme)
-
         except Exception as e:
             print(f"[ERROR] 应用全局设置失败: {e}")
 
@@ -435,18 +445,29 @@ class MainWindow(QMainWindow):
         """任务状态变化"""
         task = self.task_controller.get_task(task_id)
         if task:
-            status_map = {
-                TaskStatus.IDLE: (self.tr("就绪"), "#95a5a6"),
-                TaskStatus.PENDING: (self.tr("等待中"), "#95a5a6"),
-                TaskStatus.RUNNING: (self.tr("运行中"), "#f39c12"),
-                TaskStatus.COMPLETED: (self.tr("已完成"), "#27ae60"),
-                TaskStatus.FAILED: (self.tr("失败"), "#e74c3c"),
-                TaskStatus.INTERRUPTED: (self.tr("已中断"), "#e67e22"),
-                TaskStatus.PAUSED: (self.tr("已暂停"), "#f39c12")
-            }
-            text, color = status_map.get(status, (status.value, "#7f8c8d"))
+            text = status.display_name()
+            color = status.dot_color()
             self.status_bar.set_status(
                 self.tr("任务 '%1': %2", task.config.task_name, text), color)
+        view = self.content.task_views.get(task_id)
+        if view:
+            view.refresh()
+
+    def _on_task_module_progress(self, task_id: str, done: int, total: int):
+        view = self.content.task_views.get(task_id)
+        if view:
+            view.info_panel.refresh()
+
+    def _on_task_progress_updated(self, task_id: str, current: int,
+                                  total: int):
+        view = self.content.task_views.get(task_id)
+        if view:
+            view.info_panel.refresh()
+
+    def _on_countdown_tick(self, task_id: str, remaining: int):
+        view = self.content.task_views.get(task_id)
+        if view:
+            view.info_panel.refresh()
 
     def _update_status(self):
         """更新状态栏"""
@@ -524,30 +545,72 @@ class MainWindow(QMainWindow):
         pass
 
     def _on_task_run_requested(self, task_id: str, mode: str):
+        """侧边栏 run 请求 — mode: 'once' | 'loop' | 'now'"""
         task = self.task_controller.get_task(task_id)
-        if task and mode == "loop":
+        if not task:
+            return
+
+        if mode == "loop":
             task.config.task_mode = TaskMode.SCHEDULED
-            task.config.schedule_time = task.config.schedule_time or 3600
-        if self.task_controller.start_task(task_id):
-            label = self.tr("循环任务") if mode == "loop" else self.tr("单次任务")
-            self.status_bar.set_status(self.tr("%1已开始", label), "#27ae60")
+            if self.task_controller.start_loop(task_id):
+                self.status_bar.set_status(
+                    self.tr("任务 '%1' 已进入循环倒计时", task.config.task_name),
+                    "#3498db")
+            else:
+                self.status_bar.set_status(
+                    self.tr("任务 '%1' 无法启动循环", task.config.task_name),
+                    "#e74c3c")
+            return
+
+        if mode == "now":
+            self.task_controller.trigger_run_now(task_id)
+            return
+
+        if mode == "once":
+            if self.task_controller.start_task(task_id):
+                self.status_bar.set_status(
+                    self.tr("单次任务 '%1' 已开始", task.config.task_name), "#27ae60")
+            else:
+                self.status_bar.set_status(
+                    self.tr("任务 '%1' 配置无效或无法启动", task.config.task_name),
+                    "#e74c3c")
+
+    def _on_task_pause_requested(self, task_id: str):
+        """暂停请求"""
+        if self.task_controller.request_pause(task_id):
+            self.status_bar.set_status(self.tr("暂停请求已发出"), "#f39c12")
         else:
-            task = self.task_controller.get_task(task_id)
-            name = task.config.task_name if task else task_id
-            self.status_bar.set_status(self.tr("任务 '%1' 配置无效或无法启动", name),
-                                       "#e74c3c")
+            self.status_bar.set_status(self.tr("当前无法暂停"), "#e74c3c")
+
+    def _on_task_resume_requested(self, task_id: str):
+        """恢复请求"""
+        if self.task_controller.request_resume(task_id):
+            self.status_bar.set_status(self.tr("任务已继续执行"), "#27ae60")
+        else:
+            self.status_bar.set_status(self.tr("当前无法继续"), "#e74c3c")
 
     def _on_task_stop_requested(self, task_id: str):
         task = self.task_controller.get_task(task_id)
         if not task:
             return
+
+        # 倒计时中直接停止，不弹确认
+        if task.status == TaskStatus.COUNTDOWN:
+            self.task_controller.stop_task(task_id)
+            self.status_bar.set_status(
+                self.tr("循环任务 '%1' 已停止", task.config.task_name), "#95a5a6")
+            return
+
         reply = QMessageBox.question(
             self, self.tr("确认停止"),
-            self.tr("确定要停止任务 '%1' 吗？", task.config.task_name),
+            self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。", task.config.task_name),
             QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
+            # 如果是 PAUSING 状态，取消暂停请求
+            if task.status == TaskStatus.PAUSING:
+                self.task_controller.cancel_pause(task_id)
             return
         if self.task_controller.stop_task(task_id):
-            self.status_bar.set_status(self.tr("正在停止任务"), "#e74c3c")
+            self.status_bar.set_status(self.tr("正在停止任务..."), "#e74c3c")
         else:
             self.status_bar.set_status(self.tr("任务当前无法停止"), "#e74c3c")

@@ -60,7 +60,8 @@ class TaskConfig:
     # ========== 通用 ==========
     task_name: str = "General"
     task_mode: TaskMode = TaskMode.ONCE
-    schedule_time: Optional[int] = None
+    schedule_time: Optional[int] = 3600
+    use_global_schedule: bool = False
     debug: bool = False
     wait_time: int = 5
     max_folders_per_run: int = 0
@@ -121,6 +122,7 @@ class TaskConfig:
             'task_name': self.task_name,
             'task_mode': self.task_mode.value if self.task_mode else 'once',
             'schedule_time': self.schedule_time,
+            'use_global_schedule': self.use_global_schedule,
             'debug': self.debug,
             'wait_time': self.wait_time,
             'max_folders_per_run': self.max_folders_per_run,
@@ -143,7 +145,8 @@ class TaskConfig:
         return cls(
             task_name=data.get('task_name', 'General'),
             task_mode=TaskMode(data.get('task_mode', 'once')),
-            schedule_time=data.get('schedule_time'),
+            schedule_time=data.get('schedule_time', 3600),
+            use_global_schedule=data.get('use_global_schedule', False),
             debug=data.get('debug', False),
             wait_time=data.get('wait_time', 5),
             max_folders_per_run=data.get('max_folders_per_run', 0),
@@ -194,6 +197,15 @@ class TaskInfo:
     labels: Dict[str, Any] = field(default_factory=dict)
 
     running_config: Optional[TaskConfig] = None
+
+    # === 循环/倒计时运行时字段 (不序列化) ===
+    loop_enabled: bool = False  # 是否处于循环倒计时模式
+    countdown_remaining: int = 0  # 倒计时剩余秒数
+    pause_requested: bool = False  # 是否已请求暂停 (PAUSING)
+    stop_requested: bool = False  # 是否已请求停止 (STOPPING)
+    current_run_modules_done: int = 0  # 当前这一轮已完成的模块数
+    current_run_total_modules: int = 0  # 当前这一轮应执行的总模块数
+    forced_interrupted_modules: set = field(default_factory=set)  # 被强制停止的模块名集合
 
     # ------------------------------------------------------------------
     # 模块生效状态对比
@@ -270,10 +282,13 @@ class TaskInfo:
 
     @property
     def progress_percent(self) -> float:
-        total = self.progress_total or self.total_folders
-        if total == 0:
-            return 0.0
-        return min(100.0, (self.processed_folders / total) * 100)
+        if self.current_run_total_modules > 0:
+            return min(100.0, (self.current_run_modules_done /
+                               self.current_run_total_modules) * 100)
+        if self.progress_total > 0:
+            return min(100.0,
+                       (self.processed_folders / self.progress_total) * 100)
+        return 0.0
 
     @property
     def is_active(self) -> bool:

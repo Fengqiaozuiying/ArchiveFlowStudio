@@ -1,6 +1,9 @@
 # src/controllers/task_runner.py
 """
 任务运行器 - 在独立线程中运行归档任务
+
+暂停/停止采用"请求标记 + 当前模块/文件夹完成后检查"的合作式模型，
+避免硬中断造成状态不一致。
 """
 
 import threading
@@ -11,7 +14,8 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QCoreApplication
 
-from ..models.task import TaskStatus, TaskConfig
+from ..models.task import TaskConfig
+from ..models.enums import TaskStatus
 from ..core.archive_manager import LogArchiveManager, ModuleContext
 
 
@@ -31,6 +35,7 @@ class TaskRunner:
                  log_callback: Callable,
                  folder_callback: Callable,
                  progress_callback: Callable,
+                 module_callback: Callable,
                  tick_callback: Optional[Callable] = None):
         self.task_config = task_config
         self.task_id = task_id
@@ -38,17 +43,31 @@ class TaskRunner:
         self.log_callback = log_callback
         self.folder_callback = folder_callback
         self.progress_callback = progress_callback
+        self.module_callback = module_callback
         self.tick_callback = tick_callback
+
         self._stop_event = threading.Event()
-        self._pause_event = threading.Event()
+        self._pause_flag = threading.Event()  # true = 请求暂停, 当前模块完后进入等待
+        self._resume_event = threading.Event()  # true = 继续执行
+        self._resume_event.set()  # 初始为"不暂停"状态
         self._lam = None
         self._running = False
+        self._pause_ack = threading.Event()  # Runner 内部标记：已进入暂停等待
         self._log_queue: queue.Queue = queue.Queue()
         self._log_thread: Optional[threading.Thread] = None
         self._folder_lock = threading.Lock()
+        self._modules_done = 0
+        self._modules_total = 0
+
+    # ------------------------------------------------------------------
+    # 外部控制 (线程安全, 可在 GUI 线程调用)
+    # ------------------------------------------------------------------
 
     def stop(self):
+        """请求强制停止"""
         self._stop_event.set()
+        self._pause_flag.set()
+        self._resume_event.set()
         if self._lam:
             try:
                 self._lam.interrupted = True
@@ -56,60 +75,58 @@ class TaskRunner:
             except Exception:
                 pass
 
-    def pause(self):
+    def request_pause(self):
+        """发出暂停请求 (当前模块完成后生效)"""
         if not self._running:
             return False
-        self._pause_event.set()
+        if self._pause_flag.is_set():
+            return True
+        self._pause_flag.set()
+        self._resume_event.set()  # 让正在 sleep 的地方醒一下
         self.status_callback(
-            self.task_id, TaskStatus.PAUSED,
-            QCoreApplication.translate("TaskRunner", "任务将在当前文件夹完成后暂停"))
+            self.task_id, TaskStatus.PAUSING,
+            QCoreApplication.translate("TaskRunner", "已请求暂停, 当前模块完成后生效"))
+        return True
+
+    def cancel_pause(self):
+        """取消待暂停状态 → 继续正常运行"""
+        if not self._running:
+            return False
+        if not self._pause_flag.is_set():
+            return True
+        self._pause_flag.clear()
+        self._resume_event.set()
+        self.status_callback(
+            self.task_id, TaskStatus.RUNNING,
+            QCoreApplication.translate("TaskRunner", "已取消暂停, 继续运行"))
         return True
 
     def resume(self):
-        if not self._running:
-            return False
-        self._pause_event.clear()
+        """从 WAITING_RESUME 状态继续"""
+        self._pause_flag.clear()
+        self._resume_event.set()
+        self._pause_ack.clear()
         self.status_callback(
             self.task_id, TaskStatus.RUNNING,
             QCoreApplication.translate("TaskRunner", "任务继续执行"))
         return True
 
+    def is_waiting_resume(self) -> bool:
+        """线程是否已进入暂停等待状态"""
+        return self._pause_ack.is_set() and not self._stop_event.is_set()
+
     def update_config(self, new_config: TaskConfig):
         self.task_config = new_config
 
-    def _on_folder_module_status(self, folder_index: int, module_name: str,
-                                 display_name: str, action: str, extra: dict):
-        """核心层 → GUI 层的文件夹模块状态桥接"""
-        from ..models.enums import ModuleExecStatus
-        from datetime import datetime
-
-        status_value = {
-            "start": ModuleExecStatus.RUNNING.value,
-            "done": ModuleExecStatus.COMPLETED.value,
-            "fail": ModuleExecStatus.FAILED.value,
-            "skip": ModuleExecStatus.SKIPPED.value,
-        }.get(action, ModuleExecStatus.WAITING.value)
-
-        error_message = extra.get("error_message", "") if isinstance(
-            extra, dict) else ""
-
-        with self._folder_lock:
-            folder_info = {
-                'index': folder_index,
-                'module_update': {
-                    'module_name': module_name,
-                    'display_name': display_name,
-                    'action': action,
-                    'status': status_value,
-                    'error_message': error_message,
-                    'timestamp': datetime.now().isoformat(),
-                }
-            }
-        self.folder_callback(self.task_id, folder_info)
+    # ------------------------------------------------------------------
+    # 运行入口 (在独立线程执行)
+    # ------------------------------------------------------------------
 
     def run(self):
         self._running = True
         save_handler: Optional[logging.Handler] = None
+        self._modules_done = 0
+        self._modules_total = self._estimate_total_modules()
 
         try:
             self.status_callback(
@@ -141,7 +158,7 @@ class TaskRunner:
             ) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
-                lam.pause_event = self._pause_event
+                lam.pause_event = self._pause_flag  # 供核心层内部 sleep/检查
                 lam.logger.addHandler(self._create_queue_handler())
 
                 if self.task_config.log_save_enabled:
@@ -149,21 +166,9 @@ class TaskRunner:
                         lam.logger, self.task_config.log_save_path)
                     if save_handler:
                         lam.logger.addHandler(save_handler)
-                        # lam.logger.info(
-                        #     _tr_ph(
-                        #         QCoreApplication.translate(
-                        #             "TaskRunner", "[LogSave]  启用额外日志保存 -> %1"),
-                        #         self.task_config.log_save_path))
 
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list
-                    # self.log_callback(
-                    #     self.task_id,
-                    #     _tr_ph(
-                    #         QCoreApplication.translate("TaskRunner",
-                    #                                    "找到 %1 个文件夹"),
-                    #         len(folders)))
-
                     for i, folder in enumerate(folders):
                         if self._stop_event.is_set():
                             break
@@ -183,47 +188,45 @@ class TaskRunner:
 
                     self.progress_callback(self.task_id, 0, len(folders))
 
+                    module_count = self._estimate_total_modules()
+                    if module_count > 0:
+                        self._modules_total = module_count * max(
+                            1, len(folders))
+                    if self._modules_total > 0:
+                        self.module_callback(
+                            self.task_id, {
+                                'modules_done': 0,
+                                'modules_total': self._modules_total
+                            })
+
                 if self._stop_event.is_set():
-                    self.status_callback(
-                        self.task_id, TaskStatus.INTERRUPTED,
-                        QCoreApplication.translate("TaskRunner", "任务被中断"))
-                    self.log_callback(
-                        self.task_id,
-                        QCoreApplication.translate("TaskRunner", "任务被用户中断"))
+                    self._finish_interrupted()
                     return
 
                 lam.run()
 
                 self._stop_log_processor()
 
-                if self._stop_event.is_set():
-                    self.status_callback(
-                        self.task_id, TaskStatus.INTERRUPTED,
-                        QCoreApplication.translate("TaskRunner", "任务被中断"))
-                    self.log_callback(
-                        self.task_id,
-                        QCoreApplication.translate("TaskRunner", "任务被用户中断"))
-                else:
-                    self.status_callback(
-                        self.task_id, TaskStatus.COMPLETED,
-                        QCoreApplication.translate("TaskRunner", "任务完成"))
-                    self.log_callback(self.task_id, "=" * 60)
-                    self.log_callback(
-                        self.task_id,
-                        _tr_ph(
-                            QCoreApplication.translate("TaskRunner",
-                                                       "任务 [%1] 执行完成"),
-                            self.task_config.task_name))
-                    self.log_callback(self.task_id, "=" * 60)
+            if self._stop_event.is_set():
+                self._finish_interrupted()
+            else:
+                self.status_callback(
+                    self.task_id, TaskStatus.COMPLETED,
+                    QCoreApplication.translate("TaskRunner", "任务完成"))
+                self.log_callback(self.task_id, "=" * 60)
+                self.log_callback(
+                    self.task_id,
+                    _tr_ph(
+                        QCoreApplication.translate("TaskRunner",
+                                                   "任务 [%1] 执行完成"),
+                        self.task_config.task_name))
+                self.log_callback(self.task_id, "=" * 60)
 
         except Exception as e:
             import traceback
             error_msg = _tr_ph(
                 QCoreApplication.translate("TaskRunner", "任务执行失败: %1"), str(e))
-            self.log_callback(
-                self.task_id,
-                _tr_ph(QCoreApplication.translate("TaskRunner", "错误: %1"),
-                       error_msg))
+            self.log_callback(self.task_id, error_msg)
             self.log_callback(self.task_id, traceback.format_exc())
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
@@ -234,6 +237,80 @@ class TaskRunner:
                 except Exception:
                     pass
             self._running = False
+            self._pause_ack.set()  # 确保等待 resume 的外部不会再等
+
+    # ------------------------------------------------------------------
+    # 核心 → GUI 桥接 (被 Lam 调用)
+    # ------------------------------------------------------------------
+
+    def _on_folder_module_status(self, folder_index: int, module_name: str,
+                                 display_name: str, action: str, extra: dict):
+        from ..models.enums import ModuleExecStatus
+        from datetime import datetime
+
+        status_value = {
+            "start": ModuleExecStatus.RUNNING.value,
+            "done": ModuleExecStatus.COMPLETED.value,
+            "fail": ModuleExecStatus.FAILED.value,
+            "skip": ModuleExecStatus.SKIPPED.value,
+        }.get(action, ModuleExecStatus.WAITING.value)
+
+        error_message = extra.get("error_message", "") if isinstance(
+            extra, dict) else ""
+
+        if action == "done":
+            self._modules_done += 1
+            self.module_callback(
+                self.task_id, {
+                    'modules_done': self._modules_done,
+                    'modules_total': self._modules_total
+                })
+
+            if self._pause_flag.is_set() and not self._stop_event.is_set():
+                self.status_callback(
+                    self.task_id, TaskStatus.WAITING_RESUME,
+                    QCoreApplication.translate("TaskRunner", "当前模块完成, 任务暂停"))
+                self._pause_ack.set()
+                self._resume_event.clear()
+                while not self._resume_event.wait(0.2):
+                    if self._stop_event.is_set():
+                        self._pause_ack.clear()
+                        return
+                self._pause_ack.clear()
+
+        with self._folder_lock:
+            folder_info = {
+                'index': folder_index,
+                'module_update': {
+                    'module_name': module_name,
+                    'display_name': display_name,
+                    'action': action,
+                    'status': status_value,
+                    'error_message': error_message,
+                    'timestamp': datetime.now().isoformat(),
+                }
+            }
+        self.folder_callback(self.task_id, folder_info)
+
+    # ------------------------------------------------------------------
+    # 辅助
+    # ------------------------------------------------------------------
+
+    def _estimate_total_modules(self) -> int:
+        cfg = self.task_config
+        names = cfg.module_order or list(cfg.modules.keys())
+        enabled = [n for n in names if cfg.is_module_enabled(n)]
+        return len(enabled)
+
+    def _finish_interrupted(self):
+        self.status_callback(
+            self.task_id, TaskStatus.INTERRUPTED,
+            QCoreApplication.translate("TaskRunner", "任务被强制中止"))
+        self.log_callback(self.task_id, "=" * 60)
+        self.log_callback(
+            self.task_id, QCoreApplication.translate("TaskRunner",
+                                                     "任务被用户强制中止"))
+        self.log_callback(self.task_id, "=" * 60)
 
     def _create_queue_handler(self) -> logging.Handler:
 
@@ -263,14 +340,6 @@ class TaskRunner:
 
     def _create_save_file_handler(self, logger: logging.Logger,
                                   save_path: str) -> Optional[logging.Handler]:
-        """
-        创建额外的文件保存 Handler。
-
-        save_path 始终当作目录处理 — 在里面自动按 YYYY-MM-DD 创建子文件夹,
-        文件名 TaskName_HHMMSS.log。任何异常只打 warning,
-        不影响主任务。
-        """
-        import time as _time
         from pathlib import Path
 
         target = (save_path or "").strip()
@@ -279,10 +348,9 @@ class TaskRunner:
 
         try:
             base_dir = Path(target)
-            today_dir = base_dir / _time.strftime('%Y-%m-%d',
-                                                  _time.localtime())
+            today_dir = base_dir / time.strftime('%Y-%m-%d', time.localtime())
             today_dir.mkdir(parents=True, exist_ok=True)
-            fname = f"{self.task_config.task_name}_{_time.strftime('%H%M%S', _time.localtime())}.log"
+            fname = f"{self.task_config.task_name}_{time.strftime('%H%M%S', time.localtime())}.log"
             target_file = today_dir / fname
 
             handler = logging.FileHandler(str(target_file), encoding='utf-8')

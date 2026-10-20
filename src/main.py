@@ -131,35 +131,15 @@ def run_gui_mode():
     _set_app_icon(app)
 
     from src.controllers.task_controller import TaskController
-    from src.models.settings import ThemeMode
-    from src.gui.theme import get_theme_manager
     from src.utils.translator import init_default_translator
 
     cfg = str(MACHINES_CONFIG_PATH)
     temp_controller = TaskController(cfg)
     global_settings = temp_controller.get_global_settings()
+    temp_controller.cleanup()
+    del temp_controller
 
     init_default_translator(global_settings.language.value)
-
-    theme_manager = get_theme_manager()
-    theme = global_settings.theme
-
-    if theme == ThemeMode.SYSTEM:
-        if sys.platform == 'win32':
-            try:
-                import winreg
-                key = winreg.OpenKey(
-                    winreg.HKEY_CURRENT_USER,
-                    r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                )
-                value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
-                theme = ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
-            except Exception:
-                theme = ThemeMode.LIGHT
-        else:
-            theme = ThemeMode.LIGHT
-
-    theme_manager.set_theme(theme)
 
     from src.gui.main_window import MainWindow
 
@@ -180,7 +160,7 @@ machines:
       markDepth: 0
 """)
 
-    window = MainWindow(cfg)
+    window = MainWindow(cfg, global_settings=global_settings)
     window.show()
 
     sys.exit(app.exec())

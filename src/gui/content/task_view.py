@@ -253,8 +253,7 @@ class TaskView(QWidget):
         """状态变化 — 终态时重置 tick 样式"""
         if task_id != self.task_id:
             return
-        if status in (TaskStatus.COMPLETED, TaskStatus.FAILED,
-                      TaskStatus.INTERRUPTED, TaskStatus.PAUSED):
+        if status.is_finished():
             self._tick_active = False
         self.info_panel.refresh()
 
@@ -273,10 +272,10 @@ class TaskView(QWidget):
         self.controller.stop_task(task_id)
 
     def _on_pause_requested(self, task_id: str):
-        self.controller.pause_task(task_id)
+        self.controller.request_pause(task_id)
 
     def _on_resume_requested(self, task_id: str):
-        self.controller.resume_task(task_id)
+        self.controller.request_resume(task_id)
 
     def refresh(self):
         """刷新视图"""

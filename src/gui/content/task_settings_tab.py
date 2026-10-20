@@ -289,12 +289,12 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(QLabel(self.tr("循环时间 / Schedule:")), 2, 0)
         self.schedule_spin = QSpinBox()
         self.schedule_spin.setRange(60, 86400)
-        self.schedule_spin.setEnabled(False)
+        self.schedule_spin.valueChanged.connect(self._on_schedule_changed)
         layout.addWidget(self.schedule_spin, 2, 1)
 
         self.schedule_check = QCheckBox(self.tr("使用全局设置"))
         self.schedule_check.toggled.connect(
-            lambda checked: self.schedule_spin.setEnabled(not checked))
+            self._on_use_global_schedule_toggled)
         layout.addWidget(self.schedule_check, 2, 2)
 
         layout.addWidget(QLabel(self.tr("(秒)")), 2, 3)
@@ -541,6 +541,8 @@ class TaskSettingsTab(QWidget):
         self.mode_combo.setCurrentIndex(1 if config.task_mode ==
                                         TaskMode.SCHEDULED else 0)
         self.schedule_spin.setValue(config.schedule_time or 3600)
+        self.schedule_check.setChecked(config.use_global_schedule)
+        self.schedule_spin.setEnabled(not config.use_global_schedule)
         self.machine_name_edit.setText(task.machine_name)
         self.debug_check.setChecked(config.debug)
         self.max_folders_spin.setValue(
@@ -590,8 +592,8 @@ class TaskSettingsTab(QWidget):
         idx = self.machine_combo.currentIndex()
         if 0 <= idx < len(machine_names):
             task.machine_name = machine_names[idx]
-        config.schedule_time = self.schedule_spin.value(
-        ) if self.mode_combo.currentIndex() == 1 else None
+        config.schedule_time = self.schedule_spin.value()
+        config.use_global_schedule = self.schedule_check.isChecked()
         config.debug = self.debug_check.isChecked()
         config.max_folders_per_run = self.max_folders_spin.value()
 
@@ -859,10 +861,24 @@ class TaskSettingsTab(QWidget):
     # 公共方法
     # ------------------------------------------------------------------ #
     def _on_mode_changed(self, index: int):
-        is_scheduled = index == 1
-        self.schedule_spin.setEnabled(is_scheduled
-                                      and not self.schedule_check.isChecked())
-        self.schedule_check.setEnabled(is_scheduled)
+        pass
+
+    def _on_schedule_changed(self, value: int):
+        if self._validating:
+            return
+        task = self.controller.get_task(self.task_id)
+        if task:
+            task.config.schedule_time = int(value)
+            self.settings_changed.emit()
+
+    def _on_use_global_schedule_toggled(self, checked: bool):
+        self.schedule_spin.setEnabled(not checked)
+        if self._validating:
+            return
+        task = self.controller.get_task(self.task_id)
+        if task:
+            task.config.use_global_schedule = checked
+            self.settings_changed.emit()
 
     def _browse_directory(self, line_edit: QLineEdit):
         directory = QFileDialog.getExistingDirectory(self, self.tr("选择目录"))
