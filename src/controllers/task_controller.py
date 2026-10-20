@@ -215,13 +215,14 @@ class TaskController(QObject):
         return runner.resume()
 
     def stop_task(self, task_id: str) -> bool:
-        """强制停止"""
+        """强制停止 —— 同时清除循环标记，防止重启后又自动开启"""
         self._cancel_schedule(task_id)
         self._stop_countdown(task_id)
 
         task = self.tasks.get(task_id)
         if task:
             task.stop_requested = True
+            task.loop_enabled = False
             if task.status in (TaskStatus.RUNNING, TaskStatus.PENDING,
                                TaskStatus.PAUSING, TaskStatus.WAITING_RESUME):
                 task.status = TaskStatus.STOPPING
@@ -229,7 +230,7 @@ class TaskController(QObject):
             elif task.status == TaskStatus.COUNTDOWN:
                 task.status = TaskStatus.IDLE
                 self.task_status_changed.emit(task_id, TaskStatus.IDLE)
-                return True
+        self._save_loop_state()
 
         runner = self.runners.get(task_id)
         if runner:
@@ -774,6 +775,8 @@ class TaskController(QObject):
         registry = ModuleRegistry()
         registry.discover()
         for module in registry.modules(config.module_order or None):
+            if not config.is_module_enabled(module.name):
+                continue
             values = config.module_settings(module.name)
             if module.validate(values):
                 return False

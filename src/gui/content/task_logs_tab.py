@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTextEdit,
                                QPushButton, QFileDialog, QMessageBox, QLabel)
-from PySide6.QtCore import Qt, Signal, QEvent
+from PySide6.QtCore import Qt, Signal, QEvent, QTimer
 
 from ...controllers.task_controller import TaskController
 
@@ -66,6 +66,10 @@ class TaskLogsTab(QWidget):
         self.log_text.setReadOnly(True)
         layout.addWidget(self.log_text)
 
+        self._auto_scroll = True
+        sb = self.log_text.verticalScrollBar()
+        sb.valueChanged.connect(self._on_scroll_changed)
+
     def _connect_signals(self):
         """连接信号"""
         self.controller.task_log_received.connect(self._on_log_received)
@@ -87,6 +91,15 @@ class TaskLogsTab(QWidget):
     def refresh(self):
         """刷新日志行数统计 (不清空)"""
         self._update_line_count()
+
+    def _on_scroll_changed(self, value: int):
+        """用户手动上滚时暂停自动滚动，滚回底部时恢复"""
+        sb = self.log_text.verticalScrollBar()
+        self._auto_scroll = (value >= sb.maximum() - 2)
+
+    def _scroll_to_bottom(self):
+        sb = self.log_text.verticalScrollBar()
+        sb.setValue(sb.maximum())
 
     def _on_log_received(self, task_id: str, message: str):
         """日志接收回调"""
@@ -110,8 +123,8 @@ class TaskLogsTab(QWidget):
 
         self._update_line_count()
 
-        scrollbar = self.log_text.verticalScrollBar()
-        scrollbar.setValue(scrollbar.maximum())
+        if self._auto_scroll:
+            QTimer.singleShot(0, self._scroll_to_bottom)
 
     def _update_line_count(self):
         """更新行数"""

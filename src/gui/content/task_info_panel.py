@@ -378,15 +378,15 @@ class TaskInfoPanel(QWidget):
             self._start_blink(self.stop_btn)
 
         elif s == TaskStatus.COMPLETED:
-            self.control_btn.setText(self.tr("✅ 已完成"))
-            self.control_btn.setEnabled(False)
+            self.control_btn.setText(self.tr("▶ 再次运行"))
+            self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.FAILED:
-            self.control_btn.setText(self.tr("❌ 失败"))
-            self.control_btn.setEnabled(False)
-            self.control_btn.setStyleSheet("background-color: #e74c3c;")
+            self.control_btn.setText(self.tr("▶ 重试"))
+            self.control_btn.setEnabled(True)
+            self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.INTERRUPTED:
@@ -411,7 +411,8 @@ class TaskInfoPanel(QWidget):
             return
         s = task.status
 
-        if s in (TaskStatus.IDLE, TaskStatus.INTERRUPTED):
+        if s in (TaskStatus.IDLE, TaskStatus.INTERRUPTED, TaskStatus.COMPLETED,
+                 TaskStatus.FAILED):
             self.start_requested.emit(self.task_id)
         elif s == TaskStatus.COUNTDOWN:
             self.start_requested.emit(self.task_id)

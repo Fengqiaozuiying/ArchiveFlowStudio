@@ -34,32 +34,21 @@ class TaskStatus(Enum):
         }.get(self, self.value)
 
     def sidebar_icon_state(self) -> str:
-        """侧边栏图标应显示的状态名 (映射到 tasks/*.svg)"""
-        if self in (TaskStatus.RUNNING, TaskStatus.PAUSING):
-            return "running"  # 橘黄双竖 = pause 图标
-        if self in (TaskStatus.STOPPING, TaskStatus.INTERRUPTED):
-            return "interrupted"  # 红色方块
-        if self == TaskStatus.FAILED:
-            return "failed"
-        if self == TaskStatus.COMPLETED:
-            return "completed"
-        if self == TaskStatus.WAITING_RESUME:
-            return "idle"  # 恢复绿色三角
-        return "idle"  # IDLE / COUNTDOWN / PENDING → 绿色三角
+        return self.value
 
     def dot_color(self) -> str:
         """状态点颜色"""
         return {
             TaskStatus.IDLE: "#95a5a6",
             TaskStatus.COUNTDOWN: "#3498db",
-            TaskStatus.PENDING: "#f39c12",
+            TaskStatus.PENDING: "#1abc9c",
             TaskStatus.RUNNING: "#27ae60",
-            TaskStatus.PAUSING: "#27ae60",
+            TaskStatus.PAUSING: "#1abc9c",
             TaskStatus.WAITING_RESUME: "#3498db",
-            TaskStatus.STOPPING: "#e74c3c",
-            TaskStatus.COMPLETED: "#95a5a6",
+            TaskStatus.STOPPING: "#e67e22",
+            TaskStatus.COMPLETED: "#27ae60",
             TaskStatus.FAILED: "#e74c3c",
-            TaskStatus.INTERRUPTED: "#95a5a6",
+            TaskStatus.INTERRUPTED: "#e74c3c",
         }.get(self, "#7f8c8d")
 
     def dot_blink(self) -> str:

@@ -202,20 +202,28 @@ class TaskListItem(QWidget):
             fallback_map = {
                 "home": "🏠",
                 "settings": "⚙️",
-                "idle": "▶",
-                "running": "⏸",
-                "interrupted": "⏹",
-                "completed": "✅",
-                "failed": "❌",
+                "idle": "○",
+                "countdown": "◐",
+                "pending": "▶",
+                "running": "▶",
+                "pausing": "⏸",
+                "wait_resume": "⏸",
+                "stopping": "■",
+                "completed": "✓",
+                "failed": "✗",
+                "interrupted": "■",
             }
-            fallback = fallback_map.get(icon_state, "▶")
+            fallback = fallback_map.get(icon_state, "○")
             self.icon_label.setText(fallback)
             self.icon_label.setStyleSheet("font-size: 14px; color: #cccccc;")
             self.icon_label.setFixedWidth(20)
 
+        clickable_states = ("idle", "countdown", "running", "pausing",
+                            "wait_resume", "stopping", "completed", "failed",
+                            "interrupted")
         if self.is_home or self.is_settings:
             self.icon_label.setCursor(Qt.ArrowCursor)
-        elif self._status.sidebar_icon_state() in ("running", "interrupted"):
+        elif self._status.sidebar_icon_state() in clickable_states:
             self.icon_label.setCursor(Qt.PointingHandCursor)
         else:
             self.icon_label.setCursor(Qt.ArrowCursor)

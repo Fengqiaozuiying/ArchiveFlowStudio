@@ -163,6 +163,7 @@ class MainWindow(QMainWindow):
         self.sidebar.task_name_confirmed.connect(
             self._start_task_settings_lock)
         self.content.task_settings_saved.connect(self._on_task_settings_saved)
+        self.content.task_stop_requested.connect(self._on_task_stop_requested)
         self.sidebar.status_message_requested.connect(
             self.status_bar.set_status)
         self.sidebar.task_add_requested.connect(self._on_task_add_requested)
@@ -603,11 +604,17 @@ class MainWindow(QMainWindow):
         if not task:
             return
 
-        # 倒计时中直接停止，不弹确认
         if task.status == TaskStatus.COUNTDOWN:
-            self.task_controller.stop_task(task_id)
+            self.task_controller.stop_loop(task_id)
             self.status_bar.set_status(
                 self.tr("循环任务 '%1' 已停止", task.config.task_name), "#95a5a6")
+            return
+
+        if task.status == TaskStatus.STOPPING:
+            self.task_controller.stop_task(task_id)
+            return
+
+        if not task.status.is_active():
             return
 
         reply = QMessageBox.question(
@@ -615,10 +622,8 @@ class MainWindow(QMainWindow):
             self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。", task.config.task_name),
             QMessageBox.Yes | QMessageBox.No)
         if reply != QMessageBox.Yes:
-            # 如果是 PAUSING 状态，取消暂停请求
-            if task.status == TaskStatus.PAUSING:
-                self.task_controller.cancel_pause(task_id)
             return
+
         if self.task_controller.stop_task(task_id):
             self.status_bar.set_status(self.tr("正在停止任务..."), "#e74c3c")
         else:

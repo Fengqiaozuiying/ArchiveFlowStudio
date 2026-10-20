@@ -32,12 +32,15 @@ class IconLoader:
     # 状态颜色
     STATUS_COLORS = {
         "idle": "#95a5a6",
-        "pending": "#95a5a6",
-        "running": "#f39c12",
+        "countdown": "#3498db",
+        "pending": "#1abc9c",
+        "running": "#27ae60",
+        "pausing": "#1abc9c",
+        "wait_resume": "#3498db",
+        "stopping": "#e67e22",
         "completed": "#27ae60",
         "failed": "#e74c3c",
-        "interrupted": "#e67e22",
-        "paused": "#3498db",
+        "interrupted": "#e74c3c",
     }
 
     _instance = None
@@ -80,12 +83,7 @@ class IconLoader:
         with open(svg_path, 'r', encoding='utf-8') as f:
             svg_content = f.read()
 
-        # 替换 currentColor 为目标颜色
         svg_content = svg_content.replace('currentColor', color)
-        # 也替换其他可能的颜色值
-        import re
-        color_pattern = r'#[0-9a-fA-F]{6}'
-        svg_content = re.sub(color_pattern, color, svg_content)
 
         renderer = QSvgRenderer(svg_content.encode('utf-8'))
         pixmap = QPixmap(size, size)
@@ -150,44 +148,40 @@ class IconLoader:
     # ========== 任务状态图标 ==========
 
     def get_task_icon(self, status: str, size: int = 20) -> QIcon:
-        """获取任务状态图标"""
+        """获取任务状态图标 - 始终使用状态色"""
         cache_key = f"task_{status}_{self._current_theme}_{size}"
         if cache_key in self._cache:
             return self._cache[cache_key]
 
         icon_map = {
-            "idle": "tasks/idle.svg",
-            "pending": "tasks/pending.svg",
-            "running": "tasks/running.svg",
-            "completed": "tasks/completed.svg",
-            "failed": "tasks/failed.svg",
-            "interrupted": "tasks/interrupted.svg",
+            "idle": "sidebar/tasks/status/idle.svg",
+            "countdown": "sidebar/tasks/status/countdown.svg",
+            "pending": "sidebar/tasks/status/pending.svg",
+            "running": "sidebar/tasks/status/running.svg",
+            "pausing": "sidebar/tasks/status/pausing.svg",
+            "wait_resume": "sidebar/tasks/status/wait_resume.svg",
+            "stopping": "sidebar/tasks/status/stopping.svg",
+            "completed": "sidebar/tasks/status/completed.svg",
+            "failed": "sidebar/tasks/status/failed.svg",
+            "interrupted": "sidebar/tasks/status/interrupted.svg",
         }
-        svg_path = self.icons_dir / icon_map.get(status, "tasks/idle.svg")
+        svg_path = self.icons_dir / icon_map.get(
+            status, "sidebar/tasks/status/idle.svg")
+
+        status_color = self.STATUS_COLORS.get(status,
+                                              self.get_theme_color("normal"))
 
         icon = QIcon()
 
-        # 正常状态 - 使用主题颜色
-        normal_color = self.get_theme_color("normal")
-        normal_pixmap = self._get_colored_pixmap(svg_path, normal_color, size)
+        normal_pixmap = self._get_colored_pixmap(svg_path, status_color, size)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 
-        # 选中状态 - 使用状态颜色
-        if status in self.STATUS_COLORS:
-            selected_color = self.STATUS_COLORS[status]
-        else:
-            selected_color = self.get_theme_color("selected")
-        selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
-                                                   size)
-        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
-        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
+        icon.addPixmap(normal_pixmap, QIcon.Selected, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Selected, QIcon.Off)
 
-        # 悬停状态
-        hover_color = self.get_theme_color("hover")
-        hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
-        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
-        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.Off)
+        icon.addPixmap(normal_pixmap, QIcon.Active, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Active, QIcon.Off)
 
         self._cache[cache_key] = icon
         return icon
@@ -228,16 +222,20 @@ class IconLoader:
         return self.icons_dir / path
 
     def get_task_icon_path(self, status: str) -> Path:
-        """获取任务状态图标路径"""
         icon_map = {
-            "idle": "tasks/idle.svg",
-            "pending": "tasks/pending.svg",
-            "running": "tasks/running.svg",
-            "completed": "tasks/completed.svg",
-            "failed": "tasks/failed.svg",
-            "interrupted": "tasks/interrupted.svg",
+            "idle": "sidebar/tasks/status/idle.svg",
+            "countdown": "sidebar/tasks/status/countdown.svg",
+            "pending": "sidebar/tasks/status/pending.svg",
+            "running": "sidebar/tasks/status/running.svg",
+            "pausing": "sidebar/tasks/status/pausing.svg",
+            "wait_resume": "sidebar/tasks/status/wait_resume.svg",
+            "stopping": "sidebar/tasks/status/stopping.svg",
+            "completed": "sidebar/tasks/status/completed.svg",
+            "failed": "sidebar/tasks/status/failed.svg",
+            "interrupted": "sidebar/tasks/status/interrupted.svg",
         }
-        return self.get_icon_path(icon_map.get(status, "tasks/idle.svg"))
+        return self.get_icon_path(
+            icon_map.get(status, "sidebar/tasks/status/idle.svg"))
 
     def get_sidebar_icon_path(self, name: str) -> Path:
         """获取侧边栏图标路径"""

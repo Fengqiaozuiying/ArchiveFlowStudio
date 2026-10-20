@@ -262,6 +262,47 @@ EN_TRANSLATIONS = {
     "错误: %1": "Error: %1",
     "[LogSave] 无法创建额外日志目录 %1: %2":
     "[LogSave] Cannot create log directory %1: %2",
+    "任务 '%1' 已进入循环倒计时": "Task '%1' entered loop countdown",
+    "任务 '%1' 无法启动循环": "Task '%1' cannot start loop",
+    "单次任务 '%1' 已开始": "One-time task '%1' started",
+    "暂停请求已发出": "Pause request issued",
+    "当前无法暂停": "Cannot pause right now",
+    "任务已继续执行": "Task resumed",
+    "当前无法继续": "Cannot resume right now",
+    "已取消暂停, 任务继续运行": "Pause cancelled, task continues",
+    "当前无法取消暂停": "Cannot cancel pause right now",
+    "循环任务 '%1' 已停止": "Loop task '%1' stopped",
+    "确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。":
+    "Force stop task '%1'?\nCurrent module will be aborted immediately.",
+    "正在停止任务...": "Stopping task...",
+    '此时间作为全局默认值，每个任务可在自身设置中勾选"使用全局设置"来引用此处':
+    "This is the global default. Each task can reference it by checking 'Use global settings'.",
+    "全局定时时间 (秒):": "Global schedule (seconds):",
+    "任务管理": "Task Management",
+    "文件列表留存上限:": "File list retention limit:",
+    "0 = 不限制": "0 = unlimited",
+    "运行日志最大行数:": "Max log lines:",
+    "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。运行日志超过最大行数时自动删除最早的内容":
+    "Auto-clean oldest completed tasks beyond this limit; folder list per task is also trimmed at each run start. Oldest log entries are auto-deleted when exceeding max lines.",
+    "循环运行中": "Running in loop",
+    "循环运行": "Loop",
+    "单次运行": "Once",
+    "暂停": "Pause",
+    "继续": "Resume",
+    "进行中": "In progress",
+    " (+)": " (+)",
+    " (-)": " (-)",
+    "本次不执行": "Skip this run",
+    "▶ 立即执行": "▶ Run Now",
+    "⏳ 启动中...": "⏳ Starting...",
+    "Ⅱ 取消暂停": "Ⅱ Cancel Pause",
+    "⏹ 停止中...": "⏹ Stopping...",
+    "已请求暂停, 当前模块完成后生效":
+    "Pause requested, effective after current module finishes",
+    "已取消暂停, 继续运行": "Pause cancelled, continuing",
+    "当前模块完成, 任务暂停": "Current module done, task paused",
+    "任务被强制中止": "Task forcefully aborted",
+    "任务被用户强制中止": "Task forcefully aborted by user",
 }
 
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}

@@ -20,6 +20,7 @@ class ContentWidget(QWidget):
 
     task_selected = Signal(str)
     task_settings_saved = Signal(str)
+    task_stop_requested = Signal(str)
 
     # 页面索引
     PAGE_WELCOME = 0
@@ -109,6 +110,7 @@ class ContentWidget(QWidget):
                 view = TaskView(task_id, self.task_controller)
                 self.task_views[task_id] = view
                 view.settings_saved.connect(self.task_settings_saved.emit)
+                view.task_stop_requested.connect(self.task_stop_requested.emit)
                 self.stacked.addWidget(view)
                 view_created = True
 

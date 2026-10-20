@@ -159,7 +159,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                         ))
             min_depth = len(matchs) if min_depth is None else min(
                 min_depth, len(matchs))
-    if min_depth <= mark_depth:
+    if min_depth is not None and min_depth <= mark_depth:
         errors.append(
             ValidationError(
                 key="tasks.markDepth",

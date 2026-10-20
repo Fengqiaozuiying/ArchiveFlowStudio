@@ -333,11 +333,12 @@ class SidebarWidget(QWidget):
             self.task_cancel_pause_requested.emit(self._selected_id)
         elif s == TaskStatus.WAITING_RESUME:
             self.task_resume_requested.emit(self._selected_id)
-        elif s == TaskStatus.IDLE:
+        elif s in (TaskStatus.IDLE, TaskStatus.COMPLETED, TaskStatus.FAILED,
+                   TaskStatus.INTERRUPTED):
             self.task_run_requested.emit(self._selected_id, "once")
         elif s == TaskStatus.COUNTDOWN:
             self.task_run_requested.emit(self._selected_id, "now")
-        elif s in (TaskStatus.STOPPING, TaskStatus.INTERRUPTED):
+        elif s in (TaskStatus.STOPPING, TaskStatus.PENDING):
             self.task_stop_requested.emit(self._selected_id)
 
     def _on_icon_clicked(self):

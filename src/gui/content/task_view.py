@@ -22,6 +22,7 @@ class TaskView(QWidget):
     """任务详情视图"""
 
     settings_saved = Signal(str)
+    task_stop_requested = Signal(str)
 
     def __init__(self, task_id: str, controller: TaskController, parent=None):
         super().__init__(parent)
@@ -271,8 +272,8 @@ class TaskView(QWidget):
         self.controller.start_task(task_id)
 
     def _on_stop_requested(self, task_id: str):
-        """停止任务请求"""
-        self.controller.stop_task(task_id)
+        """停止任务请求 —— 委托给 main_window 做统一决策（弹窗确认等）"""
+        self.task_stop_requested.emit(task_id)
 
     def _on_pause_requested(self, task_id: str):
         self.controller.request_pause(task_id)
