@@ -190,6 +190,8 @@ class MainWindow(QMainWindow):
             self._on_task_pause_requested)
         self.sidebar.task_resume_requested.connect(
             self._on_task_resume_requested)
+        self.sidebar.task_cancel_pause_requested.connect(
+            self._on_task_cancel_pause_requested)
 
     def _setup_timers(self):
         """设置定时器"""
@@ -588,6 +590,13 @@ class MainWindow(QMainWindow):
             self.status_bar.set_status(self.tr("任务已继续执行"), "#27ae60")
         else:
             self.status_bar.set_status(self.tr("当前无法继续"), "#e74c3c")
+
+    def _on_task_cancel_pause_requested(self, task_id: str):
+        """取消待暂停 — PAUSING → RUNNING"""
+        if self.task_controller.cancel_pause(task_id):
+            self.status_bar.set_status(self.tr("已取消暂停, 任务继续运行"), "#27ae60")
+        else:
+            self.status_bar.set_status(self.tr("当前无法取消暂停"), "#e74c3c")
 
     def _on_task_stop_requested(self, task_id: str):
         task = self.task_controller.get_task(task_id)

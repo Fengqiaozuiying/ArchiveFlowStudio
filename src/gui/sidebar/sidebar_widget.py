@@ -31,6 +31,7 @@ class SidebarWidget(QWidget):
     task_stop_requested = Signal(str)
     task_pause_requested = Signal(str)
     task_resume_requested = Signal(str)
+    task_cancel_pause_requested = Signal(str)
     sidebar_item_clicked = Signal(str)
     status_message_requested = Signal(str, str)
     task_name_confirmed = Signal(str)
@@ -326,8 +327,10 @@ class SidebarWidget(QWidget):
         if not task:
             return
         s = task.status
-        if s in (TaskStatus.RUNNING, TaskStatus.PAUSING):
+        if s == TaskStatus.RUNNING:
             self.task_pause_requested.emit(self._selected_id)
+        elif s == TaskStatus.PAUSING:
+            self.task_cancel_pause_requested.emit(self._selected_id)
         elif s == TaskStatus.WAITING_RESUME:
             self.task_resume_requested.emit(self._selected_id)
         elif s == TaskStatus.IDLE:
@@ -487,11 +490,9 @@ class SidebarWidget(QWidget):
         s = task.status
 
         if s == TaskStatus.RUNNING:
-            # 运行中 → 请求暂停
             self.task_pause_requested.emit(self._selected_id)
         elif s == TaskStatus.PAUSING:
-            # PAUSING → 取消暂停请求 (继续运行)
-            self.task_resume_requested.emit(self._selected_id)
+            self.task_cancel_pause_requested.emit(self._selected_id)
         elif s == TaskStatus.WAITING_RESUME:
             # 等待中 → 继续执行
             self.task_resume_requested.emit(self._selected_id)

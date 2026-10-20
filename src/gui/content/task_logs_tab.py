@@ -69,11 +69,24 @@ class TaskLogsTab(QWidget):
     def _connect_signals(self):
         """连接信号"""
         self.controller.task_log_received.connect(self._on_log_received)
+        self.controller.task_status_changed.connect(
+            self._on_task_status_changed)
+
+    def _on_task_status_changed(self, task_id: str, status):
+        """任务状态变化 —— 全新一轮运行时清空旧日志"""
+        if task_id != self.task_id:
+            return
+        from ...models.enums import TaskStatus
+        if status == TaskStatus.RUNNING:
+            prev = getattr(self, '_prev_status', None)
+            if prev is None or not prev.is_active():
+                self.log_text.clear()
+                self._update_line_count()
+        self._prev_status = status
 
     def refresh(self):
-        """刷新日志"""
-        self.log_text.clear()
-        self.line_count_label.setText(self.tr("行数: %1", 0))
+        """刷新日志行数统计 (不清空)"""
+        self._update_line_count()
 
     def _on_log_received(self, task_id: str, message: str):
         """日志接收回调"""
@@ -81,6 +94,20 @@ class TaskLogsTab(QWidget):
             return
 
         self.log_text.append(message)
+
+        try:
+            gs = self.controller.get_global_settings()
+            max_lines = getattr(gs, 'max_log_lines', 200) or 200
+        except Exception:
+            max_lines = 200
+
+        if max_lines > 0:
+            doc = self.log_text.document()
+            if doc.blockCount() > max_lines:
+                text = self.log_text.toPlainText()
+                lines = text.split('\n')
+                self.log_text.setPlainText('\n'.join(lines[-max_lines:]))
+
         self._update_line_count()
 
         scrollbar = self.log_text.verticalScrollBar()

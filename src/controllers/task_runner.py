@@ -82,7 +82,6 @@ class TaskRunner:
         if self._pause_flag.is_set():
             return True
         self._pause_flag.set()
-        self._resume_event.set()  # 让正在 sleep 的地方醒一下
         self.status_callback(
             self.task_id, TaskStatus.PAUSING,
             QCoreApplication.translate("TaskRunner", "已请求暂停, 当前模块完成后生效"))
@@ -158,7 +157,7 @@ class TaskRunner:
             ) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
-                lam.pause_event = self._pause_flag  # 供核心层内部 sleep/检查
+                lam.pause_event = self._pause_flag
                 lam.logger.addHandler(self._create_queue_handler())
 
                 if self.task_config.log_save_enabled:
@@ -248,11 +247,22 @@ class TaskRunner:
         from ..models.enums import ModuleExecStatus
         from datetime import datetime
 
+        if action == "folder_done":
+            self.module_callback(
+                self.task_id, {
+                    'folders_done': extra.get('folders_done', 0),
+                    'folders_total': extra.get('folders_total', 0),
+                })
+            return
+
         status_value = {
             "start": ModuleExecStatus.RUNNING.value,
             "done": ModuleExecStatus.COMPLETED.value,
             "fail": ModuleExecStatus.FAILED.value,
             "skip": ModuleExecStatus.SKIPPED.value,
+            "aborted": ModuleExecStatus.ABORTED.value,
+            "skip_after_interrupt":
+            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT.value,
         }.get(action, ModuleExecStatus.WAITING.value)
 
         error_message = extra.get("error_message", "") if isinstance(
@@ -271,12 +281,6 @@ class TaskRunner:
                     self.task_id, TaskStatus.WAITING_RESUME,
                     QCoreApplication.translate("TaskRunner", "当前模块完成, 任务暂停"))
                 self._pause_ack.set()
-                self._resume_event.clear()
-                while not self._resume_event.wait(0.2):
-                    if self._stop_event.is_set():
-                        self._pause_ack.clear()
-                        return
-                self._pause_ack.clear()
 
         with self._folder_lock:
             folder_info = {

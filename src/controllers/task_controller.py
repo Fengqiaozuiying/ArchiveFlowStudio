@@ -158,7 +158,13 @@ class TaskController(QObject):
         task.current_run_modules_done = 0
         task.current_run_total_modules = 0
         task.forced_interrupted_modules = set()
-        task._folder_offset = len(task.folders)
+
+        gs = self.get_global_settings()
+        limit = max(0, int(getattr(gs, 'max_completed_tasks', 10) or 10))
+        if limit > 0 and len(task.folders) > limit:
+            task.folders = task.folders[-limit:]
+
+        task._folder_offset = max((f.index for f in task.folders), default=0)
         task.processed_folders = 0
         task.progress_total = 0
         self.task_status_changed.emit(task_id, TaskStatus.PENDING)
@@ -384,6 +390,12 @@ class TaskController(QObject):
                     }:
                 continue
             tid = self._add_idle_task(config)
+            if config.last_run_end_time:
+                try:
+                    self.tasks[tid].end_time = datetime.fromisoformat(
+                        config.last_run_end_time)
+                except (ValueError, TypeError):
+                    pass
             loop_entry = loop_state.get(config.task_name)
             if loop_entry:
                 if isinstance(loop_entry, dict):
@@ -642,7 +654,8 @@ class TaskController(QObject):
             task.running_config = None
             task.pause_requested = False
             task.stop_requested = False
-            task.total_folders = len(task.folders)
+            task.config.last_run_end_time = task.end_time.isoformat()
+            self.save_task(task_id)
 
             if status == TaskStatus.COMPLETED:
                 task.current_run_total_modules = max(
@@ -668,13 +681,19 @@ class TaskController(QObject):
             self.task_log_received.emit(task_id, message)
 
     def _on_module_progress(self, task_id: str, info: dict):
-        if task_id in self.tasks:
-            task = self.tasks[task_id]
+        if task_id not in self.tasks:
+            return
+        task = self.tasks[task_id]
+
+        if 'folders_done' in info:
+            task.processed_folders = info['folders_done']
+            task.total_folders = info.get('folders_total', task.total_folders)
+        else:
             task.current_run_modules_done = info.get('modules_done', 0)
             task.current_run_total_modules = info.get('modules_total', 0)
-            self.task_module_progress.emit(task_id,
-                                           info.get('modules_done', 0),
-                                           info.get('modules_total', 0))
+
+        self.task_module_progress.emit(task_id, task.current_run_modules_done,
+                                       task.current_run_total_modules)
 
     def _on_folder_info(self, task_id: str, folder_info: dict):
         task = self.tasks.get(task_id)
@@ -697,7 +716,6 @@ class TaskController(QObject):
                             name=folder_info.get('name', ''),
                             modified_time=folder_info.get('modified_time', ''))
         task.folders.append(folder)
-        task.total_folders = len(task.folders)
         self.folder_added.emit(task_id, folder_info)
 
     def _apply_module_update(self, task, folder_index: int,
@@ -723,15 +741,18 @@ class TaskController(QObject):
             folder.set_module_failed(mod_name, error_message)
         elif action == "skip":
             folder.set_module_skipped(mod_name, error_message)
+        elif action == "aborted":
+            folder.set_module_aborted(mod_name, error_message)
+        elif action == "skip_after_interrupt":
+            folder.set_module_skipped_after_interrupt(mod_name, error_message)
 
     def _on_progress_update(self, task_id: str, current: int, total: int):
         task = self.tasks.get(task_id)
         if not task:
             return
-        offset = getattr(task, '_folder_offset', 0)
-        task.processed_folders = offset + current
         task.progress_total = total
-        task.total_folders = len(task.folders)
+        if total > 0:
+            task.total_folders = total
         self.task_progress_updated.emit(task_id, current, total)
 
     def _on_tick_message(self,
@@ -764,15 +785,22 @@ class TaskController(QObject):
         if max_count <= 0:
             return
 
-        completed = [(tid, t) for tid, t in self.tasks.items()
-                     if t.status.is_finished()]
-        if len(completed) <= max_count:
+        def _is_removable(t):
+            if t.status.is_finished():
+                return True
+            if t.end_time is not None and not t.status.is_active():
+                return True
+            return False
+
+        removable = [(tid, t) for tid, t in self.tasks.items()
+                     if _is_removable(t)]
+        if len(removable) <= max_count:
             return
 
-        completed.sort(
+        removable.sort(
             key=lambda x: x[1].end_time or x[1].start_time or datetime.min)
 
-        to_remove = completed[:len(completed) - max_count]
+        to_remove = removable[:len(removable) - max_count]
         for tid, task in to_remove:
             with self._lock:
                 self.tasks.pop(tid, None)

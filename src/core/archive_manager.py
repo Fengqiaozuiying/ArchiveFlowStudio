@@ -22,6 +22,11 @@ from ..models.task import TaskConfig
 from .core_Modules import ModuleRegistry
 from ..utils.animate import animate
 
+
+class ArchiveInterruptedError(Exception):
+    """模块执行过程中被强制中断时抛出"""
+
+
 ARCHIVE_MANAGER_TRANSLATIONS = {
     "Start": "开始阶段",
     "Handler": "处理阶段",
@@ -356,6 +361,7 @@ class LogArchiveManager:
         self.folder_status_callback = folder_status_callback
         self._progress_current = 0
         self._progress_total = 0
+        self._finished_pairs: set = set()
 
         self.task_config = task_config
 
@@ -566,13 +572,18 @@ class LogArchiveManager:
         if self.stop_event and self.stop_event.is_set():
             self.interrupted = True
             return True
-        if self.pause_event:
-            while self.pause_event.is_set():
-                if self.stop_event and self.stop_event.is_set():
-                    self.interrupted = True
-                    return True
-                self.pause_event.wait(0.2)
         return self.interrupted
+
+    def _notify_aborted_remaining(self, enabled_modules):
+        if not self.folder_status_callback:
+            return
+        module_list = list(enabled_modules)
+        for f_idx in range(1, self.folder_len + 1):
+            for m in module_list:
+                if (f_idx, m.name) in self._finished_pairs:
+                    continue
+                self._notify_folder_status(f_idx, m.name, m.display_name,
+                                           "skip_after_interrupt")
 
     def _report_progress(self):
         self._progress_current += 1
@@ -674,6 +685,7 @@ class LogArchiveManager:
         ]
 
         self._progress_total = self.folder_len * len(enabled_modules)
+        self._folders_done = 0
 
         self.logger.info("📂 " + m_tr["ArchiveManager.HandleFolders"] %
                          self.folder_len)
@@ -702,6 +714,7 @@ class LogArchiveManager:
                 self.logger.info(f"  ⋙⋙⋙ {folder.orig_path}")
                 for module in enabled_modules:
                     if self._check_interrupted():
+                        self._notify_aborted_remaining(enabled_modules)
                         return
                     self._flush_locker(f"{module.name}  ⋙  ")
                     settings = self.task_config.module_settings(module.name) \
@@ -713,12 +726,31 @@ class LogArchiveManager:
                     module_error = None
                     try:
                         module.execute(folder, self, settings)
+                        self.module_context.tick_done()
+                        self.module_context.status(f"模块 [{module.name}] 执行完成",
+                                                   color="#27ae60")
+                    except ArchiveInterruptedError:
+                        self.module_context._current_module = None
+                        self._notify_folder_status(folder_idx, module.name,
+                                                   module.display_name,
+                                                   "aborted")
+                        self._finished_pairs.add((folder_idx, module.name))
+                        self._notify_aborted_remaining(enabled_modules)
+                        return
                     except Exception as exc:
                         module_error = f"{type(exc).__name__}: {exc}"
                         self.logger.error(
                             f"模块 [{module.name}] 执行异常: {module_error}")
 
                     self.module_context._current_module = None
+
+                    if self._check_interrupted():
+                        self._notify_folder_status(folder_idx, module.name,
+                                                   module.display_name,
+                                                   "aborted")
+                        self._finished_pairs.add((folder_idx, module.name))
+                        self._notify_aborted_remaining(enabled_modules)
+                        return
 
                     if module_error:
                         self._notify_folder_status(
@@ -728,8 +760,25 @@ class LogArchiveManager:
                         self._notify_folder_status(folder_idx, module.name,
                                                    module.display_name, "done")
 
+                    self._finished_pairs.add((folder_idx, module.name))
                     self._flush_locker("✅")
                     self._report_progress()
+                    if self.pause_event and self.pause_event.is_set():
+                        while self.pause_event.is_set():
+                            if self._check_interrupted():
+                                self._notify_folder_status(
+                                    folder_idx, module.name,
+                                    module.display_name, "aborted")
+                                self._notify_aborted_remaining(enabled_modules)
+                                return
+                            time.sleep(0.1)
+                self._folders_done += 1
+                if self.folder_status_callback:
+                    self.folder_status_callback(
+                        -1, "", "", "folder_done", {
+                            "folders_done": self._folders_done,
+                            "folders_total": self.folder_len,
+                        })
                 self._flush_locker("-" * 50)
                 if count < self.folder_len:
                     self.logger.info("-" * 50)

@@ -81,6 +81,9 @@ class TaskConfig:
     log_save_enabled: bool = False
     log_save_path: str = ""
 
+    # ========== 元信息 ==========
+    last_run_end_time: Optional[str] = None
+
     # ------------------------------------------------------------------
     # 便捷访问 —— 让 LogArchiveManager 和各模块不用到处 .get
     # ------------------------------------------------------------------
@@ -135,6 +138,7 @@ class TaskConfig:
             'cleanup_blacklist': self.cleanup_blacklist,
             'log_save_enabled': self.log_save_enabled,
             'log_save_path': self.log_save_path,
+            'last_run_end_time': self.last_run_end_time,
         }
 
     @classmethod
@@ -159,6 +163,7 @@ class TaskConfig:
             cleanup_blacklist=data.get('cleanup_blacklist', []),
             log_save_enabled=data.get('log_save_enabled', False),
             log_save_path=data.get('log_save_path', ''),
+            last_run_end_time=data.get('last_run_end_time'),
         )
 
     def clone(self) -> 'TaskConfig':
@@ -285,9 +290,6 @@ class TaskInfo:
         if self.current_run_total_modules > 0:
             return min(100.0, (self.current_run_modules_done /
                                self.current_run_total_modules) * 100)
-        if self.progress_total > 0:
-            return min(100.0,
-                       (self.processed_folders / self.progress_total) * 100)
         return 0.0
 
     @property

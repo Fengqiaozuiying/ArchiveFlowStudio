@@ -4,7 +4,8 @@
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
-                               QProgressBar, QPushButton, QSizePolicy)
+                               QProgressBar, QPushButton, QSizePolicy,
+                               QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, QTimer, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
@@ -18,6 +19,7 @@ class TaskInfoPanel(QWidget):
     stop_requested = Signal(str)  # task_id
     pause_requested = Signal(str)  # task_id
     resume_requested = Signal(str)  # task_id
+    cancel_pause_requested = Signal(str)  # task_id
 
     def __init__(self, task_id: str, controller: TaskController, parent=None):
         super().__init__(parent)
@@ -26,6 +28,11 @@ class TaskInfoPanel(QWidget):
         self.controller = controller
         self._settings_saved = False
         self._is_dark = True
+        self._blink_timer = QTimer(self)
+        self._blink_timer.setInterval(500)
+        self._blink_timer.timeout.connect(self._toggle_blink)
+        self._blink_button = None
+        self._blink_effect = None
         task = controller.get_task(task_id)
         self._is_new_task = bool(task
                                  and task.config.task_name.startswith("新建任务"))
@@ -42,9 +49,37 @@ class TaskInfoPanel(QWidget):
         secondary = "#888888" if is_dark else "#666666"
         disabled = "#555555" if is_dark else "#d0d0d0"
         self.setStyleSheet(f"""
-            QWidget {{ background-color: {background}; }}
-            QLabel {{ color: {text}; }}
-            QPushButton:disabled {{ background-color: {disabled}; color: {secondary}; }}
+            QWidget {{
+                background-color: {background};
+            }}
+            QLabel {{
+                color: {text};
+            }}
+            QPushButton {{
+                background-color: #27ae60;
+                border: none;
+                border-radius: 4px;
+                color: white;
+                font-weight: bold;
+                padding: 6px 16px;
+            }}
+            QPushButton:hover {{
+                background-color: #1e8449;
+            }}
+            QPushButton#stop_btn {{
+                background-color: #e74c3c;
+            }}
+            QPushButton#stop_btn:hover {{
+                background-color: #c0392b;
+            }}
+            QPushButton#stop_btn:disabled {{
+                background-color: #4a4a4a;
+                color: #777777;
+            }}
+            QPushButton:disabled {{
+                background-color: {disabled};
+                color: {secondary};
+            }}
             QWidget#task_summary, QWidget#task_status, QWidget#task_duration,
             QLabel#task_name, QLabel#task_machine, QLabel#task_status_label,
             QLabel#task_duration_label, QLabel#task_count_label {{
@@ -89,6 +124,10 @@ class TaskInfoPanel(QWidget):
             }
             QPushButton#stop_btn:hover {
                 background-color: #c0392b;
+            }
+            QPushButton#stop_btn:disabled {
+                background-color: #4a4a4a;
+                color: #777777;
             }
             QPushButton:disabled {
                 background-color: #555555;
@@ -194,14 +233,15 @@ class TaskInfoPanel(QWidget):
         controls_layout = QHBoxLayout()
         controls_layout.setSpacing(6)
         self.control_btn = QPushButton(self.tr("▶ 开始"))
+        self.control_btn.setMinimumWidth(110)
         self.control_btn.clicked.connect(self._on_control_clicked)
         controls_layout.addWidget(self.control_btn)
 
         self.stop_btn = QPushButton(self.tr("⏹ 停止"))
         self.stop_btn.setObjectName("stop_btn")
+        self.stop_btn.setMinimumWidth(110)
         self.stop_btn.clicked.connect(
             lambda: self.stop_requested.emit(self.task_id))
-        self.stop_btn.setStyleSheet("background-color: #e74c3c;")
         controls_layout.addWidget(self.stop_btn)
         layout.addLayout(controls_layout)
 
@@ -271,6 +311,7 @@ class TaskInfoPanel(QWidget):
     def _update_control_btn(self, task):
         """更新控制按钮 (根据当前状态显示 开始/暂停/继续)"""
         s = task.status
+        self._stop_blink()
 
         if s == TaskStatus.IDLE:
             self.control_btn.setText(self.tr("▶ 开始"))
@@ -307,8 +348,8 @@ class TaskInfoPanel(QWidget):
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.PAUSING:
-            self.control_btn.setText(self.tr("Ⅱ 暂停中..."))
-            self.control_btn.setEnabled(False)
+            self.control_btn.setText(self.tr("Ⅱ 取消暂停"))
+            self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("""
                 QPushButton {
                     background-color: #e67e22;
@@ -318,7 +359,9 @@ class TaskInfoPanel(QWidget):
                     font-weight: bold;
                     padding: 6px 16px;
                 }
+                QPushButton:hover { background-color: #d35400; }
             """)
+            self._start_blink(self.control_btn)
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.WAITING_RESUME:
@@ -330,8 +373,9 @@ class TaskInfoPanel(QWidget):
         elif s == TaskStatus.STOPPING:
             self.control_btn.setText(self.tr("⏹ 停止中..."))
             self.control_btn.setEnabled(False)
-            self.control_btn.setStyleSheet("background-color: #c0392b;")
+            self.control_btn.setStyleSheet("")
             self.stop_btn.setEnabled(False)
+            self._start_blink(self.stop_btn)
 
         elif s == TaskStatus.COMPLETED:
             self.control_btn.setText(self.tr("✅ 已完成"))
@@ -346,9 +390,9 @@ class TaskInfoPanel(QWidget):
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.INTERRUPTED:
-            self.control_btn.setText(self.tr("⏹ 已停止"))
-            self.control_btn.setEnabled(False)
-            self.control_btn.setStyleSheet("background-color: #e67e22;")
+            self.control_btn.setText(self.tr("▶ 开始"))
+            self.control_btn.setEnabled(True)
+            self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         else:
@@ -357,6 +401,9 @@ class TaskInfoPanel(QWidget):
             self.control_btn.setStyleSheet("background-color: #555555;")
             self.stop_btn.setEnabled(False)
 
+        self.stop_btn.style().unpolish(self.stop_btn)
+        self.stop_btn.style().polish(self.stop_btn)
+
     def _on_control_clicked(self):
         """控制按钮点击 - 按当前状态派发正确信号"""
         task = self.controller.get_task(self.task_id)
@@ -364,12 +411,14 @@ class TaskInfoPanel(QWidget):
             return
         s = task.status
 
-        if s in (TaskStatus.IDLE, TaskStatus.WAITING_RESUME):
+        if s in (TaskStatus.IDLE, TaskStatus.INTERRUPTED):
             self.start_requested.emit(self.task_id)
         elif s == TaskStatus.COUNTDOWN:
             self.start_requested.emit(self.task_id)
         elif s == TaskStatus.RUNNING:
             self.pause_requested.emit(self.task_id)
+        elif s == TaskStatus.PAUSING:
+            self.cancel_pause_requested.emit(self.task_id)
         elif s == TaskStatus.WAITING_RESUME:
             self.resume_requested.emit(self.task_id)
 
@@ -391,3 +440,27 @@ class TaskInfoPanel(QWidget):
         super().changeEvent(event)
         if event.type() == QEvent.LanguageChange:
             self._retranslate()
+
+    def _start_blink(self, button: QPushButton):
+        self._stop_blink()
+        self._blink_button = button
+        effect = QGraphicsOpacityEffect(button)
+        effect.setOpacity(1.0)
+        button.setGraphicsEffect(effect)
+        self._blink_effect = effect
+        self._blink_timer.start()
+
+    def _stop_blink(self):
+        if self._blink_timer.isActive():
+            self._blink_timer.stop()
+        if self._blink_button and self._blink_effect:
+            self._blink_effect.setOpacity(1.0)
+            self._blink_button.setGraphicsEffect(None)
+        self._blink_button = None
+        self._blink_effect = None
+
+    def _toggle_blink(self):
+        if self._blink_button is None or self._blink_effect is None:
+            return
+        current = self._blink_effect.opacity()
+        self._blink_effect.setOpacity(0.15 if current > 0.5 else 1.0)

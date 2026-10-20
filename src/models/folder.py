@@ -42,6 +42,14 @@ class ModuleStatusInfo:
                     return f"已完成，耗时{mins}min{secs:02d}s"
                 return f"已完成，耗时{secs}s"
             return s.display_name()
+        if s == ModuleExecStatus.ABORTED:
+            if self.duration_seconds > 0:
+                mins = int(self.duration_seconds // 60)
+                secs = int(self.duration_seconds % 60)
+                if mins > 0:
+                    return f"执行被中止，耗时{mins}min{secs:02d}s"
+                return f"执行被中止，耗时{secs}s"
+            return s.display_name()
         if s == ModuleExecStatus.FAILED:
             reason = self.error_message or "未知原因"
             if len(reason) > 40:
@@ -137,6 +145,20 @@ class FolderInfo:
     def set_module_skipped(self, module_name: str, reason: str = ""):
         info = self.ensure_module(module_name)
         info.status = ModuleExecStatus.SKIPPED.value
+        info.end_time = datetime.now()
+        info.error_message = reason
+
+    def set_module_aborted(self, module_name: str, reason: str = ""):
+        info = self.ensure_module(module_name)
+        info.status = ModuleExecStatus.ABORTED.value
+        info.end_time = datetime.now()
+        info.error_message = reason
+
+    def set_module_skipped_after_interrupt(self,
+                                           module_name: str,
+                                           reason: str = ""):
+        info = self.ensure_module(module_name)
+        info.status = ModuleExecStatus.SKIPPED_AFTER_INTERRUPT.value
         info.end_time = datetime.now()
         info.error_message = reason
 

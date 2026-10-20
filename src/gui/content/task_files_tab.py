@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QPushButton, QComboBox)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QColor, QBrush
+from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import ModuleExecStatus, FolderOverallStatus
@@ -220,6 +221,9 @@ class TaskFilesTab(QWidget):
                 item.setForeground(col_idx, QColor("#c62828"))
             elif s == ModuleExecStatus.SKIPPED:
                 item.setForeground(col_idx, QColor("#607d8b"))
+            elif s in (ModuleExecStatus.ABORTED,
+                       ModuleExecStatus.SKIPPED_AFTER_INTERRUPT):
+                item.setForeground(col_idx, QColor("#c62828"))
 
     def _row_background(self, overall: FolderOverallStatus) -> QColor:
         return {
@@ -295,6 +299,9 @@ class TaskFilesTab(QWidget):
 
         self._set_item_style(item, folder, module_names)
         self._update_stats()
+
+        if folder.overall_status == FolderOverallStatus.RUNNING:
+            self.tree.scrollToItem(item, QAbstractItemView.PositionAtCenter)
 
     def _on_task_changed(self, task_id: str, status):
         if task_id == self.task_id:

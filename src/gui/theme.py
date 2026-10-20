@@ -29,13 +29,68 @@ class ThemeManager(QObject):
         return self._current_theme
 
     def set_theme(self, theme: ThemeMode):
-        """切换主题"""
+        """切换主题 - 全局禁用自动重绘，所有样式就位后一次性刷新"""
         if theme == self._current_theme and self._applied:
             return
 
         self._current_theme = theme
-        self._apply_theme(theme)
-        self.theme_changed.emit(theme)
+
+        app = QApplication.instance()
+        if not app:
+            return
+
+        # ========== 全局禁用重绘，防止中途 Qt 自动刷一半 ==========
+        for widget in app.topLevelWidgets():
+            widget.setUpdatesEnabled(False)
+
+        try:
+            if theme == ThemeMode.DARK:
+                self._apply_dark_palette(app)
+                style_file = "dark_theme.qss"
+                theme_name = "dark"
+            else:
+                self._apply_light_palette(app)
+                style_file = "light_theme.qss"
+                theme_name = "light"
+
+            # icon_loader 切主题 + 清缓存
+            loader = get_icon_loader()
+            loader.set_theme(theme_name)
+
+            # ① 让所有订阅者更新 inline stylesheet / 图标（不会触发重绘）
+            self.theme_changed.emit(theme)
+
+            # ② 更新标题栏内联样式（它自己不监听 theme_changed）
+            self._update_title_bar_style(app,
+                                         is_dark=(theme == ThemeMode.DARK))
+
+            # ③ 应用全局 QSS
+            style_path = self._style_path / style_file
+            if style_path.exists():
+                with open(style_path, 'r', encoding='utf-8') as f:
+                    qss_content = f.read()
+                check_mark_path = self._style_path / "check_mark.svg"
+                qss_content = qss_content.replace(
+                    "@check_mark@",
+                    check_mark_path.resolve().as_posix())
+                app.setStyleSheet(qss_content)
+            else:
+                app.setStyleSheet("")
+
+            # ④ 刷新 TaskListItem / NavIconButton 等图标（icon_loader 已切主题）
+            self._refresh_task_icons_recursive(app)
+
+        finally:
+            # ========== 统一解锁重绘 + 一次性刷新 ==========
+            for widget in app.topLevelWidgets():
+                widget.setUpdatesEnabled(True)
+
+            # 强制同步刷新所有顶层窗口及其子控件
+            for widget in app.topLevelWidgets():
+                widget.update()
+                widget.repaint()
+                self._refresh_widgets(widget)
+
         self._applied = True
 
     def toggle_theme(self):
@@ -45,46 +100,10 @@ class ThemeManager(QObject):
         else:
             self.set_theme(ThemeMode.LIGHT)
 
-    def _apply_theme(self, theme: ThemeMode):
-        """应用主题"""
-        app = QApplication.instance()
-        if not app:
-            return
-
-        # 设置调色板
-        if theme == ThemeMode.DARK:
-            self._apply_dark_palette(app)
-            style_file = "dark_theme.qss"
-            theme_name = "dark"
-        else:
-            self._apply_light_palette(app)
-            style_file = "light_theme.qss"
-            theme_name = "light"
-
-        # 加载样式表
-        style_path = self._style_path / style_file
-        if style_path.exists():
-            with open(style_path, 'r', encoding='utf-8') as f:
-                qss_content = f.read()
-            check_mark_path = self._style_path / "check_mark.svg"
-            qss_content = qss_content.replace(
-                "@check_mark@",
-                check_mark_path.resolve().as_posix())
-            app.setStyleSheet(qss_content)
-        else:
-            app.setStyleSheet("")
-
-        # ===== 更新图标颜色 =====
-        self._update_icons(theme_name)
-
-        # ===== 更新标题栏样式 =====
-        self._update_title_bar_style(app, is_dark=(theme == ThemeMode.DARK))
-
-        # 强制刷新所有窗口
+    def _refresh_task_icons_recursive(self, app: QApplication):
+        """递归刷新所有 TaskListItem / NavIconButton 等需要重新渲染图标的控件"""
         for widget in app.topLevelWidgets():
-            widget.update()
-            widget.repaint()
-            self._refresh_widgets(widget)
+            self._refresh_task_icons(widget)
 
     def _update_icons(self, theme_name: str):
         """更新所有图标颜色"""

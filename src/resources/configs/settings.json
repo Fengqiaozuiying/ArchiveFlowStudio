@@ -1,5 +1,5 @@
 {
-  "theme": "light",
+  "theme": "dark",
   "language": "zh_cn",
   "default_cc_time": 10,
   "default_zip_time": 100,
@@ -9,5 +9,6 @@
   "enable_global_schedule": false,
   "log_level": "info",
   "log_retention_days": 30,
-  "max_completed_tasks": 10
+  "max_log_lines": 200,
+  "max_completed_tasks": 20
 }

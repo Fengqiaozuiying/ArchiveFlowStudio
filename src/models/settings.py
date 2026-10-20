@@ -60,9 +60,10 @@ class GlobalSettings:
     # 日志
     log_level: str = "info"  # 日志级别
     log_retention_days: int = 30  # 日志保留天数
+    max_log_lines: int = 200  # 运行日志最大行数 (超过删除旧的)
 
     # 任务管理
-    max_completed_tasks: int = 10  # 最多保留多少个已完成任务
+    max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
 
     def to_dict(self) -> dict:
         """转换为字典"""
@@ -77,6 +78,7 @@ class GlobalSettings:
             'enable_global_schedule': self.enable_global_schedule,
             'log_level': self.log_level,
             'log_retention_days': self.log_retention_days,
+            'max_log_lines': self.max_log_lines,
             'max_completed_tasks': self.max_completed_tasks
         }
 
@@ -95,6 +97,7 @@ class GlobalSettings:
                                                    False),
                    log_level=data.get('log_level', 'info'),
                    log_retention_days=data.get('log_retention_days', 30),
+                   max_log_lines=data.get('max_log_lines', 200),
                    max_completed_tasks=data.get('max_completed_tasks', 10))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:

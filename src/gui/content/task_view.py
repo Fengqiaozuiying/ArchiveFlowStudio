@@ -165,6 +165,9 @@ class TaskView(QWidget):
             self.info_panel.pause_requested.connect(self._on_pause_requested)
         if hasattr(self.info_panel, 'resume_requested'):
             self.info_panel.resume_requested.connect(self._on_resume_requested)
+        if hasattr(self.info_panel, 'cancel_pause_requested'):
+            self.info_panel.cancel_pause_requested.connect(
+                self._on_cancel_pause_requested)
 
     def _on_log_received(self, task_id: str, message: str):
         """日志接收回调 — 只写入 Run log Tab, 不刷新底部 tick 区域"""
@@ -276,6 +279,9 @@ class TaskView(QWidget):
 
     def _on_resume_requested(self, task_id: str):
         self.controller.request_resume(task_id)
+
+    def _on_cancel_pause_requested(self, task_id: str):
+        self.controller.cancel_pause(task_id)
 
     def refresh(self):
         """刷新视图"""

@@ -153,17 +153,27 @@ class SettingsTab(QWidget):
         self.task_mgmt_group = QGroupBox(self.tr("任务管理"))
         layout = QGridLayout(self.task_mgmt_group)
 
-        self.max_completed_label = QLabel(self.tr("已完成任务上限:"))
+        self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
         layout.addWidget(self.max_completed_label, 0, 0)
         self.max_completed_spin = QSpinBox()
         self.max_completed_spin.setRange(0, 9999)
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         layout.addWidget(self.max_completed_spin, 0, 1)
 
-        hint = QLabel(self.tr("超过此数量时，最早完成的任务会自动清理"))
+        self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
+        layout.addWidget(self.max_log_lines_label, 1, 0)
+        self.max_log_lines_spin = QSpinBox()
+        self.max_log_lines_spin.setRange(50, 50000)
+        self.max_log_lines_spin.setSingleStep(50)
+        layout.addWidget(self.max_log_lines_spin, 1, 1)
+
+        hint = QLabel(
+            self.
+            tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。运行日志超过最大行数时自动删除最早的内容"
+               ))
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #888;")
-        layout.addWidget(hint, 1, 0, 1, 2)
+        layout.addWidget(hint, 2, 0, 1, 2)
 
         return self.task_mgmt_group
 
@@ -221,6 +231,8 @@ class SettingsTab(QWidget):
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
         self.max_completed_spin.setValue(
             getattr(self.settings, 'max_completed_tasks', 10) or 0)
+        self.max_log_lines_spin.setValue(
+            getattr(self.settings, 'max_log_lines', 200) or 200)
 
     def _save_settings(self):
         """保存设置"""
@@ -236,6 +248,7 @@ class SettingsTab(QWidget):
         ) == 1 else Language.ZH_CN
         self.settings.global_schedule_time = self.schedule_spin.value()
         self.settings.max_completed_tasks = self.max_completed_spin.value()
+        self.settings.max_log_lines = self.max_log_lines_spin.value()
 
         try:
             import json
@@ -307,7 +320,8 @@ class SettingsTab(QWidget):
         self.schedule_group.setTitle(self.tr("全局定时设置"))
         self.schedule_label.setText(self.tr("全局定时时间 (秒):"))
         self.task_mgmt_group.setTitle(self.tr("任务管理"))
-        self.max_completed_label.setText(self.tr("已完成任务上限:"))
+        self.max_completed_label.setText(self.tr("文件列表留存上限:"))
+        self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
         self.hint_group.setTitle(self.tr("提示"))
 
     def changeEvent(self, event):

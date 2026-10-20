@@ -176,6 +176,8 @@ class ModuleExecStatus(Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     SKIPPED = "skipped"
+    ABORTED = "aborted"
+    SKIPPED_AFTER_INTERRUPT = "skipped_after_interrupt"
 
     def display_name(self) -> str:
         return {
@@ -184,6 +186,8 @@ class ModuleExecStatus(Enum):
             ModuleExecStatus.COMPLETED: "已完成",
             ModuleExecStatus.FAILED: "失败",
             ModuleExecStatus.SKIPPED: "跳过",
+            ModuleExecStatus.ABORTED: "执行被中止",
+            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: "中止后跳过",
         }.get(self, self.value)
 
     def icon(self) -> str:
@@ -193,12 +197,15 @@ class ModuleExecStatus(Enum):
             ModuleExecStatus.COMPLETED: "✅",
             ModuleExecStatus.FAILED: "❌",
             ModuleExecStatus.SKIPPED: "⏭️",
+            ModuleExecStatus.ABORTED: "🛑",
+            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: "🚫",
         }.get(self, "•")
 
     def is_finished(self) -> bool:
         return self in [
             ModuleExecStatus.COMPLETED, ModuleExecStatus.FAILED,
-            ModuleExecStatus.SKIPPED
+            ModuleExecStatus.SKIPPED, ModuleExecStatus.ABORTED,
+            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT
         ]
 
 
