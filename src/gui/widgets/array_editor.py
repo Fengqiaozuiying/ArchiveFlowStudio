@@ -8,13 +8,18 @@
 
 from typing import Any, List, Optional
 
+from PySide6.QtCore import QObject, QEvent, Signal, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                                QSpinBox, QCheckBox, QComboBox, QPushButton,
                                QTabWidget, QLabel, QFormLayout, QFileDialog)
-from PySide6.QtCore import Signal, Qt
 
 from ...core.core_Modules import SettingDefinition
 from ..theme import get_nested_colors
+from .spinbox import NoWheelSpinBox, NoWheelComboBox
+
+
+def _polish_combo(combo: QComboBox):
+    combo.view().setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
 
 def _is_dark() -> bool:
@@ -238,18 +243,19 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         w.setChecked(bool(value if value is not None else setting.default))
         return w
     if vt == "integer":
-        w = QSpinBox()
+        w = NoWheelSpinBox()
         w.setRange(-1000000, 1000000)
         w.setValue(int(value if value is not None else setting.default or 0))
         return w
     if vt == "choice":
-        w = QComboBox()
+        w = NoWheelComboBox()
         w.addItems(setting.choices)
         v = str(value if value is not None else setting.default or "")
         if v:
             idx = w.findText(v)
             if idx >= 0:
                 w.setCurrentIndex(idx)
+        _polish_combo(w)
         return w
     if vt == "path":
         path_val = str(value if value is not None else (setting.default or ""))

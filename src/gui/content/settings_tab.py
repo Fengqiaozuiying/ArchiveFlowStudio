@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QCheckBox, QGroupBox, QGridLayout, QPushButton,
                                QMessageBox)
 from PySide6.QtCore import Qt, Signal, QEvent
+from ..widgets.spinbox import NoWheelSpinBox
 from PySide6.QtGui import QFont
 
 from ...models.settings import GlobalSettings, ThemeMode, Language
@@ -136,14 +137,15 @@ class SettingsTab(QWidget):
         self.schedule_group = QGroupBox(self.tr("全局定时设置"))
         layout = QGridLayout(self.schedule_group)
 
-        hint = QLabel(self.tr("此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处"))
-        hint.setWordWrap(True)
-        hint.setStyleSheet("color: #888;")
-        layout.addWidget(hint, 0, 0, 1, 2)
+        self.schedule_hint = QLabel(
+            self.tr("此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处"))
+        self.schedule_hint.setWordWrap(True)
+        self.schedule_hint.setStyleSheet("color: #888;")
+        layout.addWidget(self.schedule_hint, 0, 0, 1, 2)
 
         self.schedule_label = QLabel(self.tr("全局定时时间 (秒):"))
         layout.addWidget(self.schedule_label, 1, 0)
-        self.schedule_spin = QSpinBox()
+        self.schedule_spin = NoWheelSpinBox()
         self.schedule_spin.setRange(60, 86400)
         layout.addWidget(self.schedule_spin, 1, 1)
 
@@ -155,25 +157,25 @@ class SettingsTab(QWidget):
 
         self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
         layout.addWidget(self.max_completed_label, 0, 0)
-        self.max_completed_spin = QSpinBox()
+        self.max_completed_spin = NoWheelSpinBox()
         self.max_completed_spin.setRange(0, 9999)
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         layout.addWidget(self.max_completed_spin, 0, 1)
 
         self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
         layout.addWidget(self.max_log_lines_label, 1, 0)
-        self.max_log_lines_spin = QSpinBox()
+        self.max_log_lines_spin = NoWheelSpinBox()
         self.max_log_lines_spin.setRange(50, 50000)
         self.max_log_lines_spin.setSingleStep(50)
         layout.addWidget(self.max_log_lines_spin, 1, 1)
 
-        hint = QLabel(
+        self.task_mgmt_hint = QLabel(
             self.
             tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。运行日志超过最大行数时自动删除最早的内容"
                ))
-        hint.setWordWrap(True)
-        hint.setStyleSheet("color: #888;")
-        layout.addWidget(hint, 2, 0, 1, 2)
+        self.task_mgmt_hint.setWordWrap(True)
+        self.task_mgmt_hint.setStyleSheet("color: #888;")
+        layout.addWidget(self.task_mgmt_hint, 2, 0, 1, 2)
 
         return self.task_mgmt_group
 
@@ -318,11 +320,19 @@ class SettingsTab(QWidget):
         self.lang_combo.setItemText(0, self.tr("中文 (zh_cn)"))
         self.lang_combo.setItemText(1, self.tr("English (en_us)"))
         self.schedule_group.setTitle(self.tr("全局定时设置"))
+        self.schedule_hint.setText(
+            self.tr("此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处"))
         self.schedule_label.setText(self.tr("全局定时时间 (秒):"))
         self.task_mgmt_group.setTitle(self.tr("任务管理"))
         self.max_completed_label.setText(self.tr("文件列表留存上限:"))
+        self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
+        self.task_mgmt_hint.setText(
+            self.
+            tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。运行日志超过最大行数时自动删除最早的内容"
+               ))
         self.hint_group.setTitle(self.tr("提示"))
+        self.hint_label.setText(self.tr("选择左侧项目查看详细说明"))
 
     def changeEvent(self, event):
         if event.type() == QEvent.LanguageChange:

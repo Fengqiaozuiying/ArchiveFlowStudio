@@ -1,0 +1,22 @@
+[
+  {
+    "group_id": "default",
+    "name": "默认组",
+    "collapsed": false,
+    "task_order": [
+      "f7a71fe4",
+      "492f0e6a",
+      "7e968b08"
+    ]
+  },
+  {
+    "group_id": "d6fc36a3",
+    "name": "TEst Group",
+    "collapsed": false,
+    "task_order": [
+      "4720be2d",
+      "c84bbb5a",
+      "9f4097eb"
+    ]
+  }
+]

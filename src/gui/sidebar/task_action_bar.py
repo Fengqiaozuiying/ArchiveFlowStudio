@@ -50,30 +50,28 @@ class TaskActionBar(QWidget):
 
     def _setup_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 4, 8, 4)
-        layout.setSpacing(4)
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.setSpacing(2)
 
         self.add_btn = TaskActionButton("add", self.tr("新建"))
         self.add_btn.clicked.connect(self.add_clicked)
-        layout.addWidget(self.add_btn)
+        layout.addWidget(self.add_btn, 1)
 
         self.delete_btn = TaskActionButton("delete", self.tr("删除"))
         self.delete_btn.clicked.connect(self.delete_clicked)
-        layout.addWidget(self.delete_btn)
-
-        layout.addStretch()
+        layout.addWidget(self.delete_btn, 1)
 
         self.run_once_btn = TaskActionButton("run_once", self.tr("单次运行"))
         self.run_once_btn.clicked.connect(self._on_run_once_clicked)
-        layout.addWidget(self.run_once_btn)
+        layout.addWidget(self.run_once_btn, 1)
 
         self.run_loop_btn = TaskActionButton("run_loop", self.tr("循环运行"))
         self.run_loop_btn.clicked.connect(self.run_loop_clicked)
-        layout.addWidget(self.run_loop_btn)
+        layout.addWidget(self.run_loop_btn, 1)
 
         self.stop_btn = TaskActionButton("stop", self.tr("停止"))
         self.stop_btn.clicked.connect(self.stop_clicked)
-        layout.addWidget(self.stop_btn)
+        layout.addWidget(self.stop_btn, 1)
 
     def _setup_style(self):
         self.setStyleSheet("""
@@ -178,7 +176,7 @@ class TaskActionButton(QPushButton):
     def __init__(self, icon_name: str, tooltip: str, parent=None):
         super().__init__(parent)
 
-        self.setFixedSize(36, 32)
+        self.setFixedSize(44, 40)
         self.setToolTip(tooltip)
         self.setCursor(Qt.PointingHandCursor)
 
@@ -193,13 +191,13 @@ class TaskActionButton(QPushButton):
         if svg_path.exists():
             try:
                 renderer = QSvgRenderer(str(svg_path))
-                pixmap = QPixmap(20, 20)
+                pixmap = QPixmap(24, 24)
                 pixmap.fill(Qt.transparent)
                 painter = QPainter(pixmap)
                 renderer.render(painter)
                 painter.end()
                 self.setIcon(QIcon(pixmap))
-                self.setIconSize(QSize(20, 20))
+                self.setIconSize(QSize(24, 24))
                 self.setText("")
                 return
             except Exception:

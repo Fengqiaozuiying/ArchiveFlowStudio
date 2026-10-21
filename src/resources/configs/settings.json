@@ -1,6 +1,6 @@
 {
   "theme": "dark",
-  "language": "zh_cn",
+  "language": "en_us",
   "default_cc_time": 10,
   "default_zip_time": 100,
   "default_zip_qty": 50,
@@ -10,5 +10,7 @@
   "log_level": "info",
   "log_retention_days": 30,
   "max_log_lines": 200,
-  "max_completed_tasks": 20
+  "max_completed_tasks": 20,
+  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
+  "_window_maximized": false
 }

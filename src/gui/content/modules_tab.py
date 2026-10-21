@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
                                QPushButton, QSpinBox, QListWidget,
                                QListWidgetItem, QStackedWidget, QVBoxLayout,
                                QWidget)
+from ..widgets.spinbox import NoWheelSpinBox
 
 from ...core.core_Modules import ModuleRegistry
 from ..widgets.array_editor import PathEdit
@@ -129,7 +130,7 @@ class ModulesTab(QWidget):
             control = QCheckBox()
             control.setChecked(bool(setting.default))
         elif setting.value_type == "integer":
-            control = QSpinBox()
+            control = NoWheelSpinBox()
             control.setRange(0, 1000000)
             control.setValue(int(setting.default or 0))
         elif setting.value_type == "path":

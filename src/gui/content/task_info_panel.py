@@ -7,9 +7,51 @@ from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
                                QProgressBar, QPushButton, QSizePolicy,
                                QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, QTimer, Signal, QEvent
+from PySide6.QtGui import QPainter, QPen, QColor, QFont
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
+
+
+class DualTextProgressBar(QProgressBar):
+    """同时在左侧显示计数、右侧显示百分比的进度条"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._left_text = ""
+        self._right_text = ""
+        self._text_color = "#cccccc"
+
+    def set_left_text(self, text: str):
+        self._left_text = text
+        self.update()
+
+    def set_right_text(self, text: str):
+        self._right_text = text
+        self.update()
+
+    def set_text_color(self, color: str):
+        self._text_color = color
+        self.update()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        font = QFont()
+        font.setPointSize(8)
+        painter.setFont(font)
+        pen = QPen(QColor(self._text_color))
+        painter.setPen(pen)
+
+        rect = self.rect().adjusted(10, 0, -10, 0)
+        if self._left_text:
+            painter.drawText(rect, Qt.AlignLeft | Qt.AlignVCenter,
+                             self._left_text)
+        if self._right_text:
+            painter.drawText(rect, Qt.AlignRight | Qt.AlignVCenter,
+                             self._right_text)
+        painter.end()
 
 
 class TaskInfoPanel(QWidget):
@@ -61,7 +103,7 @@ class TaskInfoPanel(QWidget):
                 border-radius: 4px;
                 color: white;
                 font-weight: bold;
-                padding: 6px 16px;
+                padding: 8px 16px;
             }}
             QPushButton:hover {{
                 background-color: #1e8449;
@@ -80,9 +122,9 @@ class TaskInfoPanel(QWidget):
                 background-color: {disabled};
                 color: {secondary};
             }}
-            QWidget#task_summary, QWidget#task_status, QWidget#task_duration,
+            QWidget#task_summary, QWidget#task_status,
             QLabel#task_name, QLabel#task_machine, QLabel#task_status_label,
-            QLabel#task_duration_label, QLabel#task_count_label {{
+            QLabel#task_duration_label {{
                 background-color: transparent;
             }}
         """)
@@ -92,15 +134,12 @@ class TaskInfoPanel(QWidget):
             f"font-size: 11px; color: {secondary};")
         self.duration_label.setStyleSheet(
             f"color: {secondary}; font-size: 12px;")
-        self.count_label.setStyleSheet(f"color: {secondary}; font-size: 12px;")
-        self.progress_label.setStyleSheet(
-            f"background-color: transparent; font-size: 13px; "
-            f"font-weight: bold; color: {secondary};")
+        self.progress_bar.set_text_color(text)
         self.refresh()
 
     def _setup_ui(self):
         """设置UI"""
-        self.setFixedHeight(80)
+        self.setFixedHeight(90)
         self.setStyleSheet("""
             QWidget {
                 background-color: #2d2d2d;
@@ -114,7 +153,7 @@ class TaskInfoPanel(QWidget):
                 border-radius: 4px;
                 color: white;
                 font-weight: bold;
-                padding: 6px 16px;
+                padding: 8px 16px;
             }
             QPushButton:hover {
                 background-color: #1e8449;
@@ -135,12 +174,10 @@ class TaskInfoPanel(QWidget):
             }
             QWidget#task_summary,
             QWidget#task_status,
-            QWidget#task_duration,
             QLabel#task_name,
             QLabel#task_machine,
             QLabel#task_status_label,
-            QLabel#task_duration_label,
-            QLabel#task_count_label {
+            QLabel#task_duration_label {
                 background-color: transparent;
             }
         """)
@@ -152,6 +189,7 @@ class TaskInfoPanel(QWidget):
         # 右侧：任务名称和机器类型
         summary_widget = QWidget()
         summary_widget.setObjectName("task_summary")
+        summary_widget.setFixedWidth(160)
         summary_layout = QVBoxLayout(summary_widget)
         summary_layout.setContentsMargins(0, 0, 0, 0)
         summary_layout.setSpacing(2)
@@ -160,6 +198,8 @@ class TaskInfoPanel(QWidget):
         self.task_name_label.setObjectName("task_name")
         self.task_name_label.setStyleSheet(
             "font-size: 16px; font-weight: bold; color: #ffffff;")
+        self.task_name_label.setWordWrap(False)
+        self.task_name_label.setMinimumWidth(100)
         summary_layout.addWidget(self.task_name_label)
 
         self.machine_label = QLabel("")
@@ -169,7 +209,7 @@ class TaskInfoPanel(QWidget):
         summary_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         layout.addWidget(summary_widget)
 
-        # 中间：状态和进度
+        # 中间：状态、进度条、耗时
         center_widget = QWidget()
         center_widget.setObjectName("task_status")
         center_layout = QVBoxLayout(center_widget)
@@ -184,54 +224,36 @@ class TaskInfoPanel(QWidget):
 
         status_layout.addStretch()
 
-        self.progress_label = QLabel("0%")
-        self.progress_label.setObjectName("progress_label")
-        self.progress_label.setStyleSheet(
-            "background-color: transparent; font-size: 13px; "
-            "font-weight: bold; color: #95a5a6;")
-        status_layout.addWidget(self.progress_label)
+        self.duration_label = QLabel(self.tr("耗时: 00:00:00"))
+        self.duration_label.setObjectName("task_duration_label")
+        self.duration_label.setStyleSheet("color: #888888; font-size: 12px;")
+        status_layout.addWidget(self.duration_label)
 
         center_layout.addLayout(status_layout)
 
-        self.progress_bar = QProgressBar()
+        self.progress_bar = DualTextProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.progress_bar.setFormat("")
         self.progress_bar.setStyleSheet("""
             QProgressBar {
                 border: none;
-                border-radius: 3px;
+                border-radius: 4px;
                 background-color: #3c3c3c;
-                height: 6px;
+                height: 18px;
+                text-align: center;
             }
             QProgressBar::chunk {
                 background-color: #95a5a6;
-                border-radius: 3px;
+                border-radius: 4px;
             }
         """)
         center_layout.addWidget(self.progress_bar)
 
         layout.addWidget(center_widget, stretch=1)
 
-        right_widget = QWidget()
-        right_widget.setObjectName("task_duration")
-        right_layout = QVBoxLayout(right_widget)
-        right_layout.setSpacing(2)
-        right_layout.setAlignment(Qt.AlignRight)
-
-        self.duration_label = QLabel(self.tr("耗时: 00:00:00"))
-        self.duration_label.setObjectName("task_duration_label")
-        self.duration_label.setStyleSheet("color: #888888; font-size: 12px;")
-        right_layout.addWidget(self.duration_label)
-
-        self.count_label = QLabel("0 / 0")
-        self.count_label.setObjectName("task_count_label")
-        self.count_label.setStyleSheet("color: #888888; font-size: 12px;")
-        right_layout.addWidget(self.count_label)
-
-        layout.addWidget(right_widget)
-
         controls_layout = QHBoxLayout()
-        controls_layout.setSpacing(6)
+        controls_layout.setSpacing(12)
         self.control_btn = QPushButton(self.tr("▶ 开始"))
         self.control_btn.setMinimumWidth(110)
         self.control_btn.clicked.connect(self._on_control_clicked)
@@ -259,9 +281,6 @@ class TaskInfoPanel(QWidget):
 
         # 机器名称
         self.task_name_label.setText(task.config.task_name)
-        name_width = self.task_name_label.fontMetrics().horizontalAdvance(
-            task.config.task_name)
-        self.task_name_label.setFixedWidth(max(120, int(name_width * 1.5)))
         show_machine = (self._settings_saved or bool(task.config.directory)
                         or not self._is_new_task)
         self.machine_label.setText(task.machine_name if show_machine else "")
@@ -275,11 +294,9 @@ class TaskInfoPanel(QWidget):
         # 进度
         progress = int(task.progress_percent)
         self.progress_bar.setValue(progress)
-        self.progress_label.setText(f"{progress}%")
-
-        # 计数
-        self.count_label.setText(
+        self.progress_bar.set_left_text(
             f"{task.processed_folders} / {task.total_folders}")
+        self.progress_bar.set_right_text(f"{progress}%")
 
         self._update_progress_style(task.status)
 
@@ -293,13 +310,14 @@ class TaskInfoPanel(QWidget):
         self.progress_bar.setStyleSheet(f"""
             QProgressBar {{
                 border: none;
-                border-radius: 3px;
+                border-radius: 4px;
                 background-color: {track_color};
-                height: 6px;
+                height: 18px;
+                text-align: center;
             }}
             QProgressBar::chunk {{
                 background-color: {chunk_color};
-                border-radius: 3px;
+                border-radius: 4px;
             }}
         """)
 
@@ -341,7 +359,7 @@ class TaskInfoPanel(QWidget):
                     border-radius: 4px;
                     color: white;
                     font-weight: bold;
-                    padding: 6px 16px;
+                    padding: 8px 16px;
                 }
                 QPushButton:hover { background-color: #d68910; }
             """)
@@ -357,7 +375,7 @@ class TaskInfoPanel(QWidget):
                     border-radius: 4px;
                     color: white;
                     font-weight: bold;
-                    padding: 6px 16px;
+                    padding: 8px 16px;
                 }
                 QPushButton:hover { background-color: #d35400; }
             """)

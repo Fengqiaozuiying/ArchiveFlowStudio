@@ -5,8 +5,9 @@
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                                QMessageBox, QApplication, QFrame)
-from PySide6.QtCore import Qt, QTimer, QEvent
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, QTimer, QEvent, QRect
+from PySide6.QtGui import QFont, QGuiApplication
+import json
 
 from ..controllers.task_controller import TaskController
 from ..models.enums import TaskStatus
@@ -46,8 +47,9 @@ class MainWindow(QMainWindow):
         QApplication.instance().installEventFilter(self)
         self._setup_timers()
 
-        self.resize(1400, 900)
         self.setMinimumSize(1000, 700)
+        self.resize(1400, 900)
+        self._restore_window_geometry()
 
     def _setup_ui(self):
         """设置UI - 三列布局，带圆角边框"""
@@ -100,7 +102,7 @@ class MainWindow(QMainWindow):
         # 第2列: 侧边栏 (带圆角边框)
         self.sidebar_frame = QFrame()
         self.sidebar_frame.setObjectName("sidebar_frame")
-        self.sidebar_frame.setFixedWidth(220)
+        self.sidebar_frame.setFixedWidth(280)
         self.sidebar_frame.setStyleSheet("""
             QFrame#sidebar_frame {
                 border: 1px solid #3c3c3c;
@@ -537,6 +539,8 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
 
+        self._save_window_geometry()
+
         try:
             self.task_controller.cleanup()
         except Exception as e:
@@ -628,3 +632,73 @@ class MainWindow(QMainWindow):
             self.status_bar.set_status(self.tr("正在停止任务..."), "#e74c3c")
         else:
             self.status_bar.set_status(self.tr("任务当前无法停止"), "#e74c3c")
+
+    @staticmethod
+    def _settings_path():
+        from ..utils.path_utils import get_config_path
+        return str(get_config_path("settings.json"))
+
+    def _save_window_geometry(self):
+        try:
+            path = self._settings_path()
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+
+            geo = self.saveGeometry().toBase64().data().decode()
+            data['_window_geometry'] = geo
+            data['_window_maximized'] = self.isMaximized()
+
+            import os
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            print(f"保存窗口位置失败: {e}")
+
+    def _restore_window_geometry(self):
+        try:
+            path = self._settings_path()
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+
+            geo_b64 = data.get('_window_geometry')
+            if not geo_b64:
+                self._center_on_screen()
+                return
+
+            from PySide6.QtCore import QByteArray
+            ba = QByteArray(geo_b64.encode())
+            self.restoreGeometry(ba)
+
+            if not self._is_window_visible_on_screen():
+                self._center_on_screen()
+                return
+
+            if data.get('_window_maximized'):
+                QTimer.singleShot(100, self.showMaximized)
+        except Exception as e:
+            print(f"恢复窗口位置失败: {e}")
+            self._center_on_screen()
+
+    def _is_window_visible_on_screen(self) -> bool:
+        frame = self.frameGeometry()
+        screens = QGuiApplication.screens()
+        for screen in screens:
+            if screen.geometry().intersects(frame):
+                return True
+        return False
+
+    def _center_on_screen(self):
+        screen = QGuiApplication.primaryScreen()
+        if not screen:
+            return
+        center = screen.availableGeometry().center()
+        frame = self.frameGeometry()
+        frame.moveCenter(center)
+        self.move(frame.topLeft())

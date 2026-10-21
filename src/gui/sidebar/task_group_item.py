@@ -1,0 +1,295 @@
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QSizePolicy
+from PySide6.QtCore import Qt, Signal, QSize, QPoint
+from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction, QFontMetrics
+
+COLLAPSE_ICON_SIZE = 14
+INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
+
+DOT_SIZE = 12
+DOT_SPACING = 3
+MAX_DOTS = 10
+DOTS_AREA_WIDTH = (DOT_SIZE + DOT_SPACING) * MAX_DOTS - DOT_SPACING
+NAME_MIN_WIDTH = 40
+
+
+def _make_arrow_icon(collapsed: bool, size: int = COLLAPSE_ICON_SIZE) -> QIcon:
+    from PySide6.QtGui import QPixmap
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    painter.setPen(Qt.NoPen)
+    color = QColor("#cccccc")
+    painter.setBrush(color)
+
+    cx = size / 2
+    cy = size / 2
+    r = size * 0.35
+
+    if collapsed:
+        tri = QPolygon([
+            QPoint(int(cx - r * 0.6), int(cy - r)),
+            QPoint(int(cx + r * 0.6), int(cy)),
+            QPoint(int(cx - r * 0.6), int(cy + r)),
+        ])
+    else:
+        tri = QPolygon([
+            QPoint(int(cx - r), int(cy - r * 0.6)),
+            QPoint(int(cx + r), int(cy - r * 0.6)),
+            QPoint(int(cx), int(cy + r * 0.6)),
+        ])
+    painter.drawPolygon(tri)
+    painter.end()
+    return QIcon(pixmap)
+
+
+class TaskGroupItem(QWidget):
+    clicked = Signal(str)
+    double_clicked = Signal(str)
+    right_clicked = Signal(str, QPoint)
+    rename_requested = Signal(str)
+    new_task_requested = Signal(str)
+    start_loop_requested = Signal(str)
+    stop_loop_requested = Signal(str)
+    new_group_requested = Signal()
+    delete_requested = Signal(str)
+    move_up_requested = Signal(str)
+    move_down_requested = Signal(str)
+
+    def __init__(self,
+                 group_id: str,
+                 name: str,
+                 collapsed: bool = False,
+                 is_default: bool = False,
+                 parent=None):
+        super().__init__(parent)
+        self.group_id = group_id
+        self._name = name
+        self._collapsed = collapsed
+        self._is_default = is_default
+        self._selected = False
+        self._is_dark = True
+        self._status_dots = []
+
+        self.setObjectName("task_group_item")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setFixedHeight(30)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setCursor(Qt.PointingHandCursor)
+        self._setup_ui()
+
+    def _setup_ui(self):
+        self.setStyleSheet("""
+            QWidget#task_group_item {
+                background-color: transparent;
+                border: none;
+                border-radius: 4px;
+            }
+            QWidget#task_group_item:hover {
+                background-color: rgba(255, 255, 255, 0.05);
+            }
+        """)
+
+        self._root_layout = QHBoxLayout(self)
+        self._root_layout.setContentsMargins(6, 2, 6, 2)
+        self._root_layout.setSpacing(4)
+
+        self.arrow_label = QLabel()
+        self.arrow_label.setAlignment(Qt.AlignCenter)
+        self.arrow_label.setFixedSize(COLLAPSE_ICON_SIZE + 4,
+                                      COLLAPSE_ICON_SIZE + 4)
+        self._refresh_arrow()
+        self._root_layout.addWidget(self.arrow_label)
+
+        self.name_label = QLabel(self._name)
+        self.name_label.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.name_label.setMinimumWidth(NAME_MIN_WIDTH)
+        self.name_label.setWordWrap(False)
+        self.name_label.setStyleSheet("""
+            QLabel {
+                color: #cccccc;
+                font-size: 13px;
+                font-weight: bold;
+            }
+        """)
+        self._root_layout.addWidget(self.name_label, 1)
+
+        self.dots_container = QWidget()
+        self.dots_container.setFixedWidth(DOTS_AREA_WIDTH)
+        self.dots_container.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.dots_layout = QHBoxLayout(self.dots_container)
+        self.dots_layout.setContentsMargins(0, 0, 0, 0)
+        self.dots_layout.setSpacing(DOT_SPACING)
+        self.dots_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self._root_layout.addWidget(self.dots_container)
+
+    def _refresh_arrow(self):
+        icon = _make_arrow_icon(self._collapsed)
+        self.arrow_label.setPixmap(
+            icon.pixmap(COLLAPSE_ICON_SIZE, COLLAPSE_ICON_SIZE))
+
+    def set_name(self, name: str):
+        self._name = name
+        self.name_label.setText(name)
+
+    def set_collapsed(self, collapsed: bool):
+        self._collapsed = collapsed
+        self._refresh_arrow()
+
+    def is_collapsed(self) -> bool:
+        return self._collapsed
+
+    def set_status_dots(self, dots_info: list):
+        while self.dots_layout.count():
+            item = self.dots_layout.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+
+        self._status_dots = []
+        count = min(len(dots_info), MAX_DOTS)
+        for i in range(count):
+            lbl = QLabel("●")
+            lbl.setAttribute(Qt.WA_TranslucentBackground, True)
+            lbl.setFixedWidth(DOT_SIZE)
+            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setStyleSheet(f"color: {dots_info[i]}; font-size: 10px;")
+            self.dots_layout.addWidget(lbl)
+            self._status_dots.append(lbl)
+
+    def set_selected(self, selected: bool):
+        self._selected = selected
+        self._refresh_style()
+
+    def _refresh_style(self):
+        if self._selected:
+            if self._is_dark:
+                bg = "rgba(0, 122, 204, 0.3)"
+            else:
+                bg = "rgba(0, 122, 204, 0.2)"
+            self.setStyleSheet(f"""
+                QWidget#task_group_item {{
+                    background-color: {bg};
+                    border: none;
+                    border-radius: 4px;
+                }}
+            """)
+        else:
+            hover_bg = ("rgba(255, 255, 255, 0.05)"
+                        if self._is_dark else "rgba(0, 0, 0, 0.05)")
+            self.setStyleSheet(f"""
+                QWidget#task_group_item {{
+                    background-color: transparent;
+                    border: none;
+                    border-radius: 4px;
+                }}
+                QWidget#task_group_item:hover {{
+                    background-color: {hover_bg};
+                }}
+            """)
+
+    def _update_theme_style(self, is_dark: bool):
+        self._is_dark = is_dark
+        text_color = "#ffffff" if (is_dark and self._selected) else (
+            "#cccccc" if is_dark else "#1e1e1e")
+        self.name_label.setStyleSheet(f"""
+            QLabel {{
+                color: {text_color};
+                font-size: 13px;
+                font-weight: bold;
+            }}
+        """)
+        self._refresh_style()
+
+    # ------------ 鼠标事件 ------------
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(self.group_id)
+            event.accept()
+        elif event.button() == Qt.RightButton:
+            self._show_context_menu(event.globalPosition().toPoint())
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.double_clicked.emit(self.group_id)
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
+    def _show_context_menu(self, global_pos: QPoint):
+        menu = QMenu(self)
+        menu.setStyleSheet("""
+            QMenu {
+                background-color: #2d2d2d;
+                color: #cccccc;
+                border: 1px solid #444444;
+                border-radius: 4px;
+                padding: 4px 0px;
+            }
+            QMenu::item {
+                padding: 6px 20px;
+            }
+            QMenu::item:selected {
+                background-color: rgba(0, 122, 204, 0.4);
+            }
+            QMenu::separator {
+                height: 1px;
+                background: #444444;
+                margin: 4px 8px;
+            }
+        """)
+
+        act_new_task = QAction(self.tr("在此组新建任务"), menu)
+        act_new_task.triggered.connect(
+            lambda: self.new_task_requested.emit(self.group_id))
+        menu.addAction(act_new_task)
+
+        if not self._is_default:
+            act_rename = QAction(self.tr("重命名组"), menu)
+            act_rename.triggered.connect(
+                lambda: self.rename_requested.emit(self.group_id))
+            menu.addAction(act_rename)
+
+        menu.addSeparator()
+
+        act_move_up = QAction(self.tr("上移一组"), menu)
+        act_move_up.triggered.connect(
+            lambda: self.move_up_requested.emit(self.group_id))
+        menu.addAction(act_move_up)
+
+        act_move_down = QAction(self.tr("下移一组"), menu)
+        act_move_down.triggered.connect(
+            lambda: self.move_down_requested.emit(self.group_id))
+        menu.addAction(act_move_down)
+
+        menu.addSeparator()
+
+        act_start_loop = QAction(self.tr("开始循环"), menu)
+        act_start_loop.triggered.connect(
+            lambda: self.start_loop_requested.emit(self.group_id))
+        menu.addAction(act_start_loop)
+
+        act_stop_loop = QAction(self.tr("停止循环"), menu)
+        act_stop_loop.triggered.connect(
+            lambda: self.stop_loop_requested.emit(self.group_id))
+        menu.addAction(act_stop_loop)
+
+        menu.addSeparator()
+
+        act_new_group = QAction(self.tr("创建新组"), menu)
+        act_new_group.triggered.connect(
+            lambda: self.new_group_requested.emit())
+        menu.addAction(act_new_group)
+
+        if not self._is_default:
+            act_delete = QAction(self.tr("删除组"), menu)
+            act_delete.triggered.connect(
+                lambda: self.delete_requested.emit(self.group_id))
+            menu.addAction(act_delete)
+
+        self.right_clicked.emit(self.group_id, global_pos)
+        menu.exec(global_pos)

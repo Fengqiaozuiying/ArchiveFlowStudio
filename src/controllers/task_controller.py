@@ -27,6 +27,7 @@ from PySide6.QtCore import QObject, Signal
 from ..models.task import TaskInfo, TaskConfig, FolderInfo, TaskMode
 from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
+from ..models.group import TaskGroup, DEFAULT_GROUP_ID, new_group_id
 from ..utils.path_utils import get_config_path
 from .task_runner import TaskRunner
 from ..core.core_Modules import ModuleRegistry
@@ -34,6 +35,10 @@ from ..core.core_Modules import ModuleRegistry
 
 def _loop_state_path() -> str:
     return str(get_config_path("tasks").parent / "tasks" / "_loop_state.json")
+
+
+def _groups_path() -> str:
+    return str(get_config_path("tasks").parent / "tasks" / "_groups.json")
 
 
 class TaskController(QObject):
@@ -54,6 +59,11 @@ class TaskController(QObject):
     # 倒计时每秒 tick 信号 — 让 UI 更新剩余秒数
     countdown_tick = Signal(str, int)  # task_id, remaining_seconds
 
+    # 组相关信号
+    groups_changed = Signal()
+    group_renamed = Signal(str)
+    group_collapsed_changed = Signal(str)
+
     def __init__(self, config_path: str):
         super().__init__()
         self.config_path = config_path
@@ -67,14 +77,26 @@ class TaskController(QObject):
         self._is_cleaning = False
         self._global_settings: Optional[GlobalSettings] = None
 
+        # 组管理
+        self.groups: Dict[str, TaskGroup] = {}
         self._load_global_settings()
+        self._load_groups()
         self._load_saved_tasks()
+        self._rebuild_group_task_orders()
 
     # ==================================================================
     # 任务增删
     # ==================================================================
 
-    def add_task(self, config: TaskConfig) -> str:
+    def add_task(self, config: TaskConfig, group_id: str = None) -> str:
+        if group_id is not None:
+            if group_id in self.groups:
+                config.group_id = group_id
+            else:
+                config.group_id = DEFAULT_GROUP_ID
+        elif not config.group_id or config.group_id not in self.groups:
+            config.group_id = DEFAULT_GROUP_ID
+
         tid = self._add_idle_task(config)
         self._cleanup_old_completed_tasks()
         return tid
@@ -243,6 +265,7 @@ class TaskController(QObject):
             self._cancel_schedule(task_id)
             self._stop_countdown(task_id)
             task_name = self.tasks[task_id].config.task_name
+            group_id = self.tasks[task_id].config.group_id
             with self._lock:
                 del self.tasks[task_id]
             if task_id in self.runners:
@@ -250,6 +273,14 @@ class TaskController(QObject):
                 del self.runners[task_id]
             self._delete_task_file(task_name)
             self._save_loop_state()
+
+            if group_id and group_id in self.groups:
+                try:
+                    self.groups[group_id].task_order.remove(task_id)
+                except ValueError:
+                    pass
+                self._save_groups()
+
             self.task_removed.emit(task_id)
             return True
         return False
@@ -312,6 +343,18 @@ class TaskController(QObject):
         if task_id in self.runners:
             self.runners[task_id].update_config(config)
         self.task_settings_updated.emit(task_id)
+        return True
+
+    def rename_task(self, task_id: str, new_name: str) -> bool:
+        if task_id not in self.tasks:
+            return False
+        task = self.tasks[task_id]
+        old_name = task.config.task_name
+        if old_name == new_name:
+            return False
+        task.config.task_name = new_name
+        self.save_task(task_id)
+        self._delete_task_file(old_name)
         return True
 
     # ==================================================================
@@ -432,10 +475,19 @@ class TaskController(QObject):
         task_id = str(uuid.uuid4())[:8]
         task_info = TaskInfo(task_id=task_id,
                              config=config,
+                             machine_name=config.machine_name,
                              status=TaskStatus.IDLE,
                              start_time=None)
         with self._lock:
             self.tasks[task_id] = task_info
+
+        gid = config.group_id or DEFAULT_GROUP_ID
+        if gid not in self.groups:
+            gid = DEFAULT_GROUP_ID
+        if task_id not in self.groups[gid].task_order:
+            self.groups[gid].task_order.append(task_id)
+        self._save_groups()
+
         self.task_added.emit(task_id)
         self.task_status_changed.emit(task_id, TaskStatus.IDLE)
         return task_id
@@ -530,6 +582,9 @@ class TaskController(QObject):
                 data.get("templates"), dict) else data
         except (OSError, TypeError, ValueError):
             return {}
+
+    def get_machine_template(self, name: str) -> Optional[dict]:
+        return self.get_machine_templates().get(name)
 
     def save_machine_template(self,
                               name: str,
@@ -810,6 +865,178 @@ class TaskController(QObject):
             self._delete_task_file(task.config.task_name)
             self.task_removed.emit(tid)
         self._save_loop_state()
+
+    # ==================================================================
+    # 组管理
+    # ==================================================================
+
+    def _load_groups(self):
+        path = _groups_path()
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                for g in data:
+                    grp = TaskGroup.from_dict(g)
+                    self.groups[grp.group_id] = grp
+            elif isinstance(data, dict) and "groups" in data:
+                for g in data["groups"]:
+                    grp = TaskGroup.from_dict(g)
+                    self.groups[grp.group_id] = grp
+        except Exception:
+            pass
+
+        if DEFAULT_GROUP_ID not in self.groups:
+            self.groups[DEFAULT_GROUP_ID] = TaskGroup(
+                group_id=DEFAULT_GROUP_ID, name="默认组")
+
+    def _save_groups(self):
+        path = _groups_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            data = [g.to_dict() for g in self.groups.values()]
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _rebuild_group_task_orders(self):
+        for gid, group in self.groups.items():
+            valid_tasks = [
+                tid for tid in group.task_order
+                if tid in self.tasks and self.tasks[tid].config.group_id == gid
+            ]
+            extra_tasks = [
+                tid for tid, t in self.tasks.items()
+                if t.config.group_id == gid and tid not in valid_tasks
+            ]
+            group.task_order = valid_tasks + extra_tasks
+
+        for tid, t in self.tasks.items():
+            if t.config.group_id not in self.groups:
+                t.config.group_id = DEFAULT_GROUP_ID
+                if tid not in self.groups[DEFAULT_GROUP_ID].task_order:
+                    self.groups[DEFAULT_GROUP_ID].task_order.append(tid)
+
+        self._save_groups()
+
+    def create_group(self, name: str) -> str:
+        gid = new_group_id()
+        counter = 1
+        while gid in self.groups:
+            gid = new_group_id()
+            counter += 1
+        self.groups[gid] = TaskGroup(group_id=gid, name=name)
+        self._save_groups()
+        self.groups_changed.emit()
+        return gid
+
+    def rename_group(self, group_id: str, new_name: str) -> bool:
+        if group_id not in self.groups or not new_name.strip():
+            return False
+        self.groups[group_id].name = new_name.strip()
+        self._save_groups()
+        self.group_renamed.emit(group_id)
+        return True
+
+    def delete_group(self, group_id: str) -> bool:
+        if group_id == DEFAULT_GROUP_ID or group_id not in self.groups:
+            return False
+
+        for tid in list(self.groups[group_id].task_order):
+            if tid in self.tasks:
+                self.tasks[tid].config.group_id = DEFAULT_GROUP_ID
+                if tid not in self.groups[DEFAULT_GROUP_ID].task_order:
+                    self.groups[DEFAULT_GROUP_ID].task_order.append(tid)
+
+        del self.groups[group_id]
+        self._save_groups()
+        self.groups_changed.emit()
+        return True
+
+    def toggle_group_collapsed(self, group_id: str) -> bool:
+        if group_id not in self.groups:
+            return False
+        self.groups[group_id].collapsed = not self.groups[group_id].collapsed
+        self._save_groups()
+        self.group_collapsed_changed.emit(group_id)
+        return True
+
+    def move_task_to_group(self, task_id: str, target_group_id: str) -> bool:
+        if task_id not in self.tasks:
+            return False
+        if target_group_id not in self.groups:
+            return False
+
+        task = self.tasks[task_id]
+        old_gid = task.config.group_id
+        if old_gid == target_group_id:
+            return False
+
+        if old_gid in self.groups:
+            try:
+                self.groups[old_gid].task_order.remove(task_id)
+            except ValueError:
+                pass
+
+        task.config.group_id = target_group_id
+        self.groups[target_group_id].task_order.append(task_id)
+        self._save_groups()
+        self.save_task(task_id)
+        self.groups_changed.emit()
+        return True
+
+    def reorder_tasks_in_group(self, group_id: str,
+                               new_order: List[str]) -> bool:
+        if group_id not in self.groups:
+            return False
+        group = self.groups[group_id]
+        existing = set(group.task_order)
+        incoming = set(new_order)
+        if existing != incoming:
+            return False
+        group.task_order = list(new_order)
+        self._save_groups()
+        self.groups_changed.emit()
+        return True
+
+    def reorder_groups(self, new_order: List[str]) -> bool:
+        incoming = set(new_order)
+        existing = set(self.groups.keys())
+        if incoming != existing:
+            return False
+        self._group_order = list(new_order)
+        self._save_groups()
+        self.groups_changed.emit()
+        return True
+
+    def get_group(self, group_id: str) -> Optional[TaskGroup]:
+        return self.groups.get(group_id)
+
+    def get_all_groups(self) -> Dict[str, TaskGroup]:
+        return self.groups.copy()
+
+    def get_task_order_in_group(self, group_id: str) -> List[str]:
+        group = self.groups.get(group_id)
+        if not group:
+            return []
+        return [tid for tid in group.task_order if tid in self.tasks]
+
+    def clone_task(self, task_id: str) -> Optional[str]:
+        task = self.tasks.get(task_id)
+        if not task:
+            return None
+        import copy
+        new_config = copy.deepcopy(task.config)
+        new_config.task_name = self._next_duplicate_name(task.config.task_name)
+        return self.add_task(new_config, group_id=task.config.group_id)
+
+    def _next_duplicate_name(self, original: str) -> str:
+        existing = {t.config.task_name for t in self.tasks.values()}
+        index = 1
+        while f"{original} ({index})" in existing:
+            index += 1
+        return f"{original} ({index})"
 
     def cleanup(self):
         if self._is_cleaning:

@@ -65,6 +65,7 @@ class TaskConfig:
     debug: bool = False
     wait_time: int = 5
     max_folders_per_run: int = 0
+    machine_name: str = ""
 
     # ========== 开始 ==========
     directory: str = ""
@@ -80,6 +81,9 @@ class TaskConfig:
     cleanup_blacklist: List[str] = field(default_factory=list)
     log_save_enabled: bool = False
     log_save_path: str = ""
+
+    # ========== 分组 ==========
+    group_id: str = "default"
 
     # ========== 元信息 ==========
     last_run_end_time: Optional[str] = None
@@ -129,6 +133,7 @@ class TaskConfig:
             'debug': self.debug,
             'wait_time': self.wait_time,
             'max_folders_per_run': self.max_folders_per_run,
+            'machine_name': self.machine_name,
             'directory': self.directory,
             'list_depth': self.list_depth,
             'modules': self.modules,
@@ -138,6 +143,7 @@ class TaskConfig:
             'cleanup_blacklist': self.cleanup_blacklist,
             'log_save_enabled': self.log_save_enabled,
             'log_save_path': self.log_save_path,
+            'group_id': self.group_id,
             'last_run_end_time': self.last_run_end_time,
         }
 
@@ -154,6 +160,7 @@ class TaskConfig:
             debug=data.get('debug', False),
             wait_time=data.get('wait_time', 5),
             max_folders_per_run=data.get('max_folders_per_run', 0),
+            machine_name=data.get('machine_name', ''),
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
             modules=modules,
@@ -163,6 +170,7 @@ class TaskConfig:
             cleanup_blacklist=data.get('cleanup_blacklist', []),
             log_save_enabled=data.get('log_save_enabled', False),
             log_save_path=data.get('log_save_path', ''),
+            group_id=data.get('group_id', 'default'),
             last_run_end_time=data.get('last_run_end_time'),
         )
 

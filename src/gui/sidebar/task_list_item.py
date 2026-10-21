@@ -5,17 +5,20 @@
 
 from PySide6.QtWidgets import (QApplication, QWidget, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QSize, QTimer, QEvent
+from PySide6.QtCore import Qt, Signal, QSize, QTimer, QEvent, QPoint
 from PySide6.QtGui import QColor, QIcon, QKeyEvent
 
 from ...models.enums import TaskStatus
 from ...utils.icon_loader import get_icon_loader
+
+INDENT_WIDTH = 20
 
 
 class TaskListItem(QWidget):
     """任务列表项 - 支持内联编辑"""
 
     clicked = Signal()
+    right_clicked = Signal(QPoint)
     icon_clicked = Signal()
     edit_finish_requested = Signal()
     edit_focus_lost = Signal()
@@ -33,6 +36,7 @@ class TaskListItem(QWidget):
                  is_settings: bool = False,
                  is_icon_clickable: bool = False,
                  is_top_item: bool = False,
+                 show_status_dot: bool = True,
                  parent=None):
         super().__init__(parent)
 
@@ -40,6 +44,8 @@ class TaskListItem(QWidget):
         self.is_home = is_home
         self.is_settings = is_settings
         self.is_top_item = is_top_item
+        self._show_status_dot = show_status_dot
+        self._indent = 0
         self._selected = False
         self._text_visible = True
         self._icon_size = 20
@@ -167,6 +173,8 @@ class TaskListItem(QWidget):
         self.status_dot.setFixedWidth(12)
         self.status_dot.setAlignment(Qt.AlignCenter)
         self.status_dot.setStyleSheet("font-size: 10px;")
+        if not self._show_status_dot:
+            self.status_dot.setVisible(False)
         layout.addWidget(self.status_dot)
 
         self._apply_status(TaskStatus(status))
@@ -229,7 +237,7 @@ class TaskListItem(QWidget):
             self.icon_label.setCursor(Qt.ArrowCursor)
 
     def _update_dot_color(self):
-        if self.is_home or self.is_settings:
+        if self.is_home or self.is_settings or not self._show_status_dot:
             self.status_dot.setVisible(False)
             return
         self.status_dot.setVisible(True)
@@ -241,9 +249,11 @@ class TaskListItem(QWidget):
     def _update_dot_blink(self):
         self._blink_timer.stop()
         self._dot_blink_on = True
-        if not (self.is_home or self.is_settings):
-            self.status_dot.setStyleSheet(
-                f"color: {self._dot_color}; font-size: 10px;")
+        if self.is_home or self.is_settings or not self._show_status_dot:
+            self.status_dot.setVisible(False)
+            return
+        self.status_dot.setStyleSheet(
+            f"color: {self._dot_color}; font-size: 10px;")
 
         blink_mode = self._status.dot_blink()
         if blink_mode == "fast":
@@ -440,6 +450,13 @@ class TaskListItem(QWidget):
         self._update_countdown()
         self._update_dot_color()
 
+    def set_indent(self, level: int):
+        self._indent = max(0, level)
+        layout = self.layout()
+        if layout:
+            layout.setContentsMargins(10 + self._indent * INDENT_WIDTH, 4, 10,
+                                      4)
+
     def refresh_icon(self):
         self._update_icon()
 
@@ -451,6 +468,9 @@ class TaskListItem(QWidget):
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.clicked.emit()
+            event.accept()
+        elif event.button() == Qt.RightButton:
+            self.right_clicked.emit(event.globalPosition().toPoint())
             event.accept()
         else:
             super().mousePressEvent(event)

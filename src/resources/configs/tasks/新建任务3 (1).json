@@ -1,0 +1,59 @@
+{
+  "task_name": "新建任务3 (1)",
+  "task_mode": "scheduled",
+  "schedule_time": 62,
+  "use_global_schedule": false,
+  "debug": false,
+  "wait_time": 5,
+  "max_folders_per_run": 0,
+  "directory": "C:/Users/tding1/Desktop/27-Failure",
+  "list_depth": 3,
+  "modules": {
+    "Test_Module": {
+      "enabled": true,
+      "duration_seconds": 20,
+      "tick_interval": "0.15",
+      "log_every_n_ticks": 5,
+      "store_every_n_ticks": 3,
+      "enable_phase2": true,
+      "simulate_failure": false
+    },
+    "File_Handler": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": []
+      },
+      "time_threshold": 10
+    },
+    "Image_Compressor": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": []
+      },
+      "time_threshold": 10
+    },
+    "File_Archiver": {
+      "enabled": false,
+      "target_directory": "",
+      "save_depth": 1,
+      "time_threshold": 100,
+      "quantity": 50,
+      "arguments": "t7z-mx5-mmt2"
+    }
+  },
+  "module_order": [
+    "Test_Module",
+    "File_Handler",
+    "Image_Compressor",
+    "File_Archiver"
+  ],
+  "cleanup_enabled": false,
+  "cleanup_depth": 2,
+  "cleanup_blacklist": [],
+  "log_save_enabled": false,
+  "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\src\\resources\\configs\\logs\\新建任务2",
+  "group_id": "default",
+  "last_run_end_time": "2026-10-20T22:09:08.069979"
+}

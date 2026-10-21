@@ -117,6 +117,7 @@ class ContentWidget(QWidget):
         view = self.task_views.get(task_id)
         if view:
             self.stacked.setCurrentWidget(view)
+            view.refresh()
             if view_created or initial_tab is not None:
                 view.tab_widget.setCurrentIndex(0 if initial_tab is
                                                 None else initial_tab)

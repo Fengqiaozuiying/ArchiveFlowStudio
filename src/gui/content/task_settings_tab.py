@@ -10,7 +10,14 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QComboBox, QPushButton, QGroupBox, QGridLayout,
                                QListWidget, QListWidgetItem, QFileDialog,
                                QMessageBox, QFrame, QFormLayout, QTabWidget)
-from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent
+from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent, QObject
+from PySide6.QtWidgets import QScrollBar
+from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
+
+
+def _polish_combo(combo: QComboBox):
+    combo.view().setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
 
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig, TaskMode
@@ -58,16 +65,20 @@ class TaskSettingsTab(QWidget):
 
         self.machine_label = QLabel(self.tr("机器模板:"))
         toolbar.addWidget(self.machine_label)
-        self.machine_combo = QComboBox()
+        toolbar.addSpacing(8)
+        self.machine_combo = NoWheelComboBox()
         self.machine_combo.addItems(self.controller.get_machine_names())
         for template_name in self.controller.get_machine_templates():
             if self.machine_combo.findText(template_name) < 0:
                 self.machine_combo.addItem(template_name)
+        _polish_combo(self.machine_combo)
         toolbar.addWidget(self.machine_combo)
+        toolbar.addSpacing(8)
 
         self.load_btn = QPushButton(self.tr("📥 载入"))
         self.load_btn.clicked.connect(self._load_machine_template)
         toolbar.addWidget(self.load_btn)
+        toolbar.addSpacing(6)
 
         self.save_template_btn = QPushButton(self.tr("保存模板"))
         self.save_template_btn.clicked.connect(self._save_machine_template)
@@ -266,28 +277,27 @@ class TaskSettingsTab(QWidget):
     # 1. 通用
     # ------------------------------------------------------------------ #
     def _create_general_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("📋 通用 / General"))
+        group = QGroupBox(self.tr("📋 通用"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
         layout.setVerticalSpacing(8)
 
-        layout.addWidget(QLabel(self.tr("名称 / Name:")), 0, 0)
+        layout.addWidget(QLabel(self.tr("名称:")), 0, 0)
         self.machine_name_edit = QLineEdit()
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
         layout.addWidget(self.machine_name_edit, 0, 1, 1, 3)
 
-        layout.addWidget(QLabel(self.tr("模式 / Mode:")), 1, 0)
-        self.mode_combo = QComboBox()
-        self.mode_combo.addItems(
-            [self.tr("单次 (Once)"),
-             self.tr("循环 (Scheduled)")])
+        layout.addWidget(QLabel(self.tr("模式:")), 1, 0)
+        self.mode_combo = NoWheelComboBox()
+        self.mode_combo.addItems([self.tr("单次"), self.tr("循环")])
+        _polish_combo(self.mode_combo)
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         layout.addWidget(self.mode_combo, 1, 1)
 
-        layout.addWidget(QLabel(self.tr("循环时间 / Schedule:")), 2, 0)
-        self.schedule_spin = QSpinBox()
+        layout.addWidget(QLabel(self.tr("循环时间:")), 2, 0)
+        self.schedule_spin = NoWheelSpinBox()
         self.schedule_spin.setRange(60, 86400)
         self.schedule_spin.valueChanged.connect(self._on_schedule_changed)
         layout.addWidget(self.schedule_spin, 2, 1)
@@ -307,9 +317,9 @@ class TaskSettingsTab(QWidget):
 
         self.max_folders_label = QLabel(self.tr("单处理文件夹最大数量:"))
         adv_layout.addWidget(self.max_folders_label)
-        self.max_folders_spin = QSpinBox()
+        self.max_folders_spin = NoWheelSpinBox()
         self.max_folders_spin.setRange(0, 100000)
-        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
+        self.max_folders_spin.setSpecialValueText(self.tr("无限制"))
         self.max_folders_spin.setValue(0)
         adv_layout.addWidget(self.max_folders_spin)
         adv_layout.addStretch()
@@ -322,7 +332,7 @@ class TaskSettingsTab(QWidget):
     # 2. 开始
     # ------------------------------------------------------------------ #
     def _create_start_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("🎯 开始 / Start"))
+        group = QGroupBox(self.tr("🎯 开始"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
@@ -333,12 +343,13 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         layout.addWidget(self.source_dir_edit, 0, 1, 1, 2)
         self.browse_source_btn = QPushButton(self.tr("浏览..."))
+        self.browse_source_btn.setFixedWidth(72)
         self.browse_source_btn.clicked.connect(
             lambda: self._browse_directory(self.source_dir_edit))
         layout.addWidget(self.browse_source_btn, 0, 3)
 
         layout.addWidget(QLabel(self.tr("文件索引深度:")), 1, 0)
-        self.list_depth_spin = QSpinBox()
+        self.list_depth_spin = NoWheelSpinBox()
         self.list_depth_spin.setRange(1, 10)
         self.list_depth_spin.setValue(3)
         layout.addWidget(self.list_depth_spin, 1, 1)
@@ -351,7 +362,7 @@ class TaskSettingsTab(QWidget):
     # 3. 处理
     # ------------------------------------------------------------------ #
     def _create_process_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("⚙️ 处理 / Process"))
+        group = QGroupBox(self.tr("⚙️ 处理"))
         group.setObjectName("section_group")
         hint = QLabel(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
         hint.setProperty("class", "hint_text")
@@ -365,8 +376,7 @@ class TaskSettingsTab(QWidget):
         registry = ModuleRegistry()
         modules = registry.discover()
         for module in modules:
-            group = QGroupBox(
-                self.tr("📦 %1 / %2", module.display_name, module.name))
+            group = QGroupBox(self.tr("📦 %1", module.display_name))
             group.setObjectName("module_group")
             layout = QGridLayout(group)
             enabled = QCheckBox(self.tr("启用模块"))
@@ -376,6 +386,8 @@ class TaskSettingsTab(QWidget):
             for row, setting in enumerate(module.settings, start=1):
                 layout.addWidget(QLabel(setting.label), row, 0)
                 control = create_control(setting, level=2)
+                if isinstance(control, (QSpinBox, QComboBox)):
+                    control.setFocusPolicy(Qt.StrongFocus)
                 layout.addWidget(control, row, 1)
                 controls[setting.key] = control
             self.module_controls[module.name] = controls
@@ -450,7 +462,7 @@ class TaskSettingsTab(QWidget):
     # 4. 结束
     # ------------------------------------------------------------------ #
     def _create_end_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("🏁 结束 / End"))
+        group = QGroupBox(self.tr("🏁 结束"))
         group.setObjectName("section_group")
         layout = QVBoxLayout(group)
 
@@ -466,7 +478,7 @@ class TaskSettingsTab(QWidget):
         cleanup_layout.setVerticalSpacing(8)
 
         cleanup_layout.addWidget(QLabel(self.tr("清理深度:")), 0, 0)
-        self.cleanup_depth_spin = QSpinBox()
+        self.cleanup_depth_spin = NoWheelSpinBox()
         self.cleanup_depth_spin.setRange(1, 10)
         self.cleanup_depth_spin.setValue(2)
         cleanup_layout.addWidget(self.cleanup_depth_spin, 0, 1)
@@ -498,6 +510,7 @@ class TaskSettingsTab(QWidget):
         log_layout.addWidget(self.log_save_path_edit, 0, 1)
 
         self.log_browse_btn = QPushButton(self.tr("浏览..."))
+        self.log_browse_btn.setFixedWidth(72)
         self.log_browse_btn.clicked.connect(
             lambda: self._browse_directory(self.log_save_path_edit))
         self.log_browse_btn.setEnabled(False)
@@ -588,10 +601,9 @@ class TaskSettingsTab(QWidget):
         # 通用
         config.task_mode = TaskMode.SCHEDULED if self.mode_combo.currentIndex(
         ) == 1 else TaskMode.ONCE
-        machine_names = self.controller.get_machine_names()
-        idx = self.machine_combo.currentIndex()
-        if 0 <= idx < len(machine_names):
-            task.machine_name = machine_names[idx]
+        machine_name = self.machine_name_edit.text().strip()
+        task.machine_name = machine_name
+        config.machine_name = machine_name
         config.schedule_time = self.schedule_spin.value()
         config.use_global_schedule = self.schedule_check.isChecked()
         config.debug = self.debug_check.isChecked()
@@ -999,6 +1011,10 @@ class TaskSettingsTab(QWidget):
             self.tr("✅ 已载入机器模板%1",
                     self.tr("（部分跳过）") if skipped else ""))
 
+        task.machine_name = self.machine_name_edit.text().strip()
+        config.machine_name = task.machine_name
+        self.settings_changed.emit()
+
     @staticmethod
     def _check_value_type(value, value_type: str) -> bool:
         if value is None:
@@ -1158,27 +1174,27 @@ class TaskSettingsTab(QWidget):
 
         self.hint_label.setText(self.tr("💡 提示: 点击左侧列表快速定位设置项"))
 
-        self.general_group.setTitle(self.tr("📋 通用 / General"))
+        self.general_group.setTitle(self.tr("📋 通用"))
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
-        self.mode_combo.setItemText(0, self.tr("单次 (Once)"))
-        self.mode_combo.setItemText(1, self.tr("循环 (Scheduled)"))
+        self.mode_combo.setItemText(0, self.tr("单次"))
+        self.mode_combo.setItemText(1, self.tr("循环"))
         self.schedule_check.setText(self.tr("使用全局设置"))
         self.debug_check.setText(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
         self.max_folders_label.setText(self.tr("单处理文件夹最大数量:"))
         self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
 
-        self.start_group.setTitle(self.tr("🎯 开始 / Start"))
+        self.start_group.setTitle(self.tr("🎯 开始"))
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         self.browse_source_btn.setText(self.tr("浏览..."))
 
-        self.process_group.setTitle(self.tr("⚙️ 处理 / Process"))
+        self.process_group.setTitle(self.tr("⚙️ 处理"))
 
         for i, module in enumerate(ModuleRegistry().discover()):
             if i < len(self.module_groups):
                 self.module_groups[i].setTitle(
-                    self.tr("📦 %1 / %2", module.display_name, module.name))
+                    self.tr("📦 %1", module.display_name))
             if i < self.nav_list.count() - 1:
                 offset = 3
                 item = self.nav_list.item(offset + i)
@@ -1188,7 +1204,7 @@ class TaskSettingsTab(QWidget):
             if cb:
                 cb.setText(self.tr("启用模块"))
 
-        self.end_group.setTitle(self.tr("🏁 结束 / End"))
+        self.end_group.setTitle(self.tr("🏁 结束"))
         self.cleanup_check.setText(self.tr("清理空文件夹"))
         self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_box.setTitle(self.tr("清理空文件夹设置"))

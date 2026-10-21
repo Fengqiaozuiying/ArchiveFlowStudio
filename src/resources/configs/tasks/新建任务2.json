@@ -54,5 +54,6 @@
   "cleanup_blacklist": [],
   "log_save_enabled": false,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\src\\resources\\configs\\logs\\新建任务2",
-  "last_run_end_time": "2026-10-20T22:09:08.069979"
+  "group_id": "default",
+  "last_run_end_time": "2026-10-21T11:52:04.715178"
 }
