@@ -103,11 +103,24 @@ class ModuleDefinition:
 class ModuleRegistry:
     """发现并按配置顺序提供核心模块。"""
 
+    _global_cache: Optional[Dict[str, ModuleDefinition]] = None
+    _global_order: Optional[List[str]] = None
+
     def __init__(self, package_name: str = __package__):
         self.package_name = package_name
         self._modules: Dict[str, ModuleDefinition] = {}
 
+    @classmethod
+    def invalidate_cache(cls):
+        cls._global_cache = None
+        cls._global_order = None
+
     def discover(self) -> List[ModuleDefinition]:
+        if ModuleRegistry._global_cache is not None and ModuleRegistry._global_order is not None:
+            self._modules = dict(ModuleRegistry._global_cache)
+            self._module_order = list(ModuleRegistry._global_order)
+            return self.modules()
+
         package = importlib.import_module(self.package_name)
         for info in pkgutil.iter_modules(package.__path__):
             if info.name.startswith("_") or info.name == "module_api":
@@ -124,6 +137,9 @@ class ModuleRegistry:
                 self._register_module_translations(definition)
         self._load_default_settings()
         self._load_module_order()
+
+        ModuleRegistry._global_cache = dict(self._modules)
+        ModuleRegistry._global_order = list(self._module_order)
         return self.modules()
 
     def _register_module_translations(self, definition: ModuleDefinition):

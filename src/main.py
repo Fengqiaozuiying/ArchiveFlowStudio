@@ -132,6 +132,9 @@ def run_gui_mode():
 
     from src.controllers.task_controller import TaskController
     from src.utils.translator import init_default_translator
+    from src.core.core_Modules import ModuleRegistry
+
+    ModuleRegistry().discover()
 
     cfg = str(MACHINES_CONFIG_PATH)
     temp_controller = TaskController(cfg)
