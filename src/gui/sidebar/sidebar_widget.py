@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QSizePolicy, QFrame, QPushButton, QMenu,
                                QMessageBox, QInputDialog)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent, QPoint, QMimeData
-from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QPainter
+from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QPainter, QMovie
 
 from ...models.task import TaskInfo
 from ...models.enums import TaskStatus
@@ -99,8 +99,24 @@ class SidebarWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
+        from ...utils.path_utils import get_icons_dir
+        gif_path = get_icons_dir() / "Yingest" / "Logo-10S.gif"
+        self.logo_label = QLabel(self)
+        self.logo_label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.logo_label.setAttribute(Qt.WA_NoSystemBackground)
+        self.logo_label.setStyleSheet("background: transparent;")
+        self.logo_label.setAlignment(Qt.AlignCenter)
+        self.logo_label.setFixedSize(100, 100)
+        if gif_path.exists():
+            self.logo_movie = QMovie(str(gif_path))
+            self.logo_movie.setScaledSize(QSize(100, 100))
+            self.logo_label.setMovie(self.logo_movie)
+            self.logo_movie.start()
+        self.logo_label.lower()
+
         self.action_bar = TaskActionBar()
         self.action_bar.add_clicked.connect(self._on_add_clicked)
+        self.action_bar.clone_clicked.connect(self._on_clone_clicked)
         self.action_bar.delete_clicked.connect(self._on_delete_clicked)
         self.action_bar.run_once_clicked.connect(self._on_run_once_btn_clicked)
         self.action_bar.run_clicked.connect(self._on_run_btn_clicked)
@@ -124,6 +140,8 @@ class SidebarWidget(QWidget):
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll.viewport().setAttribute(Qt.WA_NoSystemBackground)
+        scroll.viewport().setStyleSheet("background: transparent;")
         scroll.setObjectName("sidebar_scroll")
         scroll.setStyleSheet("""
             QScrollArea#sidebar_scroll {
@@ -158,6 +176,14 @@ class SidebarWidget(QWidget):
         layout.addWidget(scroll)
 
         self._drag_hint_widget = None
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        margin = 8
+        x = self.width() - self.logo_label.width() - margin + 10
+        y = self.height() - self.logo_label.height() - margin
+        self.logo_label.move(x, y)
+        self.logo_label.lower()
 
     def _connect_signals(self):
         tc = self.task_controller
@@ -603,6 +629,11 @@ class SidebarWidget(QWidget):
         if self._editing_task_id:
             self.task_controller.remove_task(self._editing_task_id)
             self._editing_task_id = None
+
+    def _on_clone_clicked(self):
+        if self._selected_id is None or self._selected_kind != "task":
+            return
+        self._clone_task(self._selected_id)
 
     def _on_delete_clicked(self):
         if self._editing_task_id:

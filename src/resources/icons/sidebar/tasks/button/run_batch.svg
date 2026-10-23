@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00bcd4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a085" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
     
     <!-- 左边 -->
-    <polyline points="5,10 5,6.8 9,9.113" opacity="0.6"/>
-    <polyline points="9,14.891 5,17.2 5,14" opacity="0.6"/>
+    <polygon points="5,6.8 9,9.113 9,14.891 5,17.2" fill="currentColor" opacity="0.6"/>
     <!-- 中间 -->
-    <polyline points="9,12 9,6.8 18,12 9,17.2 9,16"/>
+    <polygon points="9,12 9,6.8 18,12 9,17.2 9,16" fill="currentColor"/>
     <!-- 右边 -->
-    <polyline points="13,9.113 13,6.8 22,12 13,17.2 13,14.891" opacity="0.6"/>
+    <polygon points="13,6.8 22,12 13,17.2" fill="currentColor" opacity="0.6"/>
     <!-- 第一段 -->
     <path d="M 18.01 5.99 A 8.5 8.5 0 0 1 18.01 18.01" />
     <path d="M 18.01 18.01 L 22.341 15.51" />

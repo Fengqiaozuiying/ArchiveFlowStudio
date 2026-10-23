@@ -135,6 +135,7 @@ class TaskActionBar(QWidget):
     run_once_clicked = Signal()
     stop_clicked = Signal()
     add_clicked = Signal()
+    clone_clicked = Signal()
     delete_clicked = Signal()
 
     MODE_RUN = "run"
@@ -185,6 +186,13 @@ class TaskActionBar(QWidget):
         self.add_btn.clicked.connect(self.add_clicked)
         layout.addWidget(self.add_btn, 1)
 
+        self.clone_btn = TaskActionButton("clone", self.tr("创建副本"))
+        self.clone_btn.set_task_icon(
+            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/clone.svg"
+        )
+        self.clone_btn.clicked.connect(self.clone_clicked)
+        layout.addWidget(self.clone_btn, 1)
+
         self.delete_btn = TaskActionButton("delete", self.tr("删除"))
         self.delete_btn.set_task_icon(
             "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/delete.svg"
@@ -205,6 +213,7 @@ class TaskActionBar(QWidget):
         self.run_btn.set_context("task")
         self.stop_btn.set_context("task")
         self.add_btn.setEnabled(True)
+        self.clone_btn.setEnabled(True)
         self.delete_btn.setEnabled(True)
         self.run_once_btn.setEnabled(True)
         self.run_btn.setEnabled(has_loop)
@@ -216,6 +225,7 @@ class TaskActionBar(QWidget):
         self.run_btn.set_context("group")
         self.stop_btn.set_context("group")
         self.add_btn.setEnabled(True)
+        self.clone_btn.setEnabled(False)
         self.delete_btn.setEnabled(False)
         self.run_once_btn.setEnabled(False)
         self.run_btn.setEnabled(has_idle)
@@ -225,6 +235,7 @@ class TaskActionBar(QWidget):
         """无选中项"""
         self._context = "none"
         self.add_btn.setEnabled(True)
+        self.clone_btn.setEnabled(False)
         self.delete_btn.setEnabled(False)
         self.run_once_btn.setEnabled(False)
         self.run_btn.setEnabled(False)
@@ -299,4 +310,5 @@ class TaskActionBar(QWidget):
             self.run_btn.setToolTip(self.tr("循环运行"))
         self.stop_btn.setToolTip(self.tr("停止"))
         self.add_btn.setToolTip(self.tr("新建"))
+        self.clone_btn.setToolTip(self.tr("创建副本"))
         self.delete_btn.setToolTip(self.tr("删除"))
