@@ -91,6 +91,9 @@ class GlobalSettings:
     startup_page: StartupPage = StartupPage.LAST
     last_page: str = "welcome"  # 上次打开的页面标识
 
+    # 关闭行为
+    minimize_to_tray: bool = False  # 关闭按钮是否最小化到托盘
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -108,6 +111,7 @@ class GlobalSettings:
             'max_completed_tasks': self.max_completed_tasks,
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
+            'minimize_to_tray': self.minimize_to_tray,
         }
 
     @classmethod
@@ -128,7 +132,8 @@ class GlobalSettings:
                    max_log_lines=data.get('max_log_lines', 200),
                    max_completed_tasks=data.get('max_completed_tasks', 10),
                    startup_page=StartupPage(data.get('startup_page', 'last')),
-                   last_page=data.get('last_page', 'welcome'))
+                   last_page=data.get('last_page', 'welcome'),
+                   minimize_to_tray=data.get('minimize_to_tray', False))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

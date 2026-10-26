@@ -4,21 +4,24 @@
 """
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                               QMessageBox, QApplication, QFrame)
+                               QMessageBox, QApplication, QFrame,
+                               QSystemTrayIcon)
 from PySide6.QtCore import Qt, QTimer, QEvent, QRect
-from PySide6.QtGui import QFont, QGuiApplication
+from PySide6.QtGui import QFont, QGuiApplication, QIcon
 import json
 
 from ..controllers.task_controller import TaskController
 from ..models.enums import TaskStatus
 from ..models.task import TaskMode
 from ..utils.constants import APP_NAME, VERSION
+from ..utils.path_utils import get_resources_dir
 from .theme import get_theme_manager, ThemeMode
 from .title_bar import TitleBar
 from .status_bar import StatusBar
 from .navigation.nav_column import NavColumn
 from .sidebar.sidebar_widget import SidebarWidget
 from .content.content_widget import ContentWidget
+from .system_tray import SystemTrayIcon
 
 
 class MainWindow(QMainWindow):
@@ -50,6 +53,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 700)
         self.resize(1400, 900)
         self._restore_window_geometry()
+
+        self._setup_tray()
 
     def _setup_ui(self):
         """设置UI - 三列布局，带圆角边框"""
@@ -561,15 +566,6 @@ class MainWindow(QMainWindow):
     def _update_window_title(self):
         self.setWindowTitle(f"{APP_NAME} - v{VERSION}")
 
-    def changeEvent(self, event):
-        """窗口状态变化时同步标题栏最大化按钮"""
-        if event.type() == QEvent.WindowStateChange:
-            self.title_bar.update_maximize_icon(self.isMaximized())
-        elif event.type() == QEvent.LanguageChange:
-            self._update_window_title()
-            self._on_task_status_changed_refresh()
-        super().changeEvent(event)
-
     def _on_task_status_changed_refresh(self):
         for task_id, task in self.task_controller.get_all_tasks().items():
             self._on_task_status_changed(task_id, task.status)
@@ -595,6 +591,16 @@ class MainWindow(QMainWindow):
         self.drag_position = None
 
     def closeEvent(self, event):
+        """
+        关闭行为分流:
+        - minimize_to_tray=True  → 隐藏窗口, 程序继续在托盘后台运行
+        - minimize_to_tray=False → 原退出流程 (有活跃任务先弹窗确认)
+        """
+        if self._read_minimize_to_tray_setting():
+            event.ignore()
+            self.hide()
+            return
+
         active = self.task_controller.get_active_tasks()
         if active:
             reply = QMessageBox.question(
@@ -605,6 +611,11 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
 
+        self._do_real_quit()
+        event.accept()
+
+    def _do_real_quit(self):
+        """真正执行退出流程: 保存状态 + 清理资源。由 closeEvent 和托盘菜单共用。"""
         self._save_window_geometry()
         self._save_last_page()
 
@@ -613,7 +624,8 @@ class MainWindow(QMainWindow):
         except Exception as e:
             print(f"清理资源时出错: {e}")
 
-        event.accept()
+        if hasattr(self, '_tray') and self._tray:
+            self._tray.stop()
 
     def _save_last_page(self):
         """保存当前页面到 settings.last_page"""
@@ -795,3 +807,62 @@ class MainWindow(QMainWindow):
         frame = self.frameGeometry()
         frame.moveCenter(center)
         self.move(frame.topLeft())
+
+    # ========== 系统托盘 ==========
+    def _setup_tray(self):
+        """初始化系统托盘图标 (常驻)"""
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            self._tray = None
+            return
+
+        icon = self._load_app_icon()
+        self._tray = SystemTrayIcon(icon, self)
+        self._tray.set_task_controller(self.task_controller)
+        self._tray.request_show_window.connect(self.show_from_tray)
+        self._tray.request_quit.connect(self._quit_via_tray)
+        self._tray.start()
+
+    def _load_app_icon(self) -> QIcon:
+        """加载应用图标 - 优先使用 resources/icons/app_icon.ico"""
+        ico_path = get_resources_dir() / "icons" / "app_icon.ico"
+        if ico_path.exists():
+            return QIcon(str(ico_path))
+        style_icon = self.style().standardIcon(self.style().SP_ComputerIcon)
+        if not style_icon.isNull():
+            return style_icon
+        return QIcon()
+
+    def show_from_tray(self):
+        """托盘菜单"打开程序" / 双击托盘 —— 显示并激活主窗口"""
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _quit_via_tray(self):
+        """托盘菜单"退出程序" —— 真正执行退出流程"""
+        self._do_real_quit()
+        QApplication.instance().quit()
+
+    def _read_minimize_to_tray_setting(self) -> bool:
+        """读取 settings.json 中的 minimize_to_tray 值"""
+        try:
+            from ..utils.path_utils import get_config_path
+            settings_path = get_config_path("settings.json")
+            if settings_path.exists():
+                with open(settings_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                return bool(data.get('minimize_to_tray', False))
+        except Exception:
+            pass
+        return False
+
+    def changeEvent(self, event):
+        """窗口状态变化时同步标题栏最大化按钮；语言变化时同步托盘菜单"""
+        if event.type() == QEvent.WindowStateChange:
+            self.title_bar.update_maximize_icon(self.isMaximized())
+        elif event.type() == QEvent.LanguageChange:
+            self._update_window_title()
+            self._on_task_status_changed_refresh()
+            if hasattr(self, '_tray') and self._tray:
+                self._tray._retranslate()
+        super().changeEvent(event)

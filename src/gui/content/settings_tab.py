@@ -145,6 +145,15 @@ class SettingsTab(QWidget):
         self.startup_hint.setStyleSheet("color: #888;")
         layout.addWidget(self.startup_hint, 1, 0, 1, 2)
 
+        self.minimize_to_tray_check = QCheckBox(self.tr("关闭按钮最小化到系统托盘"))
+        layout.addWidget(self.minimize_to_tray_check, 2, 0, 1, 2)
+
+        self.tray_hint = QLabel(
+            self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。\n托盘右键菜单可随时打开主窗口或完全退出。"))
+        self.tray_hint.setWordWrap(True)
+        self.tray_hint.setStyleSheet("color: #888;")
+        layout.addWidget(self.tray_hint, 3, 0, 1, 2)
+
         return self.startup_group
 
     def _create_language_group(self) -> QGroupBox:
@@ -281,6 +290,9 @@ class SettingsTab(QWidget):
         self.max_log_lines_spin.setValue(
             getattr(self.settings, 'max_log_lines', 200) or 200)
 
+        self.minimize_to_tray_check.setChecked(
+            getattr(self.settings, 'minimize_to_tray', False))
+
     def _save_settings(self):
         """保存设置"""
         # 收集数据
@@ -309,6 +321,8 @@ class SettingsTab(QWidget):
         self.settings.global_schedule_time = self.schedule_spin.value()
         self.settings.max_completed_tasks = self.max_completed_spin.value()
         self.settings.max_log_lines = self.max_log_lines_spin.value()
+        self.settings.minimize_to_tray = self.minimize_to_tray_check.isChecked(
+        )
 
         try:
             import json
@@ -384,6 +398,9 @@ class SettingsTab(QWidget):
         self.startup_combo.setItemText(6, self.tr("设置界面"))
         self.startup_hint.setText(
             self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
+        self.minimize_to_tray_check.setText(self.tr("关闭按钮最小化到系统托盘"))
+        self.tray_hint.setText(
+            self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。\n托盘右键菜单可随时打开主窗口或完全退出。"))
         self.lang_group.setTitle(self.tr("语言设置"))
         self.lang_label.setText(self.tr("界面语言:"))
         self.lang_combo.setItemText(0, self.tr("中文 (zh_cn)"))

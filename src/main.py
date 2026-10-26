@@ -110,8 +110,8 @@ def run_command_line_mode(task_name: str):
 
 def run_gui_mode():
     try:
-        from PySide6.QtWidgets import QApplication
-        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        from PySide6.QtCore import Qt, QSharedMemory
     except ImportError:
         print("错误: 未安装PySide6，请运行: pip install PySide6")
         sys.exit(1)
@@ -129,6 +129,27 @@ def run_gui_mode():
     app.setStyle("Fusion")
 
     _set_app_icon(app)
+
+    APP_INSTANCE_KEY = "AutoArchiveManager_Yingest_SingleInstance"
+    shared_mem = QSharedMemory(APP_INSTANCE_KEY)
+
+    if shared_mem.attach():
+        QMessageBox.critical(
+            None,
+            "程序已在运行",
+            "检测到该软件正在运行。\n\n本程序不支持多开，请先关闭已运行的程序。",
+            QMessageBox.Ok,
+        )
+        sys.exit(1)
+
+    if not shared_mem.create(1):
+        QMessageBox.critical(
+            None,
+            "启动失败",
+            f"无法创建单实例锁 (错误码: {shared_mem.error()})。\n\n如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。",
+            QMessageBox.Ok,
+        )
+        sys.exit(1)
 
     from src.controllers.task_controller import TaskController
     from src.utils.translator import init_default_translator
