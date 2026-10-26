@@ -1,94 +1,159 @@
 # src/gui/content/welcome_tab.py
 """
-欢迎页 - 仅显示欢迎信息
+欢迎页 - 软件功能说明 + 巨大LOGO背景
 """
 
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                               QTextEdit, QScrollArea)
-from PySide6.QtCore import Qt, QEvent
-from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QTextEdit,
+                               QGraphicsDropShadowEffect)
+from PySide6.QtCore import Qt, QEvent, QSize
+from PySide6.QtGui import QFont, QPixmap, QPainter
 
 from ...utils.constants import APP_NAME, VERSION, AUTHOR
+from ...utils.path_utils import get_icons_dir
 
 
 class WelcomeTab(QWidget):
-    """欢迎页 - 仅显示欢迎信息"""
+    """欢迎页 - 软件功能说明 + 巨大LOGO背景"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
+        self._bg_logo_pixmap = None
         self._setup_ui()
+        self._load_bg_logo()
 
     def _setup_ui(self):
         """设置UI"""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setContentsMargins(48, 40, 48, 40)
+        layout.setSpacing(16)
 
         self._title = QLabel(f"{APP_NAME}")
         self._title.setStyleSheet("""
             QLabel {
-                font-size: 28px;
+                font-size: 32px;
                 font-weight: bold;
                 color: #2c3e50;
+                background: transparent;
             }
         """)
-        self._title.setAlignment(Qt.AlignCenter)
+        self._title.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         layout.addWidget(self._title)
 
-        self._version = QLabel(self.tr("版本 %1 - 作者: %2", VERSION, AUTHOR))
+        self._version = QLabel(self.tr("版本 %1  |  作者: %2", VERSION, AUTHOR))
         self._version.setStyleSheet("""
             QLabel {
-                font-size: 14px;
+                font-size: 13px;
                 color: #7f8c8d;
+                background: transparent;
             }
         """)
-        self._version.setAlignment(Qt.AlignCenter)
+        self._version.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         layout.addWidget(self._version)
-
-        layout.addSpacing(20)
 
         self._info = QTextEdit()
         self._info.setReadOnly(True)
+        self._info.setFrameShape(QTextEdit.NoFrame)
+        self._info.viewport().setAutoFillBackground(False)
         self._info.setStyleSheet("""
             QTextEdit {
                 border: none;
                 background-color: transparent;
-                font-size: 13px;
-                color: #cccccc;
+                font-size: 14px;
+                color: #34495e;
+                padding: 0px;
+            }
+            QTextEdit QScrollBar:vertical {
+                width: 6px;
+                background: transparent;
+            }
+            QTextEdit QScrollBar::handle:vertical {
+                background: rgba(0,0,0,0.15);
+                border-radius: 3px;
             }
         """)
         self._retranslate_info()
-        layout.addWidget(self._info)
+        layout.addWidget(self._info, 1)
 
-        layout.addStretch()
+    def _load_bg_logo(self):
+        """加载背景LOGO"""
+        try:
+            icon_path = get_icons_dir() / "Yingest" / "ICON Ying.png"
+            if icon_path.exists():
+                self._bg_logo_pixmap = QPixmap(str(icon_path))
+                self._bg_logo_pixmap.setDevicePixelRatio(1)
+                self.update()
+        except Exception:
+            pass
+
+    def paintEvent(self, event):
+        """绘制背景LOGO (右下, 统一缩放到 48%)"""
+        super().paintEvent(event)
+        if self._bg_logo_pixmap and not self._bg_logo_pixmap.isNull():
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.SmoothPixmapTransform)
+            scale = 0.48
+            scaled = self._bg_logo_pixmap.scaled(
+                int(self._bg_logo_pixmap.width() * scale),
+                int(self._bg_logo_pixmap.height() * scale),
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
+            )
+            margin = 20
+            x = self.width() - scaled.width() - margin
+            y = self.height() - scaled.height() - margin
+            painter.setOpacity(0.10)
+            painter.drawPixmap(max(x, 0), max(y, 0), scaled)
+            painter.end()
 
     def _retranslate_info(self):
         self._info.setHtml(f"""
-        <h3>{self.tr('📋 功能特点')}</h3>
-        <ul>
-            <li><b>{self.tr('命令行模式')}</b> - {self.tr('带参数运行时使用原有功能')}</li>
-            <li><b>{self.tr('GUI模式')}</b> - {self.tr('双击运行时启动可视化界面')}</li>
-            <li><b>{self.tr('实时日志显示')}</b> - {self.tr('完整显示所有输出')}</li>
-            <li><b>{self.tr('文件夹列表监控')}</b> - {self.tr('显示每个文件夹的处理状态')}</li>
-            <li><b>{self.tr('多任务并行处理')}</b> - {self.tr('每个任务独立管理')}</li>
-            <li><b>{self.tr('配置管理')}</b> - {self.tr('保存/加载常用配置')}</li>
-            <li><b>{self.tr('深色/浅色主题')}</b> - {self.tr('支持VSCode风格主题切换')}</li>
+        <h2 style="font-size:18px; color:#2c3e50; margin-bottom:12px;">
+            {self.tr('软件简介')}
+        </h2>
+        <p style="line-height:1.8; margin-bottom:16px;">
+            {self.tr(APP_NAME + ' 是一款专业的日志与文件自动归档管理工具。它可以定时扫描指定目录下的文件夹，自动完成<b>清理</b>、<b>归档压缩</b>、<b>图片处理</b>、<b>日志记录</b>等一系列流水线操作，帮助你实现文件管理的全自动化。')}
+        </p>
+
+        <h3 style="font-size:15px; color:#2980b9; margin-top:20px; margin-bottom:8px;">
+            {self.tr('核心功能')}
+        </h3>
+        <ul style="line-height:2; padding-left:20px; margin-bottom:12px;">
+            <li><b>{self.tr('📂 自动扫描')}</b> — {self.tr('递归扫描指定目录，按文件夹进行批量处理')}</li>
+            <li><b>{self.tr('🧼 文件清理')}</b> — {self.tr('根据时间阈值自动清理过期文件 / 空文件')}</li>
+            <li><b>{self.tr('📦 归档压缩')}</b> — {self.tr('支持 7z / zip / tar / gz 等多种格式，可配置压缩等级')}</li>
+            <li><b>{self.tr('🖼️ 图片处理')}</b> — {self.tr('支持图片压缩 / 格式转换')}</li>
+            <li><b>{self.tr('⏰ 定时循环')}</b> — {self.tr('设置任务循环周期，全天候无人值守运行')}</li>
+            <li><b>{self.tr('⏸️ 暂停 / 恢复 / 停止')}</b> — {self.tr('灵活控制任务运行状态')}</li>
+            <li><b>{self.tr('📋 多任务管理')}</b> — {self.tr('支持任务分组、批量操作，互不干扰')}</li>
+            <li><b>{self.tr('🧩 模块化架构')}</b> — {self.tr('内置文件清理 / 归档 / 图片处理 等模块，可按需组合')}</li>
+            <li><b>{self.tr('🎨 主题切换')}</b> — {self.tr('支持浅色 / 深色 / 跟随系统三种主题模式')}</li>
+            <li><b>{self.tr('🌐 多语言')}</b> — {self.tr('支持中文 / 英文界面')}</li>
         </ul>
 
-        <h3>{self.tr('🚀 快速开始')}</h3>
-        <p>{self.tr('点击左侧 <b>「＋ 添加任务」</b> 创建新的归档任务')}</p>
+        <h3 style="font-size:15px; color:#27ae60; margin-top:20px; margin-bottom:8px;">
+            {self.tr('快速上手')}
+        </h3>
+        <ol style="line-height:2; padding-left:20px; margin-bottom:12px;">
+            <li>{self.tr('点击左侧 <b>「主页」</b> 图标，选择侧边栏的 <b>「总览」</b> 查看当前运行状态')}</li>
+            <li>{self.tr('点击左侧 <b>「任务」</b> 图标，在侧边栏顶部点击 <b>「＋」</b> 创建新任务')}</li>
+            <li>{self.tr('在任务设置页配置扫描目录、定时周期、启用所需模块')}</li>
+            <li>{self.tr('保存后，点击侧边栏任务的 ▶ 按钮即可开始运行')}</li>
+        </ol>
 
-        <h4>{self.tr('快捷键')}</h4>
-        <ul>
-            <li><b>Ctrl+N</b> - {self.tr('新建任务')}</li>
-            <li><b>Ctrl+W</b> - {self.tr('关闭当前标签')}</li>
-            <li><b>Ctrl+Q</b> - {self.tr('退出程序')}</li>
-            <li><b>F5</b> - {self.tr('刷新视图')}</li>
+        <h3 style="font-size:15px; color:#8e44ad; margin-top:20px; margin-bottom:8px;">
+            {self.tr('快捷键')}
+        </h3>
+        <ul style="line-height:2; padding-left:20px;">
+            <li><b>Ctrl + N</b> — {self.tr('新建任务')}</li>
+            <li><b>Ctrl + S</b> — {self.tr('保存当前任务设置')}</li>
+            <li><b>Ctrl + Q</b> — {self.tr('退出程序')}</li>
+            <li><b>F5</b> — {self.tr('刷新视图')}</li>
         </ul>
         """)
 
     def _retranslate(self):
-        self._version.setText(self.tr("版本 %1 - 作者: %2", VERSION, AUTHOR))
+        self._version.setText(self.tr("版本 %1  |  作者: %2", VERSION, AUTHOR))
         self._retranslate_info()
 
     def changeEvent(self, event):

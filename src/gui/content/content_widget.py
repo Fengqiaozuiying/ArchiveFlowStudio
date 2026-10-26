@@ -10,6 +10,8 @@ from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
 from .welcome_tab import WelcomeTab
+from .overview_tab import OverviewTab
+from .help_tab import HelpTab
 from .settings_tab import SettingsTab
 from .task_view import TaskView
 from .modules_tab import ModulesTab
@@ -22,12 +24,22 @@ class ContentWidget(QWidget):
     task_settings_saved = Signal(str)
     task_stop_requested = Signal(str)
 
-    # 页面索引
     PAGE_WELCOME = 0
-    PAGE_SETTINGS = 1
-    PAGE_TASK = 2
-    PAGE_TASKS_OVERVIEW = 2  # 无任务提示页
-    PAGE_MODULES = 3
+    PAGE_OVERVIEW = 1
+    PAGE_HELP = 2
+    PAGE_SETTINGS = 3
+    PAGE_TASKS_OVERVIEW = 4
+    PAGE_MODULES = 5
+    PAGE_TASK_OFFSET = 10
+
+    PAGE_MAP = {
+        "welcome": 0,
+        "overview": 1,
+        "help": 2,
+        "settings": 3,
+        "tasks": 4,
+        "modules": 5,
+    }
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -35,6 +47,8 @@ class ContentWidget(QWidget):
         self.task_controller = task_controller
         self.current_task_id: Optional[str] = None
         self.task_views: dict[str, TaskView] = {}
+        self._last_home_subpage: str = "welcome"
+        self._last_task_id: Optional[str] = None
 
         self._setup_ui()
 
@@ -44,26 +58,29 @@ class ContentWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # 堆叠容器
         self.stacked = QStackedWidget()
         layout.addWidget(self.stacked)
 
-        # ===== 页面0: 欢迎页 =====
         self.welcome_tab = WelcomeTab()
         self.stacked.addWidget(self.welcome_tab)
 
-        # ===== 页面1: 全局设置页 =====
+        self.overview_tab = OverviewTab(self.task_controller)
+        self.overview_tab.open_task_requested.connect(self.task_selected.emit)
+        self.stacked.addWidget(self.overview_tab)
+
+        self.help_tab = HelpTab()
+        self.stacked.addWidget(self.help_tab)
+
         self.settings_tab = SettingsTab()
         self.settings_tab.settings_changed.connect(self._on_settings_changed)
         self.stacked.addWidget(self.settings_tab)
 
-        # ===== 页面3: 无任务提示页 =====
         self.tasks_overview = QWidget()
         tasks_layout = QVBoxLayout(self.tasks_overview)
         tasks_layout.setContentsMargins(20, 20, 20, 20)
         tasks_layout.setAlignment(Qt.AlignCenter)
 
-        self._no_task_label = QLabel(self.tr("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务"))
+        self._no_task_label = QLabel(self.tr('暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务'))
         self._no_task_label.setAlignment(Qt.AlignCenter)
         self._no_task_label.setStyleSheet(
             "font-size: 16px; color: #888888; line-height: 1.5;")
@@ -75,13 +92,26 @@ class ContentWidget(QWidget):
         self.stacked.addWidget(self.modules_tab)
 
     def _on_settings_changed(self):
-        """设置变更回调"""
         pass
 
-    def show_home(self):
-        """显示欢迎页"""
-        self.stacked.setCurrentIndex(self.PAGE_WELCOME)
+    def show_home(self, subpage: Optional[str] = None):
+        """显示主页指定子页，若 subpage=None 则恢复上次"""
         self.current_task_id = None
+        if subpage is None:
+            subpage = self._last_home_subpage
+        else:
+            self._last_home_subpage = subpage
+        index = self.PAGE_MAP.get(subpage, self.PAGE_WELCOME)
+        self.stacked.setCurrentIndex(index)
+
+    def show_home_welcome(self):
+        self.show_home("welcome")
+
+    def show_home_overview(self):
+        self.show_home("overview")
+
+    def show_home_help(self):
+        self.show_home("help")
 
     def show_settings(self):
         """显示全局设置页"""
@@ -102,6 +132,7 @@ class ContentWidget(QWidget):
     def show_task(self, task_id: str, initial_tab: Optional[int] = None):
         """显示任务详情"""
         self.current_task_id = task_id
+        self._last_task_id = task_id
         view_created = False
 
         if task_id not in self.task_views:
@@ -122,6 +153,24 @@ class ContentWidget(QWidget):
                 view.tab_widget.setCurrentIndex(0 if initial_tab is
                                                 None else initial_tab)
 
+    def get_current_page_id(self) -> str:
+        """获取当前页面标识（用于保存到 settings.last_page）"""
+        if self.current_task_id:
+            return "tasks"
+        idx = self.stacked.currentIndex()
+        for key, val in self.PAGE_MAP.items():
+            if val == idx:
+                return key
+        return "welcome"
+
+    def restore_last_task(self) -> bool:
+        """恢复上次查看的任务，若任务已删除则返回 False"""
+        if self._last_task_id and self._last_task_id in self.task_controller.get_all_tasks(
+        ):
+            self.show_task(self._last_task_id)
+            return True
+        return False
+
     def refresh_task(self, task_id: str):
         """刷新任务视图"""
         if task_id in self.task_views:
@@ -137,10 +186,10 @@ class ContentWidget(QWidget):
 
         if self.current_task_id == task_id:
             self.current_task_id = None
-            self.show_home()
+            self.show_home_welcome()
 
     def _retranslate(self):
-        self._no_task_label.setText(self.tr("暂无任务\n\n请点击侧边栏顶部的“+”按钮添加任务"))
+        self._no_task_label.setText(self.tr('暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务'))
 
     def changeEvent(self, event):
         super().changeEvent(event)

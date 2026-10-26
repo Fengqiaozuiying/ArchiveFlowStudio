@@ -402,6 +402,10 @@ class SidebarWidget(QWidget):
         self.content_widget.update()
 
     def _on_sidebar_item_clicked(self, item_id: str):
+        if self._current_mode == self.MODE_HOME and item_id in ("welcome",
+                                                                "overview",
+                                                                "help"):
+            self.select_home_subpage(item_id)
         self.sidebar_item_clicked.emit(item_id)
 
     # ================================================================
@@ -1100,6 +1104,24 @@ class SidebarWidget(QWidget):
 
     def select_home(self):
         self._select_group_item("home")
+
+    def select_home_subpage(self, item_id: str):
+        self._selected_id = item_id
+        self._selected_kind = "home_sub"
+        self._selected_group_id = None
+        self._selected_task = None
+        self.action_bar.set_group_context(False, False)
+
+        for gitem in self.group_items.values():
+            gitem.set_selected(False)
+        for titem in self.task_items.values():
+            titem.set_selected(False)
+        for item in self.home_items:
+            item.set_selected(item.property("item_id") == item_id)
+        for item in self.settings_items:
+            item.set_selected(False)
+        for item in self.module_items:
+            item.set_selected(False)
 
     def select_settings(self):
         self._select_group_item("settings")

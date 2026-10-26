@@ -161,6 +161,7 @@ class MainWindow(QMainWindow):
         self.nav_column.toggle_sidebar.connect(self._toggle_sidebar)
 
         self.sidebar.task_selected.connect(self._on_task_selected)
+        self.content.task_selected.connect(self._on_task_selected)
         self.sidebar.new_task_selected.connect(self._on_new_task_selected)
         self.sidebar.task_name_confirmed.connect(
             self._start_task_settings_lock)
@@ -202,7 +203,56 @@ class MainWindow(QMainWindow):
         self.status_timer.timeout.connect(self._update_status)
         self.status_timer.start(1000)
         self._apply_global_settings()
-        self._show_home()
+        self._apply_startup_page()
+
+    def _apply_startup_page(self):
+        """根据启动页面设置打开对应页面"""
+        from ..models.settings import StartupPage, GlobalSettings
+
+        gs = self.task_controller.get_global_settings()
+
+        # 先恢复侧边栏选中状态
+        self.nav_column.select_home()
+
+        sp = gs.startup_page if hasattr(gs,
+                                        'startup_page') else StartupPage.LAST
+        if sp is None:
+            sp = StartupPage.LAST
+
+        if sp == StartupPage.LAST:
+            last = getattr(gs, 'last_page', 'welcome') or 'welcome'
+            self._open_page_by_id(last)
+        elif sp == StartupPage.WELCOME:
+            self._open_page_by_id('welcome')
+        elif sp == StartupPage.OVERVIEW:
+            self._open_page_by_id('overview')
+        elif sp == StartupPage.HELP:
+            self._open_page_by_id('help')
+        elif sp == StartupPage.TASKS:
+            self._open_page_by_id('tasks')
+        elif sp == StartupPage.MODULES:
+            self._open_page_by_id('modules')
+        elif sp == StartupPage.SETTINGS:
+            self._open_page_by_id('settings')
+        else:
+            self._open_page_by_id('welcome')
+
+    def _open_page_by_id(self, page_id: str):
+        """根据页面标识打开对应页面"""
+        if page_id in ('welcome', 'overview', 'help'):
+            self._current_mode = "home"
+            self.sidebar.set_mode(SidebarWidget.MODE_HOME)
+            self.content.show_home(page_id)
+            self.sidebar.select_home_subpage(page_id)
+            self.nav_column.select_home()
+        elif page_id == 'settings':
+            self._on_settings_clicked()
+        elif page_id == 'tasks':
+            self._on_tasks_clicked()
+        elif page_id == 'modules':
+            self._on_modules_clicked()
+        else:
+            self._on_home_clicked()
 
     def _apply_global_settings(self):
         """应用全局设置"""
@@ -364,7 +414,10 @@ class MainWindow(QMainWindow):
         """主页点击"""
         self._current_mode = "home"
         self.sidebar.set_mode(SidebarWidget.MODE_HOME)
+        last_sub = self.content._last_home_subpage if hasattr(
+            self.content, '_last_home_subpage') else "welcome"
         self.content.show_home()
+        self.sidebar.select_home_subpage(last_sub)
         self.nav_column.select_home()
 
     def _on_settings_clicked(self):
@@ -378,14 +431,23 @@ class MainWindow(QMainWindow):
         """任务点击"""
         self._current_mode = "tasks"
         self.sidebar.set_mode(SidebarWidget.MODE_TASKS)
+
         tasks = self.task_controller.get_all_tasks()
-        if tasks:
+        if not tasks:
+            self.sidebar.select_task("")
+            self.content.show_tasks()
+            self.nav_column.select_tasks()
+            return
+
+        if self.content.restore_last_task():
+            task_id = self.content.current_task_id
+            if task_id:
+                self.sidebar.select_task(task_id)
+        else:
             task_id = next(iter(tasks))
             self.sidebar.select_task(task_id)
             self.content.show_task(task_id)
-        else:
-            self.sidebar.select_task("")
-            self.content.show_tasks()
+
         self.nav_column.select_tasks()
 
     def _on_modules_clicked(self):
@@ -398,6 +460,10 @@ class MainWindow(QMainWindow):
 
     def _on_task_selected(self, task_id: str):
         """任务选择"""
+        self._current_mode = "tasks"
+        self.sidebar.set_mode(SidebarWidget.MODE_TASKS)
+        self.sidebar.select_task(task_id)
+        self.nav_column.select_tasks()
         self.content.show_task(task_id)
 
     def _on_new_task_selected(self, task_id: str):
@@ -412,11 +478,11 @@ class MainWindow(QMainWindow):
         """侧边栏项目点击"""
         if self._current_mode == "home":
             if item_id == "welcome":
-                pass
+                self.content.show_home_welcome()
             elif item_id == "overview":
-                pass
+                self.content.show_home_overview()
             elif item_id == "help":
-                pass
+                self.content.show_home_help()
         elif self._current_mode == "settings":
             if hasattr(self.content, 'settings_tab'):
                 settings_tab = self.content.settings_tab
@@ -540,6 +606,7 @@ class MainWindow(QMainWindow):
                 return
 
         self._save_window_geometry()
+        self._save_last_page()
 
         try:
             self.task_controller.cleanup()
@@ -547,6 +614,32 @@ class MainWindow(QMainWindow):
             print(f"清理资源时出错: {e}")
 
         event.accept()
+
+    def _save_last_page(self):
+        """保存当前页面到 settings.last_page"""
+        try:
+            gs = self.task_controller.get_global_settings()
+            page_id = self.content.get_current_page_id()
+
+            if self.content.current_task_id:
+                page_id = "tasks"
+
+            gs.last_page = page_id
+
+            from ..utils.path_utils import get_config_path
+            settings_path = get_config_path("settings.json")
+            if settings_path.exists():
+                with open(settings_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            else:
+                data = {}
+            data['startup_page'] = gs.startup_page.value
+            data['last_page'] = gs.last_page
+            settings_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(settings_path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            print(f"保存最后页面失败: {e}")
 
     def _on_task_delete_requested(self, task_id: str):
         pass

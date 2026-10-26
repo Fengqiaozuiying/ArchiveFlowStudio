@@ -6,6 +6,7 @@
   "debug": false,
   "wait_time": 5,
   "max_folders_per_run": 0,
+  "machine_name": "",
   "directory": "C:/Users/tding1/Desktop/手动压缩",
   "list_depth": 4,
   "modules": {

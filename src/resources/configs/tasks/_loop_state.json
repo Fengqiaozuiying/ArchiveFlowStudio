@@ -2,5 +2,17 @@
   "新建任务1": {
     "enabled": true,
     "interval": 60
+  },
+  "新建任务321": {
+    "enabled": true,
+    "interval": 62
+  },
+  "新建任务3212 (4) (1)": {
+    "enabled": true,
+    "interval": 62
+  },
+  "新建任务3212": {
+    "enabled": true,
+    "interval": 62
   }
 }

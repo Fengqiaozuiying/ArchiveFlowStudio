@@ -36,6 +36,28 @@ class Language(Enum):
         }.get(self, self.value)
 
 
+class StartupPage(Enum):
+    """启动时打开的页面"""
+    LAST = "last"  # 上次打开的页面
+    WELCOME = "welcome"  # 主页欢迎
+    OVERVIEW = "overview"  # 主页总览
+    HELP = "help"  # 主页帮助
+    TASKS = "tasks"  # 任务界面
+    MODULES = "modules"  # 模组界面
+    SETTINGS = "settings"  # 设置界面
+
+    def display_name(self) -> str:
+        return {
+            StartupPage.LAST: "上次打开的页面",
+            StartupPage.WELCOME: "主页 - 欢迎",
+            StartupPage.OVERVIEW: "主页 - 总览",
+            StartupPage.HELP: "主页 - 帮助",
+            StartupPage.TASKS: "任务界面",
+            StartupPage.MODULES: "模组界面",
+            StartupPage.SETTINGS: "设置界面",
+        }.get(self, self.value)
+
+
 @dataclass
 class GlobalSettings:
     """全局设置"""
@@ -65,6 +87,10 @@ class GlobalSettings:
     # 任务管理
     max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
 
+    # 启动页面
+    startup_page: StartupPage = StartupPage.LAST
+    last_page: str = "welcome"  # 上次打开的页面标识
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -79,7 +105,9 @@ class GlobalSettings:
             'log_level': self.log_level,
             'log_retention_days': self.log_retention_days,
             'max_log_lines': self.max_log_lines,
-            'max_completed_tasks': self.max_completed_tasks
+            'max_completed_tasks': self.max_completed_tasks,
+            'startup_page': self.startup_page.value,
+            'last_page': self.last_page,
         }
 
     @classmethod
@@ -98,7 +126,9 @@ class GlobalSettings:
                    log_level=data.get('log_level', 'info'),
                    log_retention_days=data.get('log_retention_days', 30),
                    max_log_lines=data.get('max_log_lines', 200),
-                   max_completed_tasks=data.get('max_completed_tasks', 10))
+                   max_completed_tasks=data.get('max_completed_tasks', 10),
+                   startup_page=StartupPage(data.get('startup_page', 'last')),
+                   last_page=data.get('last_page', 'welcome'))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

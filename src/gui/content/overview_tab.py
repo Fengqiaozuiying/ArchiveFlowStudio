@@ -1,0 +1,581 @@
+# src/gui/content/overview_tab.py
+"""
+总览页 - 任务总览 + 活跃任务
+"""
+
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                               QFrame, QGridLayout, QScrollArea, QProgressBar)
+from PySide6.QtCore import Qt, QEvent, Signal, QTimer
+from PySide6.QtGui import QPainter, QPixmap, QMouseEvent
+
+from ...controllers.task_controller import TaskController
+from ...models.enums import TaskStatus
+from ...models.settings import ThemeMode
+from ...gui.theme import get_theme_manager
+from ...utils.path_utils import get_icons_dir
+
+_LOGO_SCALE = 0.48
+_LOGO_OPACITY = 0.10
+
+
+def _is_dark() -> bool:
+    return get_theme_manager().current_theme == ThemeMode.DARK
+
+
+_STAT_CARD_QSS = {
+    False:
+    """
+        QFrame#stat_card {
+            background-color: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+        }
+    """,
+    True:
+    """
+        QFrame#stat_card {
+            background-color: #2a2a2e;
+            border: 1px solid #3a3a40;
+            border-radius: 10px;
+        }
+    """,
+}
+
+_TASK_ROW_QSS = {
+    False:
+    """
+        QFrame#task_row {
+            background-color: transparent;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+        }
+        QFrame#task_row:hover {
+            border-color: #3498db;
+        }
+    """,
+    True:
+    """
+        QFrame#task_row {
+            background-color: transparent;
+            border: 1px solid #3a3a40;
+            border-radius: 8px;
+        }
+        QFrame#task_row:hover {
+            border-color: #5aa9e6;
+        }
+    """,
+}
+
+_PROGRESS_QSS = {
+    False:
+    """
+        QProgressBar {
+            border: none;
+            background: #e8e8e8;
+            border-radius: 3px;
+        }
+        QProgressBar::chunk {
+            background: #27ae60;
+            border-radius: 3px;
+        }
+    """,
+    True:
+    """
+        QProgressBar {
+            border: none;
+            background: #3a3a40;
+            border-radius: 3px;
+        }
+        QProgressBar::chunk {
+            background: #27ae60;
+            border-radius: 3px;
+        }
+    """,
+}
+
+
+class _StatCard(QFrame):
+    """统计卡片"""
+
+    def __init__(self,
+                 title: str,
+                 value: str,
+                 color: str = "#2c3e50",
+                 icon: str = "",
+                 parent=None):
+        super().__init__(parent)
+        self.setObjectName("stat_card")
+        self._color = color
+        self._has_icon = bool(icon)
+
+        self._build_ui(title, value, icon)
+        self._apply_theme_style()
+
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _build_ui(self, title: str, value: str, icon: str):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(4)
+
+        top = QHBoxLayout()
+        top.setSpacing(6)
+
+        if icon:
+            self._icon_lbl = QLabel(icon)
+            top.addWidget(self._icon_lbl)
+
+        self._title_lbl = QLabel(title)
+        top.addWidget(self._title_lbl)
+        top.addStretch()
+        layout.addLayout(top)
+
+        self._value_label = QLabel(value)
+        layout.addWidget(self._value_label)
+
+    def _apply_theme_style(self):
+        dark = _is_dark()
+        self.setStyleSheet(_STAT_CARD_QSS[dark])
+        title_color = "#aaaaaa" if dark else "#888888"
+        text_color = "#e8e8e8" if dark else self._color
+        icon_color = "#aaaaaa" if dark else "#888888"
+        if self._has_icon:
+            self._icon_lbl.setStyleSheet(
+                f"font-size:20px; background: transparent; color: {icon_color};"
+            )
+        self._title_lbl.setStyleSheet(f"""
+            QLabel {{
+                font-size: 12px;
+                color: {title_color};
+                font-weight: 500;
+                background: transparent;
+            }}
+        """)
+        self._value_label.setStyleSheet(f"""
+            QLabel {{
+                font-size: 28px;
+                font-weight: bold;
+                color: {text_color};
+                background: transparent;
+            }}
+        """)
+
+    def _on_theme_changed(self, theme):
+        self._apply_theme_style()
+
+    def set_value(self, value: str):
+        self._value_label.setText(value)
+
+
+class _TaskRow(QFrame):
+    """任务行卡片（按 task_id 复用，不重建）"""
+
+    clicked = Signal(str)
+
+    def __init__(self, task_id: str, parent=None):
+        super().__init__(parent)
+        self._task_id = task_id
+        self.setObjectName("task_row")
+
+        self._build_ui()
+        self._apply_theme_style()
+
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    @property
+    def task_id(self) -> str:
+        return self._task_id
+
+    def _build_ui(self):
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(12)
+
+        self._dot = QLabel("●")
+        self._dot.setFixedWidth(16)
+        self._dot.setAlignment(Qt.AlignCenter)
+        self._dot.setAttribute(Qt.WA_TransparentForMouseEvents)
+        layout.addWidget(self._dot)
+
+        left = QVBoxLayout()
+        left.setSpacing(2)
+        self._name = QLabel()
+        self._name.setAttribute(Qt.WA_TransparentForMouseEvents)
+        left.addWidget(self._name)
+
+        self._sub = QLabel()
+        self._sub.setWordWrap(False)
+        self._sub.setAttribute(Qt.WA_TransparentForMouseEvents)
+        left.addWidget(self._sub)
+        layout.addLayout(left, 1)
+
+        right = QVBoxLayout()
+        right.setSpacing(2)
+        right.setAlignment(Qt.AlignRight)
+        self._status = QLabel()
+        self._status.setAttribute(Qt.WA_TransparentForMouseEvents)
+        right.addWidget(self._status)
+
+        self._progress = QProgressBar()
+        self._progress.setFixedSize(120, 6)
+        self._progress.setRange(0, 100)
+        self._progress.setTextVisible(False)
+        self._progress.setAttribute(Qt.WA_TransparentForMouseEvents)
+        right.addWidget(self._progress)
+        layout.addLayout(right)
+
+    def _apply_theme_style(self):
+        dark = _is_dark()
+        self.setStyleSheet(_TASK_ROW_QSS[dark])
+        name_color = "#e0e0e0" if dark else "#2c3e50"
+        sub_color = "#888888" if dark else "#999999"
+        self._dot.setStyleSheet(
+            "font-size:14px; background: transparent; color: #999;")
+        self._name.setStyleSheet(f"""
+            QLabel {{ font-size: 14px; font-weight: bold; color: {name_color}; background: transparent; }}
+        """)
+        self._sub.setStyleSheet(f"""
+            QLabel {{ font-family: Consolas; font-size: 11px; color: {sub_color}; background: transparent; }}
+        """)
+        self._status.setStyleSheet(f"""
+            QLabel {{ font-size: 12px; font-weight: 600; background: transparent; }}
+        """)
+        self._progress.setStyleSheet(_PROGRESS_QSS[dark])
+
+    def _on_theme_changed(self, theme):
+        self._apply_theme_style()
+
+    def update_info(self,
+                    task_name: str,
+                    status: TaskStatus,
+                    countdown: int = 0,
+                    progress: float = 0,
+                    current_file: str = "",
+                    tick_message: str = ""):
+        self._name.setText(task_name)
+        dot_color = status.dot_color()
+        self._dot.setStyleSheet(
+            f"font-size:14px; background: transparent; color: {dot_color};")
+        self._status.setText(status.display_name())
+        self._status.setStyleSheet(
+            f"font-size:12px; font-weight:600; background: transparent; color: {dot_color};"
+        )
+
+        sub_parts = []
+        if status == TaskStatus.COUNTDOWN and countdown > 0:
+            h = countdown // 3600
+            m = (countdown % 3600) // 60
+            s = countdown % 60
+            if h > 0:
+                sub_parts.append(f"倒计时 {h:02d}:{m:02d}:{s:02d}")
+            elif m > 0:
+                sub_parts.append(f"倒计时 {m:02d}:{s:02d}")
+            else:
+                sub_parts.append(f"倒计时 {s}s")
+        if tick_message:
+            sub_parts.append(tick_message[:60])
+        elif current_file:
+            sub_parts.append(current_file[:60])
+
+        self._sub.setText(" | ".join(sub_parts) if sub_parts else "")
+
+        if progress > 0:
+            self._progress.setValue(int(progress))
+        else:
+            self._progress.setValue(0)
+        self._progress.setVisible(status.is_active()
+                                  or status == TaskStatus.COUNTDOWN)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent):
+        self.clicked.emit(self._task_id)
+        super().mouseDoubleClickEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent):
+        event.accept()
+
+
+class OverviewTab(QWidget):
+    """总览页"""
+
+    open_task_requested = Signal(str)
+
+    def __init__(self, task_controller: TaskController, parent=None):
+        super().__init__(parent)
+
+        self.task_controller = task_controller
+        self._rows: dict[str, _TaskRow] = {}
+        self._bg_logo_pixmap = None
+        self._tick_messages: dict[str, str] = {}
+        self._countdown_remaining: dict[str, int] = {}
+        self._setup_ui()
+        self._load_bg_logo()
+        self._refresh()
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._refresh)
+        self._timer.start(1000)
+
+        task_controller.task_added.connect(self._refresh)
+        task_controller.task_removed.connect(self._refresh)
+        task_controller.task_status_changed.connect(self._refresh)
+        task_controller.task_progress_updated.connect(self._refresh)
+        task_controller.task_module_progress.connect(self._refresh)
+        task_controller.countdown_tick.connect(self._on_countdown_tick)
+        task_controller.task_tick_message.connect(self._on_tick_message)
+
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _on_countdown_tick(self, task_id: str, remaining: int):
+        self._countdown_remaining[task_id] = remaining
+        if remaining <= 0:
+            self._countdown_remaining.pop(task_id, None)
+        self._refresh()
+
+    def _on_tick_message(self,
+                         task_id: str,
+                         msg_type: str,
+                         text: str,
+                         color: str = ""):
+        if msg_type == 'stop':
+            self._tick_messages.pop(task_id, None)
+        elif msg_type in ('tick', 'static'):
+            self._tick_messages[task_id] = text
+        self._refresh()
+
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(40, 32, 40, 32)
+        layout.setSpacing(20)
+
+        self._title = QLabel(self.tr("任务总览"))
+        layout.addWidget(self._title)
+
+        cards_layout = QGridLayout()
+        cards_layout.setHorizontalSpacing(14)
+        cards_layout.setVerticalSpacing(14)
+
+        self._card_total = _StatCard(self.tr("总任务数"), "0", "#2c3e50", "📋")
+        self._card_running = _StatCard(self.tr("运行中"), "0", "#27ae60", "▶")
+        self._card_countdown = _StatCard(self.tr("倒计时中"), "0", "#3498db", "⏰")
+        self._card_idle = _StatCard(self.tr("就绪 / 空闲"), "0", "#95a5a6", "✓")
+
+        cards_layout.addWidget(self._card_total, 0, 0)
+        cards_layout.addWidget(self._card_running, 0, 1)
+        cards_layout.addWidget(self._card_countdown, 0, 2)
+        cards_layout.addWidget(self._card_idle, 0, 3)
+
+        layout.addLayout(cards_layout)
+
+        self._section_title = QLabel(self.tr("活跃任务"))
+        layout.addWidget(self._section_title)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QScrollArea.NoFrame)
+        self._scroll.setStyleSheet("""
+            QScrollArea {
+                background: transparent;
+                border: none;
+            }
+            QScrollArea QScrollBar:vertical {
+                width: 8px;
+                background: transparent;
+            }
+            QScrollArea QScrollBar::handle:vertical {
+                background: rgba(0,0,0,0.18);
+                border-radius: 4px;
+            }
+        """)
+
+        self._scroll_content = QWidget()
+        self._scroll_content.setStyleSheet("background: transparent;")
+        self._rows_layout = QVBoxLayout(self._scroll_content)
+        self._rows_layout.setContentsMargins(0, 0, 0, 0)
+        self._rows_layout.setSpacing(8)
+        self._rows_layout.addStretch()
+
+        self._scroll.setWidget(self._scroll_content)
+        layout.addWidget(self._scroll, 1)
+
+        self._empty_label = QLabel(self.tr("暂无任务，请点击左侧「任务」按钮创建"))
+        self._empty_label.setAlignment(Qt.AlignCenter)
+
+        self._idle_label = None
+
+        self._apply_theme_style()
+
+    def _apply_theme_style(self):
+        dark = _is_dark()
+        title_color = "#e8e8e8" if dark else "#2c3e50"
+        self._title.setStyleSheet(f"""
+            QLabel {{ font-size: 24px; font-weight: bold; color: {title_color}; background: transparent; }}
+        """)
+        self._section_title.setStyleSheet(f"""
+            QLabel {{ font-size: 15px; font-weight: bold; color: {title_color}; margin-top: 8px; background: transparent; }}
+        """)
+        empty_color = "#666666" if dark else "#aaaaaa"
+        self._empty_label.setStyleSheet(f"""
+            QLabel {{ color: {empty_color}; font-size: 14px; padding: 40px; background: transparent; }}
+        """)
+
+        scrollbar_color = "rgba(255,255,255,0.22)" if dark else "rgba(0,0,0,0.18)"
+        self._scroll.setStyleSheet(f"""
+            QScrollArea {{
+                background: transparent;
+                border: none;
+            }}
+            QScrollArea QScrollBar:vertical {{
+                width: 8px;
+                background: transparent;
+            }}
+            QScrollArea QScrollBar::handle:vertical {{
+                background: {scrollbar_color};
+                border-radius: 4px;
+            }}
+        """)
+
+    def _on_theme_changed(self, theme):
+        self._apply_theme_style()
+        self._refresh()
+
+    def _load_bg_logo(self):
+        try:
+            icon_path = get_icons_dir() / "Yingest" / "ICON Ying.png"
+            if icon_path.exists():
+                self._bg_logo_pixmap = QPixmap(str(icon_path))
+                self._bg_logo_pixmap.setDevicePixelRatio(1)
+        except Exception:
+            pass
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self._bg_logo_pixmap and not self._bg_logo_pixmap.isNull():
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.SmoothPixmapTransform)
+            scaled = self._bg_logo_pixmap.scaled(
+                int(self._bg_logo_pixmap.width() * _LOGO_SCALE),
+                int(self._bg_logo_pixmap.height() * _LOGO_SCALE),
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
+            )
+            margin = 20
+            x = self.width() - scaled.width() - margin
+            y = self.height() - scaled.height() - margin
+            painter.setOpacity(_LOGO_OPACITY)
+            painter.drawPixmap(max(x, 0), max(y, 0), scaled)
+            painter.end()
+
+    def _remove_row(self, task_id: str):
+        row = self._rows.pop(task_id, None)
+        if row:
+            row.setParent(None)
+            row.deleteLater()
+
+    def _remove_idle_label(self):
+        if self._idle_label:
+            self._idle_label.setParent(None)
+            self._idle_label.deleteLater()
+            self._idle_label = None
+
+    def _refresh(self):
+        tasks = self.task_controller.get_all_tasks()
+
+        total = len(tasks)
+        running = 0
+        countdown = 0
+        idle = 0
+
+        active_task_ids: list[str] = []
+        for tid, task in tasks.items():
+            s = task.status
+            if s in (TaskStatus.RUNNING, TaskStatus.PENDING,
+                     TaskStatus.PAUSING, TaskStatus.WAITING_RESUME,
+                     TaskStatus.STOPPING):
+                running += 1
+            elif s == TaskStatus.COUNTDOWN:
+                countdown += 1
+            else:
+                idle += 1
+
+            if s.is_active() or s == TaskStatus.COUNTDOWN:
+                active_task_ids.append(tid)
+
+        self._card_total.set_value(str(total))
+        self._card_running.set_value(str(running))
+        self._card_countdown.set_value(str(countdown))
+        self._card_idle.set_value(str(idle))
+
+        if not tasks:
+            for tid in list(self._rows.keys()):
+                self._remove_row(tid)
+            self._remove_idle_label()
+            self._rows_layout.insertWidget(0, self._empty_label)
+            self._empty_label.setVisible(True)
+            return
+
+        self._empty_label.setVisible(False)
+
+        current_ids = set(self._rows.keys())
+        needed_ids = set(active_task_ids)
+
+        for tid in current_ids - needed_ids:
+            self._remove_row(tid)
+
+        if not active_task_ids:
+            self._remove_idle_label()
+            dark = _is_dark()
+            idle_color = "#666666" if dark else "#bbbbbb"
+            self._idle_label = QLabel(self.tr("所有任务均处于空闲状态"))
+            self._idle_label.setAlignment(Qt.AlignCenter)
+            self._idle_label.setStyleSheet(
+                f"QLabel {{ color: {idle_color}; padding: 30px; font-size: 13px; background: transparent; }}"
+            )
+            self._rows_layout.insertWidget(0, self._idle_label)
+            return
+        self._remove_idle_label()
+
+        for tid in active_task_ids:
+            task = tasks.get(tid)
+            if task is None:
+                continue
+
+            row = self._rows.get(tid)
+            if row is None:
+                row = _TaskRow(tid)
+                row.clicked.connect(self.open_task_requested.emit)
+                self._rows[tid] = row
+                self._rows_layout.insertWidget(self._rows_layout.count() - 1,
+                                               row)
+
+            remaining = self._countdown_remaining.get(tid, 0)
+            progress = getattr(task, 'progress_percent', 0) or 0
+            current_file = getattr(task, 'current_file', '')
+            tick_msg = self._tick_messages.get(tid, '')
+            row.update_info(
+                task_name=task.config.task_name,
+                status=task.status,
+                countdown=remaining,
+                progress=progress,
+                current_file=current_file,
+                tick_message=tick_msg,
+            )
+
+    def stop_refresh(self):
+        if self._timer.isActive():
+            self._timer.stop()
+
+    def start_refresh(self):
+        if not self._timer.isActive():
+            self._timer.start(1000)
+
+    def refresh(self):
+        self._refresh()
+
+    def _retranslate(self):
+        self._title.setText(self.tr("任务总览"))
+        self._empty_label.setText(self.tr("暂无任务，请点击左侧「任务」按钮创建"))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()

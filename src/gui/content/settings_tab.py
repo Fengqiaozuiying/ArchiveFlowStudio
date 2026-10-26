@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, Signal, QEvent
 from ..widgets.spinbox import NoWheelSpinBox
 from PySide6.QtGui import QFont
 
-from ...models.settings import GlobalSettings, ThemeMode, Language
+from ...models.settings import GlobalSettings, ThemeMode, Language, StartupPage
 from ...gui.theme import get_theme_manager
 from ...utils.constants import DEFAULT_LANGUAGE
 from ...utils.path_utils import get_config_path
@@ -54,6 +54,10 @@ class SettingsTab(QWidget):
         # 主题设置
         theme_group = self._create_theme_group()
         content_layout.addWidget(theme_group)
+
+        # 启动页面设置
+        startup_group = self._create_startup_group()
+        content_layout.addWidget(startup_group)
 
         # 语言设置
         lang_group = self._create_language_group()
@@ -115,6 +119,33 @@ class SettingsTab(QWidget):
         layout.addWidget(self.theme_combo, 0, 1)
 
         return self.theme_group
+
+    def _create_startup_group(self) -> QGroupBox:
+        """创建启动页面设置组"""
+        self.startup_group = QGroupBox(self.tr("启动设置"))
+        layout = QGridLayout(self.startup_group)
+
+        self.startup_label = QLabel(self.tr("打开软件时进入:"))
+        layout.addWidget(self.startup_label, 0, 0)
+        self.startup_combo = QComboBox()
+        self.startup_combo.addItems([
+            self.tr("上次打开的页面"),
+            self.tr("主页 - 欢迎"),
+            self.tr("主页 - 总览"),
+            self.tr("主页 - 帮助"),
+            self.tr("任务界面"),
+            self.tr("模组界面"),
+            self.tr("设置界面"),
+        ])
+        layout.addWidget(self.startup_combo, 0, 1)
+
+        self.startup_hint = QLabel(
+            self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
+        self.startup_hint.setWordWrap(True)
+        self.startup_hint.setStyleSheet("color: #888;")
+        layout.addWidget(self.startup_hint, 1, 0, 1, 2)
+
+        return self.startup_group
 
     def _create_language_group(self) -> QGroupBox:
         """创建语言设置组"""
@@ -230,6 +261,20 @@ class SettingsTab(QWidget):
 
         self.lang_combo.setCurrentIndex(1 if self.settings.language ==
                                         Language.EN_US else 0)
+
+        startup_map = {
+            StartupPage.LAST: 0,
+            StartupPage.WELCOME: 1,
+            StartupPage.OVERVIEW: 2,
+            StartupPage.HELP: 3,
+            StartupPage.TASKS: 4,
+            StartupPage.MODULES: 5,
+            StartupPage.SETTINGS: 6,
+        }
+        sp = getattr(self.settings, 'startup_page',
+                     StartupPage.LAST) or StartupPage.LAST
+        self.startup_combo.setCurrentIndex(startup_map.get(sp, 0))
+
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
         self.max_completed_spin.setValue(
             getattr(self.settings, 'max_completed_tasks', 10) or 0)
@@ -248,6 +293,19 @@ class SettingsTab(QWidget):
                                             ThemeMode.SYSTEM)
         self.settings.language = Language.EN_US if self.lang_combo.currentIndex(
         ) == 1 else Language.ZH_CN
+
+        startup_map = {
+            0: StartupPage.LAST,
+            1: StartupPage.WELCOME,
+            2: StartupPage.OVERVIEW,
+            3: StartupPage.HELP,
+            4: StartupPage.TASKS,
+            5: StartupPage.MODULES,
+            6: StartupPage.SETTINGS,
+        }
+        self.settings.startup_page = startup_map.get(
+            self.startup_combo.currentIndex(), StartupPage.LAST)
+
         self.settings.global_schedule_time = self.schedule_spin.value()
         self.settings.max_completed_tasks = self.max_completed_spin.value()
         self.settings.max_log_lines = self.max_log_lines_spin.value()
@@ -315,6 +373,17 @@ class SettingsTab(QWidget):
         self.theme_combo.setItemText(0, self.tr("跟随系统"))
         self.theme_combo.setItemText(1, self.tr("浅色 (Light)"))
         self.theme_combo.setItemText(2, self.tr("深色 (Dark)"))
+        self.startup_group.setTitle(self.tr("启动设置"))
+        self.startup_label.setText(self.tr("打开软件时进入:"))
+        self.startup_combo.setItemText(0, self.tr("上次打开的页面"))
+        self.startup_combo.setItemText(1, self.tr("主页 - 欢迎"))
+        self.startup_combo.setItemText(2, self.tr("主页 - 总览"))
+        self.startup_combo.setItemText(3, self.tr("主页 - 帮助"))
+        self.startup_combo.setItemText(4, self.tr("任务界面"))
+        self.startup_combo.setItemText(5, self.tr("模组界面"))
+        self.startup_combo.setItemText(6, self.tr("设置界面"))
+        self.startup_hint.setText(
+            self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
         self.lang_group.setTitle(self.tr("语言设置"))
         self.lang_label.setText(self.tr("界面语言:"))
         self.lang_combo.setItemText(0, self.tr("中文 (zh_cn)"))

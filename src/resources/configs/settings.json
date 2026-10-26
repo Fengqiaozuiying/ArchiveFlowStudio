@@ -11,6 +11,8 @@
   "log_retention_days": 30,
   "max_log_lines": 200,
   "max_completed_tasks": 20,
+  "startup_page": "last",
+  "last_page": "tasks",
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false
 }
