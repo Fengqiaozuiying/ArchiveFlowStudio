@@ -1,8 +1,10 @@
+import random
 from typing import Optional, Dict, List
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QSizePolicy, QFrame, QPushButton, QMenu,
-                               QMessageBox, QInputDialog)
+                               QMessageBox, QInputDialog,
+                               QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent, QPoint, QMimeData
 from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QPainter, QMovie
 
@@ -100,13 +102,20 @@ class SidebarWidget(QWidget):
         layout.setSpacing(0)
 
         from ...utils.path_utils import get_icons_dir
-        gif_path = get_icons_dir() / "Yingest" / "Logo-10S.gif"
+        icons_dir = get_icons_dir() / "Yingest"
+        gif_candidates = list(icons_dir.glob("*.gif"))
+        gif_path = random.choice(
+            gif_candidates
+        ) if gif_candidates else icons_dir / "Logo-Yingest.gif"
         self.logo_label = QLabel(self)
         self.logo_label.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.logo_label.setAttribute(Qt.WA_NoSystemBackground)
         self.logo_label.setStyleSheet("background: transparent;")
         self.logo_label.setAlignment(Qt.AlignCenter)
         self.logo_label.setFixedSize(100, 100)
+        self.logo_opacity = QGraphicsOpacityEffect(self.logo_label)
+        self.logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
+        self.logo_label.setGraphicsEffect(self.logo_opacity)
         if gif_path.exists():
             self.logo_movie = QMovie(str(gif_path))
             self.logo_movie.setScaledSize(QSize(100, 100))
@@ -1012,6 +1021,9 @@ class SidebarWidget(QWidget):
     def _on_theme_changed(self, theme):
         is_dark = (theme.value == "dark")
         self._is_dark = is_dark
+
+        if hasattr(self, 'logo_opacity'):
+            self.logo_opacity.setOpacity(0.5 if is_dark else 0.7)
 
         if is_dark:
             divider_color = "#3c3c3c"
