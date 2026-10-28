@@ -5,15 +5,16 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QTextBrowser,
                                QFrame)
-from PySide6.QtCore import Qt, QEvent
-from PySide6.QtGui import QPixmap, QPainter
+from PySide6.QtCore import Qt, QEvent, QRectF
+from PySide6.QtGui import QPainter
+from PySide6.QtSvg import QSvgRenderer
 
 from ...utils.constants import APP_NAME, VERSION
 from ...utils.path_utils import get_icons_dir
 from ...gui.theme import get_theme_manager
 from ...models.settings import ThemeMode
 
-_LOGO_SCALE = 0.48
+_LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
 
 
@@ -74,7 +75,7 @@ class HelpTab(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._bg_logo_pixmap = None
+        self._bg_logo_renderer = None
         self._header = None
         self._browser = None
         self._setup_ui()
@@ -131,29 +132,32 @@ class HelpTab(QWidget):
 
     def _load_bg_logo(self):
         try:
-            icon_path = get_icons_dir() / "Yingest" / "ICON Ying.png"
-            if icon_path.exists():
-                self._bg_logo_pixmap = QPixmap(str(icon_path))
-                self._bg_logo_pixmap.setDevicePixelRatio(1)
+            svg_path = get_icons_dir() / "Yingest" / "ICON Ying.svg"
+            if svg_path.exists():
+                r = QSvgRenderer(str(svg_path))
+                if r.isValid():
+                    self._bg_logo_renderer = r
         except Exception:
             pass
 
     def paintEvent(self, event):
         super().paintEvent(event)
-        if self._bg_logo_pixmap and not self._bg_logo_pixmap.isNull():
+        if self._bg_logo_renderer and self._bg_logo_renderer.isValid():
             painter = QPainter(self)
             painter.setRenderHint(QPainter.SmoothPixmapTransform)
-            scaled = self._bg_logo_pixmap.scaled(
-                int(self._bg_logo_pixmap.width() * _LOGO_SCALE),
-                int(self._bg_logo_pixmap.height() * _LOGO_SCALE),
-                Qt.KeepAspectRatio,
-                Qt.SmoothTransformation,
-            )
+            painter.setRenderHint(QPainter.Antialiasing)
+
+            default = self._bg_logo_renderer.defaultSize()
+            target_w = default.width() * _LOGO_SCALE
+            target_h = default.height() * _LOGO_SCALE
+
             margin = 20
-            x = self.width() - scaled.width() - margin
-            y = self.height() - scaled.height() - margin
+            x = self.width() - target_w - margin
+            y = self.height() - target_h - margin
+            target_rect = QRectF(max(x, 0), max(y, 0), target_w, target_h)
+
             painter.setOpacity(_LOGO_OPACITY)
-            painter.drawPixmap(max(x, 0), max(y, 0), scaled)
+            self._bg_logo_renderer.render(painter, target_rect)
             painter.end()
 
     def _retranslate_content(self):

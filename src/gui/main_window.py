@@ -50,8 +50,8 @@ class MainWindow(QMainWindow):
         QApplication.instance().installEventFilter(self)
         self._setup_timers()
 
-        self.setMinimumSize(1000, 700)
-        self.resize(1400, 900)
+        self.setMinimumSize(900, 620)
+        self._apply_screen_adaptive_size()
         self._restore_window_geometry()
 
         self._setup_tray()
@@ -782,8 +782,11 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(ba)
 
             if not self._is_window_visible_on_screen():
+                self._apply_screen_adaptive_size()
                 self._center_on_screen()
                 return
+
+            self._clamp_window_to_screen()
 
             if data.get('_window_maximized'):
                 QTimer.singleShot(100, self.showMaximized)
@@ -795,17 +798,101 @@ class MainWindow(QMainWindow):
         frame = self.frameGeometry()
         screens = QGuiApplication.screens()
         for screen in screens:
-            if screen.geometry().intersects(frame):
+            if screen.availableGeometry().intersects(frame):
                 return True
         return False
+
+    def _apply_screen_adaptive_size(self):
+        """
+        根据当前屏幕可用区域自适应窗口大小:
+        - 取屏幕可用区域的 85% 作为上限
+        - 最小不低于 minimumSize
+        - 最大上限 1400x900 (大屏友好)
+        """
+        screen = QGuiApplication.primaryScreen()
+        if not screen:
+            self.resize(1280, 800)
+            return
+
+        avail = screen.availableGeometry()
+
+        target_w = int(avail.width() * 0.85)
+        target_h = int(avail.height() * 0.85)
+
+        max_w, max_h = 1400, 900
+        min_w, min_h = self.minimumSize().width(), self.minimumSize().height()
+
+        new_w = max(min_w, min(target_w, max_w, avail.width()))
+        new_h = max(min_h, min(target_h, max_h, avail.height()))
+
+        self.resize(new_w, new_h)
+
+    def _clamp_window_to_screen(self):
+        """
+        将窗口限制在当前活动屏幕的可用区域内。
+        在 save/restore 后屏幕变化导致窗口超出时调用。
+        """
+        screen = QGuiApplication.primaryScreen()
+        if not screen:
+            return
+
+        avail = screen.availableGeometry()
+        frame = self.frameGeometry()
+
+        changed = False
+
+        # 1. 如果窗口尺寸大于屏幕 → 收缩
+        if frame.width() > avail.width():
+            frame.setWidth(min(frame.width(), avail.width()))
+            changed = True
+        if frame.height() > avail.height():
+            frame.setHeight(min(frame.height(), avail.height()))
+            changed = True
+
+        # 2. 如果窗口位置超出屏幕 → 移回可见区域
+        x = frame.x()
+        y = frame.y()
+        if x < avail.left():
+            x = avail.left()
+            changed = True
+        if y < avail.top():
+            y = avail.top()
+            changed = True
+        if x + frame.width() > avail.right():
+            x = avail.right() - frame.width()
+            changed = True
+        if y + frame.height() > avail.bottom():
+            y = avail.bottom() - frame.height()
+            changed = True
+
+        # 3. 收缩后再检查最小尺寸
+        min_w, min_h = self.minimumSize().width(), self.minimumSize().height()
+        if frame.width() < min_w:
+            frame.setWidth(min_w)
+            x = avail.center().x() - min_w // 2
+            changed = True
+        if frame.height() < min_h:
+            frame.setHeight(min_h)
+            y = avail.center().y() - min_h // 2
+            changed = True
+
+        if changed:
+            frame.moveTo(x, y)
+            self.move(frame.topLeft())
+            self.resize(frame.size())
 
     def _center_on_screen(self):
         screen = QGuiApplication.primaryScreen()
         if not screen:
             return
-        center = screen.availableGeometry().center()
+        avail = screen.availableGeometry()
         frame = self.frameGeometry()
-        frame.moveCenter(center)
+        # 确保窗口不大于屏幕, 然后居中
+        w = min(frame.width(), avail.width())
+        h = min(frame.height(), avail.height())
+        self.resize(w, h)
+        frame = self.frameGeometry()
+        frame.moveCenter(avail.center())
         self.move(frame.topLeft())
 
     # ========== 系统托盘 ==========

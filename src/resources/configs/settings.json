@@ -12,7 +12,7 @@
   "max_log_lines": 200,
   "max_completed_tasks": 20,
   "startup_page": "last",
-  "last_page": "settings",
+  "last_page": "overview",
   "minimize_to_tray": true,
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false

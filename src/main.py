@@ -130,10 +130,24 @@ def run_gui_mode():
 
     _set_app_icon(app)
 
+    # ========== 启动画面 ==========
+    from src.gui.splash_screen import SplashScreen
+    svg_path = get_resources_dir() / "icons" / "archive_Yingest.svg"
+    splash = SplashScreen(svg_path=svg_path if svg_path.exists() else None)
+    splash.show()
+    app.processEvents()
+
+    def step(msg: str, progress: int):
+        splash.show_message(msg, progress)
+        app.processEvents()
+
+    step("Initializing application...", 5)
+
     APP_INSTANCE_KEY = "AutoArchiveManager_Yingest_SingleInstance"
     shared_mem = QSharedMemory(APP_INSTANCE_KEY)
 
     if shared_mem.attach():
+        splash.close()
         QMessageBox.critical(
             None,
             "程序已在运行",
@@ -143,6 +157,7 @@ def run_gui_mode():
         sys.exit(1)
 
     if not shared_mem.create(1):
+        splash.close()
         QMessageBox.critical(
             None,
             "启动失败",
@@ -151,19 +166,33 @@ def run_gui_mode():
         )
         sys.exit(1)
 
+    step("Discovering core modules...", 20)
+
     from src.controllers.task_controller import TaskController
     from src.utils.translator import init_default_translator
     from src.core.core_Modules import ModuleRegistry
 
     ModuleRegistry().discover()
 
+    step("Loading task configuration...", 40)
+
     cfg = str(MACHINES_CONFIG_PATH)
     temp_controller = TaskController(cfg)
+
+    step("Initializing global settings...", 55)
+
     global_settings = temp_controller.get_global_settings()
+
+    step("Loading machine profiles...", 70)
+
     temp_controller.cleanup()
     del temp_controller
 
+    step("Loading translations...", 80)
+
     init_default_translator(global_settings.language.value)
+
+    step("Building main window...", 90)
 
     from src.gui.main_window import MainWindow
 
@@ -185,7 +214,11 @@ machines:
 """)
 
     window = MainWindow(cfg, global_settings=global_settings)
+
+    step("Starting up...", 98)
+
     window.show()
+    splash.close()
 
     sys.exit(app.exec())
 
