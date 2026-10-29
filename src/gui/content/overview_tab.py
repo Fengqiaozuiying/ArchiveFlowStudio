@@ -3,6 +3,9 @@
 总览页 - 任务总览 + 活跃任务
 """
 
+from pathlib import Path
+from typing import Optional
+
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QFrame, QGridLayout, QScrollArea, QProgressBar)
 from PySide6.QtCore import Qt, QEvent, Signal, QTimer, QRectF
@@ -300,12 +303,16 @@ class OverviewTab(QWidget):
 
     open_task_requested = Signal(str)
 
-    def __init__(self, task_controller: TaskController, parent=None):
+    def __init__(self,
+                 task_controller: TaskController,
+                 parent=None,
+                 bg_logo_path: Optional[Path] = None):
         super().__init__(parent)
 
         self.task_controller = task_controller
         self._rows: dict[str, _TaskRow] = {}
         self._bg_logo_renderer = None
+        self._bg_logo_path = bg_logo_path
         self._tick_messages: dict[str, str] = {}
         self._countdown_remaining: dict[str, int] = {}
         self._setup_ui()
@@ -441,8 +448,8 @@ class OverviewTab(QWidget):
 
     def _load_bg_logo(self):
         try:
-            svg_path = get_icons_dir() / "Yingest" / "ICON Ying.svg"
-            if svg_path.exists():
+            svg_path = self._bg_logo_path
+            if svg_path and svg_path.exists():
                 r = QSvgRenderer(str(svg_path))
                 if r.isValid():
                     self._bg_logo_renderer = r

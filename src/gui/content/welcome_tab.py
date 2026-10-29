@@ -3,6 +3,9 @@
 欢迎页 - 软件功能说明 + 巨大LOGO背景
 """
 
+from pathlib import Path
+from typing import Optional
+
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QTextEdit,
                                QGraphicsDropShadowEffect)
 from PySide6.QtCore import Qt, QEvent, QSize, QRectF
@@ -16,10 +19,11 @@ from ...utils.path_utils import get_icons_dir
 class WelcomeTab(QWidget):
     """欢迎页 - 软件功能说明 + 巨大LOGO背景"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, bg_logo_path: Optional[Path] = None):
         super().__init__(parent)
 
         self._bg_logo_renderer = None
+        self._bg_logo_path = bg_logo_path
         self._setup_ui()
         self._load_bg_logo()
 
@@ -79,8 +83,8 @@ class WelcomeTab(QWidget):
     def _load_bg_logo(self):
         """加载背景LOGO (SVG矢量)"""
         try:
-            svg_path = get_icons_dir() / "Yingest" / "ICON Ying.svg"
-            if svg_path.exists():
+            svg_path = self._bg_logo_path
+            if svg_path and svg_path.exists():
                 r = QSvgRenderer(str(svg_path))
                 if r.isValid():
                     self._bg_logo_renderer = r

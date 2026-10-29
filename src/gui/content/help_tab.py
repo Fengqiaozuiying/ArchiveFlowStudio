@@ -3,6 +3,9 @@
 帮助页 - 详细操作文档（支持深浅主题）
 """
 
+from pathlib import Path
+from typing import Optional
+
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QTextBrowser,
                                QFrame)
 from PySide6.QtCore import Qt, QEvent, QRectF
@@ -73,9 +76,10 @@ _COLOR_SCHEME = {
 class HelpTab(QWidget):
     """帮助页 - 详细操作文档"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, bg_logo_path: Optional[Path] = None):
         super().__init__(parent)
         self._bg_logo_renderer = None
+        self._bg_logo_path = bg_logo_path
         self._header = None
         self._browser = None
         self._setup_ui()
@@ -132,8 +136,8 @@ class HelpTab(QWidget):
 
     def _load_bg_logo(self):
         try:
-            svg_path = get_icons_dir() / "Yingest" / "ICON Ying.svg"
-            if svg_path.exists():
+            svg_path = self._bg_logo_path
+            if svg_path and svg_path.exists():
                 r = QSvgRenderer(str(svg_path))
                 if r.isValid():
                     self._bg_logo_renderer = r

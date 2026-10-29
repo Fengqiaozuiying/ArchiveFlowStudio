@@ -3,18 +3,32 @@
 内容区域主组件 - 管理欢迎页、设置页和任务视图
 """
 
+import random
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QStackedWidget, QLabel)
 from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
+from ...utils.path_utils import get_icons_dir
 from .welcome_tab import WelcomeTab
 from .overview_tab import OverviewTab
 from .help_tab import HelpTab
 from .settings_tab import SettingsTab
 from .task_view import TaskView
 from .modules_tab import ModulesTab
+
+
+def _pick_random_logo() -> Optional[Path]:
+    """从 Yingest 目录随机选一个 Logo SVG，应用启动时选一次，主页三页共享"""
+    try:
+        svg_files = list((get_icons_dir() / "Yingest").glob("Logo*.svg"))
+        if svg_files:
+            return random.choice(svg_files)
+    except Exception:
+        pass
+    return None
 
 
 class ContentWidget(QWidget):
@@ -61,14 +75,17 @@ class ContentWidget(QWidget):
         self.stacked = QStackedWidget()
         layout.addWidget(self.stacked)
 
-        self.welcome_tab = WelcomeTab()
+        shared_logo_path = _pick_random_logo()
+
+        self.welcome_tab = WelcomeTab(bg_logo_path=shared_logo_path)
         self.stacked.addWidget(self.welcome_tab)
 
-        self.overview_tab = OverviewTab(self.task_controller)
+        self.overview_tab = OverviewTab(self.task_controller,
+                                        bg_logo_path=shared_logo_path)
         self.overview_tab.open_task_requested.connect(self.task_selected.emit)
         self.stacked.addWidget(self.overview_tab)
 
-        self.help_tab = HelpTab()
+        self.help_tab = HelpTab(bg_logo_path=shared_logo_path)
         self.stacked.addWidget(self.help_tab)
 
         self.settings_tab = SettingsTab()
