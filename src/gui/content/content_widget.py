@@ -17,7 +17,7 @@ from .overview_tab import OverviewTab
 from .help_tab import HelpTab
 from .settings_tab import SettingsTab
 from .task_view import TaskView
-from .modules_tab import ModulesTab
+from .modules_tab import ModuleHomePage, ModuleEditPage, ModuleDefaultsPage
 
 
 def _pick_random_logo() -> Optional[Path]:
@@ -38,21 +38,27 @@ class ContentWidget(QWidget):
     task_settings_saved = Signal(str)
     task_stop_requested = Signal(str)
 
-    PAGE_WELCOME = 0
-    PAGE_OVERVIEW = 1
-    PAGE_HELP = 2
-    PAGE_SETTINGS = 3
-    PAGE_TASKS_OVERVIEW = 4
-    PAGE_MODULES = 5
+    PAGE_OVERVIEW = 0
+    PAGE_STATISTICS = 1
+    PAGE_ABOUT = 2
+    PAGE_HELP = 3
+    PAGE_SETTINGS = 4
+    PAGE_TASKS_OVERVIEW = 5
+    PAGE_MODULES_HOME = 6
+    PAGE_MODULES_EDIT = 7
+    PAGE_MODULES_DEFAULTS = 8
     PAGE_TASK_OFFSET = 10
 
     PAGE_MAP = {
-        "welcome": 0,
-        "overview": 1,
-        "help": 2,
-        "settings": 3,
-        "tasks": 4,
-        "modules": 5,
+        "overview": 0,
+        "statistics": 1,
+        "about": 2,
+        "help": 3,
+        "settings": 4,
+        "tasks": 5,
+        "loaded_modules": 6,
+        "edit_modules": 7,
+        "module_defaults": 8,
     }
 
     def __init__(self, task_controller: TaskController, parent=None):
@@ -61,7 +67,8 @@ class ContentWidget(QWidget):
         self.task_controller = task_controller
         self.current_task_id: Optional[str] = None
         self.task_views: dict[str, TaskView] = {}
-        self._last_home_subpage: str = "welcome"
+        self._last_home_subpage: str = "overview"
+        self._last_info_subpage: str = "about"
         self._last_task_id: Optional[str] = None
 
         self._setup_ui()
@@ -77,13 +84,28 @@ class ContentWidget(QWidget):
 
         shared_logo_path = _pick_random_logo()
 
-        self.welcome_tab = WelcomeTab(bg_logo_path=shared_logo_path)
-        self.stacked.addWidget(self.welcome_tab)
-
         self.overview_tab = OverviewTab(self.task_controller,
                                         bg_logo_path=shared_logo_path)
         self.overview_tab.open_task_requested.connect(self.task_selected.emit)
         self.stacked.addWidget(self.overview_tab)
+
+        self.statistics_tab = QWidget()
+        stats_layout = QVBoxLayout(self.statistics_tab)
+        stats_layout.setContentsMargins(48, 40, 48, 40)
+        stats_layout.setAlignment(Qt.AlignCenter)
+        self._statistics_placeholder = QLabel(self.tr("统计功能 — 待开发"))
+        self._statistics_placeholder.setAlignment(Qt.AlignCenter)
+        self._statistics_placeholder.setStyleSheet("""
+            QLabel {
+                font-size: 24px;
+                color: #888888;
+            }
+        """)
+        stats_layout.addWidget(self._statistics_placeholder)
+        self.stacked.addWidget(self.statistics_tab)
+
+        self.about_tab = WelcomeTab(bg_logo_path=shared_logo_path)
+        self.stacked.addWidget(self.about_tab)
 
         self.help_tab = HelpTab(bg_logo_path=shared_logo_path)
         self.stacked.addWidget(self.help_tab)
@@ -105,8 +127,20 @@ class ContentWidget(QWidget):
 
         self.stacked.addWidget(self.tasks_overview)
 
-        self.modules_tab = ModulesTab()
-        self.stacked.addWidget(self.modules_tab)
+        self.module_home_page = ModuleHomePage(self.task_controller)
+        self.stacked.addWidget(self.module_home_page)
+
+        self.module_edit_page = ModuleEditPage(self.task_controller)
+        self.stacked.addWidget(self.module_edit_page)
+
+        self.module_defaults_page = ModuleDefaultsPage(self.task_controller)
+        self.stacked.addWidget(self.module_defaults_page)
+
+        self.module_edit_page._on_modules_changed = self._on_modules_changed
+
+    def _on_modules_changed(self):
+        self.module_home_page.refresh_all()
+        self.module_defaults_page.refresh_all()
 
     def _on_settings_changed(self):
         pass
@@ -118,17 +152,30 @@ class ContentWidget(QWidget):
             subpage = self._last_home_subpage
         else:
             self._last_home_subpage = subpage
-        index = self.PAGE_MAP.get(subpage, self.PAGE_WELCOME)
+        index = self.PAGE_MAP.get(subpage, self.PAGE_OVERVIEW)
         self.stacked.setCurrentIndex(index)
-
-    def show_home_welcome(self):
-        self.show_home("welcome")
 
     def show_home_overview(self):
         self.show_home("overview")
 
-    def show_home_help(self):
-        self.show_home("help")
+    def show_home_statistics(self):
+        self.show_home("statistics")
+
+    def show_info(self, subpage: Optional[str] = None):
+        """显示信息窗格指定子页"""
+        self.current_task_id = None
+        if subpage is None:
+            subpage = self._last_info_subpage
+        else:
+            self._last_info_subpage = subpage
+        index = self.PAGE_MAP.get(subpage, self.PAGE_ABOUT)
+        self.stacked.setCurrentIndex(index)
+
+    def show_info_about(self):
+        self.show_info("about")
+
+    def show_info_help(self):
+        self.show_info("help")
 
     def show_settings(self):
         """显示全局设置页"""
@@ -141,10 +188,29 @@ class ContentWidget(QWidget):
         self.stacked.setCurrentIndex(self.PAGE_TASKS_OVERVIEW)
         self.current_task_id = None
 
-    def show_modules(self):
-        """显示模块页"""
-        self.stacked.setCurrentIndex(self.PAGE_MODULES)
+    def show_modules_home(self):
+        self.module_home_page.refresh_all()
+        self.stacked.setCurrentIndex(self.PAGE_MODULES_HOME)
         self.current_task_id = None
+
+    def show_modules_edit(self):
+        self.module_edit_page.refresh_all()
+        self.stacked.setCurrentIndex(self.PAGE_MODULES_EDIT)
+        self.current_task_id = None
+
+    def show_modules_defaults(self):
+        self.module_defaults_page.refresh_all()
+        self.stacked.setCurrentIndex(self.PAGE_MODULES_DEFAULTS)
+        self.current_task_id = None
+
+    def show_modules(self, page: str = "loaded_modules"):
+        """显示模块相关页面，page 取值：loaded_modules / edit_modules / module_defaults。"""
+        if page == "edit_modules":
+            self.show_modules_edit()
+        elif page == "module_defaults":
+            self.show_modules_defaults()
+        else:
+            self.show_modules_home()
 
     def show_task(self, task_id: str, initial_tab: Optional[int] = None):
         """显示任务详情"""
@@ -178,7 +244,7 @@ class ContentWidget(QWidget):
         for key, val in self.PAGE_MAP.items():
             if val == idx:
                 return key
-        return "welcome"
+        return "overview"
 
     def restore_last_task(self) -> bool:
         """恢复上次查看的任务，若任务已删除则返回 False"""
@@ -203,7 +269,7 @@ class ContentWidget(QWidget):
 
         if self.current_task_id == task_id:
             self.current_task_id = None
-            self.show_home_welcome()
+            self.show_home_overview()
 
     def _retranslate(self):
         self._no_task_label.setText(self.tr('暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务'))

@@ -163,6 +163,7 @@ class MainWindow(QMainWindow):
         self.nav_column.settings_clicked.connect(self._on_settings_clicked)
         self.nav_column.tasks_clicked.connect(self._on_tasks_clicked)
         self.nav_column.modules_clicked.connect(self._on_modules_clicked)
+        self.nav_column.info_clicked.connect(self._on_info_clicked)
         self.nav_column.toggle_sidebar.connect(self._toggle_sidebar)
 
         self.sidebar.task_selected.connect(self._on_task_selected)
@@ -225,12 +226,14 @@ class MainWindow(QMainWindow):
             sp = StartupPage.LAST
 
         if sp == StartupPage.LAST:
-            last = getattr(gs, 'last_page', 'welcome') or 'welcome'
+            last = getattr(gs, 'last_page', 'overview') or 'overview'
             self._open_page_by_id(last)
-        elif sp == StartupPage.WELCOME:
-            self._open_page_by_id('welcome')
         elif sp == StartupPage.OVERVIEW:
             self._open_page_by_id('overview')
+        elif sp == StartupPage.STATISTICS:
+            self._open_page_by_id('statistics')
+        elif sp == StartupPage.ABOUT:
+            self._open_page_by_id('about')
         elif sp == StartupPage.HELP:
             self._open_page_by_id('help')
         elif sp == StartupPage.TASKS:
@@ -240,16 +243,22 @@ class MainWindow(QMainWindow):
         elif sp == StartupPage.SETTINGS:
             self._open_page_by_id('settings')
         else:
-            self._open_page_by_id('welcome')
+            self._open_page_by_id('overview')
 
     def _open_page_by_id(self, page_id: str):
         """根据页面标识打开对应页面"""
-        if page_id in ('welcome', 'overview', 'help'):
+        if page_id in ('overview', 'statistics'):
             self._current_mode = "home"
             self.sidebar.set_mode(SidebarWidget.MODE_HOME)
             self.content.show_home(page_id)
             self.sidebar.select_home_subpage(page_id)
             self.nav_column.select_home()
+        elif page_id in ('about', 'help'):
+            self._current_mode = "info"
+            self.sidebar.set_mode(SidebarWidget.MODE_INFO)
+            self.content.show_info(page_id)
+            self.sidebar.select_home_subpage(page_id)
+            self.nav_column.select_info()
         elif page_id == 'settings':
             self._on_settings_clicked()
         elif page_id == 'tasks':
@@ -420,7 +429,7 @@ class MainWindow(QMainWindow):
         self._current_mode = "home"
         self.sidebar.set_mode(SidebarWidget.MODE_HOME)
         last_sub = self.content._last_home_subpage if hasattr(
-            self.content, '_last_home_subpage') else "welcome"
+            self.content, '_last_home_subpage') else "overview"
         self.content.show_home()
         self.sidebar.select_home_subpage(last_sub)
         self.nav_column.select_home()
@@ -463,6 +472,16 @@ class MainWindow(QMainWindow):
         self.content.show_modules()
         self.nav_column.select_modules()
 
+    def _on_info_clicked(self):
+        """信息点击"""
+        self._current_mode = "info"
+        self.sidebar.set_mode(SidebarWidget.MODE_INFO)
+        last_sub = self.content._last_info_subpage if hasattr(
+            self.content, '_last_info_subpage') else "about"
+        self.content.show_info(last_sub)
+        self.sidebar.select_home_subpage(last_sub)
+        self.nav_column.select_info()
+
     def _on_task_selected(self, task_id: str):
         """任务选择"""
         self._current_mode = "tasks"
@@ -482,12 +501,15 @@ class MainWindow(QMainWindow):
     def _on_sidebar_item_clicked(self, item_id: str):
         """侧边栏项目点击"""
         if self._current_mode == "home":
-            if item_id == "welcome":
-                self.content.show_home_welcome()
-            elif item_id == "overview":
+            if item_id == "overview":
                 self.content.show_home_overview()
+            elif item_id == "statistics":
+                self.content.show_home_statistics()
+        elif self._current_mode == "info":
+            if item_id == "about":
+                self.content.show_info_about()
             elif item_id == "help":
-                self.content.show_home_help()
+                self.content.show_info_help()
         elif self._current_mode == "settings":
             if hasattr(self.content, 'settings_tab'):
                 settings_tab = self.content.settings_tab
@@ -503,8 +525,7 @@ class MainWindow(QMainWindow):
             if item_id in self.task_controller.get_all_tasks():
                 self.content.show_task(item_id)
         elif self._current_mode == "modules":
-            self.sidebar.select_module(item_id)
-            self.content.modules_tab.show_module(item_id)
+            self.content.show_modules(item_id)
 
     def _on_task_added(self, task_id: str):
         """任务添加"""

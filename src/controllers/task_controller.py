@@ -1029,7 +1029,10 @@ class TaskController(QObject):
         import copy
         new_config = copy.deepcopy(task.config)
         new_config.task_name = self._next_duplicate_name(task.config.task_name)
-        return self.add_task(new_config, group_id=task.config.group_id)
+        tid = self.add_task(new_config, group_id=task.config.group_id)
+        if tid:
+            self.save_task(tid)
+        return tid
 
     def _next_duplicate_name(self, original: str) -> str:
         existing = {t.config.task_name for t in self.tasks.values()}

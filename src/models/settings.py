@@ -39,9 +39,10 @@ class Language(Enum):
 class StartupPage(Enum):
     """启动时打开的页面"""
     LAST = "last"  # 上次打开的页面
-    WELCOME = "welcome"  # 主页欢迎
     OVERVIEW = "overview"  # 主页总览
-    HELP = "help"  # 主页帮助
+    STATISTICS = "statistics"  # 主页统计
+    ABOUT = "about"  # 信息关于
+    HELP = "help"  # 信息帮助
     TASKS = "tasks"  # 任务界面
     MODULES = "modules"  # 模组界面
     SETTINGS = "settings"  # 设置界面
@@ -49,9 +50,10 @@ class StartupPage(Enum):
     def display_name(self) -> str:
         return {
             StartupPage.LAST: "上次打开的页面",
-            StartupPage.WELCOME: "主页 - 欢迎",
             StartupPage.OVERVIEW: "主页 - 总览",
-            StartupPage.HELP: "主页 - 帮助",
+            StartupPage.STATISTICS: "主页 - 统计",
+            StartupPage.ABOUT: "信息 - 关于",
+            StartupPage.HELP: "信息 - 帮助",
             StartupPage.TASKS: "任务界面",
             StartupPage.MODULES: "模组界面",
             StartupPage.SETTINGS: "设置界面",
@@ -89,7 +91,7 @@ class GlobalSettings:
 
     # 启动页面
     startup_page: StartupPage = StartupPage.LAST
-    last_page: str = "welcome"  # 上次打开的页面标识
+    last_page: str = "overview"  # 上次打开的页面标识
 
     # 关闭行为
     minimize_to_tray: bool = False  # 关闭按钮是否最小化到托盘
@@ -132,7 +134,7 @@ class GlobalSettings:
                    max_log_lines=data.get('max_log_lines', 200),
                    max_completed_tasks=data.get('max_completed_tasks', 10),
                    startup_page=StartupPage(data.get('startup_page', 'last')),
-                   last_page=data.get('last_page', 'welcome'),
+                   last_page=data.get('last_page', 'overview'),
                    minimize_to_tray=data.get('minimize_to_tray', False))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:

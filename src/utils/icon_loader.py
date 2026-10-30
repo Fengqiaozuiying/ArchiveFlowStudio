@@ -215,6 +215,35 @@ class IconLoader:
         self._cache[cache_key] = icon
         return icon
 
+    # ========== 侧边栏 home 子目录图标 ==========
+
+    def get_sidebar_home_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏 home 子目录图标 (Dashboard, Statistics 等)"""
+        cache_key = f"sidebar_home_{name}_{self._current_theme}_{size}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        svg_path = self.icons_dir / f"sidebar/home/{name}.svg"
+
+        icon = QIcon()
+
+        normal_color = self.get_theme_color("normal")
+        normal_pixmap = self._get_colored_pixmap(svg_path, normal_color, size)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
+        icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
+
+        selected_pixmap = self._get_colored_pixmap(svg_path, "#ffffff", size)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
+        icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
+
+        hover_color = self.get_theme_color("hover")
+        hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
+        icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.Off)
+
+        self._cache[cache_key] = icon
+        return icon
+
     # ========== 通用方法 ==========
 
     def get_icon_path(self, path: str) -> Path:

@@ -1,205 +1,698 @@
-"""模块总览及默认设置页。"""
+"""模块管理三页面 - 已加载模块 / 编辑模块 / 默认配置。
+
+三个页面在 content_widget 的 QStackedWidget 中是独立页面，
+在侧边栏上显示为三个独立条目。
+"""
 
 import json
 
 from PySide6.QtCore import Qt, QEvent
-from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGroupBox, QLabel,
-                               QHBoxLayout, QLineEdit, QMessageBox,
-                               QPushButton, QSpinBox, QListWidget,
-                               QListWidgetItem, QStackedWidget, QVBoxLayout,
-                               QWidget)
-from ..widgets.spinbox import NoWheelSpinBox
+from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGroupBox,
+                               QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QMessageBox, QPushButton,
+                               QScrollArea, QSplitter, QVBoxLayout, QWidget)
+from ..widgets import create_control, read_control
 
-from ...core.core_Modules import ModuleRegistry
-from ..widgets.array_editor import PathEdit
+from ...core.core_Modules import ModuleRegistry, SettingDefinition
+from ...controllers.task_controller import TaskController
+from ...models.enums import TaskStatus
 
 
-class ModulesTab(QWidget):
-    """展示模块总览、编辑默认值并管理模块执行顺序。"""
+# =====================================================================
+#  公共基类：持有 registry + task_controller，提供 refresh_all
+# =====================================================================
+class _ModulePageBase(QWidget):
+    """三个页面的公共基类。"""
 
-    def __init__(self, parent=None):
+    def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
-        self.registry = ModuleRegistry()
-        self.modules = {
-            module.name: module
-            for module in self.registry.discover()
-        }
-        self.controls = {}
-        self.pages = {}
+        self.task_controller = task_controller
+        self._registry = ModuleRegistry()
+        self._registry.discover()
+
+    def refresh_registry(self):
+        ModuleRegistry.invalidate_cache()
+        self._registry.discover()
+
+    def refresh_all(self):
+        self.refresh_registry()
+        self._refresh()
+
+    def _refresh(self):
+        raise NotImplementedError
+
+
+# =====================================================================
+#  页面一：已加载模块（主页，只展示）
+# =====================================================================
+class ModuleHomePage(_ModulePageBase):
+    """只读卡片列表，展示已加载模块。"""
+
+    def __init__(self, task_controller: TaskController, parent=None):
+        super().__init__(task_controller, parent)
+        self._title_text = self.tr("已加载模块")
+        self._hint_text = self.tr("以下显示当前已启用的模块，编辑/管理请切换到「编辑模块」页。")
         self._setup_ui()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
-        self.stack = QStackedWidget()
-        layout.addWidget(self.stack)
 
-        overview = QWidget()
-        overview_layout = QVBoxLayout(overview)
-        self._overview_title = QLabel(self.tr("已加载模块"))
-        self._overview_title.setStyleSheet(
-            "font-size: 22px; font-weight: bold;")
-        overview_layout.addWidget(self._overview_title)
-        self._overview_hint = QLabel(self.tr("拖拽模块卡片调整任务设置顺序。"))
-        overview_layout.addWidget(self._overview_hint)
+        self._home_title = QLabel(self._title_text)
+        self._home_title.setStyleSheet("font-size: 22px; font-weight: bold;")
+        layout.addWidget(self._home_title)
 
-        self.order_list = QListWidget()
-        self.order_list.setDragDropMode(QListWidget.InternalMove)
-        self.order_list.setDefaultDropAction(Qt.MoveAction)
-        self.order_list.setSpacing(8)
-        self.order_list.setStyleSheet(
-            "QListWidget { border: none; background: transparent; }"
-            "QListWidget::item:selected { background-color: #007acc; "
-            "border-radius: 6px; }")
-        for module in self.modules.values():
-            item = QListWidgetItem(self.order_list)
-            item.setData(Qt.UserRole, module.name)
-            item.setSizeHint(self._card_size())
-            self.order_list.addItem(item)
-            wrapper = QWidget()
-            wrapper.setStyleSheet("background: transparent;")
-            wrapper_layout = QHBoxLayout(wrapper)
-            wrapper_layout.setContentsMargins(14, 2, 14, 8)
-            wrapper_layout.addWidget(self._create_card(module))
-            self.order_list.setItemWidget(item, wrapper)
-        overview_layout.addWidget(self.order_list)
+        self._home_hint = QLabel(self._hint_text)
+        self._home_hint.setStyleSheet("color: #888;")
+        self._home_hint.setWordWrap(True)
+        layout.addWidget(self._home_hint)
 
-        self._save_order_btn = QPushButton(self.tr("保存模块顺序"))
-        self._save_order_btn.clicked.connect(self._save_order)
-        overview_layout.addWidget(self._save_order_btn)
-        self.stack.addWidget(overview)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setStyleSheet(
+            "QScrollArea { border: none; background: transparent; }")
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
 
-        for module in self.modules.values():
-            self._add_module_page(module)
+        self._home_container = QWidget()
+        self._home_layout = QVBoxLayout(self._home_container)
+        self._home_layout.setContentsMargins(0, 8, 0, 8)
+        self._home_layout.setSpacing(10)
+        self._home_layout.addStretch()
+        scroll.setWidget(self._home_container)
+        layout.addWidget(scroll, 1)
 
-    @staticmethod
-    def _card_size():
-        from PySide6.QtCore import QSize
-        return QSize(0, 96)
+        self._refresh()
 
-    def _create_card(self, module):
+    def _refresh(self):
+        while self._home_layout.count() > 1:
+            item = self._home_layout.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+
+        loaded_mods = self._registry.modules_in_loaded_order()
+        for mod in loaded_mods:
+            self._home_layout.insertWidget(
+                self._home_layout.count() - 1,
+                self._build_module_card(mod),
+            )
+
+        if not loaded_mods:
+            empty = QLabel(self.tr("暂无可显示的模块，请在「编辑模块」页添加。"))
+            empty.setStyleSheet("color: #888; padding: 20px;")
+            empty.setAlignment(Qt.AlignCenter)
+            self._home_layout.insertWidget(0, empty)
+
+    def _build_module_card(self, module) -> QWidget:
         card = QGroupBox()
-        card.setObjectName("module_card")
-        card.setFixedHeight(86)
-        card.setStyleSheet(
-            "QGroupBox#module_card { border: 1px solid #555; border-radius: 6px; }"
-        )
+        card.setObjectName("module_card_home")
+        card.setStyleSheet("QGroupBox#module_card_home {"
+                           " border: 1px solid #555;"
+                           " border-radius: 6px;"
+                           " margin-top: 12px;"
+                           " padding-top: 8px;"
+                           "}"
+                           "QGroupBox#module_card_home::title {"
+                           " subcontrol-origin: margin;"
+                           " left: 12px;"
+                           " padding: 0 6px;"
+                           "}")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(12, 7, 12, 7)
-        layout.setSpacing(3)
-        title = QLabel(module.display_name)
-        title.setStyleSheet("font-size: 15px; font-weight: bold;")
-        layout.addWidget(title)
-        description = QLabel(module.description)
-        description.setWordWrap(True)
-        layout.addWidget(description)
-        settings = ", ".join(setting.label for setting in module.settings)
-        settings_label = QLabel(self.tr("设置：%1", settings))
-        settings_label.setWordWrap(True)
-        layout.addWidget(settings_label)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(4)
+
+        header = QHBoxLayout()
+        name_label = QLabel(module.display_name)
+        name_label.setStyleSheet("font-size: 15px; font-weight: bold;")
+        header.addWidget(name_label)
+        header.addStretch()
+        ver = QLabel(f"v{module.version}")
+        ver.setStyleSheet("color: #888; font-size: 12px;")
+        header.addWidget(ver)
+        layout.addLayout(header)
+
+        desc = QLabel(module.description or "")
+        desc.setWordWrap(True)
+        desc.setStyleSheet("color: #aaa;")
+        layout.addWidget(desc)
+
+        meta_parts = []
+        if module.author:
+            meta_parts.append(self.tr("作者: %1", module.author))
+        settings_list = ", ".join(s.label for s in module.settings)
+        if settings_list:
+            meta_parts.append(self.tr("设置: %1", settings_list))
+        if meta_parts:
+            meta = QLabel("  |  ".join(meta_parts))
+            meta.setStyleSheet("color: #777; font-size: 12px;")
+            layout.addWidget(meta)
+
         return card
 
-    def _add_module_page(self, module):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        title = QLabel(module.display_name)
-        title.setStyleSheet("font-size: 22px; font-weight: bold;")
-        layout.addWidget(title)
-        layout.addWidget(QLabel(module.description))
 
-        group = QGroupBox(self.tr("默认设置"))
-        form = QFormLayout(group)
-        controls = {}
-        for setting in module.settings:
-            control = self._create_control(setting)
-            form.addRow(setting.label, control)
-            controls[setting.key] = control
-        self.controls[module.name] = controls
-        layout.addWidget(group)
+# =====================================================================
+#  页面二：编辑模块（左右列表 + 中间按钮 + 安装/卸载 + 保存）
+# =====================================================================
+class ModuleEditPage(_ModulePageBase):
+    """左右列表布局，控制模块加载/禁用和顺序。"""
 
-        save_button = QPushButton(self.tr("保存默认设置"))
-        save_button.clicked.connect(lambda: self._save_module(module))
-        layout.addWidget(save_button)
-        layout.addStretch()
-        self.pages[module.name] = page
-        self.stack.addWidget(page)
+    def __init__(self, task_controller: TaskController, parent=None):
+        super().__init__(task_controller, parent)
+        self._setup_ui()
 
-    @staticmethod
-    def _create_control(setting):
-        if setting.value_type == "boolean":
-            control = QCheckBox()
-            control.setChecked(bool(setting.default))
-        elif setting.value_type == "integer":
-            control = NoWheelSpinBox()
-            control.setRange(0, 1000000)
-            control.setValue(int(setting.default or 0))
-        elif setting.value_type == "path":
-            control = PathEdit(
-                path_mode=getattr(setting, 'path_mode', 'directory'),
-                value=str(setting.default or ""),
-                placeholder=setting.description or "",
-            )
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setSpacing(10)
+
+        splitter = QSplitter(Qt.Horizontal)
+        layout.addWidget(splitter, 1)
+
+        splitter.addWidget(self._build_left())
+        splitter.addWidget(self._build_center())
+        splitter.addWidget(self._build_right())
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 3)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._save_edit_btn = QPushButton(self.tr("保存模块设置"))
+        self._save_edit_btn.setMinimumHeight(36)
+        self._save_edit_btn.setStyleSheet(
+            "QPushButton { padding: 6px 24px; font-weight: bold; }")
+        self._save_edit_btn.clicked.connect(self._save_edit)
+        btn_row.addWidget(self._save_edit_btn)
+        layout.addLayout(btn_row)
+
+        install_row = QHBoxLayout()
+        self._install_btn = QPushButton(self.tr("📦 安装模块"))
+        self._install_btn.clicked.connect(self._on_install_module)
+        install_row.addWidget(self._install_btn)
+        self._uninstall_btn = QPushButton(self.tr("🗑 卸载模块"))
+        self._uninstall_btn.clicked.connect(self._on_uninstall_module)
+        install_row.addWidget(self._uninstall_btn)
+        install_row.addStretch()
+        layout.addLayout(install_row)
+
+        self._refresh()
+
+    # ---- 构建子区域 ----
+    def _build_left(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        title = QLabel(self.tr("所有模块"))
+        title.setStyleSheet("font-weight: bold;")
+        v.addWidget(title)
+        self._left_list = QListWidget()
+        self._left_list.currentItemChanged.connect(
+            lambda *_: (self._update_buttons(), self._show_module_info()))
+        v.addWidget(self._left_list, 1)
+
+        info_box = QGroupBox(self.tr("模块信息"))
+        info_layout = QVBoxLayout(info_box)
+        info_layout.setContentsMargins(8, 10, 8, 8)
+        self._info_label = QLabel()
+        self._info_label.setWordWrap(True)
+        self._info_label.setStyleSheet("color: #ccc; font-size: 12px;")
+        self._info_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        info_layout.addWidget(self._info_label)
+        v.addWidget(info_box)
+        return w
+
+    def _build_right(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        title = QLabel(self.tr("已加载（执行顺序）"))
+        title.setStyleSheet("font-weight: bold;")
+        v.addWidget(title)
+        self._right_list = QListWidget()
+        self._right_list.currentItemChanged.connect(
+            lambda *_: self._update_buttons())
+        v.addWidget(self._right_list, 1)
+        return w
+
+    def _build_center(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        v.addStretch()
+
+        self._btn_up = QPushButton("▲")
+        self._btn_up.setFixedWidth(38)
+        self._btn_up.clicked.connect(self._on_move_up)
+        v.addWidget(self._btn_up, 0, Qt.AlignHCenter)
+
+        self._btn_down = QPushButton("▼")
+        self._btn_down.setFixedWidth(38)
+        self._btn_down.clicked.connect(self._on_move_down)
+        v.addWidget(self._btn_down, 0, Qt.AlignHCenter)
+
+        v.addSpacing(20)
+
+        self._btn_right = QPushButton("▶")
+        self._btn_right.setFixedWidth(38)
+        self._btn_right.clicked.connect(self._on_move_right)
+        v.addWidget(self._btn_right, 0, Qt.AlignHCenter)
+
+        self._btn_left = QPushButton("◀")
+        self._btn_left.setFixedWidth(38)
+        self._btn_left.clicked.connect(self._on_move_left)
+        v.addWidget(self._btn_left, 0, Qt.AlignHCenter)
+
+        v.addStretch()
+        return w
+
+    # ---- 按钮启用状态 ----
+    def _update_buttons(self):
+        left_item = self._left_list.currentItem()
+        left_loaded = bool(left_item and left_item.data(Qt.UserRole))
+        self._btn_right.setEnabled(left_item is not None and not left_loaded)
+
+        right_item = self._right_list.currentItem()
+        self._btn_left.setEnabled(right_item is not None)
+
+        if right_item is not None:
+            idx = self._right_list.row(right_item)
+            self._btn_up.setEnabled(idx > 0)
+            self._btn_down.setEnabled(idx < self._right_list.count() - 1)
         else:
-            control = QLineEdit()
-            value = setting.default
-            control.setText(", ".join(value)
-                            if isinstance(value, list) else str(value or ""))
-        return control
+            self._btn_up.setEnabled(False)
+            self._btn_down.setEnabled(False)
 
-    def show_module(self, module_name=None):
-        """显示模块总览或指定模块设置。"""
-        if not module_name or module_name == "module_overview":
-            self.stack.setCurrentIndex(0)
-        elif module_name in self.pages:
-            self.stack.setCurrentWidget(self.pages[module_name])
+        if left_item is not None:
+            mod = left_item.data(Qt.UserRole + 1)
+            self._uninstall_btn.setEnabled(
+                mod is not None and getattr(mod, "source", "") == "user")
+        else:
+            self._uninstall_btn.setEnabled(False)
 
-    def _save_order(self):
-        order = [
-            self.order_list.item(index).data(Qt.UserRole)
-            for index in range(self.order_list.count())
-        ]
-        try:
-            self.registry.save_module_order(order)
-            QMessageBox.information(self, self.tr("成功"), self.tr("模块顺序已保存"))
-        except OSError as error:
-            QMessageBox.critical(self, self.tr("错误"),
-                                 self.tr("保存失败: %1", error))
+    # ---- 刷新 ----
+    def _refresh(self):
+        self._left_list.blockSignals(True)
+        self._right_list.blockSignals(True)
+        self._left_list.clear()
+        self._right_list.clear()
 
-    def _save_module(self, module):
-        values = {}
-        for setting in module.settings:
-            control = self.controls[module.name][setting.key]
-            if isinstance(control, QCheckBox):
-                value = control.isChecked()
-            elif isinstance(control, QSpinBox):
-                value = control.value()
-            else:
-                value = control.text().strip()
-                if setting.value_type == "list":
-                    value = [
-                        item.strip() for item in value.split(",")
-                        if item.strip()
-                    ]
-            values[setting.key] = value
+        all_mods = self._registry.modules_all()
+        loaded_names = set(self._registry.get_loaded_module_names())
 
-        path = self.registry._order_path.parent / f"{module.name}.json"
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"settings": values},
-                                       ensure_ascii=False,
-                                       indent=2),
-                            encoding="utf-8")
-            QMessageBox.information(self, self.tr("成功"), self.tr("模块默认设置已保存"))
-        except (OSError, TypeError, ValueError) as error:
-            QMessageBox.critical(self, self.tr("错误"),
-                                 self.tr("保存失败: %1", error))
+        for mod in all_mods:
+            item = QListWidgetItem()
+            item.setText(mod.display_name)
+            item.setData(Qt.UserRole, mod.name in loaded_names)
+            item.setData(Qt.UserRole + 1, mod)
+            if mod.name in loaded_names:
+                item.setForeground(Qt.gray)
+            self._left_list.addItem(item)
 
-    def _retranslate(self):
-        self._overview_title.setText(self.tr("已加载模块"))
-        self._overview_hint.setText(self.tr("拖拽模块卡片调整任务设置顺序。"))
-        self._save_order_btn.setText(self.tr("保存模块顺序"))
+        for name in self._registry.get_loaded_module_names():
+            mod = self._registry.get(name)
+            if mod is None:
+                continue
+            ri = QListWidgetItem(mod.display_name)
+            ri.setData(Qt.UserRole, name)
+            self._right_list.addItem(ri)
 
-    def changeEvent(self, event):
-        super().changeEvent(event)
-        if event.type() == QEvent.LanguageChange:
-            self._retranslate()
+        self._left_list.blockSignals(False)
+        self._right_list.blockSignals(False)
+        self._update_buttons()
+        self._show_module_info()
+
+    def _show_module_info(self):
+        item = self._left_list.currentItem()
+        if item is None:
+            self._info_label.setText(self.tr("选中左侧的模块查看详情"))
+            return
+        mod = item.data(Qt.UserRole + 1)
+        if mod is None:
+            self._info_label.setText("")
+            return
+        lines = []
+        lines.append(self.tr("名称: %1", mod.name))
+        lines.append(self.tr("显示名: %1", mod.display_name))
+        lines.append(self.tr("版本: v%1", mod.version))
+        if mod.author:
+            lines.append(self.tr("作者: %1", mod.author))
+        if mod.description:
+            lines.append("")
+            lines.append(mod.description)
+        if mod.source == "user":
+            lines.append("")
+            lines.append(self.tr("★ 用户安装模块"))
+            if mod.install_time:
+                lines.append(self.tr("安装时间: %1", mod.install_time))
+        self._info_label.setText("\n".join(lines))
+
+    # ---- 左右上下 ----
+    def _on_move_right(self):
+        item = self._left_list.currentItem()
+        if item is None or item.data(Qt.UserRole):
+            return
+        mod = item.data(Qt.UserRole + 1)
+        if mod is None:
+            return
+        ri = QListWidgetItem(mod.display_name)
+        ri.setData(Qt.UserRole, mod.name)
+        self._right_list.addItem(ri)
+        item.setData(Qt.UserRole, True)
+        item.setForeground(Qt.gray)
+        self._right_list.setCurrentRow(self._right_list.count() - 1)
+        self._update_buttons()
+
+    def _on_move_left(self):
+        item = self._right_list.currentItem()
+        if item is None:
+            return
+        mod_name = item.data(Qt.UserRole)
+        self._right_list.takeItem(self._right_list.row(item))
+        for i in range(self._left_list.count()):
+            li = self._left_list.item(i)
+            mod = li.data(Qt.UserRole + 1)
+            if mod and mod.name == mod_name:
+                li.setData(Qt.UserRole, False)
+                li.setForeground(Qt.white)
+                break
+        self._update_buttons()
+
+    def _on_move_up(self):
+        item = self._right_list.currentItem()
+        if item is None:
+            return
+        row = self._right_list.row(item)
+        if row <= 0:
+            return
+        self._right_list.takeItem(row)
+        self._right_list.insertItem(row - 1, item)
+        self._right_list.setCurrentRow(row - 1)
+        self._update_buttons()
+
+    def _on_move_down(self):
+        item = self._right_list.currentItem()
+        if item is None:
+            return
+        row = self._right_list.row(item)
+        if row >= self._right_list.count() - 1:
+            return
+        self._right_list.takeItem(row)
+        self._right_list.insertItem(row + 1, item)
+        self._right_list.setCurrentRow(row + 1)
+        self._update_buttons()
+
+    def _collect_right_order(self) -> list[str]:
+        result = []
+        for i in range(self._right_list.count()):
+            item = self._right_list.item(i)
+            result.append(item.data(Qt.UserRole))
+        return result
+
+    # ---- 保存 ----
+    def _save_edit(self):
+        new_order = self._collect_right_order()
+        old_order = self._registry.get_loaded_module_names()
+
+        if new_order == old_order:
+            QMessageBox.information(self, self.tr("提示"), self.tr("模块设置未变更。"))
+            return
+
+        added = [n for n in new_order if n not in old_order]
+        removed = [n for n in old_order if n not in new_order]
+
+        active_tasks = self.task_controller.get_active_tasks()
+        countdown_tasks = {
+            tid: t
+            for tid, t in self.task_controller.get_all_tasks().items()
+            if t.status == TaskStatus.COUNTDOWN
+        }
+        if active_tasks or countdown_tasks:
+            QMessageBox.critical(self, self.tr("无法保存"),
+                                 self.tr("存在正在运行或倒计时中的任务，请先停止所有任务后再保存模块设置。"))
+            return
+
+        if removed:
+            mod_names = []
+            for n in removed:
+                m = self._registry.get(n)
+                mod_names.append(m.display_name if m else n)
+            reply = QMessageBox.warning(
+                self,
+                self.tr("确认移除模块"),
+                self.tr(
+                    "以下模块将被移除：\n  %1\n\n"
+                    "此操作将使得所有任务移除该模块的配置，重新加载也无法恢复。\n"
+                    "是否继续？", "\n  ".join(mod_names)),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
+            reply2 = QMessageBox.warning(
+                self,
+                self.tr("再次确认"),
+                self.tr("移除后该模块的配置将永久丢失。\n"
+                        "确定要继续吗？"),
+                QMessageBox.Ok | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            if reply2 != QMessageBox.Ok:
+                return
+
+        self._registry.save_loaded_order(new_order)
+        self._propagate_modules_to_tasks(added, removed)
+
+        QMessageBox.information(self, self.tr("成功"),
+                                self.tr("模块设置已保存，新的配置将在下次打开任务设置时生效。"))
+
+        self.refresh_all()
+        if hasattr(self, "_on_modules_changed"):
+            self._on_modules_changed()
+
+    def _propagate_modules_to_tasks(self, added: list[str],
+                                    removed: list[str]):
+        registry = ModuleRegistry()
+        registry.discover()
+
+        for task_id, task in self.task_controller.get_all_tasks().items():
+            config = task.config
+            changed = False
+
+            for mod_name in removed:
+                if mod_name in config.modules:
+                    del config.modules[mod_name]
+                    changed = True
+                if mod_name in config.module_order:
+                    config.module_order.remove(mod_name)
+                    changed = True
+
+            for mod_name in added:
+                if mod_name not in config.modules:
+                    mod_def = registry.get(mod_name)
+                    if mod_def is not None:
+                        config.modules[mod_name] = dict(mod_def.defaults)
+                        config.modules[mod_name]["enabled"] = False
+                        changed = True
+
+            new_order = []
+            for n in config.module_order:
+                if n not in new_order and n not in removed:
+                    new_order.append(n)
+            for n in added:
+                if n not in new_order:
+                    new_order.append(n)
+            config.module_order = new_order
+
+            if changed:
+                self.task_controller.save_task(task_id)
+
+    # ---- 安装 / 卸载 ----
+    def _on_install_module(self):
+        archive, _ = QFileDialog.getOpenFileName(
+            self, self.tr("选择模块安装包"), "",
+            self.tr("模块包 (*.zip *.module);;所有文件 (*)"))
+        if not archive:
+            return
+
+        ok, msg, mod_name = self._registry.install_module(archive)
+        if ok:
+            QMessageBox.information(self, self.tr("安装成功"), msg)
+            ModuleRegistry.invalidate_cache()
+            self._registry.discover()
+            self.refresh_all()
+            if hasattr(self, "_on_modules_changed"):
+                self._on_modules_changed()
+        else:
+            QMessageBox.critical(self, self.tr("安装失败"), msg)
+
+    def _on_uninstall_module(self):
+        item = self._left_list.currentItem()
+        if item is None:
+            return
+        mod = item.data(Qt.UserRole + 1)
+        if mod is None or getattr(mod, "source", "") != "user":
+            QMessageBox.warning(self, self.tr("提示"), self.tr("内置模块无法卸载。"))
+            return
+
+        if self._registry.is_loaded(mod.name):
+            QMessageBox.warning(self, self.tr("提示"),
+                                self.tr("该模块当前已加载，请先移除以卸载。"))
+            return
+
+        reply = QMessageBox.warning(
+            self,
+            self.tr("确认卸载"),
+            self.tr("确定要卸载模块「%1」吗？此操作不可恢复。", mod.display_name),
+            QMessageBox.Yes | QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        if self._registry.uninstall_module(mod.name):
+            QMessageBox.information(self, self.tr("成功"), self.tr("模块已卸载。"))
+            ModuleRegistry.invalidate_cache()
+            self._registry.discover()
+            self.refresh_all()
+            if hasattr(self, "_on_modules_changed"):
+                self._on_modules_changed()
+        else:
+            QMessageBox.critical(self, self.tr("失败"), self.tr("卸载失败。"))
+
+
+# =====================================================================
+#  页面三：默认配置（类似任务设置 Handle 格式）
+# =====================================================================
+class ModuleDefaultsPage(_ModulePageBase):
+    """已加载模块的默认配置表单，保存到 configs/modules/{name}.json。"""
+
+    def __init__(self, task_controller: TaskController, parent=None):
+        super().__init__(task_controller, parent)
+        self._setup_ui()
+
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setSpacing(10)
+
+        self._title = QLabel(self.tr("模块默认配置"))
+        self._title.setStyleSheet("font-size: 20px; font-weight: bold;")
+        layout.addWidget(self._title)
+
+        self._hint = QLabel(self.tr("以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。"))
+        self._hint.setStyleSheet("color: #888;")
+        self._hint.setWordWrap(True)
+        layout.addWidget(self._hint)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setStyleSheet(
+            "QScrollArea { border: none; background: transparent; }")
+
+        self._container = QWidget()
+        self._form_layout = QVBoxLayout(self._container)
+        self._form_layout.setContentsMargins(0, 4, 0, 4)
+        self._form_layout.setSpacing(8)
+        scroll.setWidget(self._container)
+        layout.addWidget(scroll, 1)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._save_btn = QPushButton(self.tr("保存默认配置"))
+        self._save_btn.setMinimumHeight(36)
+        self._save_btn.setStyleSheet(
+            "QPushButton { padding: 6px 24px; font-weight: bold; }")
+        self._save_btn.clicked.connect(self._save_defaults)
+        btn_row.addWidget(self._save_btn)
+        layout.addLayout(btn_row)
+
+        self._refresh()
+
+    def _refresh(self):
+        while self._form_layout.count():
+            item = self._form_layout.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+
+        loaded_mods = self._registry.modules_in_loaded_order()
+        self._controls: dict[str, dict] = {}
+
+        if not loaded_mods:
+            empty = QLabel(self.tr("暂无已加载模块，请先在「编辑模块」页添加。"))
+            empty.setStyleSheet("color: #888; padding: 20px;")
+            empty.setAlignment(Qt.AlignCenter)
+            self._form_layout.addWidget(empty)
+            return
+
+        for mod in loaded_mods:
+            group = QGroupBox(mod.display_name)
+            form = QFormLayout(group)
+            form.setContentsMargins(12, 28, 12, 12)
+            controls: dict[str, Any] = {}
+
+            path = self._registry._config_base / f"{mod.name}.json"
+            try:
+                saved = json.loads(path.read_text(encoding="utf-8"))
+                saved_settings = saved.get("settings", saved)
+            except Exception:
+                saved_settings = {}
+
+            for setting in mod.settings:
+                value = saved_settings.get(setting.key, setting.default)
+                ctrl = create_control(setting, value)
+                form.addRow(QLabel(setting.label), ctrl)
+                controls[setting.key] = ctrl
+                if setting.description:
+                    hint = QLabel(setting.description)
+                    hint.setStyleSheet("color: #777; font-size: 11px;")
+                    hint.setWordWrap(True)
+                    form.addRow("", hint)
+
+            self._form_layout.addWidget(group)
+            self._controls[mod.name] = controls
+
+        self._form_layout.addStretch()
+
+    def _save_defaults(self):
+        if not getattr(self, "_controls", None):
+            return
+
+        registry = ModuleRegistry()
+        registry.discover()
+        saved_count = 0
+        for mod_name, controls in self._controls.items():
+            mod = registry.get(mod_name)
+            if mod is None:
+                continue
+            values = {}
+            for setting in mod.settings:
+                ctrl = controls.get(setting.key)
+                if ctrl is not None:
+                    values[setting.key] = read_control(ctrl)
+            if registry.save_default_settings(mod_name, values):
+                saved_count += 1
+
+        QMessageBox.information(self, self.tr("成功"),
+                                self.tr("已保存 %1 个模块的默认配置。", saved_count))
+
+
+# =====================================================================
+#  便捷容器（保留原 ModulesTab 名称供兼容引用）
+# =====================================================================
+class ModulesTab:
+    """模块三页面的工厂/持有者。
+
+    不再是 QWidget 子类，而是在 content_widget 中分别创建三个页面，
+    通过此容器统一管理，方便主窗口调用 refresh_all()。
+    """
+
+    def __init__(self, task_controller: TaskController):
+        self.home = ModuleHomePage(task_controller)
+        self.edit = ModuleEditPage(task_controller)
+        self.defaults = ModuleDefaultsPage(task_controller)
+        self.edit._on_modules_changed = self.refresh_all
+
+    def refresh_all(self):
+        self.home.refresh_all()
+        self.edit.refresh_all()
+        self.defaults.refresh_all()

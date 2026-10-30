@@ -58,6 +58,7 @@ class SidebarWidget(QWidget):
     MODE_SETTINGS = "settings"
     MODE_TASKS = "tasks"
     MODE_MODULES = "modules"
+    MODE_INFO = "info"
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -67,6 +68,7 @@ class SidebarWidget(QWidget):
         self.group_items: Dict[str, TaskGroupItem] = {}
         self.home_items: List[SidebarItem] = []
         self.settings_items: List[SidebarItem] = []
+        self.info_items: List[SidebarItem] = []
         self.module_items: List[SidebarItem] = []
         self.home_item: Optional[TaskListItem] = None
         self.settings_item: Optional[TaskListItem] = None
@@ -209,6 +211,7 @@ class SidebarWidget(QWidget):
         self._create_home_items()
         self._create_settings_items()
         self._create_module_items()
+        self._create_info_items()
         self._rebuild_task_tree()
 
     def _clear_all_items(self):
@@ -222,6 +225,7 @@ class SidebarWidget(QWidget):
         self.home_items.clear()
         self.settings_items.clear()
         self.module_items.clear()
+        self.info_items.clear()
 
     def _rebuild_task_tree(self):
         self._clear_all_spacers()
@@ -322,13 +326,19 @@ class SidebarWidget(QWidget):
     # ================================================================
 
     def _create_home_items(self):
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
         items = [
-            ("🏠", self.tr("欢迎"), "welcome"),
-            ("📊", self.tr("总览"), "overview"),
-            ("❓", self.tr("帮助"), "help"),
+            (loader.get_sidebar_home_icon("Dashboard",
+                                          20), self.tr("总览"), "overview",
+             loader.icons_dir / "sidebar" / "home" / "Dashboard.svg"),
+            (loader.get_sidebar_home_icon("Statistics",
+                                          20), self.tr("统计"), "statistics",
+             loader.icons_dir / "sidebar" / "home" / "Statistics.svg"),
         ]
-        for icon, text, item_id in items:
+        for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
+            btn.set_icon_path(svg_path)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.home_items.append(btn)
             self.content_layout.addWidget(btn)
@@ -348,17 +358,27 @@ class SidebarWidget(QWidget):
             btn.setVisible(False)
 
     def _create_module_items(self):
-        overview = SidebarItem("☷", self.tr("模块总览"), "module_overview")
-        overview.clicked.connect(self._on_sidebar_item_clicked)
-        self.module_items.append(overview)
-        self.content_layout.addWidget(overview)
-        overview.setVisible(False)
-
-        registry = ModuleRegistry()
-        for module in registry.discover():
-            btn = SidebarItem("●", module.display_name, module.name)
+        items = [
+            ("☷", self.tr("已加载模块"), "loaded_modules"),
+            ("✎", self.tr("编辑模块"), "edit_modules"),
+            ("⚙", self.tr("默认设置"), "module_defaults"),
+        ]
+        for icon, text, item_id in items:
+            btn = SidebarItem(icon, text, item_id)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.module_items.append(btn)
+            self.content_layout.addWidget(btn)
+            btn.setVisible(False)
+
+    def _create_info_items(self):
+        items = [
+            ("ℹ️", self.tr("关于"), "about"),
+            ("❓", self.tr("帮助"), "help"),
+        ]
+        for icon, text, item_id in items:
+            btn = SidebarItem(icon, text, item_id)
+            btn.clicked.connect(self._on_sidebar_item_clicked)
+            self.info_items.append(btn)
             self.content_layout.addWidget(btn)
             btn.setVisible(False)
 
@@ -374,6 +394,8 @@ class SidebarWidget(QWidget):
         for item in self.settings_items:
             item.setVisible(False)
         for item in self.module_items:
+            item.setVisible(False)
+        for item in self.info_items:
             item.setVisible(False)
         for gitem in self.group_items.values():
             gitem.setVisible(False)
@@ -391,6 +413,9 @@ class SidebarWidget(QWidget):
         elif mode == self.MODE_MODULES:
             for item in self.module_items:
                 item.setVisible(True)
+        elif mode == self.MODE_INFO:
+            for item in self.info_items:
+                item.setVisible(True)
         elif mode == self.MODE_TASKS:
             for gitem in self.group_items.values():
                 gitem.setVisible(True)
@@ -402,9 +427,11 @@ class SidebarWidget(QWidget):
         self.content_widget.update()
 
     def _on_sidebar_item_clicked(self, item_id: str):
-        if self._current_mode == self.MODE_HOME and item_id in ("welcome",
-                                                                "overview",
-                                                                "help"):
+        if self._current_mode == self.MODE_HOME and item_id in ("overview",
+                                                                "statistics"):
+            self.select_home_subpage(item_id)
+        elif self._current_mode == self.MODE_INFO and item_id in ("about",
+                                                                  "help"):
             self.select_home_subpage(item_id)
         self.sidebar_item_clicked.emit(item_id)
 
@@ -505,6 +532,8 @@ class SidebarWidget(QWidget):
             item.set_selected(False)
         for item in self.module_items:
             item.set_selected(False)
+        for item in self.info_items:
+            item.set_selected(False)
 
     def _group_has_idle_tasks(self, group_id: str) -> bool:
         for tid in self.task_controller.get_task_order_in_group(group_id):
@@ -536,6 +565,8 @@ class SidebarWidget(QWidget):
         for item in self.settings_items:
             item.set_selected(False)
         for item in self.module_items:
+            item.set_selected(False)
+        for item in self.info_items:
             item.set_selected(False)
 
         if task:
@@ -1098,6 +1129,8 @@ class SidebarWidget(QWidget):
             item._update_theme_style(is_dark)
         for item in self.module_items:
             item._update_theme_style(is_dark)
+        for item in self.info_items:
+            item._update_theme_style(is_dark)
 
     def select_task(self, task_id: str):
         self._select_task_item(task_id)
@@ -1116,27 +1149,39 @@ class SidebarWidget(QWidget):
             gitem.set_selected(False)
         for titem in self.task_items.values():
             titem.set_selected(False)
-        for item in self.home_items:
-            item.set_selected(item.property("item_id") == item_id)
-        for item in self.settings_items:
-            item.set_selected(False)
-        for item in self.module_items:
-            item.set_selected(False)
+
+        items_groups = [
+            self.home_items, self.settings_items, self.module_items,
+            self.info_items
+        ]
+        is_home_sub = item_id in ("overview", "statistics")
+        is_info_sub = item_id in ("about", "help")
+
+        for items in items_groups:
+            for item in items:
+                if is_home_sub and items is self.home_items:
+                    item.set_selected(item.property("item_id") == item_id)
+                elif is_info_sub and items is self.info_items:
+                    item.set_selected(item.property("item_id") == item_id)
+                else:
+                    item.set_selected(False)
 
     def select_settings(self):
         self._select_group_item("settings")
 
     def select_module_overview(self):
-        self._select_group_item("module_overview")
+        self._select_group_item("loaded_modules")
 
-    def select_module(self, module_name: str):
-        self._select_group_item(module_name)
+    def select_module_edit(self):
+        self._select_group_item("edit_modules")
+
+    def select_module_defaults(self):
+        self._select_group_item("module_defaults")
 
     def _retranslate(self):
         home_texts = [
-            self.tr("欢迎"),
             self.tr("总览"),
-            self.tr("帮助"),
+            self.tr("统计"),
         ]
         for item, text in zip(self.home_items, home_texts):
             item.set_text(text)
@@ -1147,6 +1192,13 @@ class SidebarWidget(QWidget):
             self.tr("定时"),
         ]
         for item, text in zip(self.settings_items, settings_texts):
+            item.set_text(text)
+
+        info_texts = [
+            self.tr("关于"),
+            self.tr("帮助"),
+        ]
+        for item, text in zip(self.info_items, info_texts):
             item.set_text(text)
 
         if self.module_items:
@@ -1228,12 +1280,13 @@ class SidebarWidget(QWidget):
 class SidebarItem(QPushButton):
     clicked = Signal(str)
 
-    def __init__(self, icon: str, text: str, item_id: str, parent=None):
+    def __init__(self, icon, text: str, item_id: str, parent=None):
         super().__init__(parent)
 
         self._item_id = item_id
         self.setProperty("item_id", item_id)
         self._selected = False
+        self._icon_obj = None
 
         self.setFixedHeight(32)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -1254,11 +1307,12 @@ class SidebarItem(QPushButton):
         layout.setContentsMargins(12, 4, 12, 4)
         layout.setSpacing(8)
 
-        self.icon_label = QLabel(icon)
+        self.icon_label = QLabel()
+        self.icon_label.setFixedSize(20, 20)
+        self.icon_label.setAlignment(Qt.AlignCenter)
         self.icon_label.setStyleSheet("""
             QLabel {
                 background-color: transparent;
-                font-size: 14px;
             }
         """)
         layout.addWidget(self.icon_label)
@@ -1274,6 +1328,25 @@ class SidebarItem(QPushButton):
         layout.addWidget(self.text_label)
 
         layout.addStretch()
+
+        self._set_icon(icon)
+
+    def _set_icon(self, icon):
+        from PySide6.QtGui import QIcon as _QIcon
+        if isinstance(icon, _QIcon) and not icon.isNull():
+            self._icon_obj = icon
+            self.icon_label.setPixmap(icon.pixmap(20, 20))
+            self.icon_label.setText("")
+        elif isinstance(icon, str):
+            self._icon_obj = None
+            self.icon_label.setText(icon)
+            from PySide6.QtGui import QFont
+            font = self.icon_label.font()
+            font.setPointSize(12)
+            self.icon_label.setFont(font)
+        else:
+            self._icon_obj = None
+            self.icon_label.setText("")
 
     def _update_theme_style(self, is_dark: bool):
         if is_dark:
@@ -1296,6 +1369,16 @@ class SidebarItem(QPushButton):
             }}
         """)
 
+        if self._icon_obj is not None:
+            normal_color = "#ffffff" if self._selected else (
+                "#cccccc" if is_dark else "#3b3b3b")
+            from ...utils.icon_loader import get_icon_loader
+            loader = get_icon_loader()
+            svg_path = self.icon_path if hasattr(self, 'icon_path') else None
+            if svg_path and svg_path.exists():
+                pixmap = loader._get_colored_pixmap(svg_path, normal_color, 20)
+                self.icon_label.setPixmap(pixmap)
+
         self.setStyleSheet(f"""
             QPushButton {{
                 background-color: {selected_bg if self._selected else 'transparent'};
@@ -1316,6 +1399,11 @@ class SidebarItem(QPushButton):
 
     def set_text(self, text: str):
         self.text_label.setText(text)
+
+    def set_icon_path(self, svg_path):
+        """设置 SVG 图标路径，用于主题切换时重新着色"""
+        from pathlib import Path
+        self.icon_path = Path(svg_path) if svg_path else None
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

@@ -130,9 +130,10 @@ class SettingsTab(QWidget):
         self.startup_combo = QComboBox()
         self.startup_combo.addItems([
             self.tr("上次打开的页面"),
-            self.tr("主页 - 欢迎"),
             self.tr("主页 - 总览"),
-            self.tr("主页 - 帮助"),
+            self.tr("主页 - 统计"),
+            self.tr("信息 - 关于"),
+            self.tr("信息 - 帮助"),
             self.tr("任务界面"),
             self.tr("模组界面"),
             self.tr("设置界面"),
@@ -273,12 +274,13 @@ class SettingsTab(QWidget):
 
         startup_map = {
             StartupPage.LAST: 0,
-            StartupPage.WELCOME: 1,
-            StartupPage.OVERVIEW: 2,
-            StartupPage.HELP: 3,
-            StartupPage.TASKS: 4,
-            StartupPage.MODULES: 5,
-            StartupPage.SETTINGS: 6,
+            StartupPage.OVERVIEW: 1,
+            StartupPage.STATISTICS: 2,
+            StartupPage.ABOUT: 3,
+            StartupPage.HELP: 4,
+            StartupPage.TASKS: 5,
+            StartupPage.MODULES: 6,
+            StartupPage.SETTINGS: 7,
         }
         sp = getattr(self.settings, 'startup_page',
                      StartupPage.LAST) or StartupPage.LAST
@@ -308,12 +310,13 @@ class SettingsTab(QWidget):
 
         startup_map = {
             0: StartupPage.LAST,
-            1: StartupPage.WELCOME,
-            2: StartupPage.OVERVIEW,
-            3: StartupPage.HELP,
-            4: StartupPage.TASKS,
-            5: StartupPage.MODULES,
-            6: StartupPage.SETTINGS,
+            1: StartupPage.OVERVIEW,
+            2: StartupPage.STATISTICS,
+            3: StartupPage.ABOUT,
+            4: StartupPage.HELP,
+            5: StartupPage.TASKS,
+            6: StartupPage.MODULES,
+            7: StartupPage.SETTINGS,
         }
         self.settings.startup_page = startup_map.get(
             self.startup_combo.currentIndex(), StartupPage.LAST)

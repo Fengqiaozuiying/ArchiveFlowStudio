@@ -8,10 +8,17 @@
         ...
 """
 
-from dataclasses import dataclass, field
 import importlib
+import importlib.util
 import json
+import os
 import pkgutil
+import shutil
+import sys
+import uuid
+import zipfile
+from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
@@ -57,6 +64,9 @@ class ModuleDefinition:
     execute: Callable[[Any, Dict[str, Any]], Any]
     order: int = 100
     version: str = "1.0"
+    author: str = ""
+    source: str = "builtin"
+    install_time: str = ""
     module_translations: Optional[Dict[str, str]] = None
     paraCheck: Optional[ParaCheckFunc] = None
 
@@ -69,11 +79,6 @@ class ModuleDefinition:
     def validate(
             self,
             values: Optional[Dict[str, Any]] = None) -> List[ValidationError]:
-        """调用模块自定义的 paraCheck 进行参数校验。
-
-        没有 paraCheck 时返回空列表。paraCheck 抛出的异常会被捕获并转换为
-        一条 key="" 的 ValidationError。
-        """
         if self.paraCheck is None:
             return []
         values = values or {}
@@ -101,67 +106,174 @@ class ModuleDefinition:
 
 
 class ModuleRegistry:
-    """发现并按配置顺序提供核心模块。"""
+    """发现并管理模块（内置 + 用户安装），维护已加载模块的顺序。"""
 
     _global_cache: Optional[Dict[str, ModuleDefinition]] = None
-    _global_order: Optional[List[str]] = None
+    _global_loaded: Optional[List[str]] = None
 
     def __init__(self, package_name: str = __package__):
         self.package_name = package_name
         self._modules: Dict[str, ModuleDefinition] = {}
+        self._loaded_order: List[str] = []
 
     @classmethod
     def invalidate_cache(cls):
         cls._global_cache = None
-        cls._global_order = None
+        cls._global_loaded = None
 
+    # ------------------------------------------------------------------
+    # 路径
+    # ------------------------------------------------------------------
+    @property
+    def _config_base(self) -> Path:
+        return Path(__file__).resolve(
+        ).parents[2] / "resources" / "configs" / "modules"
+
+    @property
+    def _order_path(self) -> Path:
+        return self._config_base / "_Order.json"
+
+    @property
+    def _install_dir(self) -> Path:
+        return Path(__file__).resolve().parents[2] / "resources" / "modules"
+
+    @property
+    def _user_meta_path(self) -> Path:
+        return self._install_dir / "_registry.json"
+
+    @property
+    def _builtin_path(self) -> Path:
+        return Path(__file__).resolve().parent
+
+    # ------------------------------------------------------------------
+    # 发现
+    # ------------------------------------------------------------------
     def discover(self) -> List[ModuleDefinition]:
-        if ModuleRegistry._global_cache is not None and ModuleRegistry._global_order is not None:
+        if ModuleRegistry._global_cache is not None and ModuleRegistry._global_loaded is not None:
             self._modules = dict(ModuleRegistry._global_cache)
-            self._module_order = list(ModuleRegistry._global_order)
+            self._loaded_order = list(ModuleRegistry._global_loaded)
             return self.modules()
 
+        self._discover_builtin()
+        self._discover_user_installed()
+        self._load_default_settings()
+        self._load_loaded_order()
+
+        ModuleRegistry._global_cache = dict(self._modules)
+        ModuleRegistry._global_loaded = list(self._loaded_order)
+        return self.modules()
+
+    def _discover_builtin(self):
         package = importlib.import_module(self.package_name)
         for info in pkgutil.iter_modules(package.__path__):
             if info.name.startswith("_") or info.name == "module_api":
                 continue
-            module = importlib.import_module(
-                f"{self.package_name}.{info.name}")
+            try:
+                module = importlib.import_module(
+                    f"{self.package_name}.{info.name}")
+            except Exception:
+                continue
             definition = getattr(module, "MODULE", None)
-            if isinstance(definition, ModuleDefinition):
+            if not isinstance(definition, ModuleDefinition):
+                continue
+            if definition.paraCheck is None:
+                custom = getattr(module, "paraCheck", None)
+                if callable(custom):
+                    definition.paraCheck = custom
+            definition = ModuleDefinition(
+                name=definition.name,
+                display_name=definition.display_name,
+                description=definition.description,
+                settings=definition.settings,
+                execute=definition.execute,
+                order=definition.order,
+                version=definition.version,
+                author=getattr(definition, "author", "") or "",
+                source="builtin",
+                install_time="",
+                module_translations=definition.module_translations,
+                paraCheck=definition.paraCheck,
+            )
+            self._modules[definition.name] = definition
+            self._register_module_translations(definition)
+
+    def _discover_user_installed(self):
+        install_dir = self._install_dir
+        install_dir.mkdir(parents=True, exist_ok=True)
+
+        meta = {}
+        if self._user_meta_path.exists():
+            try:
+                meta = json.loads(
+                    self._user_meta_path.read_text(encoding="utf-8"))
+            except Exception:
+                meta = {}
+        if not isinstance(meta, dict):
+            meta = {}
+
+        for entry in install_dir.iterdir():
+            if not entry.is_dir() or entry.name.startswith("_"):
+                continue
+
+            init_file = entry / "__init__.py"
+            main_file = entry / "main.py"
+            if not init_file.exists() and not main_file.exists():
+                continue
+
+            try:
+                mod_name = f"_user_module_{entry.name}"
+                spec = importlib.util.spec_from_file_location(
+                    mod_name,
+                    init_file if init_file.exists() else main_file,
+                    submodule_search_locations=[str(entry)],
+                )
+                loader_module = importlib.util.module_from_spec(spec)
+                sys.modules[mod_name] = loader_module
+                spec.loader.exec_module(loader_module)
+
+                definition = getattr(loader_module, "MODULE", None)
+                if not isinstance(definition, ModuleDefinition):
+                    sys.modules.pop(mod_name, None)
+                    continue
+
                 if definition.paraCheck is None:
-                    custom = getattr(module, "paraCheck", None)
+                    custom = getattr(loader_module, "paraCheck", None)
                     if callable(custom):
                         definition.paraCheck = custom
+
+                user_meta = meta.get(entry.name, {}) if isinstance(
+                    meta.get(entry.name), dict) else {}
+                definition = ModuleDefinition(
+                    name=definition.name,
+                    display_name=definition.display_name,
+                    description=definition.description,
+                    settings=definition.settings,
+                    execute=definition.execute,
+                    order=definition.order,
+                    version=definition.version,
+                    author=user_meta.get("author")
+                    or getattr(definition, "author", "") or "",
+                    source="user",
+                    install_time=user_meta.get("install_time", ""),
+                    module_translations=definition.module_translations,
+                    paraCheck=definition.paraCheck,
+                )
                 self._modules[definition.name] = definition
                 self._register_module_translations(definition)
-        self._load_default_settings()
-        self._load_module_order()
-
-        ModuleRegistry._global_cache = dict(self._modules)
-        ModuleRegistry._global_order = list(self._module_order)
-        return self.modules()
+            except Exception:
+                continue
 
     def _register_module_translations(self, definition: ModuleDefinition):
-        """将模块的 module_translations (或全局 MODULE_TRANSLATIONS) 注册到 ModuleTranslationManager."""
         translations = definition.module_translations
-
-        if translations is None:
-            module_obj = None
-            for mod_name, mod_def in self._modules.items():
-                if mod_def is definition:
-                    try:
-                        module_obj = importlib.import_module(
-                            f"{self.package_name}.{mod_name}")
-                        break
-                    except Exception:
-                        break
-
-            if module_obj is not None:
+        if translations is None and definition.source == "builtin":
+            try:
+                module_obj = importlib.import_module(
+                    f"{self.package_name}.{definition.name}")
                 module_trans = getattr(module_obj, "MODULE_TRANSLATIONS", None)
                 if isinstance(module_trans, dict):
                     translations = module_trans
-
+            except Exception:
+                pass
         if translations:
             try:
                 from ...utils.module_translator import module_translation
@@ -170,15 +282,12 @@ class ModuleRegistry:
             except Exception:
                 pass
 
-    @property
-    def _order_path(self) -> Path:
-        return Path(__file__).resolve(
-        ).parents[2] / "resources" / "configs" / "modules" / "_Order.json"
-
-    def _load_module_order(self) -> List[str]:
-        """读取模块顺序，并将当前未记录的模块追加到末尾。"""
+    # ------------------------------------------------------------------
+    # 已加载顺序
+    # ------------------------------------------------------------------
+    def _load_loaded_order(self) -> List[str]:
         path = self._order_path
-        order = []
+        order: List[str] = []
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             order = data.get("order", []) if isinstance(data, dict) else data
@@ -187,42 +296,82 @@ class ModuleRegistry:
         except (OSError, ValueError, TypeError):
             order = []
 
-        module_names = list(self._modules)
-        normalized = [
-            name for name in order
-            if isinstance(name, str) and name in self._modules
-        ]
-        normalized.extend(name for name in module_names
-                          if name not in normalized)
-        if normalized != order or not path.exists():
-            self.save_module_order(normalized)
-        self._module_order = normalized
-        return normalized
-
-    def save_module_order(self, order: Iterable[str]) -> List[str]:
-        """保存模块顺序，返回实际保存的模块名列表。"""
         available = set(self._modules)
-        normalized = []
+        self._loaded_order = [
+            n for n in order if isinstance(n, str) and n in available
+        ]
+        return self._loaded_order
+
+    def save_loaded_order(self, order: Iterable[str]) -> List[str]:
+        """保存"已加载"模块的顺序（只保存列表中存在的）。"""
+        available = set(self._modules)
+        normalized: List[str] = []
         for name in order:
             if name in available and name not in normalized:
                 normalized.append(name)
-        normalized.extend(name for name in self._modules
-                          if name not in normalized)
         path = self._order_path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"order": normalized},
                                    ensure_ascii=False,
                                    indent=2),
                         encoding="utf-8")
-        self._module_order = normalized
+        self._loaded_order = normalized
+        ModuleRegistry.invalidate_cache()
         return normalized
 
+    def save_module_order(self, order: Iterable[str]) -> List[str]:
+        """向后兼容：等同于 save_loaded_order。"""
+        return self.save_loaded_order(order)
+
+    # ------------------------------------------------------------------
+    # 状态查询
+    # ------------------------------------------------------------------
+    def is_loaded(self, name: str) -> bool:
+        return name in self._loaded_order
+
+    def get_all_modules(self) -> Dict[str, ModuleDefinition]:
+        """所有已发现模块（含未加载）。"""
+        return dict(self._modules)
+
+    def get_loaded_module_names(self) -> List[str]:
+        return list(self._loaded_order)
+
+    def modules_in_loaded_order(self) -> List[ModuleDefinition]:
+        loaded = set(self._loaded_order)
+        requested = {
+            name: index
+            for index, name in enumerate(self._loaded_order)
+        }
+        loaded_mods = sorted(
+            (m for m in self._modules.values() if m.name in loaded),
+            key=lambda m: requested.get(m.name, 999999),
+        )
+        return loaded_mods
+
+    def modules_all(self) -> List[ModuleDefinition]:
+        return sorted(self._modules.values(), key=lambda m: (m.order, m.name))
+
+    def modules(
+            self,
+            order: Optional[Iterable[str]] = None) -> List[ModuleDefinition]:
+        if order is None:
+            order = self._loaded_order
+        requested = {name: index for index, name in enumerate(order)}
+        return sorted(
+            self._modules.values(),
+            key=lambda m: (requested.get(m.name, 999999), m.name),
+        )
+
+    def get(self, name: str) -> ModuleDefinition:
+        return self._modules[name]
+
+    # ------------------------------------------------------------------
+    # 默认设置
+    # ------------------------------------------------------------------
     def _load_default_settings(self,
                                config_dir: Optional[Path] = None) -> None:
-        """从全局配置覆盖模块内置默认值，配置不存在时保持内置值。"""
         if config_dir is None:
-            config_dir = Path(__file__).resolve(
-            ).parents[2] / "resources" / "configs" / "modules"
+            config_dir = self._config_base
         for name, definition in self._modules.items():
             config_path = config_dir / f"{name}.json"
             try:
@@ -246,26 +395,217 @@ class ModuleRegistry:
                         path_mode=setting.path_mode,
                     )
 
-    def modules(
-            self,
-            order: Optional[Iterable[str]] = None) -> List[ModuleDefinition]:
-        if order is None:
-            order = getattr(self, "_module_order", None)
-        if order is not None:
-            requested = {name: index for index, name in enumerate(order)}
-            return sorted(
-                self._modules.values(),
-                key=lambda item:
-                (requested.get(item.name,
-                               len(requested) + item.order), item.name))
-        if order is None:
-            return sorted(self._modules.values(),
-                          key=lambda item: (item.order, item.name))
-        requested = {name: index for index, name in enumerate(order)}
-        return sorted(self._modules.values(),
-                      key=lambda item:
-                      (requested.get(item.name,
-                                     len(requested) + item.order), item.name))
+    def save_default_settings(self, module_name: str,
+                              values: Dict[str, Any]) -> bool:
+        path = self._config_base / f"{module_name}.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"settings": values},
+                                       ensure_ascii=False,
+                                       indent=2),
+                            encoding="utf-8")
+            return True
+        except (OSError, TypeError, ValueError):
+            return False
 
-    def get(self, name: str) -> ModuleDefinition:
-        return self._modules[name]
+    def load_default_settings(self, module_name: str) -> Dict[str, Any]:
+        path = self._config_base / f"{module_name}.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data.get("settings", data) if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    # ------------------------------------------------------------------
+    # 安装 / 卸载
+    # ------------------------------------------------------------------
+    def install_module(self,
+                       archive_path: str) -> tuple[bool, str, Optional[str]]:
+        """从 zip 安装模块。返回 (成功, 消息, 模块名)。"""
+        archive = Path(archive_path)
+        if not archive.exists():
+            return False, "安装文件不存在", None
+
+        temp_extract = self._install_dir / f"_install_tmp_{uuid.uuid4().hex[:8]}"
+        try:
+            temp_extract.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive, "r") as zf:
+                zf.extractall(temp_extract)
+
+            module_dir: Optional[Path] = None
+            init_found = False
+            for child in temp_extract.iterdir():
+                if child.is_dir() and (child / "__init__.py").exists():
+                    module_dir = child
+                    init_found = True
+                    break
+                if child.is_file() and child.name == "__init__.py":
+                    module_dir = temp_extract
+                    init_found = True
+                    break
+
+            if module_dir is None or not init_found:
+                module_dir = None
+                for child in temp_extract.iterdir():
+                    if child.is_dir() and (child / "main.py").exists():
+                        module_dir = child
+                        break
+
+            if module_dir is None:
+                shutil.rmtree(temp_extract, ignore_errors=True)
+                return False, "安装包中未找到有效模块（需 __init__.py 或 main.py）", None
+
+            if module_dir == temp_extract:
+                target_name = archive.stem
+            else:
+                target_name = module_dir.name
+
+            init_check = module_dir / "__init__.py"
+            if not init_check.exists():
+                stub = module_dir / "__init__.py"
+                stub.write_text(
+                    f"from .main import *\n",
+                    encoding="utf-8",
+                )
+
+            mod_name = f"_user_module_install_{uuid.uuid4().hex[:8]}"
+            spec = importlib.util.spec_from_file_location(
+                mod_name,
+                module_dir / "__init__.py",
+                submodule_search_locations=[str(module_dir)],
+            )
+            test_mod = importlib.util.module_from_spec(spec)
+            sys.modules[mod_name] = test_mod
+            try:
+                spec.loader.exec_module(test_mod)
+            except Exception as exc:
+                sys.modules.pop(mod_name, None)
+                shutil.rmtree(temp_extract, ignore_errors=True)
+                return False, f"模块导入失败: {exc}", None
+
+            definition = getattr(test_mod, "MODULE", None)
+            if not isinstance(definition, ModuleDefinition):
+                sys.modules.pop(mod_name, None)
+                shutil.rmtree(temp_extract, ignore_errors=True)
+                return False, "模块中未定义有效的 MODULE 对象", None
+
+            module_json_path = module_dir / "module.json"
+            meta_data: Dict[str, Any] = {}
+            if module_json_path.exists():
+                try:
+                    meta_data = json.loads(
+                        module_json_path.read_text(encoding="utf-8"))
+                except Exception:
+                    meta_data = {}
+            if not isinstance(meta_data, dict):
+                meta_data = {}
+
+            existing_dir = self._install_dir / target_name
+            if existing_dir.exists():
+                backup = self._install_dir / f"{target_name}.bak_{uuid.uuid4().hex[:6]}"
+                shutil.move(str(existing_dir), str(backup))
+                try:
+                    shutil.rmtree(str(backup), ignore_errors=True)
+                except Exception:
+                    pass
+
+            shutil.copytree(str(module_dir), str(existing_dir))
+            shutil.rmtree(temp_extract, ignore_errors=True)
+
+            meta = {}
+            if self._user_meta_path.exists():
+                try:
+                    meta = json.loads(
+                        self._user_meta_path.read_text(encoding="utf-8"))
+                except Exception:
+                    meta = {}
+            if not isinstance(meta, dict):
+                meta = {}
+
+            meta[target_name] = {
+                "author":
+                meta_data.get("author") or getattr(definition, "author", "")
+                or "",
+                "install_time":
+                datetime.now().isoformat(timespec="seconds"),
+                "version":
+                getattr(definition, "version", "1.0"),
+            }
+            self._user_meta_path.parent.mkdir(parents=True, exist_ok=True)
+            self._user_meta_path.write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+            self._modules[definition.name] = definition
+            self._register_module_translations(definition)
+            ModuleRegistry.invalidate_cache()
+
+            return True, f"模块 {definition.display_name} 安装成功", definition.name
+
+        except Exception as exc:
+            shutil.rmtree(temp_extract, ignore_errors=True)
+            return False, f"安装失败: {exc}", None
+
+    def uninstall_module(self, module_name: str) -> bool:
+        """卸载用户安装的模块（builtin 不能卸载）。"""
+        mod = self._modules.get(module_name)
+        if mod is None or mod.source != "user":
+            return False
+
+        dir_name = None
+        for entry in self._install_dir.iterdir():
+            if entry.is_dir() and not entry.name.startswith("_"):
+                init_file = entry / "__init__.py"
+                main_file = entry / "main.py"
+                if not init_file.exists() and not main_file.exists():
+                    continue
+                try:
+                    mod_name_test = f"_user_module_check_{entry.name}"
+                    spec = importlib.util.spec_from_file_location(
+                        mod_name_test,
+                        init_file if init_file.exists() else main_file,
+                        submodule_search_locations=[str(entry)],
+                    )
+                    tm = importlib.util.module_from_spec(spec)
+                    sys.modules[mod_name_test] = tm
+                    try:
+                        spec.loader.exec_module(tm)
+                        if getattr(tm, "MODULE", None) is mod or \
+                                (hasattr(getattr(tm, "MODULE", None), "name") and
+                                 getattr(tm, "MODULE").name == module_name):
+                            dir_name = entry.name
+                    finally:
+                        sys.modules.pop(mod_name_test, None)
+                except Exception:
+                    continue
+                if dir_name is not None:
+                    break
+
+        if dir_name is None:
+            return False
+
+        target = self._install_dir / dir_name
+        if target.exists():
+            shutil.rmtree(str(target), ignore_errors=True)
+
+        if self._user_meta_path.exists():
+            try:
+                meta = json.loads(
+                    self._user_meta_path.read_text(encoding="utf-8"))
+                if isinstance(meta, dict):
+                    meta.pop(dir_name, None)
+                    self._user_meta_path.write_text(
+                        json.dumps(meta, ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+            except Exception:
+                pass
+
+        self._modules.pop(module_name, None)
+        if module_name in self._loaded_order:
+            self._loaded_order.remove(module_name)
+            self.save_loaded_order(self._loaded_order)
+        else:
+            ModuleRegistry.invalidate_cache()
+        return True
