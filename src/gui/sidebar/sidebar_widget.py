@@ -345,38 +345,66 @@ class SidebarWidget(QWidget):
             btn.setVisible(False)
 
     def _create_settings_items(self):
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
         items = [
-            ("🎨", self.tr("主题"), "theme"),
-            ("🌐", self.tr("语言"), "language"),
-            ("⏰", self.tr("定时"), "schedule"),
+            (loader.get_sidebar_settings_icon("theme", 20), self.tr("主题"),
+             "theme", loader.icons_dir / "sidebar" / "settings" / "theme.svg"),
+            (loader.get_sidebar_settings_icon("starup",
+                                              20), self.tr("启动页"), "startup",
+             loader.icons_dir / "sidebar" / "settings" / "starup.svg"),
+            (loader.get_sidebar_settings_icon("language",
+                                              20), self.tr("语言"), "language",
+             loader.icons_dir / "sidebar" / "settings" / "language.svg"),
+            (loader.get_sidebar_settings_icon("schedule",
+                                              20), self.tr("定时"), "schedule",
+             loader.icons_dir / "sidebar" / "settings" / "schedule.svg"),
+            (loader.get_sidebar_settings_icon("task", 20), self.tr("任务管理"),
+             "taskmanager",
+             loader.icons_dir / "sidebar" / "settings" / "task.svg"),
         ]
-        for icon, text, item_id in items:
+        for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
+            btn.set_icon_path(svg_path)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.settings_items.append(btn)
             self.content_layout.addWidget(btn)
             btn.setVisible(False)
 
     def _create_module_items(self):
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
         items = [
-            ("☷", self.tr("已加载模块"), "loaded_modules"),
-            ("✎", self.tr("编辑模块"), "edit_modules"),
-            ("⚙", self.tr("默认设置"), "module_defaults"),
+            (loader.get_sidebar_modules_icon("modules", 20), self.tr("已加载模块"),
+             "loaded_modules",
+             loader.icons_dir / "sidebar" / "modules" / "modules.svg"),
+            (loader.get_sidebar_modules_icon("change", 20), self.tr("编辑模块"),
+             "edit_modules",
+             loader.icons_dir / "sidebar" / "modules" / "change.svg"),
+            (loader.get_sidebar_modules_icon("setup", 20), self.tr("默认设置"),
+             "module_defaults",
+             loader.icons_dir / "sidebar" / "modules" / "setup.svg"),
         ]
-        for icon, text, item_id in items:
+        for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
+            btn.set_icon_path(svg_path)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.module_items.append(btn)
             self.content_layout.addWidget(btn)
             btn.setVisible(False)
 
     def _create_info_items(self):
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
         items = [
-            ("ℹ️", self.tr("关于"), "about"),
-            ("❓", self.tr("帮助"), "help"),
+            (loader.get_sidebar_info_icon("about", 20), self.tr("关于"), "about",
+             loader.icons_dir / "sidebar" / "info" / "about.svg"),
+            (loader.get_sidebar_info_icon("help", 20), self.tr("帮助"), "help",
+             loader.icons_dir / "sidebar" / "info" / "help.svg"),
         ]
-        for icon, text, item_id in items:
+        for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
+            btn.set_icon_path(svg_path)
             btn.clicked.connect(self._on_sidebar_item_clicked)
             self.info_items.append(btn)
             self.content_layout.addWidget(btn)
@@ -427,12 +455,9 @@ class SidebarWidget(QWidget):
         self.content_widget.update()
 
     def _on_sidebar_item_clicked(self, item_id: str):
-        if self._current_mode == self.MODE_HOME and item_id in ("overview",
-                                                                "statistics"):
-            self.select_home_subpage(item_id)
-        elif self._current_mode == self.MODE_INFO and item_id in ("about",
-                                                                  "help"):
-            self.select_home_subpage(item_id)
+        if self._current_mode in (self.MODE_HOME, self.MODE_INFO,
+                                  self.MODE_SETTINGS, self.MODE_MODULES):
+            self._select_current_mode_item(item_id)
         self.sidebar_item_clicked.emit(item_id)
 
     # ================================================================
@@ -604,6 +629,11 @@ class SidebarWidget(QWidget):
                 setting.key: setting.default
                 for setting in module.settings
             }
+            saved = registry.load_default_settings(module.name)
+            if saved:
+                for key in values:
+                    if key in saved:
+                        values[key] = saved[key]
             values["enabled"] = True
             modules[module.name] = values
             module_order.append(module.name)
@@ -1139,6 +1169,9 @@ class SidebarWidget(QWidget):
         self._select_group_item("home")
 
     def select_home_subpage(self, item_id: str):
+        self._select_current_mode_item(item_id)
+
+    def _select_current_mode_item(self, item_id: str):
         self._selected_id = item_id
         self._selected_kind = "home_sub"
         self._selected_group_id = None
@@ -1150,21 +1183,23 @@ class SidebarWidget(QWidget):
         for titem in self.task_items.values():
             titem.set_selected(False)
 
-        items_groups = [
-            self.home_items, self.settings_items, self.module_items,
-            self.info_items
-        ]
-        is_home_sub = item_id in ("overview", "statistics")
-        is_info_sub = item_id in ("about", "help")
+        mode_item_map = {
+            self.MODE_HOME: self.home_items,
+            self.MODE_INFO: self.info_items,
+            self.MODE_SETTINGS: self.settings_items,
+            self.MODE_MODULES: self.module_items,
+        }
 
-        for items in items_groups:
+        current_items = mode_item_map.get(self._current_mode, [])
+
+        for items in (self.home_items, self.info_items, self.settings_items,
+                      self.module_items):
             for item in items:
-                if is_home_sub and items is self.home_items:
-                    item.set_selected(item.property("item_id") == item_id)
-                elif is_info_sub and items is self.info_items:
-                    item.set_selected(item.property("item_id") == item_id)
-                else:
-                    item.set_selected(False)
+                item.set_selected(False)
+
+        for item in current_items:
+            if item.property("item_id") == item_id:
+                item.set_selected(True)
 
     def select_settings(self):
         self._select_group_item("settings")
@@ -1188,8 +1223,10 @@ class SidebarWidget(QWidget):
 
         settings_texts = [
             self.tr("主题"),
+            self.tr("启动页"),
             self.tr("语言"),
             self.tr("定时"),
+            self.tr("任务管理"),
         ]
         for item, text in zip(self.settings_items, settings_texts):
             item.set_text(text)
@@ -1370,13 +1407,15 @@ class SidebarItem(QPushButton):
         """)
 
         if self._icon_obj is not None:
-            normal_color = "#ffffff" if self._selected else (
-                "#cccccc" if is_dark else "#3b3b3b")
             from ...utils.icon_loader import get_icon_loader
             loader = get_icon_loader()
+            if self._selected:
+                icon_color = loader.get_theme_color("selected")
+            else:
+                icon_color = loader.get_theme_color("normal")
             svg_path = self.icon_path if hasattr(self, 'icon_path') else None
             if svg_path and svg_path.exists():
-                pixmap = loader._get_colored_pixmap(svg_path, normal_color, 20)
+                pixmap = loader._get_colored_pixmap(svg_path, icon_color, 20)
                 self.icon_label.setPixmap(pixmap)
 
         self.setStyleSheet(f"""

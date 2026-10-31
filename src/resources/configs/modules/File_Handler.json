@@ -1,0 +1,9 @@
+{
+  "settings": {
+    "tasks": {
+      "markDepth": 0,
+      "task_lists": []
+    },
+    "time_threshold": 10
+  }
+}

@@ -515,8 +515,10 @@ class MainWindow(QMainWindow):
                 settings_tab = self.content.settings_tab
                 nav_map = {
                     "theme": 0,
-                    "language": 1,
-                    "schedule": 2,
+                    "startup": 1,
+                    "language": 2,
+                    "schedule": 3,
+                    "taskmanager": 4,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):

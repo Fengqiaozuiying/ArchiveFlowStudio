@@ -1,0 +1,10 @@
+{
+  "settings": {
+    "duration_seconds": 50,
+    "tick_interval": "0.15",
+    "log_every_n_ticks": 5,
+    "store_every_n_ticks": 3,
+    "enable_phase2": true,
+    "simulate_failure": false
+  }
+}

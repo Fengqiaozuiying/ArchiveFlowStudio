@@ -1,0 +1,60 @@
+{
+  "task_name": "New Task 1",
+  "task_mode": "once",
+  "schedule_time": 3600,
+  "use_global_schedule": false,
+  "debug": false,
+  "wait_time": 5,
+  "max_folders_per_run": 0,
+  "machine_name": "",
+  "directory": "C:/Users/tding1/Desktop/123",
+  "list_depth": 3,
+  "modules": {
+    "Test_Module": {
+      "enabled": true,
+      "duration_seconds": 20,
+      "tick_interval": "0.15",
+      "log_every_n_ticks": 5,
+      "store_every_n_ticks": 3,
+      "enable_phase2": true,
+      "simulate_failure": false
+    },
+    "File_Handler": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": []
+      },
+      "time_threshold": 10
+    },
+    "Image_Compressor": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": []
+      },
+      "time_threshold": 10
+    },
+    "File_Archiver": {
+      "enabled": false,
+      "target_directory": "",
+      "save_depth": 1,
+      "time_threshold": 100,
+      "quantity": 50,
+      "arguments": "t7z-mx5-mmt2"
+    }
+  },
+  "module_order": [
+    "Test_Module",
+    "File_Handler",
+    "Image_Compressor",
+    "File_Archiver"
+  ],
+  "cleanup_enabled": false,
+  "cleanup_depth": 2,
+  "cleanup_blacklist": [],
+  "log_save_enabled": false,
+  "log_save_path": "",
+  "group_id": "d6fc36a3",
+  "last_run_end_time": null
+}

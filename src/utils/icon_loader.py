@@ -129,14 +129,12 @@ class IconLoader:
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 
-        # 选中状态 - 白色高亮
-        selected_color = "#ffffff"
+        selected_color = self.get_theme_color("selected")
         selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
                                                    size)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
 
-        # 悬停状态
         hover_color = self.get_theme_color("hover")
         hover_pixmap = self._get_colored_pixmap(svg_path, hover_color, size)
         icon.addPixmap(hover_pixmap, QIcon.Active, QIcon.On)
@@ -203,7 +201,9 @@ class IconLoader:
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 
-        selected_pixmap = self._get_colored_pixmap(svg_path, "#ffffff", size)
+        selected_color = self.get_theme_color("selected")
+        selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
+                                                   size)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
 
@@ -215,15 +215,18 @@ class IconLoader:
         self._cache[cache_key] = icon
         return icon
 
-    # ========== 侧边栏 home 子目录图标 ==========
+    # ========== 侧边栏子目录图标 ==========
 
-    def get_sidebar_home_icon(self, name: str, size: int = 20) -> QIcon:
-        """获取侧边栏 home 子目录图标 (Dashboard, Statistics 等)"""
-        cache_key = f"sidebar_home_{name}_{self._current_theme}_{size}"
+    def get_sidebar_sub_icon(self,
+                             subdir: str,
+                             name: str,
+                             size: int = 20) -> QIcon:
+        """获取侧边栏子目录图标 (subdir: home/info/...)"""
+        cache_key = f"sidebar_{subdir}_{name}_{self._current_theme}_{size}"
         if cache_key in self._cache:
             return self._cache[cache_key]
 
-        svg_path = self.icons_dir / f"sidebar/home/{name}.svg"
+        svg_path = self.icons_dir / f"sidebar/{subdir}/{name}.svg"
 
         icon = QIcon()
 
@@ -232,7 +235,9 @@ class IconLoader:
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 
-        selected_pixmap = self._get_colored_pixmap(svg_path, "#ffffff", size)
+        selected_color = self.get_theme_color("selected")
+        selected_pixmap = self._get_colored_pixmap(svg_path, selected_color,
+                                                   size)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.On)
         icon.addPixmap(selected_pixmap, QIcon.Selected, QIcon.Off)
 
@@ -243,6 +248,22 @@ class IconLoader:
 
         self._cache[cache_key] = icon
         return icon
+
+    def get_sidebar_home_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏 home 子目录图标"""
+        return self.get_sidebar_sub_icon("home", name, size)
+
+    def get_sidebar_info_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏 info 子目录图标"""
+        return self.get_sidebar_sub_icon("info", name, size)
+
+    def get_sidebar_modules_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏 modules 子目录图标"""
+        return self.get_sidebar_sub_icon("modules", name, size)
+
+    def get_sidebar_settings_icon(self, name: str, size: int = 20) -> QIcon:
+        """获取侧边栏 settings 子目录图标"""
+        return self.get_sidebar_sub_icon("settings", name, size)
 
     # ========== 通用方法 ==========
 

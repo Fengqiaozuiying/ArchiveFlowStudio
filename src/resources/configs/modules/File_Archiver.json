@@ -1,0 +1,9 @@
+{
+  "settings": {
+    "target_directory": "",
+    "save_depth": 1,
+    "time_threshold": 100,
+    "quantity": 50,
+    "arguments": "t7z-mx5-mmt2"
+  }
+}
