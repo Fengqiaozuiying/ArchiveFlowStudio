@@ -6,11 +6,12 @@
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel,
                                QProgressBar, QPushButton, QSizePolicy,
                                QGraphicsOpacityEffect)
-from PySide6.QtCore import Qt, QTimer, Signal, QEvent
-from PySide6.QtGui import QPainter, QPen, QColor, QFont
+from PySide6.QtCore import Qt, QTimer, Signal, QEvent, QSize
+from PySide6.QtGui import QPainter, QPen, QColor, QFont, QPalette
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
+from ...utils.icon_loader import get_icon_loader
 
 
 class DualTextProgressBar(QProgressBar):
@@ -254,13 +255,19 @@ class TaskInfoPanel(QWidget):
 
         controls_layout = QHBoxLayout()
         controls_layout.setSpacing(12)
-        self.control_btn = QPushButton(self.tr("▶ 开始"))
+        self._icon_run_path = "content/tasks/run.svg"
+        self._icon_pause_path = "content/tasks/pause.svg"
+        self._icon_stop_path = "content/tasks/stop.svg"
+
+        self.control_btn = QPushButton("  " + self.tr("开始"))
+        self.control_btn.setIconSize(QSize(18, 18))
         self.control_btn.setMinimumWidth(110)
         self.control_btn.clicked.connect(self._on_control_clicked)
         controls_layout.addWidget(self.control_btn)
 
-        self.stop_btn = QPushButton(self.tr("⏹ 停止"))
+        self.stop_btn = QPushButton("  " + self.tr("停止"))
         self.stop_btn.setObjectName("stop_btn")
+        self.stop_btn.setIconSize(QSize(18, 18))
         self.stop_btn.setMinimumWidth(110)
         self.stop_btn.clicked.connect(
             lambda: self.stop_requested.emit(self.task_id))
@@ -326,31 +333,38 @@ class TaskInfoPanel(QWidget):
         self._settings_saved = True
         self.refresh()
 
+    def _set_btn_icon(self, btn: QPushButton, svg_path: str):
+        btn.style().unpolish(btn)
+        btn.style().polish(btn)
+        color = btn.palette().color(QPalette.ButtonText).name()
+        btn.setIcon(get_icon_loader().get_colored_icon(svg_path, color, 18))
+
     def _update_control_btn(self, task):
         """更新控制按钮 (根据当前状态显示 开始/暂停/继续)"""
         s = task.status
         self._stop_blink()
+        loader = get_icon_loader()
 
         if s == TaskStatus.IDLE:
-            self.control_btn.setText(self.tr("▶ 开始"))
+            self.control_btn.setText("  " + self.tr("开始"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.COUNTDOWN:
-            self.control_btn.setText(self.tr("▶ 立即执行"))
+            self.control_btn.setText("  " + self.tr("立即执行"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #3498db;")
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.PENDING:
-            self.control_btn.setText(self.tr("⏳ 启动中..."))
+            self.control_btn.setText("  " + self.tr("启动中..."))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #555555;")
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.RUNNING:
-            self.control_btn.setText(self.tr("Ⅱ 暂停"))
+            self.control_btn.setText("  " + self.tr("暂停"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("""
                 QPushButton {
@@ -366,7 +380,7 @@ class TaskInfoPanel(QWidget):
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.PAUSING:
-            self.control_btn.setText(self.tr("Ⅱ 取消暂停"))
+            self.control_btn.setText("  " + self.tr("取消暂停"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("""
                 QPushButton {
@@ -383,41 +397,48 @@ class TaskInfoPanel(QWidget):
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.WAITING_RESUME:
-            self.control_btn.setText(self.tr("▶ 继续"))
+            self.control_btn.setText("  " + self.tr("继续"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.STOPPING:
-            self.control_btn.setText(self.tr("⏹ 停止中..."))
+            self.control_btn.setText("  " + self.tr("停止中..."))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("")
             self.stop_btn.setEnabled(False)
             self._start_blink(self.stop_btn)
 
         elif s == TaskStatus.COMPLETED:
-            self.control_btn.setText(self.tr("▶ 再次运行"))
+            self.control_btn.setText("  " + self.tr("再次运行"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.FAILED:
-            self.control_btn.setText(self.tr("▶ 重试"))
+            self.control_btn.setText("  " + self.tr("重试"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.INTERRUPTED:
-            self.control_btn.setText(self.tr("▶ 开始"))
+            self.control_btn.setText("  " + self.tr("开始"))
             self.control_btn.setEnabled(True)
             self.control_btn.setStyleSheet("background-color: #27ae60;")
             self.stop_btn.setEnabled(False)
 
         else:
-            self.control_btn.setText(self.tr("▶ 开始"))
+            self.control_btn.setText("  " + self.tr("开始"))
             self.control_btn.setEnabled(False)
             self.control_btn.setStyleSheet("background-color: #555555;")
             self.stop_btn.setEnabled(False)
+
+        icon_path = self._icon_stop_path if s == TaskStatus.STOPPING else (
+            self._icon_pause_path if s in (
+                TaskStatus.RUNNING,
+                TaskStatus.PAUSING) else self._icon_run_path)
+        self._set_btn_icon(self.control_btn, icon_path)
+        self._set_btn_icon(self.stop_btn, self._icon_stop_path)
 
         self.stop_btn.style().unpolish(self.stop_btn)
         self.stop_btn.style().polish(self.stop_btn)
@@ -452,7 +473,7 @@ class TaskInfoPanel(QWidget):
                     self.tr("耗时: %1", task.duration_str))
 
     def _retranslate(self):
-        self.stop_btn.setText(self.tr("⏹ 停止"))
+        self.stop_btn.setText("  " + self.tr("停止"))
         self.refresh()
 
     def changeEvent(self, event):

@@ -265,6 +265,28 @@ class IconLoader:
         """获取侧边栏 settings 子目录图标"""
         return self.get_sidebar_sub_icon("settings", name, size)
 
+    # ========== 通用图标 (自定义颜色) ==========
+
+    def get_colored_icon(self,
+                         svg_path: str,
+                         color: str,
+                         size: int = 20) -> QIcon:
+        """
+        获取自定义颜色的 SVG 图标
+        
+        Args:
+            svg_path: SVG 相对路径 (相对于 icons_dir, 如 "content/download.svg")
+            color: 图标颜色 (如 "#ffffff")
+            size: 图标尺寸
+        """
+        full_path = self.icons_dir / svg_path
+        pixmap = self._get_colored_pixmap(full_path, color, size)
+        icon = QIcon()
+        icon.addPixmap(pixmap, QIcon.Normal)
+        icon.addPixmap(pixmap, QIcon.Selected)
+        icon.addPixmap(pixmap, QIcon.Active)
+        return icon
+
     # ========== 通用方法 ==========
 
     def get_icon_path(self, path: str) -> Path:

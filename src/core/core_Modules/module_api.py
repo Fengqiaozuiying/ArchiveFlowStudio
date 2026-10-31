@@ -392,6 +392,9 @@ class ModuleRegistry:
                         required=setting.required,
                         description=setting.description,
                         choices=setting.choices,
+                        schema=setting.schema,
+                        item_label=setting.item_label,
+                        add_label=setting.add_label,
                         path_mode=setting.path_mode,
                     )
 

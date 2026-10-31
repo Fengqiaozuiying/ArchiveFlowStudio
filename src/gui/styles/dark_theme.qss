@@ -508,18 +508,8 @@ QScrollArea#settings_scroll QScrollBar::handle:vertical:hover {
 }
 
 /* ========== 设置面板 - 底部提示栏 ========== */
-QFrame#hint_frame {
-    background-color: #252526;
-    border-top: 1px solid #3c3c3c;
-}
-
 QLabel#hint_label {
     color: #888888;
-    font-size: 12px;
-}
-
-QLabel#hint_status {
-    color: #555555;
     font-size: 12px;
 }
 

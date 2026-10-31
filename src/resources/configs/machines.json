@@ -8,7 +8,7 @@
         "list_depth": 4
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
@@ -27,9 +27,9 @@
             ],
             "markDepth": 0
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -46,8 +46,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -66,7 +66,7 @@
         "list_depth": 5
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
@@ -83,9 +83,9 @@
             ],
             "markDepth": 0
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -102,8 +102,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -122,16 +122,16 @@
         "list_depth": 4
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
             "Tasks": [],
             "markDepth": 1
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -148,8 +148,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -168,16 +168,16 @@
         "list_depth": 5
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
             "Tasks": [],
             "markDepth": 1
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -194,8 +194,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -214,7 +214,7 @@
         "list_depth": 6
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
@@ -244,9 +244,9 @@
             ],
             "markDepth": 1
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -263,8 +263,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -283,16 +283,16 @@
         "list_depth": 4
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
             "Tasks": [],
             "markDepth": 1
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -309,8 +309,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {
@@ -329,7 +329,7 @@
         "list_depth": 5
       },
       "modules": {
-        "file_CDC": {
+        "File_Handler": {
           "enabled": true,
           "time_threshold": 10,
           "cc_tasks": {
@@ -347,9 +347,9 @@
             ],
             "markDepth": 1
           },
-          "_version": "2.0"
+          "_version": "1.0"
         },
-        "image_conversion": {
+        "Image_Compressor": {
           "enabled": true,
           "patterns": [],
           "format": "png",
@@ -366,8 +366,8 @@
         }
       },
       "module_order": [
-        "file_CDC",
-        "image_conversion",
+        "File_Handler",
+        "Image_Compressor",
         "archive"
       ],
       "end": {

@@ -1,29 +1,52 @@
 {
   "task_name": "New Task 1",
-  "task_mode": "once",
+  "task_mode": "scheduled",
   "schedule_time": 3600,
   "use_global_schedule": false,
   "debug": false,
   "wait_time": 5,
   "max_folders_per_run": 0,
-  "machine_name": "",
-  "directory": "C:/Users/tding1/Desktop/123",
-  "list_depth": 3,
+  "machine_name": "Gen6.5 EOL",
+  "directory": "C:/Users/Taoxi/Downloads/Programs",
+  "list_depth": 1,
   "modules": {
     "Test_Module": {
       "enabled": true,
-      "duration_seconds": 20,
+      "duration_seconds": 5,
       "tick_interval": "0.15",
-      "log_every_n_ticks": 5,
-      "store_every_n_ticks": 3,
+      "log_every_n_ticks": 40,
+      "store_every_n_ticks": 40,
       "enable_phase2": true,
       "simulate_failure": false
     },
     "File_Handler": {
-      "enabled": false,
+      "enabled": true,
       "tasks": {
-        "markDepth": 0,
-        "task_lists": []
+        "markDepth": 1,
+        "task_lists": [
+          {
+            "name": "BigQuery",
+            "action": "copy",
+            "remaining": 3600,
+            "matchs": [
+              "",
+              "([^\\s]+\\.csv)$"
+            ],
+            "targetDir": "C:/Users/tding1/Downloads/First OFF check"
+          },
+          {
+            "name": "Test2",
+            "action": "copy",
+            "remaining": 0,
+            "matchs": [
+              "",
+              "",
+              "",
+              "([^\\s]+\\.png)$"
+            ],
+            "targetDir": "C:/Users/tding1/Desktop/123"
+          }
+        ]
       },
       "time_threshold": 10
     },
@@ -50,11 +73,11 @@
     "Image_Compressor",
     "File_Archiver"
   ],
-  "cleanup_enabled": false,
-  "cleanup_depth": 2,
+  "cleanup_enabled": true,
+  "cleanup_depth": 1,
   "cleanup_blacklist": [],
-  "log_save_enabled": false,
-  "log_save_path": "",
+  "log_save_enabled": true,
+  "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "d6fc36a3",
-  "last_run_end_time": null
+  "last_run_end_time": "2026-10-31T22:39:39.151503"
 }

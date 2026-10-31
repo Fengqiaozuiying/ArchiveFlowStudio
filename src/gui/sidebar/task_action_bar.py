@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QByteArray
 
 from src.utils.logger import get_logger
+from ...utils.path_utils import get_icons_dir
 
 logger = get_logger(__name__)
 
@@ -152,51 +153,37 @@ class TaskActionBar(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
 
+        icons_base = get_icons_dir() / "sidebar" / "tasks" / "button"
+
         self.run_once_btn = TaskActionButton("run_once", self.tr("单次运行"))
-        self.run_once_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/run_once.svg"
-        )
+        self.run_once_btn.set_task_icon(str(icons_base / "run_once.svg"))
         self.run_once_btn.clicked.connect(self.run_once_clicked)
         layout.addWidget(self.run_once_btn, 1)
 
         self.run_btn = TaskActionButton("run", self.tr("循环运行"))
-        self.run_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/run_loop.svg"
-        )
-        self.run_btn.set_group_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/run_batch.svg"
-        )
+        self.run_btn.set_task_icon(str(icons_base / "run_loop.svg"))
+        self.run_btn.set_group_icon(str(icons_base / "run_batch.svg"))
         self.run_btn.clicked.connect(self._on_run_btn_clicked)
         layout.addWidget(self.run_btn, 1)
 
         self.stop_btn = TaskActionButton("stop", self.tr("停止"))
-        self.stop_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/stop.svg"
-        )
-        self.stop_btn.set_group_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/stop_batch.svg"
-        )
+        self.stop_btn.set_task_icon(str(icons_base / "stop.svg"))
+        self.stop_btn.set_group_icon(str(icons_base / "stop_batch.svg"))
         self.stop_btn.clicked.connect(self.stop_clicked)
         layout.addWidget(self.stop_btn, 1)
 
         self.add_btn = TaskActionButton("add", self.tr("新建"))
-        self.add_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/add.svg"
-        )
+        self.add_btn.set_task_icon(str(icons_base / "add.svg"))
         self.add_btn.clicked.connect(self.add_clicked)
         layout.addWidget(self.add_btn, 1)
 
         self.clone_btn = TaskActionButton("clone", self.tr("创建副本"))
-        self.clone_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/clone.svg"
-        )
+        self.clone_btn.set_task_icon(str(icons_base / "clone.svg"))
         self.clone_btn.clicked.connect(self.clone_clicked)
         layout.addWidget(self.clone_btn, 1)
 
         self.delete_btn = TaskActionButton("delete", self.tr("删除"))
-        self.delete_btn.set_task_icon(
-            "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button/delete.svg"
-        )
+        self.delete_btn.set_task_icon(str(icons_base / "delete.svg"))
         self.delete_btn.clicked.connect(self.delete_clicked)
         layout.addWidget(self.delete_btn, 1)
 
@@ -251,14 +238,14 @@ class TaskActionBar(QWidget):
             return
         self._task_run_btn_mode = mode
 
-        base = "C:/MyCodeSpace/90.Self Develop/Python/LogFiles_Auto_CleanZip/src/resources/icons/sidebar/tasks/button"
+        base = get_icons_dir() / "sidebar" / "tasks" / "button"
 
         if mode == self.MODE_PAUSE:
-            self.run_once_btn.set_task_icon(f"{base}/pause.svg")
+            self.run_once_btn.set_task_icon(str(base / "pause.svg"))
         elif mode == self.MODE_RESUME:
-            self.run_once_btn.set_task_icon(f"{base}/resume.svg")
+            self.run_once_btn.set_task_icon(str(base / "resume.svg"))
         else:
-            self.run_once_btn.set_task_icon(f"{base}/run_once.svg")
+            self.run_once_btn.set_task_icon(str(base / "run_once.svg"))
 
     # ==================================================================
     # 闪烁控制

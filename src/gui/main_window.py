@@ -173,6 +173,7 @@ class MainWindow(QMainWindow):
             self._start_task_settings_lock)
         self.content.task_settings_saved.connect(self._on_task_settings_saved)
         self.content.task_stop_requested.connect(self._on_task_stop_requested)
+        self.content.status_message.connect(self.status_bar.set_status)
         self.sidebar.status_message_requested.connect(
             self.status_bar.set_status)
         self.sidebar.task_add_requested.connect(self._on_task_add_requested)
