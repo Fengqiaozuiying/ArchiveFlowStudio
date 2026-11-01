@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QSizePolicy
-from PySide6.QtCore import Qt, Signal, QSize, QPoint
+from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer
 from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction, QFontMetrics
 
 COLLAPSE_ICON_SIZE = 14
@@ -139,23 +139,54 @@ class TaskGroupItem(QWidget):
     def is_collapsed(self) -> bool:
         return self._collapsed
 
-    def set_status_dots(self, dots_info: list):
-        while self.dots_layout.count():
-            item = self.dots_layout.takeAt(0)
-            w = item.widget()
-            if w:
-                w.deleteLater()
-
+    def set_status_dots(self, statuses: list):
+        for entry in self._status_dots:
+            if entry["timer"]:
+                entry["timer"].stop()
+                entry["timer"].deleteLater()
+            entry["label"].deleteLater()
         self._status_dots = []
-        count = min(len(dots_info), MAX_DOTS)
+
+        count = min(len(statuses), MAX_DOTS)
         for i in range(count):
+            status = statuses[i]
+            color = status.dot_color()
+            blink_mode = status.dot_blink()
+
             lbl = QLabel("●")
             lbl.setAttribute(Qt.WA_TranslucentBackground, True)
             lbl.setFixedWidth(DOT_SIZE)
             lbl.setAlignment(Qt.AlignCenter)
-            lbl.setStyleSheet(f"color: {dots_info[i]}; font-size: 10px;")
+            lbl.setStyleSheet(f"color: {color}; font-size: 10px;")
             self.dots_layout.addWidget(lbl)
-            self._status_dots.append(lbl)
+
+            entry = {
+                "label": lbl,
+                "color": color,
+                "blink_on": True,
+                "timer": None,
+            }
+
+            if blink_mode != "none":
+                timer = QTimer(self)
+                timer.timeout.connect(lambda e=entry: self._toggle_dot(e))
+                interval = 400 if blink_mode == "fast" else 800
+                timer.start(interval)
+                entry["timer"] = timer
+
+            self._status_dots.append(entry)
+
+    @staticmethod
+    def _hex_to_rgba(hex_color: str, alpha: float) -> str:
+        h = hex_color.lstrip("#")
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return f"rgba({r},{g},{b},{alpha})"
+
+    def _toggle_dot(self, entry: dict):
+        entry["blink_on"] = not entry["blink_on"]
+        c = entry["color"] if entry["blink_on"] else self._hex_to_rgba(
+            entry["color"], 0.15)
+        entry["label"].setStyleSheet(f"color: {c}; font-size: 10px;")
 
     def set_selected(self, selected: bool):
         self._selected = selected

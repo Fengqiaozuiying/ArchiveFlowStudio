@@ -33,10 +33,10 @@ class IconLoader:
     STATUS_COLORS = {
         "idle": "#95a5a6",
         "countdown": "#3498db",
-        "pending": "#1abc9c",
+        "pending": "#5eaa83",
         "running": "#27ae60",
-        "pausing": "#1abc9c",
-        "wait_resume": "#3498db",
+        "pausing": "#8cb937",
+        "wait_resume": "#f1c40f",
         "stopping": "#e67e22",
         "completed": "#27ae60",
         "failed": "#e74c3c",

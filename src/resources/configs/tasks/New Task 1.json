@@ -1,7 +1,7 @@
 {
   "task_name": "New Task 1",
   "task_mode": "scheduled",
-  "schedule_time": 3600,
+  "schedule_time": 60,
   "use_global_schedule": false,
   "debug": false,
   "wait_time": 5,
@@ -79,5 +79,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "d6fc36a3",
-  "last_run_end_time": "2026-11-01T21:14:05.993002"
+  "last_run_end_time": "2026-11-01T22:20:35.982564"
 }

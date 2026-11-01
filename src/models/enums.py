@@ -41,10 +41,10 @@ class TaskStatus(Enum):
         return {
             TaskStatus.IDLE: "#95a5a6",
             TaskStatus.COUNTDOWN: "#3498db",
-            TaskStatus.PENDING: "#1abc9c",
+            TaskStatus.PENDING: "#5eaa83",
             TaskStatus.RUNNING: "#27ae60",
-            TaskStatus.PAUSING: "#1abc9c",
-            TaskStatus.WAITING_RESUME: "#3498db",
+            TaskStatus.PAUSING: "#8cb937",
+            TaskStatus.WAITING_RESUME: "#f1c40f",
             TaskStatus.STOPPING: "#e67e22",
             TaskStatus.COMPLETED: "#27ae60",
             TaskStatus.FAILED: "#e74c3c",
@@ -53,9 +53,11 @@ class TaskStatus(Enum):
 
     def dot_blink(self) -> str:
         """状态点闪烁模式: 'none' | 'slow' | 'fast'"""
-        if self in (TaskStatus.COUNTDOWN, TaskStatus.PAUSING,
+        if self in (TaskStatus.PENDING, TaskStatus.PAUSING,
                     TaskStatus.STOPPING):
             return "fast"
+        if self == TaskStatus.RUNNING:
+            return "slow"
         return "none"
 
     def progress_bar_color(self) -> str:

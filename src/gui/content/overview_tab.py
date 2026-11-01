@@ -9,7 +9,7 @@ from typing import Optional
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QFrame, QGridLayout, QScrollArea, QProgressBar)
 from PySide6.QtCore import Qt, QEvent, Signal, QTimer, QRectF
-from PySide6.QtGui import QPainter, QMouseEvent
+from PySide6.QtGui import QPainter, QMouseEvent, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 from ...controllers.task_controller import TaskController
@@ -17,6 +17,7 @@ from ...models.enums import TaskStatus
 from ...models.settings import ThemeMode
 from ...gui.theme import get_theme_manager
 from ...utils.path_utils import get_icons_dir
+from ...utils.icon_loader import get_icon_loader
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
@@ -106,11 +107,13 @@ class _StatCard(QFrame):
                  value: str,
                  color: str = "#2c3e50",
                  icon: str = "",
+                 icon_path: str = "",
                  parent=None):
         super().__init__(parent)
         self.setObjectName("stat_card")
         self._color = color
-        self._has_icon = bool(icon)
+        self._icon_path = icon_path
+        self._has_icon = bool(icon or icon_path)
 
         self._build_ui(title, value, icon)
         self._apply_theme_style()
@@ -125,7 +128,11 @@ class _StatCard(QFrame):
         top = QHBoxLayout()
         top.setSpacing(6)
 
-        if icon:
+        if self._icon_path:
+            self._icon_lbl = QLabel()
+            self._icon_lbl.setFixedSize(20, 20)
+            top.addWidget(self._icon_lbl)
+        elif icon:
             self._icon_lbl = QLabel(icon)
             top.addWidget(self._icon_lbl)
 
@@ -144,9 +151,15 @@ class _StatCard(QFrame):
         text_color = "#e8e8e8" if dark else self._color
         icon_color = "#aaaaaa" if dark else "#888888"
         if self._has_icon:
-            self._icon_lbl.setStyleSheet(
-                f"font-size:20px; background: transparent; color: {icon_color};"
-            )
+            if self._icon_path:
+                self._icon_lbl.setStyleSheet("background: transparent;")
+                loader = get_icon_loader()
+                icon = loader.get_colored_icon(self._icon_path, icon_color, 20)
+                self._icon_lbl.setPixmap(icon.pixmap(20, 20))
+            else:
+                self._icon_lbl.setStyleSheet(
+                    f"font-size:20px; background: transparent; color: {icon_color};"
+                )
         self._title_lbl.setStyleSheet(f"""
             QLabel {{
                 font-size: 12px;
@@ -181,6 +194,15 @@ class _TaskRow(QFrame):
         self._task_id = task_id
         self.setObjectName("task_row")
 
+        self._icon_size = 20
+        self._current_pixmap = None
+        self._idle_pixmap = None
+        self._icon_blink_on = True
+        self._prev_status = None
+
+        self._icon_blink_timer = QTimer(self)
+        self._icon_blink_timer.timeout.connect(self._toggle_blink_icon)
+
         self._build_ui()
         self._apply_theme_style()
 
@@ -195,11 +217,12 @@ class _TaskRow(QFrame):
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(12)
 
-        self._dot = QLabel("●")
-        self._dot.setFixedWidth(16)
-        self._dot.setAlignment(Qt.AlignCenter)
-        self._dot.setAttribute(Qt.WA_TransparentForMouseEvents)
-        layout.addWidget(self._dot)
+        self._icon_lbl = QLabel()
+        self._icon_lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._icon_lbl.setAttribute(Qt.WA_TranslucentBackground)
+        self._icon_lbl.setFixedSize(self._icon_size, self._icon_size)
+        self._icon_lbl.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self._icon_lbl)
 
         left = QVBoxLayout()
         left.setSpacing(2)
@@ -233,8 +256,6 @@ class _TaskRow(QFrame):
         self.setStyleSheet(_TASK_ROW_QSS[dark])
         name_color = "#e0e0e0" if dark else "#2c3e50"
         sub_color = "#888888" if dark else "#999999"
-        self._dot.setStyleSheet(
-            "font-size:14px; background: transparent; color: #999;")
         self._name.setStyleSheet(f"""
             QLabel {{ font-size: 14px; font-weight: bold; color: {name_color}; background: transparent; }}
         """)
@@ -248,6 +269,34 @@ class _TaskRow(QFrame):
 
     def _on_theme_changed(self, theme):
         self._apply_theme_style()
+        if self._prev_status is not None:
+            self._refresh_icon(self._prev_status)
+
+    def _refresh_icon(self, status: TaskStatus):
+        loader = get_icon_loader()
+        icon = loader.get_task_icon(status.value, self._icon_size)
+        self._current_pixmap = icon.pixmap(self._icon_size, self._icon_size)
+        self._icon_lbl.setPixmap(self._current_pixmap)
+
+        idle_icon = loader.get_task_icon("idle", self._icon_size)
+        self._idle_pixmap = idle_icon.pixmap(self._icon_size, self._icon_size)
+
+        self._icon_blink_timer.stop()
+        self._icon_blink_on = True
+        blink_mode = status.dot_blink()
+        if blink_mode == "fast":
+            self._icon_blink_timer.start(400)
+        elif blink_mode == "slow":
+            self._icon_blink_timer.start(800)
+
+    def _toggle_blink_icon(self):
+        self._icon_blink_on = not self._icon_blink_on
+        if self._icon_blink_on:
+            if self._current_pixmap:
+                self._icon_lbl.setPixmap(self._current_pixmap)
+        else:
+            if self._idle_pixmap:
+                self._icon_lbl.setPixmap(self._idle_pixmap)
 
     def update_info(self,
                     task_name: str,
@@ -257,9 +306,12 @@ class _TaskRow(QFrame):
                     current_file: str = "",
                     tick_message: str = ""):
         self._name.setText(task_name)
+
+        if status != self._prev_status:
+            self._refresh_icon(status)
+            self._prev_status = status
+
         dot_color = status.dot_color()
-        self._dot.setStyleSheet(
-            f"font-size:14px; background: transparent; color: {dot_color};")
         self._status.setText(status.display_name())
         self._status.setStyleSheet(
             f"font-size:12px; font-weight:600; background: transparent; color: {dot_color};"
@@ -362,10 +414,22 @@ class OverviewTab(QWidget):
         cards_layout.setHorizontalSpacing(14)
         cards_layout.setVerticalSpacing(14)
 
-        self._card_total = _StatCard(self.tr("总任务数"), "0", "#2c3e50", "📋")
-        self._card_running = _StatCard(self.tr("运行中"), "0", "#27ae60", "▶")
-        self._card_countdown = _StatCard(self.tr("倒计时中"), "0", "#3498db", "⏰")
-        self._card_idle = _StatCard(self.tr("就绪 / 空闲"), "0", "#95a5a6", "✓")
+        self._card_total = _StatCard(self.tr("总任务数"),
+                                     "0",
+                                     "#2c3e50",
+                                     icon_path="content/home/total.svg")
+        self._card_running = _StatCard(self.tr("运行中"),
+                                       "0",
+                                       "#27ae60",
+                                       icon_path="content/home/running.svg")
+        self._card_countdown = _StatCard(self.tr("倒计时中"),
+                                         "0",
+                                         "#3498db",
+                                         icon_path="content/home/sheduled.svg")
+        self._card_idle = _StatCard(self.tr("就绪 / 空闲"),
+                                    "0",
+                                    "#95a5a6",
+                                    icon_path="content/home/ready.svg")
 
         cards_layout.addWidget(self._card_total, 0, 0)
         cards_layout.addWidget(self._card_running, 0, 1)
@@ -479,12 +543,10 @@ class OverviewTab(QWidget):
     def _remove_row(self, task_id: str):
         row = self._rows.pop(task_id, None)
         if row:
-            row.setParent(None)
             row.deleteLater()
 
     def _remove_idle_label(self):
         if self._idle_label:
-            self._idle_label.setParent(None)
             self._idle_label.deleteLater()
             self._idle_label = None
 

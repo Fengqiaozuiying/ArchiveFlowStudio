@@ -60,6 +60,12 @@ class TaskListItem(QWidget):
         self._dot_color = "#95a5a6"
         self._countdown_seconds = 0
 
+        self._icon_blink_timer = QTimer(self)
+        self._icon_blink_timer.timeout.connect(self._toggle_blink_icon)
+        self._icon_blink_on = True
+        self._current_pixmap = None
+        self._idle_pixmap = None
+
         self.setObjectName("task_list_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self._setup_ui(icon_name, title, status)
@@ -188,6 +194,7 @@ class TaskListItem(QWidget):
         self._update_icon()
         self._update_dot_color()
         self._update_dot_blink()
+        self._update_icon_blink()
         self._update_countdown()
 
     def _update_icon(self):
@@ -202,19 +209,21 @@ class TaskListItem(QWidget):
             icon = loader.get_task_icon(icon_state, self._icon_size)
 
         if not icon.isNull():
-            self.icon_label.setPixmap(
-                icon.pixmap(self._icon_size, self._icon_size))
+            self._current_pixmap = icon.pixmap(self._icon_size,
+                                               self._icon_size)
+            self.icon_label.setPixmap(self._current_pixmap)
             self.icon_label.setText("")
             self.icon_label.setFixedWidth(self._icon_size)
         else:
+            self._current_pixmap = None
             fallback_map = {
                 "home": "🏠",
                 "settings": "⚙️",
                 "idle": "○",
                 "countdown": "◐",
-                "pending": "▶",
+                "pending": "○",
                 "running": "▶",
-                "pausing": "⏸",
+                "pausing": "▶",
                 "wait_resume": "⏸",
                 "stopping": "■",
                 "completed": "✓",
@@ -225,6 +234,13 @@ class TaskListItem(QWidget):
             self.icon_label.setText(fallback)
             self.icon_label.setStyleSheet("font-size: 14px; color: #cccccc;")
             self.icon_label.setFixedWidth(20)
+
+        idle_icon = loader.get_task_icon("idle", self._icon_size)
+        if not idle_icon.isNull():
+            self._idle_pixmap = idle_icon.pixmap(self._icon_size,
+                                                 self._icon_size)
+        else:
+            self._idle_pixmap = None
 
         clickable_states = ("idle", "countdown", "running", "pausing",
                             "wait_resume", "stopping", "completed", "failed",
@@ -252,14 +268,29 @@ class TaskListItem(QWidget):
         if self.is_home or self.is_settings or not self._show_status_dot:
             self.status_dot.setVisible(False)
             return
+        self.status_dot.setVisible(True)
         self.status_dot.setStyleSheet(
             f"color: {self._dot_color}; font-size: 10px;")
 
         blink_mode = self._status.dot_blink()
         if blink_mode == "fast":
-            self._blink_timer.start(300)
+            self._blink_timer.start(400)
         elif blink_mode == "slow":
             self._blink_timer.start(800)
+
+    def _update_icon_blink(self):
+        self._icon_blink_timer.stop()
+        self._icon_blink_on = True
+        if self.is_home or self.is_settings:
+            return
+        if self._current_pixmap:
+            self.icon_label.setPixmap(self._current_pixmap)
+
+        blink_mode = self._status.dot_blink()
+        if blink_mode == "fast":
+            self._icon_blink_timer.start(400)
+        elif blink_mode == "slow":
+            self._icon_blink_timer.start(800)
 
     @staticmethod
     def _hex_to_rgba(hex_color: str, alpha: float) -> str:
@@ -276,6 +307,17 @@ class TaskListItem(QWidget):
         else:
             color = self._hex_to_rgba(self._dot_color, 0.15)
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 10px;")
+
+    def _toggle_blink_icon(self):
+        self._icon_blink_on = not self._icon_blink_on
+        if self.is_home or self.is_settings:
+            return
+        if self._icon_blink_on:
+            if self._current_pixmap:
+                self.icon_label.setPixmap(self._current_pixmap)
+        else:
+            if self._idle_pixmap:
+                self.icon_label.setPixmap(self._idle_pixmap)
 
     def _update_countdown(self):
         should_show = (self._status == TaskStatus.COUNTDOWN

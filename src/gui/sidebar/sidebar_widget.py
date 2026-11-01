@@ -310,12 +310,12 @@ class SidebarWidget(QWidget):
         gitem = self.group_items.get(group_id)
         if not gitem:
             return
-        dots = []
+        statuses = []
         for tid in self.task_controller.get_task_order_in_group(group_id):
             task = self.task_controller.tasks.get(tid)
             if task:
-                dots.append(task.status.dot_color())
-        gitem.set_status_dots(dots)
+                statuses.append(task.status)
+        gitem.set_status_dots(statuses)
 
     def _update_all_group_dots(self):
         for gid in self.group_items:
