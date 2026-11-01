@@ -439,6 +439,7 @@ class MainWindow(QMainWindow):
         """设置点击"""
         self._current_mode = "settings"
         self.sidebar.set_mode(SidebarWidget.MODE_SETTINGS)
+        self.sidebar.select_settings()
         self.content.show_settings()
         self.nav_column.select_settings()
 

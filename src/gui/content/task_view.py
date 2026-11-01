@@ -5,12 +5,13 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QTextEdit,
                                QSplitter, QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QEvent
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtCore import Qt, Signal, QEvent, QSize
+from PySide6.QtGui import QFontMetrics, QIcon
 from typing import Optional
 
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskStatus
+from ...utils.icon_loader import get_icon_loader
 from .task_info_panel import TaskInfoPanel
 from .task_files_tab import TaskFilesTab
 from .task_logs_tab import TaskLogsTab
@@ -62,15 +63,18 @@ class TaskView(QWidget):
 
         # 文件列表Tab
         self.files_tab = TaskFilesTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.files_tab, self.tr("📁 文件列表"))
+        self.tab_widget.addTab(self.files_tab, self.tr("文件列表"))
 
         # 日志Tab
         self.logs_tab = TaskLogsTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.logs_tab, self.tr("📋 运行日志"))
+        self.tab_widget.addTab(self.logs_tab, self.tr("运行日志"))
 
         # 设置Tab
         self.settings_tab = TaskSettingsTab(self.task_id, self.controller)
-        self.tab_widget.addTab(self.settings_tab, self.tr("⚙️ 任务设置"))
+        self.tab_widget.addTab(self.settings_tab, self.tr("任务设置"))
+
+        self.tab_widget.tabBar().setIconSize(QSize(16, 16))
+        self._update_tab_icons(is_dark=True)
 
         layout.addWidget(self.tab_widget)
 
@@ -136,6 +140,18 @@ class TaskView(QWidget):
             if child.height() == 1:
                 child.setStyleSheet(f"background-color: {border};")
 
+    def _update_tab_icons(self, is_dark: bool):
+        color = "#cccccc" if is_dark else "#555555"
+        loader = get_icon_loader()
+        self.tab_widget.setTabIcon(
+            0, loader.get_colored_icon("content/tasks/filelists.svg", color,
+                                       16))
+        self.tab_widget.setTabIcon(
+            1, loader.get_colored_icon("content/tasks/logs.svg", color, 16))
+        self.tab_widget.setTabIcon(
+            2, loader.get_colored_icon("content/tasks/settings.svg", color,
+                                       16))
+
     def set_settings_lock_border(self, color: str):
         """设置任务设置页锁定边框"""
         self._settings_border_color = color or "transparent"
@@ -144,6 +160,7 @@ class TaskView(QWidget):
     def _on_theme_changed(self, theme):
         is_dark = theme.value == "dark"
         self._set_tab_style(is_dark)
+        self._update_tab_icons(is_dark)
         self.info_panel.apply_theme(is_dark)
         self.files_tab.apply_theme(is_dark)
         self.logs_tab.apply_theme(is_dark)
@@ -292,9 +309,9 @@ class TaskView(QWidget):
         self.settings_tab.refresh()
 
     def _retranslate(self):
-        self.tab_widget.setTabText(0, self.tr("📁 文件列表"))
-        self.tab_widget.setTabText(1, self.tr("📋 运行日志"))
-        self.tab_widget.setTabText(2, self.tr("⚙️ 任务设置"))
+        self.tab_widget.setTabText(0, self.tr("文件列表"))
+        self.tab_widget.setTabText(1, self.tr("运行日志"))
+        self.tab_widget.setTabText(2, self.tr("任务设置"))
 
     def changeEvent(self, event):
         super().changeEvent(event)

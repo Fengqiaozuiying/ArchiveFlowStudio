@@ -60,20 +60,21 @@ class NavColumn(QWidget):
         self.modules_btn.clicked.connect(self._on_modules_clicked)
         layout.addWidget(self.modules_btn, alignment=Qt.AlignHCenter)
 
-        self.settings_btn = NavIconButton("settings", self.tr("设置"))
-        self.settings_btn.clicked.connect(self._on_settings_clicked)
-        layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
-
         self.info_btn = NavIconButton("info", self.tr("信息"))
         self.info_btn.clicked.connect(self._on_info_clicked)
         layout.addWidget(self.info_btn, alignment=Qt.AlignHCenter)
 
         layout.addStretch()
 
+        self.settings_btn = NavIconButton("settings", self.tr("设置"))
+        self.settings_btn.clicked.connect(self._on_settings_clicked)
+        layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
+
     def _setup_style(self):
         """设置样式 - 透明背景"""
+        self.setObjectName("nav_column")
         self.setStyleSheet("""
-            QWidget {
+            QWidget#nav_column {
                 background-color: transparent;
                 border: none;
             }

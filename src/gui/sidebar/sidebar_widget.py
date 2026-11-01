@@ -1166,7 +1166,7 @@ class SidebarWidget(QWidget):
         self._select_task_item(task_id)
 
     def select_home(self):
-        self._select_group_item("home")
+        self._select_current_mode_item("overview")
 
     def select_home_subpage(self, item_id: str):
         self._select_current_mode_item(item_id)
@@ -1183,6 +1183,11 @@ class SidebarWidget(QWidget):
         for titem in self.task_items.values():
             titem.set_selected(False)
 
+        for items in (self.home_items, self.info_items, self.settings_items,
+                      self.module_items):
+            for item in items:
+                item.set_selected(False)
+
         mode_item_map = {
             self.MODE_HOME: self.home_items,
             self.MODE_INFO: self.info_items,
@@ -1191,27 +1196,21 @@ class SidebarWidget(QWidget):
         }
 
         current_items = mode_item_map.get(self._current_mode, [])
-
-        for items in (self.home_items, self.info_items, self.settings_items,
-                      self.module_items):
-            for item in items:
-                item.set_selected(False)
-
         for item in current_items:
             if item.property("item_id") == item_id:
                 item.set_selected(True)
 
     def select_settings(self):
-        self._select_group_item("settings")
+        self._select_current_mode_item("theme")
 
     def select_module_overview(self):
-        self._select_group_item("loaded_modules")
+        self._select_current_mode_item("loaded_modules")
 
     def select_module_edit(self):
-        self._select_group_item("edit_modules")
+        self._select_current_mode_item("edit_modules")
 
     def select_module_defaults(self):
-        self._select_group_item("module_defaults")
+        self._select_current_mode_item("module_defaults")
 
     def _retranslate(self):
         home_texts = [
