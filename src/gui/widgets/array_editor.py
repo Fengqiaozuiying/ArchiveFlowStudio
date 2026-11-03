@@ -234,7 +234,11 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         for sub_def in setting.schema:
             ctrl = create_control(sub_def, data.get(sub_def.key), level)
             ctrl.setProperty("_field_key", sub_def.key)
-            sub_layout.addRow(QLabel(sub_def.label), ctrl)
+            lbl = QLabel(sub_def.label)
+            hint = sub_def.description or sub_def.label
+            lbl.setToolTip(hint)
+            ctrl.setToolTip(hint)
+            sub_layout.addRow(lbl, ctrl)
         _apply_container_style(sub, level)
         return sub
 
@@ -482,7 +486,11 @@ class _StructForm(QWidget):
         for sdef in schema:
             ctrl = create_control(sdef, data.get(sdef.key), level)
             ctrl.setProperty("_field_key", sdef.key)
-            layout.addRow(QLabel(sdef.label), ctrl)
+            lbl = QLabel(sdef.label)
+            hint = sdef.description or sdef.label
+            lbl.setToolTip(hint)
+            ctrl.setToolTip(hint)
+            layout.addRow(lbl, ctrl)
             self.controls[sdef.key] = ctrl
 
         _apply_container_style(self, level)

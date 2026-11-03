@@ -12,7 +12,6 @@ import json
 
 from ..controllers.task_controller import TaskController
 from ..models.enums import TaskStatus
-from ..models.task import TaskMode
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
 from .theme import get_theme_manager, ThemeMode
@@ -688,7 +687,6 @@ class MainWindow(QMainWindow):
             return
 
         if mode == "loop":
-            task.config.task_mode = TaskMode.SCHEDULED
             if self.task_controller.start_loop(task_id):
                 self.status_bar.set_status(
                     self.tr("任务 '%1' 已进入循环倒计时", task.config.task_name),

@@ -11,7 +11,7 @@ from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime
 import copy
 
-from .enums import TaskStatus, TaskMode
+from .enums import TaskStatus
 from .folder import FolderInfo, FolderStats
 
 
@@ -51,7 +51,7 @@ class TaskConfig:
     任务配置 — LogArchiveManager 的唯一输入。
 
     结构分四段：
-        通用     task_name / task_mode / wait_time / debug ...
+        通用     task_name / wait_time / debug ...
         开始     directory / list_depth
         模块     modules / module_order  （各模块自行解析）
         结束     cleanup_* / log_save_*
@@ -59,7 +59,6 @@ class TaskConfig:
 
     # ========== 通用 ==========
     task_name: str = "General"
-    task_mode: TaskMode = TaskMode.ONCE
     schedule_time: Optional[int] = 3600
     use_global_schedule: bool = False
     debug: bool = False
@@ -127,7 +126,6 @@ class TaskConfig:
     def to_dict(self) -> dict:
         return {
             'task_name': self.task_name,
-            'task_mode': self.task_mode.value if self.task_mode else 'once',
             'schedule_time': self.schedule_time,
             'use_global_schedule': self.use_global_schedule,
             'debug': self.debug,
@@ -154,7 +152,6 @@ class TaskConfig:
 
         return cls(
             task_name=data.get('task_name', 'General'),
-            task_mode=TaskMode(data.get('task_mode', 'once')),
             schedule_time=data.get('schedule_time', 3600),
             use_global_schedule=data.get('use_global_schedule', False),
             debug=data.get('debug', False),

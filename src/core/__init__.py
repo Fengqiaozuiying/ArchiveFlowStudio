@@ -11,9 +11,9 @@
 """
 
 from .archive_manager import LogArchiveManager, LogFolderDir, ModuleContext
-from .archive_task import ArchiveTask
 from .core_Modules import ModuleDefinition, ModuleRegistry, SettingDefinition
 from .core_Modules.file_handler import FileHandler
+from .core_Modules.file_archiver import FileArchiver
 from .core_Modules.image_compressor import ImageCompress, convert_image
 
 __all__ = [
@@ -25,6 +25,7 @@ __all__ = [
     "ModuleDefinition",
     "ModuleRegistry",
     "SettingDefinition",
+    "FileArchiver",
     "ImageCompress",
     "convert_image",
 ]

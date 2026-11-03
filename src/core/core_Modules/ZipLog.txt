@@ -1,0 +1,114 @@
+------------Zip with no error-------------
+7-Zip (a) 24.09 (x86) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29
+Scanning the drive:
+  0M Scan  C:\Users\tding1\Downloads\_Data . AA3\Engineering\SCR_070\2024\11\
+124 folders, 913 files, 165024749 bytes (158 MiB)
+Creating archive: C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+Add new data to archive: 124 folders, 913 files, 165024749 bytes (158 MiB)
+  0%
+  0% 15 + 19\7607531C30005126_20241119_T_1 . _20241119T152212904_152214155.png
+  1% 18 + 19\7607531C30005126_20241119_T_1 . _20241119T152219869_152221133.png
+...
+ 97% 895 + 19\7607531C30005128_20241119_T_ . MTF\SaveHexaPodAxesPosition.csv
+ 99% 898 + 19\7607531C30005128_20241119_T_ . c - 副本 (2)\Settings_BigQuery.csv
+ 99% 904 + 19\7607531C30005128_20241119_T_ . _20241119T150306811_1537047.png
+Files read from disk: 912
+Archive size: 111421510 bytes (107 MiB)
+Everything is Ok
+
+------------Zip with auto removing enabled-------------
+7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15
+Scanning the drive:
+  0M Scan  C:\Users\tding1\Downloads\_Data . AA3\Engineering\SCR_070\2024\11\
+124 folders, 913 files, 165024749 bytes (158 MiB)
+Creating archive: C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+Add new data to archive: 124 folders, 913 files, 165024749 bytes (158 MiB)
+  0%
+  0% 15 + 19\7607531C30005126_20241119_T_1 . _20241119T152212904_152214155.png
+  1% 18 + 19\7607531C30005126_20241119_T_1 . _20241119T152219869_152221133.png
+...
+ 97% 895 + 19\7607531C30005128_20241119_T_ . MTF\SaveHexaPodAxesPosition.csv
+ 99% 898 + 19\7607531C30005128_20241119_T_ . c - 副本 (2)\Settings_BigQuery.csv
+ 99% 904 + 19\7607531C30005128_20241119_T_ . _20241119T150306811_1537047.png
+
+
+Files read from disk: 912
+Archive size: 111421510 bytes (107 MiB)
+  0M Removing C:\Users\tding1\Downloads\_Dat . llimatorAxes_FixedDistance.csv
+  0M 148 Removing C:\Users\tding1\Downloads\_D . ta_Measurements_BigQuery.csv
+...
+  0M 770 Removing C:\Users\tding1\Downloads\ . 41119T150102321_1513551.png
+  0M 903 Removing C:\Users\tding1\Downloads\_D . r_Offset\MeasureImageMTF.csv
+Everything is Ok
+
+WARNINGS for files:
+C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\2024\11\19\7607531C30005128_20241119_T_150045-cc - 副本 (2)\Solder_Offset_Report.csv : 另一个程序正在使用此文件，进程无法访问。
+----------------
+WARNING: Cannot open 1 file
+
+------------Zip with auto removing enable but get deleting error-------------
+
+7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15
+Scanning the drive:
+  0M Scan  C:\Users\tding1\Downloads\_Data . AA3\Engineering\SCR_070\2024\11\
+124 folders, 913 files, 165024749 bytes (158 MiB)
+Creating archive: C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+Add new data to archive: 124 folders, 913 files, 165024749 bytes (158 MiB)
+  0%
+  0% 15 + 19\7607531C30005126_20241119_T_1 . _20241119T152212904_152214155.png
+  1% 18 + 19\7607531C30005126_20241119_T_1 . _20241119T152219869_152221133.png
+...
+ 97% 895 + 19\7607531C30005128_20241119_T_ . MTF\SaveHexaPodAxesPosition.csv
+ 99% 898 + 19\7607531C30005128_20241119_T_ . c - 副本 (2)\Settings_BigQuery.csv
+ 99% 904 + 19\7607531C30005128_20241119_T_ . _20241119T150306811_1537047.png
+WARNING: 另一个程序正在使用此文件，进程无法访问。
+C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\2024\11\19\7607531C30005128_20241119_T_150045-cc - 副本 (2)\Solder_Offset_Report.csv
+ 99% 911 + 19\7607531C30005128_20241119_T_ . )\SvnLogInfo\LogSvnRepoInfo.csv
+
+Files read from disk: 912
+Archive size: 111421510 bytes (107 MiB)
+  0M Removing C:\Users\tding1\Downloads\_Dat . llimatorAxes_FixedDistance.csv
+  0M 148 Removing C:\Users\tding1\Downloads\_D . ta_Measurements_BigQuery.csv
+...
+  0M 770 Removing C:\Users\tding1\Downloads\ . 41119T150102321_1513551.png
+  0M 903 Removing C:\Users\tding1\Downloads\_D . r_Offset\MeasureImageMTF.csv
+
+
+WARNINGS for files:
+C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\2024\11\19\7607531C30005128_20241119_T_150045-cc - 副本 (2)\Solder_Offset_Report.csv : 另一个程序正在使用此文件，进程无法访问。
+----------------
+WARNING: Cannot open 1 file
+
+------------Zip to a exist filewith add-------------
+7-Zip (a) 22.01 (x86) : Copyright (c) 1999-2022 Igor Pavlov : 2022-07-15
+
+Open archive: C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+--
+Path = C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+Type = 7z
+Physical Size = 111421510
+Headers Size = 15235
+Method = LZMA2:24
+Solid = +
+Blocks = 1
+
+Scanning the drive:
+  0M Scan  C:\Users\tding1\Downloads\_Data . AA3\Engineering\SCR_070\2024\11\
+
+2 folders, 1 file, 34886 bytes (35 KiB)
+
+Updating archive: C:\Users\tding1\Downloads\_Data - Copy\AA3\Engineering\SCR_070\AA3_Engineering_SCR_070_2024_11_19-250312182232.7z
+
+Keep old data in archive: 122 folders, 912 files, 164989863 bytes (158 MiB)
+Add new data to archive: 2 folders, 1 file, 34886 bytes (35 KiB)
+
+  0%
+
+ 48% = 19\7607531C30005128_20241119_T_15 . nLogInfo_Measurements_BigQuery.csv
+
+ 99% = 19\7607531C30005128_20241119_T_15 . nLogInfo_Measurements_BigQuery.csv
+
+
+Files read from disk: 1
+Archive size: 111425101 bytes (107 MiB)
+Everything is Ok

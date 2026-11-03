@@ -15,7 +15,6 @@ import threading
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Callable
 
-from .archive_task import ArchiveTask
 from ..utils.module_translator import module_translation as m_tr
 from ..utils.logger import timed
 from ..models.task import TaskConfig
@@ -64,6 +63,7 @@ class ModuleContext:
         log()        — 正式日志, 进文件 + GUI 日志 Tab
         tick()       — 轻量动画, 不进日志, 只在底部状态栏/任务视图闪烁
         store_log()  — 结构化存储日志, 只进文件, 不影响任何 GUI 组件
+        status()     — 推送一条静态状态文本, 不启动动画线程, 直接显示在底部状态栏
 
     tick 架构 (CLI + GUI 统一):
         ModuleContext 内部起一个 0.15s 后台线程, 自己驱动 animate 循环。
@@ -146,11 +146,11 @@ class ModuleContext:
 
         progress = meta.get('progress')
         if progress is not None:
-            bar = ani.next1(progress)
-            if bar:
-                parts.append(bar)
+            bar = ani.next1(progress) + ani.next2() + '|'
+        else:
+            bar = ani.next2() + '|'
 
-        parts.append(ani.next2() + '|')
+        parts.append(bar)
 
         extra = meta.get('data') or []
         if extra:
@@ -179,8 +179,19 @@ class ModuleContext:
     # ------------------------------------------------------------------
 
     def tr(self, key: str) -> str:
-        """翻译 key → 当前语言下的字符串"""
-        return m_tr[key]
+        """
+        翻译 key → 当前语言下的字符串。
+
+        自动补全模块前缀:
+            ctx.tr('Skip')              → 等价于 m_tr['File_Handler.Skip']
+            ctx.tr('ArchiveManager.X')  → key 已含 '.' 时原样使用
+
+        优先使用 ctx.tr('...') 而非直接 m_tr['ModuleName.xxx'],
+        这样模块内部只需写短 key, 模块名由 _current_module 自动推断。
+        """
+        if '.' in key or not self._current_module:
+            return m_tr[key]
+        return m_tr[f"{self._current_module}.{key}"]
 
     # ------------------------------------------------------------------
     # 正式日志 — 进入日志文件和 GUI 日志 Tab
@@ -306,34 +317,52 @@ class LogFolderDir:
     """日志文件夹目录类 — 构造参数来自 archive 模块 settings"""
 
     def __init__(self, directory: Path, relative_path: List[str],
-                 zip_argvs: List[str], save_depth: int,
-                 arc_directory: Optional[Path], logger: logging.Logger):
+                 logger: logging.Logger):
         self.new_name = '_'.join(relative_path)
+        self.directory = directory
+        self.relative_path = relative_path
         self.orig_path = os.path.join(directory, *relative_path)
-
-        if arc_directory is not None:
-            self.target_path = os.path.join(arc_directory,
-                                            *relative_path[:save_depth])
-        else:
-            self.target_path = os.path.join(directory,
-                                            *relative_path[:save_depth])
-
         self.m_time = os.stat(self.orig_path).st_mtime
         self.logger = logger
         self.all_cld = True
-        self.relative_path = relative_path
-        self.ac = ArchiveTask(zip_argvs, '_'.join(relative_path),
-                              self.orig_path, self.target_path, logger)
+        self.module_status: Dict[str, Dict[str, Any]] = {}
 
+    def set_module_status(self,
+                          module_name: str,
+                          *,
+                          success: bool = True,
+                          completion: float = 100.0,
+                          all_done: bool = True,
+                          skipped_due_to_time: bool = False,
+                          error_message: str = ""):
+        """记录某个模块对本文件夹的处理结果。"""
+        self.module_status[module_name] = {
+            "success": bool(success),
+            "completion": float(completion),
+            "all_done": bool(all_done),
+            "skipped_due_to_time": bool(skipped_due_to_time),
+            "error_message": error_message,
+        }
 
-def _parse_zip_argvs(arg_str: str) -> List[str]:
-    """把 't7z-mx5-mmt2' 形式的字符串解析成 ['-t7z', '-mx5', '-mmt2']"""
-    if not arg_str:
-        return ['-t7z', '-mx5', '-mmt2']
-    if isinstance(arg_str, list):
-        return arg_str
-    parts = arg_str.replace(' ', '').split('-')
-    return [f'-{p}' for p in parts if p]
+    def get_module_status(self, module_name: str) -> Dict[str, Any]:
+        """获取某模块的状态。未设置默认返回成功、100%、全部完成。"""
+        return self.module_status.get(
+            module_name, {
+                "success": True,
+                "completion": 100.0,
+                "all_done": True,
+                "skipped_due_to_time": False,
+                "error_message": "",
+            })
+
+    def module_success(self, module_name: str) -> bool:
+        return self.get_module_status(module_name)["success"]
+
+    def module_completion(self, module_name: str) -> float:
+        return self.get_module_status(module_name)["completion"]
+
+    def module_all_done(self, module_name: str) -> bool:
+        return self.get_module_status(module_name)["all_done"]
 
 
 class LogArchiveManager:
@@ -542,11 +571,9 @@ class LogArchiveManager:
             return []
 
         archive_mod = self.task_config.module_settings("archive")
-        zip_argvs = _parse_zip_argvs(
-            archive_mod.get("arguments", "t7z-mx5-mmt2"))
-        save_depth = int(archive_mod.get("save_depth", 1))
-        arc_dir_str = archive_mod.get("target_directory")
-        arc_directory = Path(arc_dir_str) if arc_dir_str else None
+        # save_depth = int(archive_mod.get("save_depth", 1))
+        # arc_dir_str = archive_mod.get("target_directory")
+        # arc_directory = Path(arc_dir_str) if arc_dir_str else None
 
         base_dir = working_dir if depth > 1 else str(self._directory)
         folders = sorted(os.listdir(base_dir))
@@ -563,8 +590,7 @@ class LogArchiveManager:
                                           depth + 1))
             else:
                 folder_list.append(
-                    LogFolderDir(self._directory, re_path_add, zip_argvs,
-                                 save_depth, arc_directory, self.logger))
+                    LogFolderDir(self._directory, re_path_add, self.logger))
 
         return folder_list
 
@@ -665,6 +691,37 @@ class LogArchiveManager:
     # main entry
     # ==================================================================
 
+    def _should_skip_module(self, folder: LogFolderDir, module, settings: dict,
+                            enabled_modules: list) -> tuple:
+        """根据前置模块依赖关系判断是否跳过当前模块。
+
+        Returns: (skip: bool, reason: str)
+        """
+        require_success = settings.get("require_success_from") or []
+        require_completion = settings.get("require_completion_from") or []
+
+        idx = enabled_modules.index(
+            module) if module in enabled_modules else -1
+        prev_modules = enabled_modules[:idx] if idx > 0 else []
+
+        for dep_name in require_success:
+            for pm in prev_modules:
+                if pm.name == dep_name:
+                    if not folder.module_success(dep_name):
+                        return True, (f"前置模块 [{dep_name}] 执行失败，"
+                                      f"已配置为必须成功，跳过当前模块")
+                    break
+
+        for dep_name in require_completion:
+            for pm in prev_modules:
+                if pm.name == dep_name:
+                    if not folder.module_all_done(dep_name):
+                        return True, (f"前置模块 [{dep_name}] 未全部完成，"
+                                      f"已配置为必须全部完成，跳过当前模块")
+                    break
+
+        return False, ""
+
     def run(self):
         if not self.started:
             return
@@ -686,6 +743,8 @@ class LogArchiveManager:
 
         self._progress_total = self.folder_len * len(enabled_modules)
         self._folders_done = 0
+        self._folders_fully_done = 0
+        max_folders = getattr(self.task_config, 'max_folders_per_run', 0)
 
         self.logger.info("📂 " + m_tr["ArchiveManager.HandleFolders"] %
                          self.folder_len)
@@ -711,14 +770,34 @@ class LogArchiveManager:
                 count += 1
                 self._flush_locker(
                     f"[{count}/{self.folder_len}] {folder.orig_path} ⋙")
-                self.logger.info(f"  ⋙⋙⋙ {folder.orig_path}")
+                self.logger.info(
+                    f"  ⋙⋙⋙ [{count}/{self.folder_len}] {folder.orig_path}")
+                folder_fully_done = True
                 for module in enabled_modules:
                     if self._check_interrupted():
                         self._notify_aborted_remaining(enabled_modules)
                         return
-                    self._flush_locker(f"{module.name}  ⋙  ")
                     settings = self.task_config.module_settings(module.name) \
                         or module.defaults
+
+                    skip, reason = self._should_skip_module(
+                        folder, module, settings, enabled_modules)
+                    if skip:
+                        self.logger.info(f"⏭️  跳过模块 [{module.name}]: {reason}")
+                        self._notify_folder_status(folder_idx, module.name,
+                                                   module.display_name, "skip",
+                                                   {"reason": reason})
+                        folder.set_module_status(module.name,
+                                                 success=False,
+                                                 completion=0.0,
+                                                 all_done=False,
+                                                 error_message=reason)
+                        folder_fully_done = False
+                        self._finished_pairs.add((folder_idx, module.name))
+                        self._report_progress()
+                        continue
+
+                    self._flush_locker(f"{module.name}  ⋙  ")
                     self.module_context._current_module = module.name
 
                     self._notify_folder_status(folder_idx, module.name,
@@ -756,9 +835,42 @@ class LogArchiveManager:
                         self._notify_folder_status(
                             folder_idx, module.name, module.display_name,
                             "fail", {"error_message": module_error})
+                        folder.set_module_status(module.name,
+                                                 success=False,
+                                                 completion=0.0,
+                                                 all_done=False,
+                                                 error_message=module_error)
+                        folder_fully_done = False
+                        on_failure = settings.get("on_failure", "continue")
+                        if on_failure == "skip_file":
+                            self.logger.info(
+                                f"⏹️  模块 [{module.name}] 失败，配置为跳过该文件，"
+                                f"跳过剩余模块")
+                            for rest in enabled_modules[enabled_modules.
+                                                        index(module) + 1:]:
+                                self._notify_folder_status(
+                                    folder_idx, rest.name, rest.display_name,
+                                    "skip",
+                                    {"reason": f"前置模块 [{module.name}] 失败"})
+                                folder.set_module_status(
+                                    rest.name,
+                                    success=False,
+                                    completion=0.0,
+                                    all_done=False,
+                                    error_message="前置模块失败")
+                                self._finished_pairs.add(
+                                    (folder_idx, rest.name))
+                                self._report_progress()
+                            folder_fully_done = False
+                            break
                     else:
                         self._notify_folder_status(folder_idx, module.name,
                                                    module.display_name, "done")
+                        if module.name not in folder.module_status:
+                            folder.set_module_status(module.name,
+                                                     success=True,
+                                                     completion=100.0,
+                                                     all_done=True)
 
                     self._finished_pairs.add((folder_idx, module.name))
                     self._flush_locker("✅")
@@ -772,7 +884,10 @@ class LogArchiveManager:
                                 self._notify_aborted_remaining(enabled_modules)
                                 return
                             time.sleep(0.1)
+
                 self._folders_done += 1
+                if folder_fully_done:
+                    self._folders_fully_done += 1
                 if self.folder_status_callback:
                     self.folder_status_callback(
                         -1, "", "", "folder_done", {
@@ -782,6 +897,10 @@ class LogArchiveManager:
                 self._flush_locker("-" * 50)
                 if count < self.folder_len:
                     self.logger.info("-" * 50)
+
+                if max_folders > 0 and self._folders_fully_done >= max_folders:
+                    self.logger.info(f"✅ 已达到单次最大处理文件夹数 {max_folders}，停止本次运行")
+                    break
 
         self.logger.info(pre_fix + " " + m_tr["ArchiveManager.End"] + " " +
                          pre_fix)

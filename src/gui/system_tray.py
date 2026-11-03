@@ -8,6 +8,20 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
 
 from ..utils.constants import APP_NAME
+from ..models.enums import TaskStatus
+
+_STATUS_DETAIL_ORDER = [
+    TaskStatus.RUNNING,
+    TaskStatus.PAUSING,
+    TaskStatus.STOPPING,
+    TaskStatus.PENDING,
+    TaskStatus.WAITING_RESUME,
+    TaskStatus.COUNTDOWN,
+    TaskStatus.COMPLETED,
+    TaskStatus.IDLE,
+    TaskStatus.FAILED,
+    TaskStatus.INTERRUPTED,
+]
 
 
 class SystemTrayIcon(QSystemTrayIcon):
@@ -101,24 +115,40 @@ class SystemTrayIcon(QSystemTrayIcon):
 
     # ---------- Tooltip 刷新 ----------
     def _refresh_tooltip(self):
-        """根据 TaskController 统计任务状态并更新 tooltip"""
+        """根据 TaskController 统计任务状态并更新 tooltip（详细模式）"""
         lines = [APP_NAME]
 
         if self._task_controller:
             try:
                 all_tasks = self._task_controller.get_all_tasks()
                 total = len(all_tasks)
-                active_count = len(self._task_controller.get_active_tasks())
 
-                countdown_count = 0
-                from ..models.enums import TaskStatus
+                status_counts = {}
                 for task in all_tasks.values():
-                    if getattr(task, 'status', None) == TaskStatus.COUNTDOWN:
-                        countdown_count += 1
+                    st = getattr(task, 'status', None)
+                    if st is not None:
+                        status_counts[st] = status_counts.get(st, 0) + 1
 
-                lines.append(self.tr("任务总数: %1", total))
-                lines.append(self.tr("运行中: %1", active_count))
-                lines.append(self.tr("等待中: %1", countdown_count))
+                detail_parts = []
+                for st in _STATUS_DETAIL_ORDER:
+                    count = status_counts.get(st, 0)
+                    if count > 0:
+                        blink = st.dot_blink()
+                        name = st.display_name()
+                        if blink == "fast":
+                            label = f"{name}(快闪)×{count}"
+                        elif blink == "slow":
+                            label = f"{name}(慢闪)×{count}"
+                        else:
+                            label = f"{name}×{count}"
+                        detail_parts.append(f"●{label}")
+
+                if detail_parts:
+                    lines.append(self.tr("共 %1 个任务", total))
+                    lines.append("  ".join(detail_parts))
+                else:
+                    lines.append(self.tr("共 %1 个任务", total))
+                    lines.append(self.tr("无任务"))
             except Exception:
                 pass
 

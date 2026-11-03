@@ -19,7 +19,6 @@ from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "display_name": "图片压缩",
@@ -209,11 +208,11 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
     g_threshold = int(settings.get("time_threshold", 10))
     if g_threshold < 0:
-        ctx.log(m_tr['CC_Disabled_Time'])
+        ctx.log(ctx.tr('CC_Disabled_Time'))
         return
 
     if manager._check_interrupted():
-        ctx.log("File_Handler任务被中断")
+        ctx.log("Image_Compressor任务被中断")
         return
 
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
@@ -224,7 +223,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(m_tr['CC_Config_Disabled'] % name[1:])
+            ctx.log(ctx.tr('CC_Config_Disabled') % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
@@ -236,10 +235,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ])
 
     if not prepared_tasks:
-        ctx.log(m_tr['CC_Config_Empty'])
+        ctx.log(ctx.tr('CC_Config_Empty'))
         return
 
-    ctx.log(m_tr['CC_Config_Loaded'] % len(prepared_tasks))
+    ctx.log(ctx.tr('CC_Config_Loaded') % len(prepared_tasks))
     handler = ImageCompress(folder.orig_path, folder.relative, ctx)
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
@@ -248,7 +247,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
-        ctx.log(m_tr['CC_Done'] % (cc_count, folder.orig_path))
+        ctx.log(ctx.tr('CC_Done') % (cc_count, folder.orig_path))
 
     if folder.all_cld:
         try:
@@ -260,17 +259,27 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"写入时间戳失败: {str(e)}", level='error')
 
     if sk_count > 0:
-        ctx.log(m_tr['CC_Skip'] % sk_count, level='warning')
+        ctx.log(ctx.tr('CC_Skip') % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(m_tr['CC_NotAllDone'], level='warning')
+        ctx.log(ctx.tr('CC_NotAllDone'), level='warning')
     else:
-        ctx.log(m_tr['CC_AllDone'] if cc_count > 0 else m_tr['CC_Zero'])
+        ctx.log(ctx.tr('CC_AllDone') if cc_count > 0 else ctx.tr('CC_Zero'))
+
+    total = cc_count + sk_count
+    completion = (cc_count / total * 100.0) if total > 0 else 100.0
+    folder.set_module_status(
+        MODULE.name,
+        success=all_ok,
+        completion=completion,
+        all_done=(sk_count == 0 and all_ok),
+        skipped_due_to_time=(sk_count > 0),
+    )
 
 
 MODULE = ModuleDefinition(
     name="Image_Compressor",
     display_name="图片压缩模块",
-    description="按匹配规则压缩图片,支持 BMP/JPG/PNG/TIFF/WebP 等格式",
+    description="按正则匹配规则批量压缩图片，支持 BMP/JPG/PNG/TIFF/WebP/BIN 等格式的格式转换与压缩。",
     settings=[
         SettingDefinition(
             "tasks",
@@ -280,8 +289,15 @@ MODULE = ModuleDefinition(
                 "task_lists": [],
                 "markDepth": 0
             },
+            description="配置图片压缩任务列表和标记文件深度。包含任务列表和标记文件位置深度两个子项。",
             schema=[
-                SettingDefinition("markDepth", "标记文件位置深度", "integer", 0),
+                SettingDefinition(
+                    "markDepth",
+                    "标记文件位置深度",
+                    "integer",
+                    0,
+                    description=
+                    "标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。"),
                 SettingDefinition(
                     "task_lists",
                     "任务列表",
@@ -289,32 +305,48 @@ MODULE = ModuleDefinition(
                     default=[],
                     item_label="任务",
                     add_label="+ 添加 压缩任务",
+                    description="定义图片压缩规则列表，每个任务按正则匹配文件并转换为指定格式。",
                     schema=[
-                        SettingDefinition("name",
-                                          "任务名称",
-                                          "string",
-                                          "",
-                                          description="以 '-' 开头可禁用该任务"),
-                        SettingDefinition("format",
-                                          "压缩格式",
-                                          "choice",
-                                          "jpg",
-                                          choices=["jpg", "png"],
-                                          description="jpg=JPG, png=PNG,"),
+                        SettingDefinition(
+                            "name",
+                            "任务名称",
+                            "string",
+                            "",
+                            description=
+                            "任务名称，用于标记文件追踪压缩进度。以 '-' 开头可禁用该任务，不会被加载执行。"),
+                        SettingDefinition(
+                            "format",
+                            "压缩格式",
+                            "choice",
+                            "jpg",
+                            choices=["jpg", "png"],
+                            description=
+                            "图片转换的目标格式。jpg = JPEG 格式（有损压缩、文件更小），png = PNG 格式（无损压缩、保留透明度）。"
+                        ),
                         SettingDefinition(
                             "remaining",
                             "文件时长阈值(S)",
                             "integer",
                             0,
-                            description="0 = 使用全局 time_threshold"),
-                        SettingDefinition("matchs",
-                                          "正则匹配数组",
-                                          "list",
-                                          default=[],
-                                          description="留空则匹配所有文件; 支持正则"),
+                            description=
+                            "文件最后一次修改至今需经过的最少秒数。0 表示使用全局时长阈值的值。设为正数则以此任务自己的阈值为准。"
+                        ),
+                        SettingDefinition(
+                            "matchs",
+                            "正则匹配数组",
+                            "list",
+                            default=[],
+                            description=
+                            "按目录层级渐进的正则表达式列表。每一层对应源目录下的一级子目录。留空则匹配该层所有图片文件。"),
                     ]),
             ]),
-        SettingDefinition("time_threshold", "全局时长阈值(S)", "integer", 10),
+        SettingDefinition(
+            "time_threshold",
+            "全局时长阈值(S)",
+            "integer",
+            10,
+            description=
+            "文件最后一次修改至今需经过的最少秒数，作为所有压缩任务的默认时长阈值。仅当任务自身的文件时长阈值为 0 时生效。"),
     ],
     execute=execute,
     order=10,

@@ -18,14 +18,13 @@ from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "Start": "开始处理文件..",
     "Task_Interrupt": "File_Handler任务被中断",
     "Task_Disabled": "File_Handler任务 %s 已禁用",
     "No_Tasks_Configured": "没有可执行任务",
-    "Tasks_Config_Loaded": "已加载 %d 个文件处理任务",
+    "Tasks_Start": "[>>>>] 已加载 %d 个文件处理任务, 处理任务开始执行...",
     "Keyboard_Interrupt": "收到键盘中断信号，程序终止！",
     "Done": "已处理 %d 个文件，目录: %s",
     "InvidPath": "无效目录: %s",
@@ -38,7 +37,6 @@ MODULE_TRANSLATIONS = {
     "AllDone": "所有文件处理完成",
     "Zero": "没有文件需要处理",
     "NotAllDone": "部分文件未处理完成",
-    "CC_Recheck": "文件已更改，重新检查: %s",
     "File_TargetExist": "目标文件已存在: %s",
     "File_MergeFail": "合并文件夹失败: %s -> %s",
     "File_RenameErr": "重命名失败: %s",
@@ -174,7 +172,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     g_threshold = int(settings.get("time_threshold", 10))
 
     if manager._check_interrupted():
-        ctx.log(m_tr['Task_Interrupt'])
+        ctx.log(ctx.tr('Task_Interrupt'))
         return
 
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
@@ -185,7 +183,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(m_tr['Task_Disabled'] % name[1:])
+            ctx.log(ctx.tr('Task_Disabled') % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
@@ -197,10 +195,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ])
 
     if not prepared_tasks:
-        ctx.log(m_tr['No_Tasks_Configured'])
+        ctx.log(ctx.tr('No_Tasks_Configured'))
         return
 
-    ctx.log(m_tr['Tasks_Config_Loaded'] % len(prepared_tasks))
+    ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
     handler = FileHandler(folder.orig_path, folder.relative_path, ctx)
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
@@ -209,20 +207,40 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
-        ctx.log(m_tr['Done'] % (cc_count, folder.orig_path))
+        if folder.all_cld:
+            change_T = os.path.getmtime(folder.orig_path)
+            mark_path = os.path.join(folder.orig_path,
+                                     'File Handler TimeStamp.txt')
+            try:
+                with open(mark_path, 'w') as f:
+                    f.write(str(change_T))
+            except Exception as e:
+                ctx.log(f"write Mark time Stamp with issues: {str(e)}",
+                        level='error')
+        ctx.log(ctx.tr('Done') % (cc_count, folder.orig_path))
 
     if sk_count > 0:
-        ctx.log(m_tr['Skip'] % sk_count, level='warning')
+        ctx.log(ctx.tr('Skip') % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(m_tr['NotAllDone'], level='warning')
+        ctx.log(ctx.tr('NotAllDone'), level='warning')
     else:
-        ctx.log(m_tr['AllDone'] if cc_count > 0 else m_tr['Zero'])
+        ctx.log(ctx.tr('AllDone') if cc_count > 0 else ctx.tr('Zero'))
+
+    total = cc_count + sk_count
+    completion = (cc_count / total * 100.0) if total > 0 else 100.0
+    folder.set_module_status(
+        MODULE.name,
+        success=all_ok,
+        completion=completion,
+        all_done=(sk_count == 0 and all_ok),
+        skipped_due_to_time=(sk_count > 0),
+    )
 
 
 MODULE = ModuleDefinition(
     name="File_Handler",
     display_name="文件处理模块",
-    description="按匹配规则处理文件或文件夹，包含复制、删除、剪切、操作。",
+    description="按匹配规则处理文件或文件夹，支持复制、删除、剪切等操作，通过正则匹配定位目标文件。",
     settings=[
         SettingDefinition(
             "tasks",
@@ -232,8 +250,15 @@ MODULE = ModuleDefinition(
                 "task_lists": [],
                 "markDepth": 0
             },
+            description="配置文件处理任务列表和标记文件深度。包含任务列表和标记文件位置深度两个子项。",
             schema=[
-                SettingDefinition("markDepth", "标记文件位置深度", "integer", 0),
+                SettingDefinition(
+                    "markDepth",
+                    "标记文件位置深度",
+                    "integer",
+                    0,
+                    description=
+                    "标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。"),
                 SettingDefinition(
                     "task_lists",
                     "任务列表",
@@ -241,39 +266,57 @@ MODULE = ModuleDefinition(
                     default=[],
                     item_label="任务",
                     add_label="+ 添加 处理任务",
+                    description="定义文件处理规则列表，每个任务可按正则匹配文件并执行复制/删除/剪切操作。",
                     schema=[
-                        SettingDefinition("name",
-                                          "任务名称",
-                                          "string",
-                                          "",
-                                          description="以 '-' 开头可禁用该任务"),
+                        SettingDefinition(
+                            "name",
+                            "任务名称",
+                            "string",
+                            "",
+                            description=
+                            "任务名称，用于标记文件追踪执行进度。以 '-' 开头可禁用该任务，不会被加载执行。"),
                         SettingDefinition(
                             "action",
                             "执行操作",
                             "choice",
                             "copy",
                             choices=["copy", "delete", "cut"],
-                            description="copy=复制, delete=删除, cut=剪切"),
+                            description=
+                            "对匹配文件执行的操作类型。copy = 复制到目标目录，delete = 直接删除文件，cut = 剪切（复制后删除源文件）。"
+                        ),
                         SettingDefinition(
                             "remaining",
                             "文件时长阈值(S)",
                             "integer",
                             0,
-                            description="0 = 使用全局 time_threshold"),
-                        SettingDefinition("matchs",
-                                          "正则匹配数组",
-                                          "list",
-                                          default=[],
-                                          description="留空则匹配所有文件; 支持正则"),
-                        SettingDefinition("targetDir",
-                                          "目标目录路径",
-                                          "path",
-                                          "",
-                                          description="可选，目标目录路径，复制或剪切是生效.",
-                                          path_mode="directory"),
+                            description=
+                            "文件最后一次修改至今需经过的最少秒数。0 表示使用全局 time_threshold 的值。设为正数则以此任务自己的阈值为准。"
+                        ),
+                        SettingDefinition(
+                            "matchs",
+                            "正则匹配数组",
+                            "list",
+                            default=[],
+                            description=
+                            "按目录层级渐进的正则表达式列表。每一层对应源目录下的一级子目录。留空则匹配该层所有文件/文件夹。"
+                        ),
+                        SettingDefinition(
+                            "targetDir",
+                            "目标目录路径",
+                            "path",
+                            "",
+                            description=
+                            "复制或剪切操作的目标文件夹路径。仅当 action 为 copy 或 cut 时生效。留空则操作将无法执行。",
+                            path_mode="directory"),
                     ]),
             ]),
-        SettingDefinition("time_threshold", "全局时阈(S)", "integer", 10),
+        SettingDefinition(
+            "time_threshold",
+            "全局时长阈值(S)",
+            "integer",
+            10,
+            description="文件最后一次修改至今需经过的最少秒数，作为所有任务的默认时长阈值。仅当任务自身的文件时长阈值为 0 时生效。"
+        ),
     ],
     execute=execute,
     order=10,
@@ -434,7 +477,7 @@ class FileHandler:
                 return True
 
         except Exception as e:
-            self.ctx.log(m_tr['File_Handler.Action_Error'] % action % path % e,
+            self.ctx.log(self.ctx.tr('Action_Error') % (action, path, e),
                          level='error')
             return False
         return False
@@ -455,8 +498,7 @@ class FileHandler:
 
         # 检查目录是否存在
         if not os.path.exists(ab_ph):
-            self.ctx.log(m_tr['File_Handler.InvidPath'] % ab_ph,
-                         level='warning')
+            self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
             return
 
         if mark_level == 0:
@@ -481,8 +523,8 @@ class FileHandler:
                             try:
                                 file_time = int(os.stat(file_abph).st_mtime)
                             except OSError as e:
-                                self.ctx.log(m_tr['File_Handler.OSError'] %
-                                             file_abph % e,
+                                self.ctx.log(self.ctx.tr('OSError') %
+                                             (file_abph, e),
                                              level='error')
                                 self.skd += 1
                                 self.all_ccd[name] = False
@@ -525,7 +567,7 @@ class FileHandler:
                                     [*re_ph, file_name])
 
         except Exception as e:
-            self.ctx.log(m_tr['File_Handler.Lookup_Error'] % ab_ph % e,
+            self.ctx.log(self.ctx.tr('Lookup_Error') % (ab_ph, e),
                          level='error')
 
         if mark_level == 0:
@@ -536,10 +578,10 @@ class FileHandler:
                 if not self._update_mark_file():
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
-                    self.ctx.log(m_tr['File_Handler.Update_Mark_File_Failed'],
+                    self.ctx.log(self.ctx.tr('Update_Mark_File_Failed'),
                                  level='error')
             except Exception as e:
-                self.ctx.log(m_tr['File_Handler.Write_Mark_File_Failed'] % e,
+                self.ctx.log(self.ctx.tr('Write_Mark_File_Failed') % e,
                              level='error')
                 for key in self.all_ccd:
                     self.all_ccd[key] = False
@@ -569,12 +611,12 @@ class FileHandler:
         self.all_ccd = {}
 
         # 启动一个空动画帧, 让 tick 机制有持续输出
-        self.ctx.tick(action="..", filename=m_tr['File_Handler.Start'])
+        self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 
         try:
             self._cc_lookup(tasks, mark_level)
         except KeyboardInterrupt:
-            self.ctx.log(m_tr['File_Handler.Keyboard_Interrupt'])
+            self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
             return self.ccd, self.skd, False
         except Exception as e:
             self.ctx.log(f"运行错误: {e}", level='error')

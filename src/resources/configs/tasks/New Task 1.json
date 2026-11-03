@@ -1,6 +1,5 @@
 {
   "task_name": "New Task 1",
-  "task_mode": "scheduled",
   "schedule_time": 60,
   "use_global_schedule": false,
   "debug": false,

@@ -1,0 +1,79 @@
+{
+  "task_name": "新建任务4",
+  "schedule_time": 3600,
+  "use_global_schedule": false,
+  "debug": false,
+  "wait_time": 5,
+  "max_folders_per_run": 0,
+  "machine_name": "Gen6AA",
+  "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
+  "list_depth": 4,
+  "modules": {
+    "Test_Module": {
+      "enabled": true,
+      "duration_seconds": 5,
+      "tick_interval": "0.15",
+      "log_every_n_ticks": 5,
+      "store_every_n_ticks": 3,
+      "enable_phase2": true,
+      "simulate_failure": false,
+      "force_result": "success",
+      "completion_percentage": 100
+    },
+    "File_Handler": {
+      "enabled": true,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": [
+          {
+            "name": "",
+            "action": "delete",
+            "remaining": 0,
+            "matchs": [
+              "TEsT"
+            ],
+            "targetDir": ""
+          }
+        ]
+      },
+      "time_threshold": 10,
+      "on_failure": "continue"
+    },
+    "Image_Compressor": {
+      "enabled": false,
+      "tasks": {
+        "markDepth": 0,
+        "task_lists": []
+      },
+      "time_threshold": 10,
+      "on_failure": "continue"
+    },
+    "File_Archiver": {
+      "enabled": false,
+      "target_directory": "",
+      "save_depth": 1,
+      "time_threshold": 100,
+      "arguments": "t7z-mx5-mmt2",
+      "compression_engine": "auto",
+      "seven_zip_path": "",
+      "name_separator": "_",
+      "name_include_timestamp": true,
+      "name_timestamp_format": "%y%m%d%H%M%S",
+      "name_timestamp_separator": "-",
+      "on_failure": "continue"
+    }
+  },
+  "module_order": [
+    "Test_Module",
+    "File_Handler",
+    "Image_Compressor",
+    "File_Archiver"
+  ],
+  "cleanup_enabled": false,
+  "cleanup_depth": 2,
+  "cleanup_blacklist": [],
+  "log_save_enabled": false,
+  "log_save_path": "",
+  "group_id": "d34a459b",
+  "last_run_end_time": "2026-11-03T21:39:11.397470"
+}

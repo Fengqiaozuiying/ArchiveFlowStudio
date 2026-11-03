@@ -24,7 +24,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from ..models.task import TaskInfo, TaskConfig, FolderInfo, TaskMode
+from ..models.task import TaskInfo, TaskConfig, FolderInfo
 from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup, DEFAULT_GROUP_ID, new_group_id
@@ -123,7 +123,6 @@ class TaskController(QObject):
             return False
 
         task.loop_enabled = True
-        task.config.task_mode = TaskMode.SCHEDULED
         delay = self._resolve_schedule_time(task)
         task.config.schedule_time = delay
         self.save_task(task_id)

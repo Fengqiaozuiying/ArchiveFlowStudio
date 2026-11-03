@@ -1,6 +1,5 @@
 {
   "task_name": "新建任务3212",
-  "task_mode": "scheduled",
   "schedule_time": 62,
   "use_global_schedule": false,
   "debug": false,

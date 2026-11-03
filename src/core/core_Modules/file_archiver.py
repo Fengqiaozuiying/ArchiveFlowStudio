@@ -3,21 +3,25 @@
 import os
 import time
 from pathlib import Path
+import re
+import sys
+import json
+import shutil
+import subprocess
+from typing import List
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
-from ...utils.module_translator import module_translation as m_tr
 
 MODULE_TRANSLATIONS = {
     "display_name": "压缩文件",
     "description": "按时间和数量限制将文件夹压缩到目标目录。",
-    "AR_Start": "压缩任务开始执行...",
-    "AR_Count": "正在压缩 [%d/%d] [%d/%d]",
+    "Tasks_Start": "[>>>>] 压缩任务开始执行...",
+    "FH_CheckFail": "文件已更改: %s, 需要重新执行File Handler模块, 压缩跳过",
+    "FH_CheckError": "检查文件夹时间戳失败: %s",
+    "TarExist": "重命名目标文件夹:'%s' 存在,\n 请重命名或将其删除后点击确认",
     "AR_Done": "压缩完成: %s",
     "AR_Succ": "压缩任务完成: 处理 %d 个文件",
-    "AR_Zero": "没有文件需要压缩",
-    "AR_Disabled": "压缩任务已禁用",
-    "AR_Disabled_Time": "压缩任务已禁用 (时间/数量设置)",
     "AR_Stop": "压缩任务停止",
     "AR_Error": "压缩错误",
     "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)",
@@ -25,30 +29,65 @@ MODULE_TRANSLATIONS = {
 }
 
 
+def _resolve_system_7z_path(custom_path: str = "") -> str:
+    """查找系统安装的 7z.exe 路径。
+
+    优先级：用户指定路径 > 系统 PATH > 常见安装目录。
+    找不到返回空字符串。
+    """
+    if custom_path:
+        p = custom_path.strip().strip('"')
+        if os.path.isfile(p):
+            return p
+        return ""
+
+    path_exe = shutil.which("7z")
+    if path_exe:
+        return path_exe
+
+    candidates = [
+        r"C:\Program Files\7-Zip\7z.exe",
+        r"C:\Program Files (x86)\7-Zip\7z.exe",
+        r"C:\Program Files\7-Zip\7za.exe",
+        r"C:\Program Files (x86)\7-Zip\7za.exe",
+    ]
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return ""
+
+
 def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     errors = []
 
-    quantity = values.get("quantity")
-    if quantity is not None and quantity != "":
-        try:
-            q = int(quantity)
-            if q < 0:
-                errors.append(
-                    ValidationError(
-                        key="quantity",
-                        message="单次压缩数量不能为负数",
-                    ))
-            elif q > 10000:
-                errors.append(
-                    ValidationError(
-                        key="quantity",
-                        message="单次压缩数量过大 (上限 10000)",
-                    ))
-        except (ValueError, TypeError):
+    engine = values.get("compression_engine", "auto")
+    if engine not in ("auto", "system_7z", "bundled"):
+        errors.append(
+            ValidationError(
+                key="compression_engine",
+                message="压缩引擎选项无效，应为 auto / system_7z / bundled",
+            ))
+
+    if engine == "system_7z":
+        custom = values.get("seven_zip_path", "") or ""
+        found = _resolve_system_7z_path(custom)
+        if not found:
             errors.append(
                 ValidationError(
-                    key="quantity",
-                    message="单次压缩数量必须是整数",
+                    key="seven_zip_path",
+                    message="未找到 7z.exe，请安装 7-Zip 或指定正确路径，"
+                    "或将压缩引擎改为 auto / bundled",
+                ))
+
+    ts_fmt = values.get("name_timestamp_format")
+    if ts_fmt is not None and ts_fmt != "":
+        try:
+            time.strftime(str(ts_fmt), time.localtime())
+        except Exception:
+            errors.append(
+                ValidationError(
+                    key="name_timestamp_format",
+                    message="时间戳格式无效，请使用有效的 strftime 格式",
                 ))
 
     time_threshold = values.get("time_threshold")
@@ -90,127 +129,759 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
 
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
-
-    if not manager.task_config.is_module_enabled("archive"):
-        ctx.log(m_tr['AR_Disabled'])
-        manager._flush_locker(m_tr['AR_Disabled'])
-        return 0
-
-    zip_qty = int(settings.get("quantity", 50))
     zip_t = int(settings.get("time_threshold", 100))
+    ctx.log(ctx.tr('Tasks_Start'))
 
-    if zip_qty <= 0 or zip_t <= 0:
-        ctx.log(m_tr['AR_Disabled_Time'])
-        manager._flush_locker(m_tr['AR_Disabled_Time'])
-        return 0
+    fo = folder
+    if manager._check_interrupted():
+        ctx.log("压缩任务被中断")
+        return
 
-    manager._flush_locker("Archive Ongoing.........")
-    ctx.log(m_tr['AR_Start'])
-
-    count = 0
-    i = 0
-
-    for fo in manager.folder_list:
-        if manager._check_interrupted():
-            ctx.log("压缩任务被中断")
-            break
-
-        if count >= zip_qty:
-            break
-
-        ctx.log(m_tr['AR_Count'] %
-                (count + 1, zip_qty, i + 1, manager.folder_len))
-        ctx.log(f"[AR]  [>>>>] {fo.orig_path}")
-
-        if (time.time() - fo.m_time) <= zip_t:
-            time_left = (zip_t - (time.time() - fo.m_time)) / 60
-            ctx.log(m_tr['Zip_TimeCheck'] % (fo.orig_path, time_left))
-            ctx.tick_action("wait", fo.orig_path)
-            i += 1
-            manager._flush_locker(m_tr['Zip_TimeCheck'] %
-                                  (fo.orig_path, time_left))
-            manager._report_progress()
-            continue
-
-        cc_mod = manager.task_config.module_settings("file_CDC")
-        cc_tasks_list = (cc_mod.get("cc_tasks") or {}).get("Tasks") or []
-        has_cc_tasks = manager.task_config.is_module_enabled("file_CDC") and \
-            len(cc_tasks_list) > 0
-
-        if has_cc_tasks:
-            if fo.all_cld:
-                mark_path = os.path.join(fo.orig_path, 'CC TimeStamp.txt')
-                try:
-                    change_T = os.path.getmtime(fo.orig_path)
-                    with open(mark_path, 'r') as f:
-                        mark_time = float(f.read())
-                    if abs(mark_time - change_T) > 5:
-                        ctx.log(m_tr['CC_Recheck'] % fo.orig_path)
-                        i += 1
-                        manager._flush_locker(m_tr['CC_Recheck'] %
-                                              fo.orig_path)
-                        manager._report_progress()
-                        continue
-                    else:
-                        os.remove(mark_path)
-                except Exception as e:
-                    ctx.log(f"读取时间戳失败: {str(e)}", level='error')
-            else:
-                ctx.log(m_tr['CC_Check'] % fo.orig_path)
-                i += 1
-                manager._flush_locker(m_tr['CC_Check'] % fo.orig_path)
-                manager._report_progress()
-                continue
-
-        fo.ac.create_zip_name()
+    if (time.time() - fo.m_time) <= zip_t:
+        time_left = (zip_t - (time.time() - fo.m_time)) / 60
+        ctx.log(ctx.tr('Zip_TimeCheck') % (fo.orig_path, time_left))
+        ctx.tick_action("wait", fo.orig_path)
         manager._flush_locker(
-            f"[{count + 1}/{min(zip_qty, manager.folder_len)}] "
-            f"{fo.ac.path} ==> {fo.ac.new_path_name_type}  ⋙  ")
-        ctx.tick_action("zip", fo.ac.new_path_name_type)
+            ctx.tr('Zip_TimeCheck') % (fo.orig_path, time_left))
+        manager._report_progress()
+        folder.set_module_status(MODULE.name,
+                                 success=True,
+                                 completion=0.0,
+                                 all_done=False,
+                                 skipped_due_to_time=True)
+        return
 
-        result = fo.ac.run()
+    fh_mod = manager.task_config.module_settings("File_Handler")
+    fh_tasks_list = (fh_mod.get("cc_tasks") or {}).get("Tasks") or []
+    has_cc_tasks = manager.task_config.is_module_enabled("File_Handler") and \
+        len(fh_tasks_list) > 0
+
+    if has_cc_tasks:
+        if fo.all_cld:
+            mark_path = os.path.join(fo.orig_path,
+                                     'File Handler TimeStamp.txt')
+            try:
+                change_T = os.path.getmtime(fo.orig_path)
+                with open(mark_path, 'r') as f:
+                    mark_time = float(f.read())
+                if abs(mark_time - change_T) > 5:
+                    ctx.log(ctx.tr('FH_CheckFail') % fo.orig_path)
+                    manager._flush_locker(
+                        ctx.tr('FH_CheckFail') % fo.orig_path)
+                    manager._report_progress()
+                    folder.set_module_status(MODULE.name,
+                                             success=False,
+                                             completion=0.0,
+                                             all_done=False,
+                                             error_message="文件已更改")
+                    return
+                else:
+                    os.remove(mark_path)
+            except Exception as e:
+                ctx.log(ctx.tr('FH_CheckError') % str(e), level='error')
+        else:
+            ctx.log(ctx.tr('FH_CheckFail') % fo.orig_path)
+            manager._flush_locker(ctx.tr('FH_CheckFail') % fo.orig_path)
+            manager._report_progress()
+            folder.set_module_status(MODULE.name,
+                                     success=False,
+                                     completion=0.0,
+                                     all_done=False,
+                                     error_message="前置处理未完成")
+            return
+
+        zip_argvs = _parse_zip_argvs(settings.get("arguments", "t7z-mx5-mmt2"))
+        save_depth = int(settings.get("save_depth", 1))
+        arc_dir_str = settings.get("target_directory")
+        arc_directory = Path(arc_dir_str) if arc_dir_str else None
+        target_path = os.path.join(
+            arc_directory if arc_directory else folder.directory,
+            *folder.relative_path[:save_depth])
+        Archiver = FileArchiver(folder, zip_argvs, target_path, ctx, settings)
+        Archiver.create_zip_name()
+        manager._flush_locker(
+            f"[>>>>] "
+            f"{Archiver.path} ==> {Archiver.new_path_name_type}  ⋙  ")
+        ctx.tick_action("zip", Archiver.new_path_name_type)
+
+        result = Archiver.run()
 
         if result == 0:
             manager._flush_locker("✅")
-            ctx.log(f"[AR]  [Done]  {fo.ac.new_path_name_type}")
-            ctx.tick_action("done", fo.ac.new_path_name_type)
-            count += 1
-            i += 1
+            ctx.log(f"[AR]  [Done]  {Archiver.new_path_name_type}")
+            ctx.tick_action("done", Archiver.new_path_name_type)
             manager._report_progress()
+            folder.set_module_status(MODULE.name,
+                                     success=True,
+                                     completion=100.0,
+                                     all_done=True)
         else:
             if result == -88:
-                ctx.log(m_tr['ArchiveManager.LogA_ConflictErr'],
+                ctx.log(ctx.tr('ArchiveManager.LogA_ConflictErr'),
                         level='warning')
             else:
-                ctx.log(f"[AR]  [Error]  {fo.ac.new_path_name_type}",
+                ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
                         level='error')
                 ctx.log(f"压缩错误: {result}", level='error')
                 manager._flush_locker(f"⚠︎{result}")
-            ctx.log(m_tr['AR_Stop'], level='error')
+            ctx.log(ctx.tr('AR_Stop'), level='error')
             manager._report_progress()
-            continue
-
-    ctx.log(m_tr['AR_Zero'] if count == 0 else m_tr['AR_Succ'] % count)
-    return count
+            folder.set_module_status(MODULE.name,
+                                     success=False,
+                                     completion=0.0,
+                                     all_done=False,
+                                     error_message=f"压缩错误: {result}")
+            return
+    else:
+        folder.set_module_status(MODULE.name,
+                                 success=True,
+                                 completion=100.0,
+                                 all_done=True)
+    return
 
 
 MODULE = ModuleDefinition(
     name="File_Archiver",
     display_name="文件压缩模块",
-    description="按时间和数量限制将文件夹压缩到目标目录。",
+    description=
+    "按时间阈值将源文件夹压缩为 7z/zip 归档文件，输出到指定目标目录。支持三种压缩引擎：自动选择、系统 7-Zip、自带库。",
     settings=[
-        SettingDefinition("target_directory",
-                          "目标文件夹",
-                          "path",
-                          "",
-                          path_mode="directory"),
-        SettingDefinition("save_depth", "保存文件索引深度", "integer", 1),
-        SettingDefinition("time_threshold", "文件存在时长阈值", "integer", 100),
-        SettingDefinition("quantity", "单次压缩数量", "integer", 50),
-        SettingDefinition("arguments", "压缩额外参数", "string", "t7z-mx5-mmt2"),
+        SettingDefinition(
+            "target_directory",
+            "目标文件夹",
+            "path",
+            "",
+            description="压缩归档文件的输出目录。程序会将压缩后的 .7z/.zip 文件存放到此路径下。",
+            path_mode="directory"),
+        SettingDefinition(
+            "save_depth",
+            "保存文件索引深度",
+            "integer",
+            1,
+            description=
+            "从源路径根目录开始，保留多少层目录结构到目标路径中。1 表示仅保留第一层，数值越大保留的层级越多。范围 0 ~ 10。"),
+        SettingDefinition(
+            "time_threshold",
+            "文件存在时长阈值(S)",
+            "integer",
+            100,
+            description="源文件夹最后一次修改至今需经过的最少秒数，到达此时间后才会触发压缩。范围 >= 0。"),
+        SettingDefinition(
+            "arguments",
+            "压缩额外参数",
+            "string",
+            "t7z-mx5-mmt2",
+            description=
+            "传递给 7z 的额外命令行参数，以 '-' 分隔。如 t7z-mx5-mmt2 会解析为 -t7z -mx5 -mmt2。"),
+        SettingDefinition(
+            "compression_engine",
+            "压缩引擎",
+            "choice",
+            "auto",
+            choices=["auto", "system_7z", "bundled"],
+            description=
+            "auto = 优先查找系统安装的 7-Zip，找不到则使用程序自带库；system_7z = 强制使用系统 7-Zip（需已安装）；bundled = 强制使用程序自带压缩库。"
+        ),
+        SettingDefinition(
+            "seven_zip_path",
+            "7z.exe 路径",
+            "path",
+            "",
+            description=
+            "手动指定 7z.exe 的完整路径。仅在压缩引擎设为 system_7z 时生效，留空则自动搜索常见安装目录和系统 PATH。",
+            path_mode="file"),
+        SettingDefinition("name_separator",
+                          "路径组件连接符号",
+                          "string",
+                          "_",
+                          description="压缩包名称中各路径层级之间的连接字符，默认使用下划线 _。"),
+        SettingDefinition(
+            "name_include_timestamp",
+            "名称包含时间戳",
+            "boolean",
+            True,
+            description="是否在压缩包文件名中附加当前时间戳，用于区分不同时间的归档。勾选后文件名格式为：路径名-时间戳.7z。"),
+        SettingDefinition(
+            "name_timestamp_format",
+            "时间戳格式",
+            "string",
+            "%y%m%d%H%M%S",
+            description=
+            "压缩包名称中时间戳的 strftime 格式字符串。例如 %y%m%d%H%M%S 会生成如 261103143025 的时间戳。"
+        ),
+        SettingDefinition("name_timestamp_separator",
+                          "名称与时间戳连接符号",
+                          "string",
+                          "-",
+                          description="压缩包路径名与时间戳之间的分隔符，默认为短横线 -。"),
     ],
     execute=execute,
     order=30,
     version="1.0",
     module_translations=MODULE_TRANSLATIONS,
 )
+
+
+def _parse_zip_argvs(arg_str: str) -> List[str]:
+    """把 't7z-mx5-mmt2' 形式的字符串解析成 ['-t7z', '-mx5', '-mmt2']"""
+    if not arg_str:
+        return ['-t7z', '-mx5', '-mmt2']
+    if isinstance(arg_str, list):
+        return arg_str
+    parts = arg_str.replace(' ', '').split('-')
+    return [f'-{p}' for p in parts if p]
+
+
+class FileArchiver:
+    """压缩任务类"""
+
+    def __init__(self,
+                 folder: LogFolderDir,
+                 zip_opts: List[str],
+                 target_path: str,
+                 ctx: ModuleContext,
+                 settings: dict = None,
+                 delete: bool = True):
+        self.settings = settings or {}
+        self.zip_opts = zip_opts
+        sep = str(self.settings.get("name_separator", "_") or "_")
+        self.new_name = sep.join(folder.relative_path)
+        self.path = folder.orig_path
+        self.relative_path = folder.relative_path
+        self.target_path = target_path
+        self.ctx = ctx
+        self.delete = delete
+        self.interrupted = False
+        self.name_created = False
+        self.new_path_name = ""
+        self.new_path_name_type = ""
+        self.executable_path = self._find_7zip()
+
+    # ------------------------------------------------------------------
+    # 工具方法
+    # ------------------------------------------------------------------
+    def _find_7zip(self) -> str:
+        engine = self.settings.get("compression_engine", "auto")
+        custom = self.settings.get("seven_zip_path", "") or ""
+
+        bundled = self._bundled_7zip_path()
+
+        if engine == "bundled":
+            return bundled
+
+        if engine == "system_7z":
+            found = _resolve_system_7z_path(custom)
+            if found:
+                self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
+                return found
+            self.ctx.log("未找到系统 7z.exe，回退到自带库", level='warning')
+            return bundled
+
+        found = _resolve_system_7z_path(custom)
+        if found:
+            self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
+            return found
+        self.ctx.log("未找到系统 7z.exe，使用自带库", level='info')
+        return bundled
+
+    @staticmethod
+    def _bundled_7zip_path() -> str:
+        if getattr(sys, 'frozen', False):
+            base = sys._MEIPASS
+        else:
+            base = os.path.abspath(".")
+        bundled = os.path.join(base, "Modules", "Sevenzip", "7z2409-extra",
+                               "7za.exe")
+        return bundled
+
+    @staticmethod
+    def _extract_filename(path_str: str) -> str:
+        """从 7zip 输出的路径中提取文件名"""
+        fname = path_str.split("\\")[-1].strip()
+        return fname if fname else path_str.strip()
+
+    def create_zip_name(self):
+        include_ts = bool(self.settings.get("name_include_timestamp", True))
+        ts_fmt = str(
+            self.settings.get("name_timestamp_format", "%y%m%d%H%M%S")
+            or "%y%m%d%H%M%S")
+        ts_sep = str(self.settings.get("name_timestamp_separator", "-") or "-")
+
+        base_name = self.new_name
+        if include_ts:
+            try:
+                ts_str = time.strftime(ts_fmt, time.localtime())
+            except Exception:
+                ts_str = time.strftime("%y%m%d%H%M%S", time.localtime())
+            new_name = f"{base_name}{ts_sep}{ts_str}"
+        else:
+            new_name = base_name
+
+        self.new_path_name = os.path.join(self.target_path, new_name)
+        all_opts = " ".join(self.zip_opts)
+        m = re.search(r'-t(\S+)', all_opts)
+        self.zip_type = m.group(1) if m else "7z"
+        self.new_path_name_type = f'{self.new_path_name}.{self.zip_type}'
+        self.name_created = True
+
+    # ------------------------------------------------------------------
+    # 安全文件操作
+    # ------------------------------------------------------------------
+    def _safe_rename(self,
+                     src: str,
+                     dst: str,
+                     max_retries: int = 5,
+                     delay: int = 2) -> bool:
+        for attempt in range(max_retries):
+            try:
+                if os.path.exists(dst):
+                    if os.path.isdir(dst):
+                        shutil.rmtree(dst)
+                    else:
+                        os.remove(dst)
+                os.rename(src, dst)
+                return True
+            except (OSError, PermissionError) as e:
+                if attempt < max_retries - 1:
+                    self.ctx.log(f"重命名尝试 {attempt + 1} 失败: {e}",
+                                 level='warning')
+                    time.sleep(delay)
+        self.ctx.log(f"重命名失败 {src} -> {dst}", level='error')
+        return False
+
+    def _safe_remove(self,
+                     path: str,
+                     max_retries: int = 5,
+                     delay: int = 2) -> bool:
+        for attempt in range(max_retries):
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+                else:
+                    shutil.rmtree(path)
+                return True
+            except (OSError, PermissionError) as e:
+                if attempt < max_retries - 1:
+                    self.ctx.log(f"删除尝试 {attempt + 1} 失败: {e}",
+                                 level='warning')
+                    time.sleep(delay)
+        self.ctx.log(f"删除失败 {path}", level='error')
+        return False
+
+    _MARKER_NAME = ".del_pending.json"
+    _MARKER_TOLERANCE = 5.0
+
+    def _write_delete_marker(self, workpath: str) -> None:
+        marker_path = os.path.join(workpath, self._MARKER_NAME)
+        try:
+            open(marker_path, 'w').close()
+            mtime = os.path.getmtime(workpath)
+            with open(marker_path, 'w', encoding='utf-8') as f:
+                json.dump(
+                    {
+                        "mtime":
+                        mtime,
+                        "created_at":
+                        time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
+                    }, f)
+            self.ctx.log(f"已创建删除标志，等待下次清理: {marker_path}", level='warning')
+        except Exception as e:
+            self.ctx.log(f"创建删除标志失败: {e}", level='warning')
+
+    def _check_delete_marker(self, workpath: str) -> bool:
+        marker_path = os.path.join(workpath, self._MARKER_NAME)
+        if not os.path.exists(marker_path):
+            return False
+        try:
+            with open(marker_path, 'r', encoding='utf-8') as f:
+                info = json.load(f)
+            recorded = info.get("mtime", 0)
+            current = os.path.getmtime(workpath)
+            if abs(current - recorded) <= self._MARKER_TOLERANCE:
+                self.ctx.log(f"发现删除标志，无新文件进入，跳过压缩直接删除: {workpath}",
+                             level='warning')
+                return True
+            else:
+                self.ctx.log(f"发现删除标志但 workpath 有新变更，需重新压缩", level='info')
+                return False
+        except Exception as e:
+            self.ctx.log(f"读取删除标志失败: {e}", level='warning')
+            return False
+
+    def _clear_delete_marker(self, workpath: str) -> None:
+        marker_path = os.path.join(workpath, self._MARKER_NAME)
+        if os.path.exists(marker_path):
+            try:
+                os.remove(marker_path)
+            except Exception:
+                pass
+
+    def _merge_folders(self, src: str, dst: str) -> bool:
+        try:
+            os.makedirs(dst, exist_ok=True)
+            for entry in os.listdir(src):
+                s = os.path.join(src, entry)
+                d = os.path.join(dst, entry)
+                if os.path.exists(d):
+                    if os.path.isdir(s):
+                        if not self._merge_folders(s, d):
+                            return False
+                    else:
+                        os.replace(s, d)
+                else:
+                    shutil.move(s, d)
+            return True
+        except Exception as e:
+            self.ctx.log(f"合并文件夹失败 {src} -> {dst}: {e}", level='error')
+            return False
+
+    # ------------------------------------------------------------------
+    # 7zip 输出解析与 tick 推送
+    # ------------------------------------------------------------------
+    def _zip_core(self, cmd: str) -> int:
+        """
+        执行 7zip 命令行并逐行解析输出，通过 ctx.tick() 推送进度。
+
+        解析逻辑参考 Modules/Sevenzip/ZipLog.txt 中的 7zip 原生输出格式。
+        """
+        total_files = ""
+        state = -1
+        progress, data = -1, []
+        action, filename = "", ""
+        _RE_SCAN_RESULT = re.compile(
+            r'^(?!Add new data to archive:)(\d+) folders, (\d+) files, (\d+) bytes'
+        )
+        _RE_PROGRESS_PLUS = re.compile(r'^\s*(\d+)%\s+(\d+)\s*\+\s+(.+)$')
+        _RE_PROGRESS_EQ = re.compile(r'^\s*(\d+)%\s*=\s+(.+)$')
+        _RE_SCAN_LINE = re.compile(r'^\s*(\d+)M\s+Scan\s+(.+)$')
+        _RE_REMOVE_LINE = re.compile(
+            r'^\s*(\d+)M\s+(?:(\d+)\s+)?Removing\s+(.+)$')
+        prefixes = [
+            "7-Zip",  # 0
+            "Scanning the drive:",  # 1
+            None,  # 2  Scan tick (regex)
+            None,  # 3  bare scan result (regex)
+            "Creating archive:",  # 4
+            "Add new data to archive:",  # 5
+            None,  # 6  + / = tick (regex)
+            "Files read from disk:",  # 7
+            "Archive size:",  # 8
+            None,  # 9  Removing tick (regex)
+            "Everything is Ok",  # 10
+            "WARNING:",  # 11
+            "WARNINGS for files:",  # 12
+            "Warnings in archives:",  # 13
+            "Open archive:",  # 14
+            "Updating archive:",  # 15
+            "Keep old data in archive:",  # 16
+        ]
+
+        try:
+            with subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+            ) as proc:
+                for line in proc.stdout:
+                    li = line.rstrip()
+                    if not li.replace(" ", ""):
+                        continue
+
+                    matched = False
+                    for idx, prefix in enumerate(prefixes):
+                        if prefix and li.startswith(prefix):
+                            matched = True
+                            state = idx
+                            action = prefix
+                            filename = li[len(prefix):].strip()
+                            progress, data = -1, []
+                            if idx == 5:
+                                m = re.search(r'(\d+)\s+files', li)
+                                if m:
+                                    total_files = m.group(1)
+                            break
+
+                    if matched:
+                        if state == 0:
+                            pass
+                        elif state in (1, 4, 5, 7, 8, 10, 14, 15, 16):
+                            self.ctx.log(f"{action}{filename}", level='info')
+                            self.ctx.status(f"{action}{filename}",
+                                            color='cyan')
+                        elif state in (11, 12, 13):
+                            self.ctx.log(f"{action} {filename}".strip(),
+                                         level='warning')
+                    else:
+
+                        # ---- 裸扫描结果行 ----
+                        if _RE_SCAN_RESULT.search(li):
+                            state = 3
+                            action, filename = ("", li)
+                            progress, data = -1, []
+                            self.ctx.log(f"{action}{filename}", level='info')
+                            self.ctx.status(f"{action}{filename}",
+                                            color='cyan')
+
+                        # ---- 纯 "  0%" ----
+                        elif li.strip() == "0%":
+                            state = 6
+                            action = "+"
+                            filename = ""
+                            progress = 0
+                            data = [
+                                f"{0:0{len(total_files)}d}", f"{total_files}"
+                            ]
+
+                        # ---- + 进度: "  XX% N + path\file" ----
+                        elif (pm := _RE_PROGRESS_PLUS.match(li)):
+                            pct, done, fpath = pm.groups()
+                            state = 6
+                            action = "+"
+                            progress = int(pct)
+                            filename = fpath.split("\\")[-1].strip()
+                            data = [
+                                f"{int(done):0{len(total_files)}d}",
+                                f"{total_files}"
+                            ]
+
+                        # ---- = 进度: "  XX% = path\file" ----
+                        elif (em := _RE_PROGRESS_EQ.match(li)):
+                            pct, fpath = em.groups()
+                            state = 6
+                            action = "="
+                            progress = int(pct)
+                            filename = fpath.split("\\")[-1].strip()
+                            data = [
+                                f"{'?':0{len(total_files)}d}", f"{total_files}"
+                            ]
+
+                        # ---- Scan: "  NNM Scan  path" ----
+                        elif (sm := _RE_SCAN_LINE.match(li)):
+                            size_mb, fpath = sm.groups()
+                            state = 2
+                            action = "Scan"
+                            progress = -1
+                            filename = fpath.split("\\")[-1].strip()
+                            data = [f"{size_mb}M"]
+
+                        # ---- Removing: "  NNM [NNN] Removing path" ----
+                        elif (rm := _RE_REMOVE_LINE.match(li)):
+                            size_mb, count, fpath = rm.groups()
+                            state = 9
+                            action = "Removing"
+                            progress = -1
+                            filename = fpath.split("\\")[-1].strip()
+                            done = count if count else "?"
+                            data = [
+                                f"{int(done):0{len(total_files)}d}"
+                                if done != "?" else done, total_files
+                            ]
+
+                        # ---- WARNING 段续行 ----
+                        elif state in (11, 12, 13):
+                            if li.strip() == "----------------":
+                                state = -1
+                                continue
+                            self.ctx.log(li, level='warning')
+                            continue
+
+                        else:
+                            continue
+
+                    # ---- tick 动画，持续刷新 ----
+                    if state in (2, 6, 9):
+                        self.ctx.tick(action, filename, progress, data)
+
+                proc.wait()
+                return proc.returncode
+
+        except Exception as e:
+            self.ctx.log(f"压缩进程错误: {e}", level='error')
+            return -1
+
+    # ------------------------------------------------------------------
+    # 主流程
+    # ------------------------------------------------------------------
+
+    def _do_compress_and_delete(self, workpath: str) -> int:
+        list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
+        if os.path.exists(list_txt):
+            self._safe_remove(list_txt)
+        zip_txt = (f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())} "
+                   f"{self.path} ==> {self.new_path_name_type}")
+        try:
+            with open(list_txt, 'w', encoding='utf-8') as f:
+                items = os.listdir(workpath)
+                f.write(f"Files List  _  by Yingest\n{zip_txt}\r\n"
+                        f"Zipped Items:\n" + '\n'.join(items))
+        except Exception as e:
+            self.ctx.log(f"创建文件列表失败: {e}", level='error')
+            return -72
+
+        cmd = (f'"{self.executable_path}" a -bso1 -bsp1 -bse1 '
+               f'{" ".join(self.zip_opts)} '
+               f'"{self.new_path_name}" "{workpath}"')
+        self.ctx.log(f"执行: {cmd}", level='debug')
+
+        returncode = self._zip_core(cmd)
+
+        if returncode == 0:
+            self.ctx.log(f"[AR]  [Created] {self.new_path_name_type}")
+            if self.delete:
+                self.ctx.log(f"开始删除源文件: {workpath}")
+                if self._safe_remove(workpath):
+                    self.ctx.log(f"[AR]  [Deleted] {workpath}")
+                else:
+                    self.ctx.log(f"删除源文件失败，已创建标志等待下次清理: {workpath}",
+                                 level='error')
+                    self._write_delete_marker(workpath)
+                    returncode = -90
+        else:
+            self.ctx.log(f"7-Zip 返回错误码: {returncode}", level='error')
+
+        return returncode
+
+    def _evict_workpath(self, workpath: str, max_renames: int = 5) -> bool:
+        if self._safe_remove(workpath):
+            return True
+        for i in range(2, max_renames + 2):
+            candidate = f"{workpath}_{i}"
+            if not os.path.exists(candidate):
+                try:
+                    os.rename(workpath, candidate)
+                    self.ctx.log(f"workpath 被占用无法删除，已改名为 {candidate}",
+                                 level='warning')
+                    return True
+                except Exception as e:
+                    self.ctx.log(f"改名 workpath 失败: {e}", level='warning')
+        self.ctx.log(f"workpath 无法删除也无法改名让开", level='error')
+        return False
+
+    def run(self) -> int:
+        if not self.name_created:
+            self.create_zip_name()
+
+        workpath = os.path.join(os.path.dirname(self.path), self.new_name)
+        original_path = self.path
+        renamed_successfully = False
+        returncode = -1
+        self_name = os.path.basename(self.path)
+
+        sep = str(self.settings.get("name_separator", "_") or "_")
+        parent_prefix = (sep.join(self.relative_path[:-1])
+                         if len(self.relative_path) > 1 else "")
+        is_renamed = (self_name.startswith(parent_prefix + sep)
+                      if parent_prefix else self_name == self.new_name)
+
+        try:
+            # ======================================================
+            # 分支 A: 当前文件夹已经是重命名后的 workpath 状态
+            # ======================================================
+            if is_renamed:
+                has_marker = self._check_delete_marker(self.path)
+                if has_marker:
+                    self._clear_delete_marker(self.path)
+                    if self._safe_remove(self.path):
+                        self.ctx.log(f"[AR]  [Deleted] {self.path}")
+                        return 0
+                    else:
+                        self._write_delete_marker(self.path)
+                        self.ctx.log(f"删除失败，已重写标志等待下次: {self.path}",
+                                     level='error')
+                        return -90
+                else:
+                    self.ctx.log(f"当前路径已是 workpath 但无标志，重新压缩: {self.path}")
+                    return self._do_compress_and_delete(self.path)
+
+            # ======================================================
+            # 分支 B: 正常新文件夹
+            # ======================================================
+
+            # ---- B1. workpath 不存在 → 正常流程 ----
+            if not os.path.exists(workpath):
+                self.ctx.log(f"重命名为 {workpath}")
+                if not self._safe_rename(self.path, workpath):
+                    self.ctx.log(f"重命名失败 {self.path}", level='error')
+                    return -71
+                renamed_successfully = True
+                return self._do_compress_and_delete(workpath)
+
+            # ---- B2. workpath 存在 ----
+            # ---- B2a. 有标志且时间未变 → 删 workpath（删不掉就改名让开）----
+            if self._check_delete_marker(workpath):
+                self._clear_delete_marker(workpath)
+                if not self._evict_workpath(workpath):
+                    self._write_delete_marker(workpath)
+                    return -90
+
+                self.ctx.log(f"重命名为 {workpath}")
+                if not self._safe_rename(self.path, workpath):
+                    self.ctx.log(f"重命名失败 {self.path}", level='error')
+                    return -71
+                renamed_successfully = True
+                return self._do_compress_and_delete(workpath)
+
+            # ---- B2b. 有标志但时间变了 → 合并后一起压缩 ----
+            if os.path.exists(os.path.join(workpath, self._MARKER_NAME)):
+                self.ctx.log(f"workpath 有标志但时间已变，合并当前文件夹后一起压缩")
+                self._clear_delete_marker(workpath)
+                try:
+                    if self._merge_folders(self.path, workpath):
+                        self._safe_remove(self.path)
+                        renamed_successfully = True
+                        return self._do_compress_and_delete(workpath)
+                    else:
+                        return -70
+                except Exception as e:
+                    self.ctx.log(f"合并文件夹失败: {e}", level='error')
+                    return -70
+
+            # ---- B2c. 无标志 → 旧压缩失败遗留，合并回当前文件夹 ----
+            self.ctx.log(self.ctx.tr('TarExist') % workpath, level='error')
+            try:
+                if self._merge_folders(workpath, self.path):
+                    self._safe_remove(workpath)
+                else:
+                    return -70
+            except Exception as e:
+                self.ctx.log(f"合并已存在文件夹失败: {e}", level='error')
+                return -70
+
+            if not os.path.exists(workpath):
+                self.ctx.log(f"重命名为 {workpath}")
+                if not self._safe_rename(self.path, workpath):
+                    self.ctx.log(f"重命名失败 {self.path}", level='error')
+                    return -71
+                renamed_successfully = True
+                return self._do_compress_and_delete(workpath)
+
+        except KeyboardInterrupt:
+            self.interrupted = True
+            self.ctx.log("压缩任务被用户中断")
+            return -99
+        except Exception as e:
+            self.ctx.log(f"压缩过程中出现意外错误: {e}", level='error')
+            return -100
+        finally:
+            if renamed_successfully:
+                should_restore = (returncode != 0 or self.interrupted
+                                  or (returncode == 0 and not self.delete))
+                if should_restore and os.path.exists(workpath) \
+                        and not os.path.exists(original_path):
+                    self.ctx.log(f"恢复原始文件夹: {original_path}")
+                    try:
+                        os.rename(workpath, original_path)
+                        self.ctx.log("文件夹恢复成功")
+                    except Exception as e:
+                        self.ctx.log(f"恢复文件夹失败: {e}", level='error')
+
+            if self.interrupted:
+                self.ctx.log("压缩任务被中断")
+            elif returncode == 0:
+                self.ctx.log("压缩任务完成")
+            else:
+                self.ctx.log(f"压缩任务结束, 返回码: {returncode}")
+
+        return returncode

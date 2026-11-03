@@ -266,7 +266,7 @@ class APIService(QObject):
     def _handle_add_task(self, request: dict) -> dict:
         """
         处理添加任务命令
-        
+
         Expected request:
         {
             "command": "add_task",
@@ -278,24 +278,19 @@ class APIService(QObject):
                 "wait_time": 5,
                 "cleanup_enabled": false,
                 "cleanup_depth": 2,
+                "max_folders_per_run": 0,
                 "modules": {
-                    "archive": {
-                        "enabled": true,
-                        "target_directory": "D:\\Archive",
-                        "save_depth": 1,
-                        "time_threshold": 100,
-                        "quantity": 50,
-                        "arguments": "t7z-mx5-mmt2"
-                    },
-                    "file_CDC": {
-                        "enabled": true,
-                        "time_threshold": 10,
-                        "cc_tasks": {"Tasks": [], "markDepth": 0}
-                    }
+                    "<模块名称>": {"enabled": true, "...": "..."}
                 }
             }
         }
+
+        modules 中只需传入需要覆盖的模块设置，所有已注册模块的默认值
+        会自动从模块注册表（各模块 JSON 配置）加载并合并，新增/删除模块
+        时此处无需修改。
         """
+        from ..core.core_Modules import ModuleRegistry
+
         config_data = request.get('config', {})
 
         required = ['task_name', 'directory']
@@ -304,6 +299,28 @@ class APIService(QObject):
                 return {'status': 'error', 'message': f'缺少必要参数: {req}'}
 
         try:
+            registry = ModuleRegistry()
+            registry.discover()
+            default_modules = {}
+            default_order = []
+            for mod_def in registry.modules():
+                default_modules[mod_def.name] = mod_def.defaults
+                default_order.append(mod_def.name)
+
+            user_modules = config_data.get('modules', {}) or {}
+            merged_modules = {}
+            for mod_name, defaults in default_modules.items():
+                user_vals = user_modules.get(mod_name, {}) or {}
+                merged = dict(defaults)
+                merged.update(user_vals)
+                merged_modules[mod_name] = merged
+
+            merged_order = config_data.get('module_order') or default_order
+
+            config_data = dict(config_data)
+            config_data['modules'] = merged_modules
+            config_data['module_order'] = merged_order
+
             config = TaskConfig.from_dict(config_data)
             task_id = self.task_manager.add_task(config)
 

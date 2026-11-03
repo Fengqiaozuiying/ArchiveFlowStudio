@@ -189,8 +189,13 @@ class TaskRunner:
 
                     module_count = self._estimate_total_modules()
                     if module_count > 0:
+                        max_folders = getattr(self.task_config,
+                                              'max_folders_per_run', 0)
+                        effective_folders = len(folders)
+                        if max_folders and max_folders > 0:
+                            effective_folders = min(len(folders), max_folders)
                         self._modules_total = module_count * max(
-                            1, len(folders))
+                            1, effective_folders)
                     if self._modules_total > 0:
                         self.module_callback(
                             self.task_id, {
@@ -268,7 +273,8 @@ class TaskRunner:
         error_message = extra.get("error_message", "") if isinstance(
             extra, dict) else ""
 
-        if action == "done":
+        if action in ("done", "skip", "fail", "aborted",
+                      "skip_after_interrupt"):
             self._modules_done += 1
             self.module_callback(
                 self.task_id, {
@@ -276,7 +282,8 @@ class TaskRunner:
                     'modules_total': self._modules_total
                 })
 
-            if self._pause_flag.is_set() and not self._stop_event.is_set():
+            if self._pause_flag.is_set() and not self._stop_event.is_set() \
+                    and action == "done":
                 self.status_callback(
                     self.task_id, TaskStatus.WAITING_RESUME,
                     QCoreApplication.translate("TaskRunner", "当前模块完成, 任务暂停"))

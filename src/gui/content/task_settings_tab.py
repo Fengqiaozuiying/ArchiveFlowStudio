@@ -21,7 +21,7 @@ def _polish_combo(combo: QComboBox):
 
 
 from ...controllers.task_controller import TaskController
-from ...models.task import TaskConfig, TaskMode
+from ...models.task import TaskConfig
 from ...utils.validators import validate_task_name, validate_directory
 from ...utils.path_utils import get_configs_dir, get_icons_dir
 from ...utils.icon_loader import get_icon_loader
@@ -50,6 +50,9 @@ class TaskSettingsTab(QWidget):
         self.module_groups = []
         self.module_controls = {}
         self.module_enabled = {}
+        self.module_dep_success = {}
+        self.module_dep_completion = {}
+        self.module_on_failure = {}
         self._validating = False
         self._modules_built = False
         self._hint_map = {}
@@ -382,20 +385,20 @@ class TaskSettingsTab(QWidget):
             self.machine_name_edit,
             self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
-        self.mode_label = QLabel(self.tr("模式:"))
-        layout.addWidget(self.mode_label, 1, 0)
+        self.max_folders_label = QLabel(self.tr("单次最多处理文件夹数:"))
+        layout.addWidget(self.max_folders_label, 1, 0)
         self._register_hint(
-            self.mode_label,
-            self.tr("单次模式: 任务只运行一次后停止。循环模式: 任务每隔指定循环时间自动重复运行。"))
+            self.max_folders_label,
+            self.tr("限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。"))
 
-        self.mode_combo = NoWheelComboBox()
-        self.mode_combo.addItems([self.tr("单次"), self.tr("循环")])
-        _polish_combo(self.mode_combo)
-        self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
-        layout.addWidget(self.mode_combo, 1, 1)
+        self.max_folders_spin = NoWheelSpinBox()
+        self.max_folders_spin.setRange(0, 100000)
+        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
+        self.max_folders_spin.setValue(0)
+        layout.addWidget(self.max_folders_spin, 1, 1)
         self._register_hint(
-            self.mode_combo,
-            self.tr("单次模式: 任务只运行一次后停止。循环模式: 任务每隔指定循环时间自动重复运行。"))
+            self.max_folders_spin,
+            self.tr("限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。"))
 
         self.schedule_label = QLabel(self.tr("循环时间:"))
         layout.addWidget(self.schedule_label, 2, 0)
@@ -425,10 +428,7 @@ class TaskSettingsTab(QWidget):
 
         self.adv_label = QLabel(self.tr("高级设置:"))
         layout.addWidget(self.adv_label, 3, 0)
-        self._register_hint(
-            self.adv_label,
-            self.tr(
-                "调试模式可输出更详细的运行日志，方便排查问题。单处理文件夹上限可限制每次运行最多处理的文件夹数量，0 表示不限制。"))
+        self._register_hint(self.adv_label, self.tr("调试模式可输出更详细的运行日志，方便排查问题。"))
 
         adv_layout = QHBoxLayout()
         self.debug_check = QCheckBox(self.tr("调试模式"))
@@ -436,21 +436,6 @@ class TaskSettingsTab(QWidget):
         self._register_hint(self.debug_check,
                             self.tr("启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。"))
         adv_layout.addWidget(self.debug_check)
-
-        self.max_folders_label = QLabel(self.tr("单处理文件夹最大数量:"))
-        self._register_hint(
-            self.max_folders_label,
-            self.tr("限制每次运行最多处理的文件夹数量，防止一次性处理过多文件夹导致卡顿。0 表示不限制。"))
-        adv_layout.addWidget(self.max_folders_label)
-
-        self.max_folders_spin = NoWheelSpinBox()
-        self.max_folders_spin.setRange(0, 100000)
-        self.max_folders_spin.setSpecialValueText(self.tr("无限制"))
-        self.max_folders_spin.setValue(0)
-        self._register_hint(
-            self.max_folders_spin,
-            self.tr("限制每次运行最多处理的文件夹数量，防止一次性处理过多文件夹导致卡顿。0 表示不限制。"))
-        adv_layout.addWidget(self.max_folders_spin)
         adv_layout.addStretch()
         layout.addLayout(adv_layout, 3, 1, 1, 3)
 
@@ -522,10 +507,65 @@ class TaskSettingsTab(QWidget):
         self._style_group(group, 0)
         return group
 
+    def _register_nested_hints(self, setting_def, control_widget):
+        if not setting_def.schema:
+            return
+        for sub_def in setting_def.schema:
+            hint = sub_def.description or sub_def.label
+            if setting_def.value_type == "object":
+                layout = control_widget.layout()
+                if layout is not None:
+                    for i in range(layout.rowCount()):
+                        lbl = layout.itemAt(i, QFormLayout.LabelRole)
+                        fld = layout.itemAt(i, QFormLayout.FieldRole)
+                        if lbl and fld:
+                            label_w = lbl.widget()
+                            field_w = fld.widget()
+                            key = field_w.property(
+                                "_field_key") if field_w else None
+                            if key == sub_def.key:
+                                if label_w:
+                                    self._register_hint(label_w, hint)
+                                if field_w:
+                                    self._register_hint(field_w, hint)
+                                self._register_nested_hints(sub_def, field_w)
+                                break
+            elif setting_def.value_type == "list":
+                if hasattr(control_widget, "_tabs") and hasattr(
+                        control_widget, "schema"):
+                    for i in range(control_widget._tabs.count()):
+                        tab = control_widget._tabs.widget(i)
+                        if tab and hasattr(tab, 'layout'):
+                            form = self._find_struct_form(tab)
+                            if form and hasattr(form, 'controls'):
+                                for ctrl_key, ctrl in form.controls.items():
+                                    if ctrl_key == sub_def.key:
+                                        if isinstance(ctrl, QWidget):
+                                            self._register_hint(ctrl, hint)
+                                        self._register_nested_hints(
+                                            sub_def, ctrl)
+                                        break
+
+    @staticmethod
+    def _find_struct_form(widget):
+        from ..widgets.array_editor import _StructForm
+        if isinstance(widget, _StructForm):
+            return widget
+        if hasattr(widget, 'layout') and widget.layout() is not None:
+            layout = widget.layout()
+            for i in range(layout.count()):
+                item = layout.itemAt(i)
+                if item and item.widget():
+                    result = TaskSettingsTab._find_struct_form(item.widget())
+                    if result:
+                        return result
+        return None
+
     def _create_module_groups(self):
         registry = ModuleRegistry()
         modules = registry.discover()
-        for module in modules:
+        ordered_names = [m.name for m in modules]
+        for idx, module in enumerate(modules):
             group = QGroupBox(self.tr("📦 %1", module.display_name))
             group.setObjectName("module_group")
             layout = QGridLayout(group)
@@ -534,8 +574,64 @@ class TaskSettingsTab(QWidget):
             self._register_hint(enabled,
                                 self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
             layout.addWidget(enabled, 0, 0, 1, 2)
+            row = 1
+
+            prev_modules = modules[:idx]
+            dep_success_map = {}
+            dep_completion_map = {}
+
+            if prev_modules:
+                succ_lbl = QLabel(self.tr("以上模块必须成功执行:"))
+                succ_lbl.setProperty("class", "dep_label")
+                layout.addWidget(succ_lbl, row, 0, 1, 2)
+                self._register_hint(succ_lbl, self.tr("勾选的前置模块若执行失败，则跳过当前模块。"))
+                row += 1
+                succ_row_widget = QWidget()
+                succ_row_layout = QHBoxLayout(succ_row_widget)
+                succ_row_layout.setContentsMargins(0, 0, 0, 0)
+                for pm in prev_modules:
+                    cb = QCheckBox(pm.display_name)
+                    self._register_hint(
+                        cb, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
+                    succ_row_layout.addWidget(cb)
+                    dep_success_map[pm.name] = cb
+                succ_row_layout.addStretch()
+                layout.addWidget(succ_row_widget, row, 0, 1, 2)
+                row += 1
+
+                comp_lbl = QLabel(self.tr("以上模块必须全部完成:"))
+                comp_lbl.setProperty("class", "dep_label")
+                layout.addWidget(comp_lbl, row, 0, 1, 2)
+                self._register_hint(comp_lbl,
+                                    self.tr("勾选的前置模块若存在文件未全部处理，则跳过当前模块。"))
+                row += 1
+                comp_row_widget = QWidget()
+                comp_row_layout = QHBoxLayout(comp_row_widget)
+                comp_row_layout.setContentsMargins(0, 0, 0, 0)
+                for pm in prev_modules:
+                    cb = QCheckBox(pm.display_name)
+                    self._register_hint(
+                        cb, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
+                    comp_row_layout.addWidget(cb)
+                    dep_completion_map[pm.name] = cb
+                comp_row_layout.addStretch()
+                layout.addWidget(comp_row_widget, row, 0, 1, 2)
+                row += 1
+
+                fail_lbl = QLabel(self.tr("如果失败则:"))
+                layout.addWidget(fail_lbl, row, 0)
+                fail_combo = NoWheelComboBox()
+                fail_combo.addItems([
+                    self.tr("继续下一个模块"),
+                    self.tr("跳过该文件剩余模块"),
+                ])
+                self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
+                layout.addWidget(fail_combo, row, 1)
+                self.module_on_failure[module.name] = fail_combo
+                row += 1
+
             controls = {}
-            for row, setting in enumerate(module.settings, start=1):
+            for setting in module.settings:
                 lbl = QLabel(setting.label)
                 layout.addWidget(lbl, row, 0)
                 hint_text = setting.description or setting.label
@@ -546,8 +642,13 @@ class TaskSettingsTab(QWidget):
                 layout.addWidget(control, row, 1)
                 self._register_hint(control, hint_text)
                 controls[setting.key] = control
+                self._register_nested_hints(setting, control)
+                row += 1
+
             self.module_controls[module.name] = controls
             self.module_enabled[module.name] = enabled
+            self.module_dep_success[module.name] = dep_success_map
+            self.module_dep_completion[module.name] = dep_completion_map
             self.module_groups.append(group)
             self.nav_list.addItem(self.tr("　➤ %1", module.display_name))
             self._style_group(group, 1)
@@ -604,12 +705,48 @@ class TaskSettingsTab(QWidget):
                     continue
                 self._set_control_value(control, module_values[key])
 
+            req_succ = module_values.get("require_success_from") or []
+            for pm_name, cb in self.module_dep_success.get(module_name,
+                                                           {}).items():
+                cb.setChecked(pm_name in req_succ)
+
+            req_comp = module_values.get("require_completion_from") or []
+            for pm_name, cb in self.module_dep_completion.get(module_name,
+                                                              {}).items():
+                cb.setChecked(pm_name in req_comp)
+
+            fail_combo = self.module_on_failure.get(module_name)
+            if fail_combo is not None:
+                on_fail = module_values.get("on_failure", "continue")
+                fail_combo.setCurrentIndex(0 if on_fail == "continue" else 1)
+
     def _collect_module_settings(self, config):
         result = {}
         for module_name, controls in self.module_controls.items():
             values = {"enabled": self.module_enabled[module_name].isChecked()}
             for key, control in controls.items():
                 values[key] = read_control(control)
+
+            req_succ = [
+                pm_name for pm_name, cb in self.module_dep_success.get(
+                    module_name, {}).items() if cb.isChecked()
+            ]
+            if req_succ:
+                values["require_success_from"] = req_succ
+
+            req_comp = [
+                pm_name for pm_name, cb in self.module_dep_completion.get(
+                    module_name, {}).items() if cb.isChecked()
+            ]
+            if req_comp:
+                values["require_completion_from"] = req_comp
+
+            fail_combo = self.module_on_failure.get(module_name)
+            if fail_combo is not None:
+                values["on_failure"] = ("skip_file"
+                                        if fail_combo.currentIndex() == 1 else
+                                        "continue")
+
             result[module_name] = values
         config.modules = result
         config.module_order = list(self.module_controls)
@@ -737,8 +874,6 @@ class TaskSettingsTab(QWidget):
 
         # 通用
         self.machine_combo.setCurrentIndex(0)
-        self.mode_combo.setCurrentIndex(1 if config.task_mode ==
-                                        TaskMode.SCHEDULED else 0)
         self.schedule_spin.setValue(config.schedule_time or 3600)
         self.schedule_check.setChecked(config.use_global_schedule)
         self.schedule_spin.setEnabled(not config.use_global_schedule)
@@ -785,8 +920,6 @@ class TaskSettingsTab(QWidget):
         config = task.config
 
         # 通用
-        config.task_mode = TaskMode.SCHEDULED if self.mode_combo.currentIndex(
-        ) == 1 else TaskMode.ONCE
         machine_name = self.machine_name_edit.text().strip()
         task.machine_name = machine_name
         config.machine_name = machine_name
@@ -1058,9 +1191,6 @@ class TaskSettingsTab(QWidget):
     # ------------------------------------------------------------------ #
     # 公共方法
     # ------------------------------------------------------------------ #
-    def _on_mode_changed(self, index: int):
-        pass
-
     def _on_schedule_changed(self, value: int):
         if self._validating:
             return
@@ -1356,12 +1486,10 @@ class TaskSettingsTab(QWidget):
         self.general_group.setTitle(self.tr("📋 通用"))
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
-        self.mode_combo.setItemText(0, self.tr("单次"))
-        self.mode_combo.setItemText(1, self.tr("循环"))
         self.schedule_check.setText(self.tr("使用全局设置"))
         self.debug_check.setText(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
-        self.max_folders_label.setText(self.tr("单处理文件夹最大数量:"))
+        self.max_folders_label.setText(self.tr("单次最多处理文件夹数:"))
         self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
 
         self.start_group.setTitle(self.tr("🎯 开始"))

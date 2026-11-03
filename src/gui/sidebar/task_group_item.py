@@ -1,6 +1,8 @@
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QSizePolicy
-from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer
+from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer, QEvent
 from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction, QFontMetrics
+
+from ...models.enums import TaskStatus
 
 COLLAPSE_ICON_SIZE = 14
 INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
@@ -8,8 +10,33 @@ INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
 DOT_SIZE = 12
 DOT_SPACING = 3
 MAX_DOTS = 10
+MAX_VISIBLE_DOTS = 9
 DOTS_AREA_WIDTH = (DOT_SIZE + DOT_SPACING) * MAX_DOTS - DOT_SPACING
 NAME_MIN_WIDTH = 40
+
+STATUS_ORDER = [
+    "#27ae60",
+    "#8cb937",
+    "#f1c40f",
+    "#e67e22",
+    "#3498db",
+    "#95a5a6",
+    "#e74c3c",
+    "#5eaa83",
+]
+
+_STATUS_DETAIL_ORDER = [
+    TaskStatus.RUNNING,
+    TaskStatus.PAUSING,
+    TaskStatus.STOPPING,
+    TaskStatus.PENDING,
+    TaskStatus.WAITING_RESUME,
+    TaskStatus.COUNTDOWN,
+    TaskStatus.COMPLETED,
+    TaskStatus.IDLE,
+    TaskStatus.FAILED,
+    TaskStatus.INTERRUPTED,
+]
 
 
 def _make_arrow_icon(collapsed: bool, size: int = COLLAPSE_ICON_SIZE) -> QIcon:
@@ -70,6 +97,10 @@ class TaskGroupItem(QWidget):
         self._selected = False
         self._is_dark = True
         self._status_dots = []
+        self._all_statuses = []
+        self._hovered = False
+        self._summary_hovered = False
+        self._summary_blink_on = True
 
         self.setObjectName("task_group_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -115,13 +146,25 @@ class TaskGroupItem(QWidget):
         self._root_layout.addWidget(self.name_label, 1)
 
         self.dots_container = QWidget()
-        self.dots_container.setFixedWidth(DOTS_AREA_WIDTH)
         self.dots_container.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.dots_container.installEventFilter(self)
         self.dots_layout = QHBoxLayout(self.dots_container)
         self.dots_layout.setContentsMargins(0, 0, 0, 0)
         self.dots_layout.setSpacing(DOT_SPACING)
         self.dots_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self._root_layout.addWidget(self.dots_container)
+
+        self.summary_label = QLabel()
+        self.summary_label.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.summary_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.summary_label.setStyleSheet(
+            "color: #cccccc; font-size: 12px; font-weight: bold;")
+        self.summary_label.setVisible(False)
+        self.summary_label.installEventFilter(self)
+        self._root_layout.addWidget(self.summary_label)
+
+        self._summary_blink_timer = QTimer(self)
+        self._summary_blink_timer.timeout.connect(self._toggle_summary_blink)
 
     def _refresh_arrow(self):
         icon = _make_arrow_icon(self._collapsed)
@@ -135,11 +178,30 @@ class TaskGroupItem(QWidget):
     def set_collapsed(self, collapsed: bool):
         self._collapsed = collapsed
         self._refresh_arrow()
+        self._rebuild_dots()
 
     def is_collapsed(self) -> bool:
         return self._collapsed
 
     def set_status_dots(self, statuses: list):
+        self._all_statuses = list(statuses)
+        self._rebuild_dots()
+
+    def _rebuild_dots(self):
+        self._clear_dots()
+        self.dots_container.setVisible(True)
+        self.summary_label.setVisible(False)
+
+        if not self._all_statuses:
+            self.dots_container.setVisible(False)
+            return
+
+        if self._collapsed:
+            self._build_dots_collapsed()
+        else:
+            self._build_summary_expanded()
+
+    def _clear_dots(self):
         for entry in self._status_dots:
             if entry["timer"]:
                 entry["timer"].stop()
@@ -147,9 +209,21 @@ class TaskGroupItem(QWidget):
             entry["label"].deleteLater()
         self._status_dots = []
 
-        count = min(len(statuses), MAX_DOTS)
+    def _build_dots_collapsed(self):
+        total = len(self._all_statuses)
+        if total <= MAX_DOTS:
+            count = total
+            show_overflow = False
+        else:
+            if self._hovered:
+                count = total
+                show_overflow = False
+            else:
+                count = MAX_VISIBLE_DOTS
+                show_overflow = True
+
         for i in range(count):
-            status = statuses[i]
+            status = self._all_statuses[i]
             color = status.dot_color()
             blink_mode = status.dot_blink()
 
@@ -175,6 +249,110 @@ class TaskGroupItem(QWidget):
                 entry["timer"] = timer
 
             self._status_dots.append(entry)
+
+        if show_overflow:
+            remaining = total - MAX_VISIBLE_DOTS
+            lbl = QLabel(f"+{remaining}")
+            lbl.setAttribute(Qt.WA_TranslucentBackground, True)
+            lbl.setFixedWidth(DOT_SIZE + 4)
+            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setStyleSheet(
+                "color: #888888; font-size: 9px; font-weight: bold;")
+            self.dots_layout.addWidget(lbl)
+            self._status_dots.append({
+                "label": lbl,
+                "color": "#888888",
+                "blink_on": True,
+                "timer": None,
+            })
+
+    def _build_summary_expanded(self):
+        self.dots_container.setVisible(False)
+        self.summary_label.setVisible(True)
+        self._summary_blink_timer.stop()
+
+        if self._summary_hovered:
+            self._render_summary_detail()
+        else:
+            self._render_summary_simple()
+
+    def _render_summary_simple(self):
+        color_counts = {}
+        for status in self._all_statuses:
+            c = status.dot_color()
+            color_counts[c] = color_counts.get(c, 0) + 1
+
+        parts = []
+        for color in STATUS_ORDER:
+            count = color_counts.get(color, 0)
+            if count > 0:
+                parts.append(f'<span style="color:{color};">●</span>{count}')
+
+        if parts:
+            self.summary_label.setText(" ".join(parts))
+        else:
+            self.summary_label.setText("")
+
+    def _render_summary_detail(self):
+        status_counts = {}
+        for status in self._all_statuses:
+            status_counts[status] = status_counts.get(status, 0) + 1
+
+        parts = []
+        for st in _STATUS_DETAIL_ORDER:
+            count = status_counts.get(st, 0)
+            if count > 0:
+                color = st.dot_color()
+                blink = st.dot_blink()
+                name = st.display_name()
+
+                if blink != "none":
+                    if self._summary_blink_on:
+                        dot_html = f'<span style="color:{color};">●</span>'
+                    else:
+                        dot_html = f'<span style="color:{self._hex_to_rgba(color, 0.15)};">●</span>'
+                    blink_label = "快闪" if blink == "fast" else "闪烁"
+                    parts.append(f'{dot_html}{name}({blink_label})×{count}')
+                else:
+                    parts.append(
+                        f'<span style="color:{color};">●</span>{name}×{count}')
+
+        if parts:
+            self.summary_label.setText("  ".join(parts))
+        else:
+            self.summary_label.setText("")
+
+        if any(st.dot_blink() != "none" and status_counts.get(st, 0) > 0
+               for st in _STATUS_DETAIL_ORDER):
+            self._summary_blink_timer.start(400)
+
+    def _toggle_summary_blink(self):
+        self._summary_blink_on = not self._summary_blink_on
+        if self._summary_hovered:
+            self._render_summary_detail()
+
+    def eventFilter(self, obj, event):
+        if obj == self.dots_container:
+            if event.type() == QEvent.Enter:
+                if not self._hovered:
+                    self._hovered = True
+                    self._rebuild_dots()
+            elif event.type() == QEvent.Leave:
+                if self._hovered:
+                    self._hovered = False
+                    self._rebuild_dots()
+        elif obj == self.summary_label:
+            if event.type() == QEvent.Enter:
+                if not self._summary_hovered:
+                    self._summary_hovered = True
+                    self._summary_blink_on = True
+                    self._build_summary_expanded()
+            elif event.type() == QEvent.Leave:
+                if self._summary_hovered:
+                    self._summary_hovered = False
+                    self._summary_blink_timer.stop()
+                    self._build_summary_expanded()
+        return super().eventFilter(obj, event)
 
     @staticmethod
     def _hex_to_rgba(hex_color: str, alpha: float) -> str:
@@ -230,6 +408,9 @@ class TaskGroupItem(QWidget):
                 font-weight: bold;
             }}
         """)
+        summary_color = "#cccccc" if is_dark else "#555555"
+        self.summary_label.setStyleSheet(
+            f"color: {summary_color}; font-size: 12px; font-weight: bold;")
         self._refresh_style()
 
     # ------------ 鼠标事件 ------------
