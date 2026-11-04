@@ -26,6 +26,19 @@ if SRC_PATH not in sys.path:
 from src.utils.path_utils import MACHINES_CONFIG_PATH
 from src.utils.path_utils import get_resources_dir, get_config_path
 
+APP_USER_MODEL_ID = "Yingest.AutoArchiveManager.GUI"
+
+
+def _set_windows_app_user_model_id():
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            APP_USER_MODEL_ID)
+    except Exception:
+        pass
+
 
 def _set_app_icon(app):
     try:
@@ -34,7 +47,9 @@ def _set_app_icon(app):
         icons_dir = get_resources_dir() / "icons"
         ico_path = icons_dir / "app_icon.ico"
         if ico_path.exists():
-            app.setWindowIcon(QIcon(str(ico_path)))
+            icon = QIcon(str(ico_path))
+            app.setWindowIcon(icon)
+            app.setProperty("appIconPath", str(ico_path))
     except Exception:
         pass
 
@@ -122,6 +137,8 @@ def run_gui_mode():
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+
+    _set_windows_app_user_model_id()
 
     app = QApplication(sys.argv)
     app.setApplicationName("Auto Archive Manager")

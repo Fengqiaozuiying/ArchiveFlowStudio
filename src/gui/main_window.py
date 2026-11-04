@@ -32,6 +32,8 @@ class MainWindow(QMainWindow):
         self.setWindowFlags(Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
 
+        self._apply_window_icon()
+
         self.config_path = config_path
         self.task_controller = TaskController(config_path)
         self._global_settings = global_settings
@@ -54,6 +56,14 @@ class MainWindow(QMainWindow):
         self._restore_window_geometry()
 
         self._setup_tray()
+
+    def _apply_window_icon(self):
+        try:
+            ico_path = get_resources_dir() / "icons" / "app_icon.ico"
+            if ico_path.exists():
+                self.setWindowIcon(QIcon(str(ico_path)))
+        except Exception:
+            pass
 
     def _setup_ui(self):
         """设置UI - 三列布局，带圆角边框"""

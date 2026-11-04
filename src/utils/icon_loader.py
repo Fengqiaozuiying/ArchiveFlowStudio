@@ -72,16 +72,54 @@ class IconLoader:
         """获取状态颜色"""
         return self.STATUS_COLORS.get(status, "#7f8c8d")
 
+    def _resolve_svg_path(self, svg_ref: str) -> tuple:
+        """
+        解析 SVG 引用路径，支持 fragment 标识符
+        
+        Returns:
+            (Path, fragment_id) - 文件路径和可选的片段 ID
+        """
+        if '#' in svg_ref:
+            path_part, fragment = svg_ref.split('#', 1)
+            return (self.icons_dir / path_part, fragment)
+        return (self.icons_dir / svg_ref, None)
+
+    def _extract_fragment_svg(self, svg_content: str, fragment_id: str) -> str:
+        """
+        从合并的 SVG 中提取指定 <g> 片段，包装成独立 SVG
+        """
+        pattern = rf'<g\s+id=["\']{re.escape(fragment_id)}["\']>(.*?)</g>'
+        match = re.search(pattern, svg_content, re.DOTALL)
+        if match:
+            return ('<svg xmlns="http://www.w3.org/2000/svg" '
+                    'width="16" height="16" viewBox="0 0 16 16">'
+                    f'{match.group(1)}</svg>')
+        return svg_content
+
     def _get_colored_pixmap(self,
-                            svg_path: Path,
+                            svg_path_or_ref,
                             color: str,
                             size: int = 20) -> QPixmap:
-        """获取带颜色的 SVG 渲染为 QPixmap"""
+        """
+        获取带颜色的 SVG 渲染为 QPixmap
+        
+        Args:
+            svg_path_or_ref: Path 对象，或字符串（支持 "path/to/file.svg#fragment" 格式）
+        """
+        if isinstance(svg_path_or_ref, str):
+            svg_path, fragment_id = self._resolve_svg_path(svg_path_or_ref)
+        else:
+            svg_path = svg_path_or_ref
+            fragment_id = None
+
         if not svg_path.exists():
             return self._get_fallback_pixmap(color, size)
 
         with open(svg_path, 'r', encoding='utf-8') as f:
             svg_content = f.read()
+
+        if fragment_id:
+            svg_content = self._extract_fragment_svg(svg_content, fragment_id)
 
         svg_content = svg_content.replace('currentColor', color)
 
@@ -152,26 +190,25 @@ class IconLoader:
             return self._cache[cache_key]
 
         icon_map = {
-            "idle": "sidebar/tasks/status/idle.svg",
-            "countdown": "sidebar/tasks/status/countdown.svg",
-            "pending": "sidebar/tasks/status/pending.svg",
-            "running": "sidebar/tasks/status/running.svg",
-            "pausing": "sidebar/tasks/status/pausing.svg",
-            "wait_resume": "sidebar/tasks/status/wait_resume.svg",
-            "stopping": "sidebar/tasks/status/stopping.svg",
-            "completed": "sidebar/tasks/status/completed.svg",
-            "failed": "sidebar/tasks/status/failed.svg",
-            "interrupted": "sidebar/tasks/status/interrupted.svg",
+            "idle": "sidebar/tasks/status.svg#status-idle",
+            "countdown": "sidebar/tasks/status.svg#status-countdown",
+            "pending": "sidebar/tasks/status.svg#status-pending",
+            "running": "sidebar/tasks/status.svg#status-running",
+            "pausing": "sidebar/tasks/status.svg#status-pausing",
+            "wait_resume": "sidebar/tasks/status.svg#status-wait_resume",
+            "stopping": "sidebar/tasks/status.svg#status-stopping",
+            "completed": "sidebar/tasks/status.svg#status-completed",
+            "failed": "sidebar/tasks/status.svg#status-failed",
+            "interrupted": "sidebar/tasks/status.svg#status-interrupted",
         }
-        svg_path = self.icons_dir / icon_map.get(
-            status, "sidebar/tasks/status/idle.svg")
+        svg_ref = icon_map.get(status, "sidebar/tasks/status.svg#status-idle")
 
         status_color = self.STATUS_COLORS.get(status,
                                               self.get_theme_color("normal"))
 
         icon = QIcon()
 
-        normal_pixmap = self._get_colored_pixmap(svg_path, status_color, size)
+        normal_pixmap = self._get_colored_pixmap(svg_ref, status_color, size)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 
@@ -294,20 +331,7 @@ class IconLoader:
         return self.icons_dir / path
 
     def get_task_icon_path(self, status: str) -> Path:
-        icon_map = {
-            "idle": "sidebar/tasks/status/idle.svg",
-            "countdown": "sidebar/tasks/status/countdown.svg",
-            "pending": "sidebar/tasks/status/pending.svg",
-            "running": "sidebar/tasks/status/running.svg",
-            "pausing": "sidebar/tasks/status/pausing.svg",
-            "wait_resume": "sidebar/tasks/status/wait_resume.svg",
-            "stopping": "sidebar/tasks/status/stopping.svg",
-            "completed": "sidebar/tasks/status/completed.svg",
-            "failed": "sidebar/tasks/status/failed.svg",
-            "interrupted": "sidebar/tasks/status/interrupted.svg",
-        }
-        return self.get_icon_path(
-            icon_map.get(status, "sidebar/tasks/status/idle.svg"))
+        return self.get_icon_path("sidebar/tasks/status.svg")
 
     def get_sidebar_icon_path(self, name: str) -> Path:
         """获取侧边栏图标路径"""
