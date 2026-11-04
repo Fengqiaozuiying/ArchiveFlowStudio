@@ -28,6 +28,7 @@ from ..models.task import TaskInfo, TaskConfig, FolderInfo
 from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup, DEFAULT_GROUP_ID, new_group_id
+from ..models.statistics import StatisticsManager
 from ..utils.path_utils import get_config_path
 from .task_runner import TaskRunner
 from ..core.core_Modules import ModuleRegistry
@@ -197,7 +198,8 @@ class TaskController(QObject):
                             folder_callback=self._on_folder_info,
                             progress_callback=self._on_progress_update,
                             module_callback=self._on_module_progress,
-                            tick_callback=self._on_tick_message)
+                            tick_callback=self._on_tick_message,
+                            stats_callback=self._on_task_stats)
 
         self.runners[task_id] = runner
         thread = threading.Thread(target=runner.run, daemon=True)
@@ -385,6 +387,13 @@ class TaskController(QObject):
             if task.status == TaskStatus.COUNTDOWN
         }
 
+    def get_running_tasks(self) -> Dict[str, TaskInfo]:
+        return {
+            tid: task
+            for tid, task in self.tasks.items()
+            if task.status == TaskStatus.RUNNING
+        }
+
     def get_task_count(self) -> int:
         return len(self.tasks)
 
@@ -542,6 +551,9 @@ class TaskController(QObject):
             if task_id not in self._countdown_remaining:
                 return
             remaining = self._countdown_remaining[task_id]
+            task = self.tasks.get(task_id)
+            if task is not None:
+                task.countdown_remaining = remaining
             self.countdown_tick.emit(task_id, remaining)
             if remaining <= 0:
                 self._countdown_timers.pop(task_id, None)
@@ -816,6 +828,21 @@ class TaskController(QObject):
                          text: str,
                          color: str = ""):
         self.task_tick_message.emit(task_id, msg_type, text, color or "")
+
+    def _on_task_stats(self, task_id: str, module_stats: list):
+        """收到 TaskRunner 完成后的模块统计数据，持久化累加"""
+        stats_mgr = StatisticsManager()
+        for entry in module_stats:
+            if not isinstance(entry, dict):
+                continue
+            stats_mgr.record_run(
+                module_name=entry.get("module_name", ""),
+                display_name=entry.get("display_name", ""),
+                success_count=entry.get("success_count", 0),
+                failed_count=entry.get("failed_count", 0),
+                skipped_count=entry.get("skipped_count", 0),
+                aborted_count=entry.get("aborted_count", 0),
+            )
 
     # ==================================================================
     # 验证 / 清理

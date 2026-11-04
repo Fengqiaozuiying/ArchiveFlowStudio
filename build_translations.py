@@ -1,5 +1,39 @@
 # build_translations.py
 """生成 .qm 翻译文件的构建脚本"""
+"""使用说明
+
+翻译系统完整工作流程总结
+你可以把 build_translations.py 理解为一个 三步流水线：
+
+第一步：lupdate —— 扫描源码，更新 ts 模板
+bash
+
+lupdate src/**/*.py -ts app_zh.ts app_en.ts -no-obsolete
+遍历 src/ 下所有 .py 文件里的 self.tr("...") 调用
+在 .ts 文件里 新增 从未出现过的字符串（状态为 unfinished）
+删除 已不存在于源码中的旧条目（因为加了 -no-obsolete）
+⚠️ 注意：它不会删除旧的"过时"条目，只是把 tr() 调用的位置更新了
+第二步：fill_ts —— 用字典填充翻译
+脚本里内置了 EN_TRANSLATIONS 字典（key=中文原文, value=英文翻译），遍历 ts 文件把每个 <source> 匹配上的翻译文本填进去。
+
+第三步：lrelease —— 编译成 .qm
+bash
+
+lrelease app_en.ts -qm en_us.qm
+只编译 <translation> 有实际文本的条目
+type="unfinished" 的条目会被完全忽略，运行时遇到这些条目会直接显示中文原文
+你的问题原因
+旧代码字符串	新代码字符串
+"任务: %1 | 活动: %2"	"任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4"
+这是完全不同的两个字符串。旧 key 在字典里有，新 key 没有 → ts 里新条目保持 unfinished → lrelease 忽略 → 英文下显示中文。
+
+以后改代码加新 tr() 的正确姿势
+改好代码里的 self.tr("新的中文")
+在 build_translations.py 的 EN_TRANSLATIONS 字典里加上对应的英文翻译："新的中文": "New English text"
+运行 python build_translations.py
+看输出里的 Unmatched 列表确认没有漏掉（如果有，继续补字典）
+
+"""
 import sys
 import io
 
@@ -189,6 +223,8 @@ EN_TRANSLATIONS = {
     "模块": "Modules",
     "设置": "Settings",
     "确认删除": "Confirm Delete",
+    "任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4":
+    "Tasks: %1 | Active: %2 -- Pending: %3 | Running: %4",
     "任务: %1 | 活动: %2": "Task: %1 | Active: %2",
     "🔗 外部接口: 运行中": "🔗 API: Running",
     "🔗 外部接口: 已停止": "🔗 API: Stopped",
@@ -333,6 +369,222 @@ EN_TRANSLATIONS = {
     "无限制": "Unlimited",
     "⚙️ 处理": "⚙️ Process",
     "📦 %1": "📦 %1",
+    '暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务':
+    "No tasks yet.\n\nClick the \"+\" button at the top of the sidebar to add a task",
+    "操作文档": "Documentation",
+    "模块默认配置": "Module Default Config",
+    "以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。":
+    "Default configurations for loaded modules below. These values are auto-loaded when creating new tasks. Click Save to apply changes.",
+    "保存默认配置": "Save Default Config",
+    "暂无已加载模块，请先在「编辑模块」页添加。":
+    "No modules loaded yet. Please add modules on the \"Edit Modules\" page first.",
+    "已保存 %1 个模块的默认配置。": "Saved default config for %1 module(s).",
+    "保存模块设置": "Save Module Settings",
+    "📦 安装模块": "📦 Install Module",
+    "🗑 卸载模块": "🗑 Uninstall Module",
+    "所有模块": "All Modules",
+    "模块信息": "Module Info",
+    "已加载（执行顺序）": "Loaded (execution order)",
+    "选中左侧的模块查看详情": "Select a module on the left to view details",
+    "名称: %1": "Name: %1",
+    "显示名: %1": "Display name: %1",
+    "版本: v%1": "Version: v%1",
+    "作者: %1": "Author: %1",
+    "★ 用户安装模块": "★ User-installed module",
+    "安装时间: %1": "Installed: %1",
+    "模块设置未变更。": "Module settings unchanged.",
+    "存在正在运行或倒计时中的任务，请先停止所有任务后再保存模块设置。":
+    "There are running or countdown tasks. Please stop all tasks before saving module settings.",
+    "确认移除模块": "Confirm Remove Module",
+    "以下模块将被移除：\n  %1\n\n此操作将使得所有任务移除该模块的配置，重新加载也无法恢复。\n是否继续？":
+    "The following modules will be removed:\n  %1\n\nThis will remove the module config from all tasks and cannot be undone even by reloading.\nContinue?",
+    "再次确认": "Please Confirm Again",
+    "移除后该模块的配置将永久丢失。\n确定要继续吗？":
+    "The module config will be permanently lost after removal.\nAre you sure you want to continue?",
+    "模块设置已保存，新的配置将在下次打开任务设置时生效。":
+    "Module settings saved. The new config will take effect the next time you open task settings.",
+    "选择模块安装包": "Select Module Package",
+    "模块包 (*.zip *.module);;所有文件 (*)":
+    "Module Package (*.zip *.module);;All Files (*)",
+    "安装成功": "Installation successful",
+    "安装失败": "Installation failed",
+    "内置模块无法卸载。": "Built-in modules cannot be uninstalled.",
+    "该模块当前已加载，请先移除以卸载。":
+    "This module is currently loaded. Please remove it from the loaded list first.",
+    "确认卸载": "Confirm Uninstall",
+    "确定要卸载模块「%1」吗？此操作不可恢复。":
+    "Uninstall module \"%1\"? This action cannot be undone.",
+    "模块已卸载。": "Module uninstalled.",
+    "卸载失败。": "Uninstall failed.",
+    "以下显示当前已启用的模块，编辑/管理请切换到「编辑模块」页。":
+    "Enabled modules are shown below. Switch to the \"Edit Modules\" page to manage them.",
+    "暂无可显示的模块，请在「编辑模块」页添加。":
+    "No modules to display. Please add modules on the \"Edit Modules\" page.",
+    "设置: %1": "Settings: %1",
+    "信息": "Info",
+    "任务总览": "Task Overview",
+    "总任务数": "Total Tasks",
+    "倒计时中": "Countdown",
+    "就绪 / 空闲": "Ready / Idle",
+    "活跃任务": "Active Tasks",
+    "暂无任务，请点击左侧「任务」按钮创建":
+    "No tasks yet. Click the \"Tasks\" button on the left to create one.",
+    "所有任务均处于空闲状态": "All tasks are idle",
+    "将鼠标悬停在设置项上方以获取提示": "Hover over settings for hints",
+    "选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。":
+    "Select the interface theme. Follow System reads the current Windows light/dark setting automatically.",
+    "启动设置": "Startup Settings",
+    "打开软件时进入:": "Open at startup:",
+    "决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。":
+    "Decides which page opens by default at startup. \"Last opened page\" automatically remembers and restores the page you were on before closing.",
+    "上次打开的页面": "Last opened page",
+    "主页 - 总览": "Home - Overview",
+    "主页 - 统计": "Home - Statistics",
+    "信息 - 关于": "Info - About",
+    "信息 - 帮助": "Info - Help",
+    "任务界面": "Tasks page",
+    "模组界面": "Modules page",
+    "设置界面": "Settings page",
+    "关闭按钮最小化到系统托盘": "Minimize to system tray on close",
+    "勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。":
+    "When enabled, clicking the window close button only hides the window; the app continues running in the tray. Right-click the tray icon to open the main window or fully exit.",
+    "切换界面显示语言。保存后将立即生效。":
+    "Switch the interface language. Takes effect immediately after saving.",
+    "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。":
+    "Automatically deletes the oldest entries when the log exceeds max lines to prevent unbounded growth. Range: 50 ~ 50000 lines.",
+    "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。":
+    "This is the global default. Each task can check \"Use global settings\" in its own settings to reference this value. Range: 60 ~ 86400 seconds.",
+    "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。":
+    "Auto-clean oldest completed tasks beyond this limit; each task's folder list is also trimmed to this limit at each run start. 0 means unlimited.",
+    "统计": "Statistics",
+    "启动页": "Startup Page",
+    "编辑模块": "Edit Modules",
+    "关于": "About",
+    "以下任务正在运行，确定要强制停止吗？\n\n%1":
+    "The following tasks are running. Force stop them?\n\n%1",
+    "Log Compression & Cleanup Utility": "Log Compression & Cleanup Utility",
+    "模块统计": "Module Statistics",
+    "重置": "Reset",
+    "删除记录": "Delete Records",
+    "统计模块每次运行的成功/失败/跳过等数量。卸载模块后记录不会消失，可删除历史记录。已安装模块仅允许重置，未安装模块可删除记录。":
+    "Tracks per-run success/fail/skip counts for each module. Records persist after uninstall and can be deleted. Installed modules can only be reset; uninstalled modules can be deleted.",
+    "暂无统计数据": "No statistics yet",
+    "将 %1 的统计数据清零": "Reset all statistics for %1",
+    "模块未安装，无法重置。请使用「删除记录」移除。":
+    "Module not installed, cannot reset. Use \"Delete Records\" to remove.",
+    "删除 %1 的统计记录": "Delete all statistics for %1",
+    "模块正在使用中，无法删除记录。请先卸载模块。":
+    "Module is in use, cannot delete records. Please uninstall the module first.",
+    "打开 %1": "Open %1",
+    "退出程序": "Exit Program",
+    "还有 %1 个任务正在运行。\n\n确定要退出 %2 吗？\n退出后所有运行中的任务都将停止。":
+    "%1 task(s) are still running.\n\nExit %2?\nAll running tasks will be stopped.",
+    "共 %1 个任务": "%1 task(s) total",
+    "无任务": "No tasks",
+    "组批量运行": "Run Group",
+    "开始": "Start",
+    "立即执行": "Run Now",
+    "启动中...": "Starting...",
+    "取消暂停": "Cancel Pause",
+    "停止中...": "Stopping...",
+    "再次运行": "Run Again",
+    "重试": "Retry",
+    "倒计时: %1": "Countdown: %1",
+    "已跳转到: %1": "Jumped to: %1",
+    "将鼠标悬停在设置项或按钮上方以获取提示": "Hover over settings or buttons for hints",
+    "选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。":
+    "Select a machine template to load. Templates contain presets for source path, index depth, module configs, etc.",
+    "载入": "Load",
+    "从机器模板中载入所有设置（源路径、索引深度、模块配置等）到当前任务。":
+    "Load all settings (source path, index depth, module configs, etc.) from the machine template into the current task.",
+    "将当前任务的所有设置保存为机器模板，方便下次一键复用。":
+    "Save all current task settings as a machine template for one-click reuse next time.",
+    "点击列表项可快速跳转到对应的设置分组，分组会短暂闪烁以提示位置。":
+    "Click list items to quickly jump to the corresponding settings group. The group will flash briefly to indicate its location.",
+    "保存": "Save",
+    "保存当前任务的所有设置。保存成功后任务将按照新配置运行。":
+    "Save all current task settings. The task will run with the new config after saving.",
+    "当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。":
+    "Name of the current machine. Shown on the info page and in logs to distinguish sources in multi-machine deployments.",
+    "单次最多处理文件夹数:": "Max folders per run:",
+    "限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。":
+    "Limits how many folders can be completed per run (counted only when all modules succeed and finish). 0 means unlimited.",
+    "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。":
+    "Interval between loop runs (in seconds). Range: 60 ~ 86400 seconds. Check \"Use global settings\" to reference the global settings page value.",
+    "勾选后将使用全局设置页中配置的循环时间，本任务自己的循环时间设置将被忽略。":
+    "When enabled, the loop interval configured on the global settings page will be used, ignoring this task's own loop interval setting.",
+    "调试模式可输出更详细的运行日志，方便排查问题。":
+    "Debug mode outputs more detailed run logs for troubleshooting.",
+    "启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。":
+    "When enabled, more detailed logs will be output, including timing info and condition checks for each step.",
+    "任务需要处理的根文件夹路径。程序会从该路径开始递归扫描子目录，所有发现的文件和子文件夹将作为模块的输入。":
+    "Root folder path for the task to process. The program recursively scans subdirectories from this path. All found files and subfolders are used as module input.",
+    "打开文件夹选择对话框，快速定位源文件夹路径。":
+    "Opens a folder selection dialog to quickly locate the source folder path.",
+    "递归扫描子目录的最大层数。1 表示只扫描源文件夹本身，2 表示包括一级子文件夹，以此类推。范围 1 ~ 10。":
+    "Maximum depth for recursive subdirectory scanning. 1 = scan only the source folder itself, 2 = include first-level subfolders, and so on. Range: 1 ~ 10.",
+    "勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。":
+    "When checked, this module will execute during task runs. Uncheck to skip this module.",
+    "以上模块必须成功执行:": "Previous modules must succeed:",
+    "勾选的前置模块若执行失败，则跳过当前模块。":
+    "If a checked prerequisite module fails, the current module is skipped.",
+    "若 %1 执行失败则跳过本模块": "Skip this module if %1 fails",
+    "以上模块必须全部完成:": "Previous modules must all complete:",
+    "勾选的前置模块若存在文件未全部处理，则跳过当前模块。":
+    "If a checked prerequisite module has files not fully processed, the current module is skipped.",
+    "若 %1 未全部完成则跳过本模块": "Skip this module if %1 is not fully complete",
+    "如果失败则:": "On failure:",
+    "继续下一个模块": "Continue to next module",
+    "跳过该文件剩余模块": "Skip remaining modules for this file",
+    "当前模块执行失败时的处理策略。": "Strategy to use when the current module fails.",
+    "所有模块执行完毕后，自动清理扫描过程中产生的空文件夹。常用于文件归档后清理遗留空目录。":
+    "After all modules finish, automatically clean empty folders produced during scanning. Often used to clean up empty directories left after archiving.",
+    "清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。":
+    "Maximum upward recursion depth for empty folder cleanup. Must be less than or equal to the file index depth. Range: 1 ~ 10.",
+    "包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。":
+    "Folders in the blacklist will be skipped during cleanup. Multiple names separated by commas, e.g. .git, cache, temp.",
+    "勾选后每次运行的完整日志将保存到文件，方便事后排查问题。日志文件名会自动带时间戳。":
+    "When checked, the full run log will be saved to a file for later troubleshooting. The log filename automatically includes a timestamp.",
+    "日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。":
+    "Directory where log files are saved. Leave empty to automatically use the \"task name\" subfolder under the global log path.",
+    "打开文件夹选择对话框，自定义日志保存位置。":
+    "Opens a folder selection dialog to customize the log save location.",
+    "文件列表": "File List",
+    "运行日志": "Run Log",
+    "任务设置": "Task Settings",
+    "版本 %1  |  作者: %2": "Version %1  |  Author: %2",
+    "Tasks_Start": "Tasks_Start",
+    "Zip_TimeCheck": "Zip_TimeCheck",
+    "FH_CheckFail": "FH_CheckFail",
+    "FH_CheckError": "FH_CheckError",
+    "ArchiveManager.LogA_ConflictErr": "ArchiveManager.LogA_ConflictErr",
+    "AR_Stop": "AR_Stop",
+    "Task_Interrupt": "Task_Interrupt",
+    "Task_Disabled": "Task_Disabled",
+    "No_Tasks_Configured": "No_Tasks_Configured",
+    "Done": "Done",
+    "Skip": "Skip",
+    "NotAllDone": "NotAllDone",
+    "AllDone": "AllDone",
+    "Zero": "Zero",
+    "CC_Disabled_Time": "CC_Disabled_Time",
+    "CC_Config_Disabled": "CC_Config_Disabled",
+    "CC_Config_Empty": "CC_Config_Empty",
+    "CC_Config_Loaded": "CC_Config_Loaded",
+    "CC_Done": "CC_Done",
+    "CC_Skip": "CC_Skip",
+    "CC_NotAllDone": "CC_NotAllDone",
+    "CC_AllDone": "CC_AllDone",
+    "CC_Zero": "CC_Zero",
+    "TarExist": "TarExist",
+    "Action_Error": "Action_Error",
+    "InvidPath": "InvidPath",
+    "OSError": "OSError",
+    "Lookup_Error": "Lookup_Error",
+    "Update_Mark_File_Failed": "Update_Mark_File_Failed",
+    "Write_Mark_File_Failed": "Write_Mark_File_Failed",
+    "Start": "Start",
+    "Keyboard_Interrupt": "Keyboard_Interrupt",
 }
 
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}

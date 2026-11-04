@@ -36,7 +36,8 @@ class TaskRunner:
                  folder_callback: Callable,
                  progress_callback: Callable,
                  module_callback: Callable,
-                 tick_callback: Optional[Callable] = None):
+                 tick_callback: Optional[Callable] = None,
+                 stats_callback: Optional[Callable] = None):
         self.task_config = task_config
         self.task_id = task_id
         self.status_callback = status_callback
@@ -45,6 +46,7 @@ class TaskRunner:
         self.progress_callback = progress_callback
         self.module_callback = module_callback
         self.tick_callback = tick_callback
+        self.stats_callback = stats_callback
 
         self._stop_event = threading.Event()
         self._pause_flag = threading.Event()  # true = 请求暂停, 当前模块完后进入等待
@@ -58,6 +60,7 @@ class TaskRunner:
         self._folder_lock = threading.Lock()
         self._modules_done = 0
         self._modules_total = 0
+        self._module_stats_accum: dict = {}
 
     # ------------------------------------------------------------------
     # 外部控制 (线程安全, 可在 GUI 线程调用)
@@ -212,8 +215,10 @@ class TaskRunner:
                 self._stop_log_processor()
 
             if self._stop_event.is_set():
+                self._emit_stats()
                 self._finish_interrupted()
             else:
+                self._emit_stats()
                 self.status_callback(
                     self.task_id, TaskStatus.COMPLETED,
                     QCoreApplication.translate("TaskRunner", "任务完成"))
@@ -232,6 +237,7 @@ class TaskRunner:
                 QCoreApplication.translate("TaskRunner", "任务执行失败: %1"), str(e))
             self.log_callback(self.task_id, error_msg)
             self.log_callback(self.task_id, traceback.format_exc())
+            self._emit_stats()
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
             if save_handler and self._lam:
@@ -282,6 +288,17 @@ class TaskRunner:
                     'modules_total': self._modules_total
                 })
 
+            entry = self._get_or_create_stats_entry(module_name, display_name)
+            entry["run_count"] = entry.get("run_count", 0) + 1
+            if action == "done":
+                entry["success_count"] = entry.get("success_count", 0) + 1
+            elif action == "fail":
+                entry["failed_count"] = entry.get("failed_count", 0) + 1
+            elif action == "skip":
+                entry["skipped_count"] = entry.get("skipped_count", 0) + 1
+            elif action == "aborted":
+                entry["aborted_count"] = entry.get("aborted_count", 0) + 1
+
             if self._pause_flag.is_set() and not self._stop_event.is_set() \
                     and action == "done":
                 self.status_callback(
@@ -302,6 +319,37 @@ class TaskRunner:
                 }
             }
         self.folder_callback(self.task_id, folder_info)
+
+    def _get_or_create_stats_entry(self, module_name: str,
+                                   display_name: str) -> dict:
+        if module_name not in self._module_stats_accum:
+            self._module_stats_accum[module_name] = {
+                "module_name": module_name,
+                "display_name": display_name,
+                "success_count": 0,
+                "failed_count": 0,
+                "skipped_count": 0,
+                "aborted_count": 0,
+                "run_count": 0,
+            }
+        else:
+            if not self._module_stats_accum[module_name].get("display_name"):
+                self._module_stats_accum[module_name][
+                    "display_name"] = display_name
+        return self._module_stats_accum[module_name]
+
+    def _emit_stats(self):
+        if self.stats_callback is None:
+            return
+        if not self._module_stats_accum:
+            return
+        try:
+            self.stats_callback(
+                self.task_id,
+                list(self._module_stats_accum.values()),
+            )
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # 辅助

@@ -1,10 +1,12 @@
 {
   "settings": {
-    "duration_seconds": 50,
+    "duration_seconds": 5,
     "tick_interval": "0.15",
     "log_every_n_ticks": 5,
     "store_every_n_ticks": 3,
     "enable_phase2": true,
-    "simulate_failure": false
+    "simulate_failure": false,
+    "force_result": "success",
+    "completion_percentage": 100
   }
 }

@@ -18,6 +18,7 @@ from .help_tab import HelpTab
 from .settings_tab import SettingsTab
 from .task_view import TaskView
 from .modules_tab import ModuleHomePage, ModuleEditPage, ModuleDefaultsPage
+from .statistics_tab import StatisticsTab
 
 
 def _pick_random_logo() -> Optional[Path]:
@@ -90,19 +91,7 @@ class ContentWidget(QWidget):
         self.overview_tab.open_task_requested.connect(self.task_selected.emit)
         self.stacked.addWidget(self.overview_tab)
 
-        self.statistics_tab = QWidget()
-        stats_layout = QVBoxLayout(self.statistics_tab)
-        stats_layout.setContentsMargins(48, 40, 48, 40)
-        stats_layout.setAlignment(Qt.AlignCenter)
-        self._statistics_placeholder = QLabel(self.tr("统计功能 — 待开发"))
-        self._statistics_placeholder.setAlignment(Qt.AlignCenter)
-        self._statistics_placeholder.setStyleSheet("""
-            QLabel {
-                font-size: 24px;
-                color: #888888;
-            }
-        """)
-        stats_layout.addWidget(self._statistics_placeholder)
+        self.statistics_tab = StatisticsTab(self.task_controller)
         self.stacked.addWidget(self.statistics_tab)
 
         self.about_tab = WelcomeTab(bg_logo_path=shared_logo_path)
@@ -161,6 +150,7 @@ class ContentWidget(QWidget):
 
     def show_home_statistics(self):
         self.show_home("statistics")
+        self.statistics_tab.refresh()
 
     def show_info(self, subpage: Optional[str] = None):
         """显示信息窗格指定子页"""

@@ -269,8 +269,6 @@ class TaskInfo:
         return False
 
     def __post_init__(self):
-        if self.start_time is None:
-            self.start_time = datetime.now()
         self.stats.total = self.total_folders
 
     @property

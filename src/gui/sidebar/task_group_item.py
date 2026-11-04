@@ -10,9 +10,10 @@ INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
 DOT_SIZE = 12
 DOT_SPACING = 3
 MAX_DOTS = 10
-MAX_VISIBLE_DOTS = 9
-DOTS_AREA_WIDTH = (DOT_SIZE + DOT_SPACING) * MAX_DOTS - DOT_SPACING
-NAME_MIN_WIDTH = 40
+PAGE_SIZE = MAX_DOTS
+DOTS_AREA_WIDTH = (DOT_SIZE + DOT_SPACING) * PAGE_SIZE - DOT_SPACING
+PAGER_WIDTH = 22
+NAME_MIN_WIDTH = 24
 
 STATUS_ORDER = [
     "#27ae60",
@@ -101,6 +102,7 @@ class TaskGroupItem(QWidget):
         self._hovered = False
         self._summary_hovered = False
         self._summary_blink_on = True
+        self._current_page = 0
 
         self.setObjectName("task_group_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -211,19 +213,28 @@ class TaskGroupItem(QWidget):
 
     def _build_dots_collapsed(self):
         total = len(self._all_statuses)
-        if total <= MAX_DOTS:
-            count = total
-            show_overflow = False
+
+        if total <= PAGE_SIZE:
+            indices = list(range(total))
+            pager_text = None
         else:
             if self._hovered:
-                count = total
-                show_overflow = False
+                max_page = (total - 1) // PAGE_SIZE
+                page = max(0, min(self._current_page, max_page))
+                self._current_page = page
             else:
-                count = MAX_VISIBLE_DOTS
-                show_overflow = True
+                page = 0
+            start = page * PAGE_SIZE
+            end = min(start + PAGE_SIZE, total)
+            indices = list(range(start, end))
 
-        for i in range(count):
-            status = self._all_statuses[i]
+            if self._hovered:
+                pager_text = f"P{page + 1}"
+            else:
+                pager_text = "++"
+
+        for idx in indices:
+            status = self._all_statuses[idx]
             color = status.dot_color()
             blink_mode = status.dot_blink()
 
@@ -250,14 +261,13 @@ class TaskGroupItem(QWidget):
 
             self._status_dots.append(entry)
 
-        if show_overflow:
-            remaining = total - MAX_VISIBLE_DOTS
-            lbl = QLabel(f"+{remaining}")
+        if pager_text is not None:
+            lbl = QLabel(pager_text)
             lbl.setAttribute(Qt.WA_TranslucentBackground, True)
-            lbl.setFixedWidth(DOT_SIZE + 4)
+            lbl.setFixedWidth(PAGER_WIDTH)
             lbl.setAlignment(Qt.AlignCenter)
             lbl.setStyleSheet(
-                "color: #888888; font-size: 9px; font-weight: bold;")
+                "color: #888888; font-size: 10px; font-weight: bold;")
             self.dots_layout.addWidget(lbl)
             self._status_dots.append({
                 "label": lbl,
@@ -311,11 +321,9 @@ class TaskGroupItem(QWidget):
                         dot_html = f'<span style="color:{color};">●</span>'
                     else:
                         dot_html = f'<span style="color:{self._hex_to_rgba(color, 0.15)};">●</span>'
-                    blink_label = "快闪" if blink == "fast" else "闪烁"
-                    parts.append(f'{dot_html}{name}({blink_label})×{count}')
                 else:
-                    parts.append(
-                        f'<span style="color:{color};">●</span>{name}×{count}')
+                    dot_html = f'<span style="color:{color};">●</span>'
+                parts.append(f'{dot_html}{name}×{count}')
 
         if parts:
             self.summary_label.setText("  ".join(parts))
@@ -340,6 +348,7 @@ class TaskGroupItem(QWidget):
             elif event.type() == QEvent.Leave:
                 if self._hovered:
                     self._hovered = False
+                    self._current_page = 0
                     self._rebuild_dots()
         elif obj == self.summary_label:
             if event.type() == QEvent.Enter:
@@ -431,6 +440,23 @@ class TaskGroupItem(QWidget):
             event.accept()
         else:
             super().mouseDoubleClickEvent(event)
+
+    def wheelEvent(self, event):
+        if not self._collapsed or not self._hovered:
+            super().wheelEvent(event)
+            return
+        total = len(self._all_statuses)
+        if total <= PAGE_SIZE:
+            super().wheelEvent(event)
+            return
+        max_page = (total - 1) // PAGE_SIZE
+        delta = event.angleDelta().y()
+        if delta < 0:
+            self._current_page = min(self._current_page + 1, max_page)
+        elif delta > 0:
+            self._current_page = max(self._current_page - 1, 0)
+        self._rebuild_dots()
+        event.accept()
 
     def _show_context_menu(self, global_pos: QPoint):
         menu = QMenu(self)

@@ -468,6 +468,13 @@ class TaskInfoPanel(QWidget):
         if task:
             if task.status == TaskStatus.IDLE:
                 self.duration_label.setText(self.tr("耗时: --:--:--"))
+            elif task.status == TaskStatus.COUNTDOWN:
+                remaining = max(0, int(task.countdown_remaining))
+                hours = remaining // 3600
+                minutes = (remaining % 3600) // 60
+                seconds = remaining % 60
+                time_str = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+                self.duration_label.setText(self.tr("倒计时: %1", time_str))
             else:
                 self.duration_label.setText(
                     self.tr("耗时: %1", task.duration_str))

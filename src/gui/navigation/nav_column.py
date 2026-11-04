@@ -81,12 +81,17 @@ class NavColumn(QWidget):
         """)
 
     def _on_theme_changed(self, theme):
-        """主题变更 - 刷新图标"""
-        self.home_btn._load_icon()
-        self.settings_btn._load_icon()
-        self.tasks_btn._load_icon()
-        self.modules_btn._load_icon()
-        self.info_btn._load_icon()
+        """主题变更 - 刷新图标和样式"""
+        from ..theme import ThemeMode
+        is_dark = (theme == ThemeMode.DARK)
+
+        for btn in [
+                self.home_btn, self.tasks_btn, self.modules_btn, self.info_btn,
+                self.settings_btn
+        ]:
+            btn.set_theme(is_dark)
+            btn._load_icon()
+
         # 恢复选中状态
         self.home_btn.set_selected(self._current_selection == "home")
         self.settings_btn.set_selected(self._current_selection == "settings")
@@ -182,26 +187,47 @@ class NavIconButton(QPushButton):
         self._icon_name = icon_name
         self._selected = False
         self._icon_size = 32
+        self._is_dark = True
 
+        self.setObjectName("nav_icon_button")
         self.setFixedSize(44, 44)
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip(tooltip)
 
-        self._setup_style()
+        self._apply_style()
         self._load_icon()
 
-    def _setup_style(self):
-        self.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                border: none;
-                border-radius: 8px;
-                padding: 4px;
-            }
-            QPushButton:hover {
-                background-color: rgba(255, 255, 255, 0.08);
-            }
-        """)
+    def _hover_color(self):
+        """获取当前主题下的悬停颜色"""
+        return "rgba(255, 255, 255, 0.08)" if self._is_dark else "rgba(0, 0, 0, 0.06)"
+
+    def _apply_style(self):
+        """应用样式 - 根据选中状态和主题生成样式"""
+        if self._selected:
+            self.setStyleSheet("""
+                #nav_icon_button {
+                    background-color: rgba(0, 122, 204, 0.3);
+                    border: none;
+                    border-radius: 8px;
+                    padding: 4px;
+                }
+                #nav_icon_button:hover {
+                    background-color: rgba(0, 122, 204, 0.4);
+                }
+            """)
+        else:
+            hover = self._hover_color()
+            self.setStyleSheet(f"""
+                #nav_icon_button {{
+                    background-color: transparent;
+                    border: none;
+                    border-radius: 8px;
+                    padding: 4px;
+                }}
+                #nav_icon_button:hover {{
+                    background-color: {hover};
+                }}
+            """)
 
     def _load_icon(self):
         """加载图标 - 使用导航图标"""
@@ -212,7 +238,6 @@ class NavIconButton(QPushButton):
             self.setIcon(icon)
             self.setIconSize(QSize(self._icon_size, self._icon_size))
         else:
-            # 备用文字
             fallback = {
                 "home": "🏠",
                 "settings": "⚙️",
@@ -221,47 +246,28 @@ class NavIconButton(QPushButton):
                 "info": "ℹ️"
             }
             self.setText(fallback.get(self._icon_name, "❓"))
-            self.setStyleSheet("""
-                QPushButton {
+            hover = self._hover_color()
+            self.setStyleSheet(f"""
+                #nav_icon_button {{
                     background-color: transparent;
                     border: none;
                     border-radius: 8px;
                     font-size: 20px;
                     padding: 4px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(255, 255, 255, 0.08);
-                }
+                }}
+                #nav_icon_button:hover {{
+                    background-color: {hover};
+                }}
             """)
+
+    def set_theme(self, is_dark: bool):
+        """设置主题模式"""
+        self._is_dark = is_dark
 
     def set_selected(self, selected: bool):
         """设置选中状态"""
         self._selected = selected
-
-        if selected:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: rgba(0, 122, 204, 0.3);
-                    border: none;
-                    border-radius: 8px;
-                    padding: 4px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(0, 122, 204, 0.4);
-                }
-            """)
-        else:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 8px;
-                    padding: 4px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(255, 255, 255, 0.08);
-                }
-            """)
+        self._apply_style()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

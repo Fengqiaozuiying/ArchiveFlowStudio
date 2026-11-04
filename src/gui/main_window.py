@@ -571,9 +571,11 @@ class MainWindow(QMainWindow):
 
     def _update_status(self):
         """更新状态栏"""
+        countdown = len(self.task_controller.get_countdown_tasks())
+        running = len(self.task_controller.get_running_tasks())
         active = len(self.task_controller.get_active_tasks())
         total = len(self.task_controller.get_all_tasks())
-        self.status_bar.set_task_count(total, active)
+        self.status_bar.set_task_count(total, active, countdown, running)
 
     def _show_home(self):
         """显示主页"""

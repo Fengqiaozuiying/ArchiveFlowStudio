@@ -22,7 +22,7 @@ class TaskStatus(Enum):
     def display_name(self) -> str:
         return {
             TaskStatus.IDLE: "就绪",
-            TaskStatus.COUNTDOWN: "倒计时中",
+            TaskStatus.COUNTDOWN: "待启动",
             TaskStatus.PENDING: "启动中",
             TaskStatus.RUNNING: "运行中",
             TaskStatus.PAUSING: "暂停中…",

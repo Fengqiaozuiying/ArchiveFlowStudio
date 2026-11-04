@@ -54,7 +54,8 @@ class StatusBar(QWidget):
 
         layout.addStretch()
 
-        self.task_count_label = QLabel(self.tr("任务: %1 | 活动: %2", 0, 0))
+        self.task_count_label = QLabel(
+            self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
         layout.addWidget(self.task_count_label)
 
         self.api_status_label = QLabel(self.tr("🔗 外部接口: 运行中"))
@@ -136,10 +137,12 @@ class StatusBar(QWidget):
         self.status_label.setText(text)
         self.status_label.setStyleSheet(f"color: {color};")
 
-    def set_task_count(self, total: int, active: int):
+    def set_task_count(self, total: int, active: int, countdown: int,
+                       running: int):
         """设置任务统计"""
-        self.task_count_label.setText(self.tr("任务: %1 | 活动: %2", total,
-                                              active))
+        self.task_count_label.setText(
+            self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", total, active,
+                    countdown, running))
 
     def set_api_status(self, running: bool):
         """设置API状态"""
@@ -152,7 +155,8 @@ class StatusBar(QWidget):
 
     def _retranslate(self):
         self.status_label.setText(self.tr("就绪"))
-        self.task_count_label.setText(self.tr("任务: %1 | 活动: %2", 0, 0))
+        self.task_count_label.setText(
+            self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
         self.api_status_label.setText(self.tr("🔗 外部接口: 运行中"))
 
     def changeEvent(self, event):
