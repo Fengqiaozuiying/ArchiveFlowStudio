@@ -1,24 +1,25 @@
 # src/gui/title_bar.py
 """
-标题栏 - 使用系统标准图标
+标题栏 - 使用自定义 SVG 图标
 """
 
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton,
-                               QStyle, QSizePolicy)
+                               QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent
 from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
-from PySide6.QtSvg import QSvgRenderer
 
 from ..utils.constants import APP_NAME, VERSION, AUTHOR
 from ..utils.path_utils import get_icons_dir
+from ..utils.icon_loader import get_icon_loader
 
 
 class TitleBar(QWidget):
-    """自定义标题栏 - 使用系统图标"""
+    """自定义标题栏 - 使用自定义 SVG 图标"""
 
     minimize_requested = Signal()
     maximize_requested = Signal()
     close_requested = Signal()
+    stick_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -36,6 +37,8 @@ class TitleBar(QWidget):
         layout.setContentsMargins(10, 2, 6, 2)
         layout.setSpacing(0)
 
+        icon_loader = get_icon_loader()
+
         # ===== 固定 SVG 图标 =====
         self.icon_label = QLabel()
         self.icon_label.setFixedSize(24, 24)
@@ -45,7 +48,7 @@ class TitleBar(QWidget):
 
         # ===== 添加间距 (固定宽度) =====
         spacer = QWidget()
-        spacer.setFixedWidth(8)  # 8 像素间距
+        spacer.setFixedWidth(8)
         layout.addWidget(spacer)
 
         # 标题
@@ -55,29 +58,41 @@ class TitleBar(QWidget):
 
         layout.addStretch()
 
-        # 获取标准图标
-        style = self.style()
+        # Stick 按钮（在最小化左边）
+        self.stick_btn = QPushButton()
+        self.stick_btn.setIcon(
+            icon_loader.get_colored_icon("window/stick.svg", "#cccccc", 16))
+        self.stick_btn.setFixedSize(30, 30)
+        self.stick_btn.setFlat(True)
+        self.stick_btn.setToolTip(self.tr("置顶窗口"))
+        self.stick_btn.setObjectName("stick_btn")
+        self.stick_btn.clicked.connect(self.stick_requested)
+        layout.addWidget(self.stick_btn)
 
         # 最小化按钮
         self.min_btn = QPushButton()
-        self.min_btn.setIcon(style.standardIcon(QStyle.SP_TitleBarMinButton))
+        self.min_btn.setIcon(
+            icon_loader.get_colored_icon("window/minimize.svg", "#cccccc", 16))
         self.min_btn.setFixedSize(30, 30)
         self.min_btn.setFlat(True)
         self.min_btn.setToolTip(self.tr("最小化"))
         self.min_btn.clicked.connect(self.minimize_requested)
         layout.addWidget(self.min_btn)
 
+        # 最大化/还原按钮
         self.max_btn = QPushButton()
-        self.max_btn.setIcon(style.standardIcon(QStyle.SP_TitleBarMaxButton))
+        self.max_btn.setIcon(
+            icon_loader.get_colored_icon("window/maximize.svg", "#cccccc", 16))
         self.max_btn.setFixedSize(30, 30)
         self.max_btn.setFlat(True)
         self.max_btn.setToolTip(self.tr("最大化"))
         self.max_btn.clicked.connect(self.maximize_requested)
         layout.addWidget(self.max_btn)
 
+        # 关闭按钮
         self.close_btn = QPushButton()
         self.close_btn.setIcon(
-            style.standardIcon(QStyle.SP_TitleBarCloseButton))
+            icon_loader.get_colored_icon("window/close.svg", "#cccccc", 16))
         self.close_btn.setFixedSize(30, 30)
         self.close_btn.setFlat(True)
         self.close_btn.setToolTip(self.tr("关闭"))
@@ -97,6 +112,7 @@ class TitleBar(QWidget):
             icon_path = icons_dir / "archive_Yingest.svg"
 
             if icon_path.exists():
+                from PySide6.QtSvg import QSvgRenderer
                 renderer = QSvgRenderer(str(icon_path))
                 pixmap = QPixmap(24, 24)
                 pixmap.fill(Qt.transparent)
@@ -105,10 +121,8 @@ class TitleBar(QWidget):
                 painter.end()
                 self.icon_label.setPixmap(pixmap)
             else:
-                # 如果 SVG 不存在，使用文字备用
                 self.icon_label.setText("📦")
                 self.icon_label.setStyleSheet("font-size: 18px;")
-                print(f"[DEBUG] 图标文件不存在: {icon_path}")
         except Exception as e:
             print(f"[DEBUG] 加载图标失败: {e}")
             self.icon_label.setText("📦")
@@ -146,11 +160,10 @@ class TitleBar(QWidget):
     def update_maximize_icon(self, is_maximized: bool):
         """更新最大化按钮图标"""
         self._is_maximized = is_maximized
-        style = self.style()
-        icon = style.standardIcon(
-            QStyle.SP_TitleBarNormalButton if is_maximized else QStyle.
-            SP_TitleBarMaxButton)
-        self.max_btn.setIcon(icon)
+        icon_loader = get_icon_loader()
+        svg_name = "window/restore.svg" if is_maximized else "window/maximize.svg"
+        self.max_btn.setIcon(
+            icon_loader.get_colored_icon(svg_name, "#cccccc", 16))
         self.max_btn.setToolTip(
             self.tr("还原") if is_maximized else self.tr("最大化"))
 
@@ -176,6 +189,7 @@ class TitleBar(QWidget):
         self.title_label.setText(title)
 
     def _retranslate(self):
+        self.stick_btn.setToolTip(self.tr("置顶窗口"))
         self.min_btn.setToolTip(self.tr("最小化"))
         self.max_btn.setToolTip(
             self.tr("还原") if self._is_maximized else self.tr("最大化"))

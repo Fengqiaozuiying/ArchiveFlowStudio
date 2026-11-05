@@ -787,8 +787,8 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError):
                 data = {}
 
-            geo = self.saveGeometry().toBase64().data().decode()
-            data['_window_geometry'] = geo
+            raw = bytes(self.saveGeometry().toBase64())
+            data['_window_geometry'] = raw.decode()
             data['_window_maximized'] = self.isMaximized()
 
             import os
@@ -814,7 +814,10 @@ class MainWindow(QMainWindow):
 
             from PySide6.QtCore import QByteArray
             ba = QByteArray(geo_b64.encode())
-            self.restoreGeometry(ba)
+            if not self.restoreGeometry(ba):
+                self._apply_screen_adaptive_size()
+                self._center_on_screen()
+                return
 
             if not self._is_window_visible_on_screen():
                 self._apply_screen_adaptive_size()
@@ -822,6 +825,9 @@ class MainWindow(QMainWindow):
                 return
 
             self._clamp_window_to_screen()
+
+            if not self._is_window_well_positioned():
+                self._center_on_screen()
 
             if data.get('_window_maximized'):
                 QTimer.singleShot(100, self.showMaximized)
@@ -836,6 +842,30 @@ class MainWindow(QMainWindow):
             if screen.availableGeometry().intersects(frame):
                 return True
         return False
+
+    def _is_window_well_positioned(self, edge_margin: int = 30) -> bool:
+        frame = self.frameGeometry()
+        screen = QGuiApplication.screenAt(frame.center())
+        if screen is None:
+            screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return True
+
+        avail = screen.availableGeometry()
+
+        center = frame.center()
+        if not avail.contains(center):
+            return False
+
+        x, y, w, h = frame.x(), frame.y(), frame.width(), frame.height()
+        if y < avail.top():
+            return False
+        if y < avail.top() + edge_margin and (x < avail.left() + edge_margin
+                                              or x + w
+                                              > avail.right() - edge_margin):
+            return False
+
+        return True
 
     def _apply_screen_adaptive_size(self):
         """
