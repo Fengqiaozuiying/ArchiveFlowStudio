@@ -190,18 +190,18 @@ class IconLoader:
             return self._cache[cache_key]
 
         icon_map = {
-            "idle": "sidebar/tasks/status.svg#status-idle",
-            "countdown": "sidebar/tasks/status.svg#status-countdown",
-            "pending": "sidebar/tasks/status.svg#status-pending",
-            "running": "sidebar/tasks/status.svg#status-running",
-            "pausing": "sidebar/tasks/status.svg#status-pausing",
-            "wait_resume": "sidebar/tasks/status.svg#status-wait_resume",
-            "stopping": "sidebar/tasks/status.svg#status-stopping",
-            "completed": "sidebar/tasks/status.svg#status-completed",
-            "failed": "sidebar/tasks/status.svg#status-failed",
-            "interrupted": "sidebar/tasks/status.svg#status-interrupted",
+            "idle": "sidebar/tasks_status_idle.svg",
+            "countdown": "sidebar/tasks_status_countdown.svg",
+            "pending": "sidebar/tasks_status_pending.svg",
+            "running": "sidebar/tasks_status_running.svg",
+            "pausing": "sidebar/tasks_status_pausing.svg",
+            "wait_resume": "sidebar/tasks_status_wait_resume.svg",
+            "stopping": "sidebar/tasks_status_stopping.svg",
+            "completed": "sidebar/tasks_status_completed.svg",
+            "failed": "sidebar/tasks_status_failed.svg",
+            "interrupted": "sidebar/tasks_status_interrupted.svg",
         }
-        svg_ref = icon_map.get(status, "sidebar/tasks/status.svg#status-idle")
+        svg_ref = icon_map.get(status, "sidebar/tasks_status_idle.svg")
 
         status_color = self.STATUS_COLORS.get(status,
                                               self.get_theme_color("normal"))
@@ -263,7 +263,7 @@ class IconLoader:
         if cache_key in self._cache:
             return self._cache[cache_key]
 
-        svg_path = self.icons_dir / f"sidebar/{subdir}/{name}.svg"
+        svg_path = self.icons_dir / f"sidebar/{subdir}_{name}.svg"
 
         icon = QIcon()
 
@@ -331,7 +331,7 @@ class IconLoader:
         return self.icons_dir / path
 
     def get_task_icon_path(self, status: str) -> Path:
-        return self.get_icon_path("sidebar/tasks/status.svg")
+        return self.get_icon_path(f"sidebar/tasks_status_{status}.svg")
 
     def get_sidebar_icon_path(self, name: str) -> Path:
         """获取侧边栏图标路径"""
