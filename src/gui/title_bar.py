@@ -27,6 +27,7 @@ class TitleBar(QWidget):
         self.setObjectName("title_bar")
         self.setFixedHeight(36)
         self._is_maximized = False
+        self._is_sticked = False
 
         self._setup_ui()
         self._setup_style()
@@ -36,8 +37,6 @@ class TitleBar(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 2, 6, 2)
         layout.setSpacing(0)
-
-        icon_loader = get_icon_loader()
 
         # ===== 固定 SVG 图标 =====
         self.icon_label = QLabel()
@@ -60,8 +59,6 @@ class TitleBar(QWidget):
 
         # Stick 按钮（在最小化左边）
         self.stick_btn = QPushButton()
-        self.stick_btn.setIcon(
-            icon_loader.get_colored_icon("window/stick.svg", "#cccccc", 16))
         self.stick_btn.setFixedSize(30, 30)
         self.stick_btn.setFlat(True)
         self.stick_btn.setToolTip(self.tr("置顶窗口"))
@@ -71,8 +68,6 @@ class TitleBar(QWidget):
 
         # 最小化按钮
         self.min_btn = QPushButton()
-        self.min_btn.setIcon(
-            icon_loader.get_colored_icon("window/minimize.svg", "#cccccc", 16))
         self.min_btn.setFixedSize(30, 30)
         self.min_btn.setFlat(True)
         self.min_btn.setToolTip(self.tr("最小化"))
@@ -81,8 +76,6 @@ class TitleBar(QWidget):
 
         # 最大化/还原按钮
         self.max_btn = QPushButton()
-        self.max_btn.setIcon(
-            icon_loader.get_colored_icon("window/maximize.svg", "#cccccc", 16))
         self.max_btn.setFixedSize(30, 30)
         self.max_btn.setFlat(True)
         self.max_btn.setToolTip(self.tr("最大化"))
@@ -91,8 +84,6 @@ class TitleBar(QWidget):
 
         # 关闭按钮
         self.close_btn = QPushButton()
-        self.close_btn.setIcon(
-            icon_loader.get_colored_icon("window/close.svg", "#cccccc", 16))
         self.close_btn.setFixedSize(30, 30)
         self.close_btn.setFlat(True)
         self.close_btn.setToolTip(self.tr("关闭"))
@@ -101,6 +92,8 @@ class TitleBar(QWidget):
 
         # 关闭按钮特殊ID，用于悬停效果
         self.close_btn.setObjectName("close_btn")
+
+        self.refresh_icons()
 
         self.installEventFilter(self)
         self.title_label.installEventFilter(self)
@@ -157,15 +150,47 @@ class TitleBar(QWidget):
             }
         """)
 
+    def refresh_icons(self):
+        """根据当前主题刷新所有窗口控制按钮的图标"""
+        icon_loader = get_icon_loader()
+        color = icon_loader.get_theme_color("normal")
+
+        self.stick_btn.setIcon(
+            icon_loader.get_colored_icon(
+                "window/sticked.svg"
+                if self._is_sticked else "window/stick.svg", color, 16))
+        self.min_btn.setIcon(
+            icon_loader.get_colored_icon("window/minimize.svg", color, 16))
+
+        svg_name = "window/restore.svg" if self._is_maximized else "window/maximize.svg"
+        self.max_btn.setIcon(icon_loader.get_colored_icon(svg_name, color, 16))
+
+        self.close_btn.setIcon(
+            icon_loader.get_colored_icon("window/close.svg", color, 16))
+
     def update_maximize_icon(self, is_maximized: bool):
         """更新最大化按钮图标"""
         self._is_maximized = is_maximized
         icon_loader = get_icon_loader()
+        color = icon_loader.get_theme_color("normal")
         svg_name = "window/restore.svg" if is_maximized else "window/maximize.svg"
-        self.max_btn.setIcon(
-            icon_loader.get_colored_icon(svg_name, "#cccccc", 16))
+        self.max_btn.setIcon(icon_loader.get_colored_icon(svg_name, color, 16))
         self.max_btn.setToolTip(
             self.tr("还原") if is_maximized else self.tr("最大化"))
+
+    def update_stick_icon(self, is_sticked: bool):
+        """更新悬浮窗按钮图标"""
+        self._is_sticked = is_sticked
+        icon_loader = get_icon_loader()
+        color = icon_loader.get_theme_color("normal")
+        svg_name = "window/sticked.svg" if is_sticked else "window/stick.svg"
+        self.stick_btn.setIcon(
+            icon_loader.get_colored_icon(svg_name, color, 16))
+        self.stick_btn.setToolTip(
+            self.tr("关闭悬浮窗") if is_sticked else self.tr("打开悬浮窗"))
+
+    def is_sticked(self) -> bool:
+        return self._is_sticked
 
     def mouseDoubleClickEvent(self, event):
         """双击标题栏切换最大化状态"""

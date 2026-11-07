@@ -45,6 +45,7 @@ class MainWindow(QMainWindow):
         self._task_lock_flash_timer = QTimer(self)
         self._task_lock_flash_timer.timeout.connect(
             self._flash_task_lock_frame)
+        self._sticky_window = None
 
         self._setup_ui()
         self._connect_signals()
@@ -167,6 +168,7 @@ class MainWindow(QMainWindow):
         self.title_bar.minimize_requested.connect(self.showMinimized)
         self.title_bar.maximize_requested.connect(self._toggle_maximize)
         self.title_bar.close_requested.connect(self.close)
+        self.title_bar.stick_requested.connect(self._toggle_sticky_window)
 
         self.nav_column.home_clicked.connect(self._on_home_clicked)
         self.nav_column.settings_clicked.connect(self._on_settings_clicked)
@@ -655,6 +657,15 @@ class MainWindow(QMainWindow):
         self._save_window_geometry()
         self._save_last_page()
 
+        if self._sticky_window:
+            try:
+                self._sticky_window._perf_monitor.stop()
+            except Exception:
+                pass
+            self._sticky_window.close()
+            self._sticky_window = None
+            self.title_bar.update_stick_icon(False)
+
         try:
             self.task_controller.cleanup()
         except Exception as e:
@@ -960,6 +971,34 @@ class MainWindow(QMainWindow):
         frame.moveCenter(avail.center())
         self.move(frame.topLeft())
 
+    # ========== 悬浮窗 ==========
+    def _toggle_sticky_window(self):
+        if self._sticky_window and self._sticky_window.isVisible():
+            self._hide_sticky_window()
+        else:
+            self._show_sticky_window()
+
+    def _show_sticky_window(self):
+        if self._sticky_window is None:
+            from .sticky.sticky_window import StickyWindow
+            gs = self.task_controller.get_global_settings()
+            self._sticky_window = StickyWindow(self.task_controller, gs, None)
+            self._sticky_window.closed.connect(self._on_sticky_closed)
+            self._sticky_window.main_window_requested.connect(
+                self.show_from_tray)
+            self._sticky_window._position_near_main(self.geometry())
+        self._sticky_window.show()
+        self._sticky_window.raise_()
+        self.title_bar.update_stick_icon(True)
+
+    def _hide_sticky_window(self):
+        if self._sticky_window:
+            self._sticky_window.hide()
+        self.title_bar.update_stick_icon(False)
+
+    def _on_sticky_closed(self):
+        self.title_bar.update_stick_icon(False)
+
     # ========== 系统托盘 ==========
     def _setup_tray(self):
         """初始化系统托盘图标 (常驻)"""
@@ -971,6 +1010,7 @@ class MainWindow(QMainWindow):
         self._tray = SystemTrayIcon(icon, self)
         self._tray.set_task_controller(self.task_controller)
         self._tray.request_show_window.connect(self.show_from_tray)
+        self._tray.request_show_sticky.connect(self._show_sticky_window)
         self._tray.request_quit.connect(self._quit_via_tray)
         self._tray.start()
 

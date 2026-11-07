@@ -96,6 +96,12 @@ class GlobalSettings:
     # 关闭行为
     minimize_to_tray: bool = False  # 关闭按钮是否最小化到托盘
 
+    # 悬浮窗设置
+    sticky_disk_paths: list = field(default_factory=list)
+    sticky_net_interfaces: list = field(default_factory=list)
+    sticky_completed_linger: int = 60  # 任务完成/终止后在悬浮窗保留秒数
+    sticky_title: str = "悬浮窗"  # 悬浮窗标题
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -114,6 +120,10 @@ class GlobalSettings:
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
             'minimize_to_tray': self.minimize_to_tray,
+            'sticky_disk_paths': self.sticky_disk_paths,
+            'sticky_net_interfaces': self.sticky_net_interfaces,
+            'sticky_completed_linger': self.sticky_completed_linger,
+            'sticky_title': self.sticky_title,
         }
 
     @classmethod
@@ -135,7 +145,16 @@ class GlobalSettings:
                    max_completed_tasks=data.get('max_completed_tasks', 10),
                    startup_page=StartupPage(data.get('startup_page', 'last')),
                    last_page=data.get('last_page', 'overview'),
-                   minimize_to_tray=data.get('minimize_to_tray', False))
+                   minimize_to_tray=data.get('minimize_to_tray', False),
+                   sticky_disk_paths=data.get('sticky_disk_paths')
+                   or ([data['sticky_disk_path']]
+                       if data.get('sticky_disk_path') else []),
+                   sticky_net_interfaces=data.get('sticky_net_interfaces')
+                   or ([data['sticky_net_interface']]
+                       if data.get('sticky_net_interface') else []),
+                   sticky_completed_linger=data.get('sticky_completed_linger',
+                                                    60),
+                   sticky_title=data.get('sticky_title', '悬浮窗'))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

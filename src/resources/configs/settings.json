@@ -14,6 +14,15 @@
   "startup_page": "last",
   "last_page": "tasks",
   "minimize_to_tray": true,
+  "sticky_disk_paths": [
+    "D:"
+  ],
+  "sticky_net_interfaces": [
+    "以太网"
+  ],
+  "sticky_completed_linger": 60,
+  "sticky_title": "悬浮窗",
+  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false,
-  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5"
+  "sticky_history_minutes": 1
 }

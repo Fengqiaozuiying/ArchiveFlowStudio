@@ -32,5 +32,7 @@
     "c:/Users/tding1/.trae-cn/extensions/rt-thread.rt-thread-micropython-1.0.11/microExamples/code-completion"
   ],
   "python-envs.defaultEnvManager": "ms-python.python:venv",
-  "svg.preview.background": "transparent"
+  "svg.preview.background": "transparent",
+  "trae.tab.enableRename": false,
+  "trae.tab.enableAutoImport": false
 }

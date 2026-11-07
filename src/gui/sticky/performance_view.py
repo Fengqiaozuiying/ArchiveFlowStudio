@@ -1,0 +1,549 @@
+# src/gui/sticky/performance_view.py
+"""
+性能面板 - 上1大下2x2小
+大图表显示完整信息（图例+实时值）
+小图表显示简化信息（实时值只取第一条）
+硬盘/网卡多选时，每条独立曲线都会绘制
+"""
+
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QGridLayout
+from PySide6.QtCore import Qt, Signal, QRectF, QPointF
+from PySide6.QtGui import (QPainter, QPen, QColor, QPainterPath, QFontMetrics,
+                           QLinearGradient)
+
+from .perf_monitor import PerfMonitor, HISTORY_LEN
+
+METRIC_CPU = "cpu"
+METRIC_MEM = "memory"
+METRIC_DISK = "disk"
+METRIC_NET = "net"
+
+METRIC_ORDER = [METRIC_CPU, METRIC_MEM, METRIC_DISK, METRIC_NET]
+
+METRIC_TITLE = {
+    METRIC_CPU: "CPU 使用率",
+    METRIC_MEM: "内存 使用率",
+    METRIC_DISK: "硬盘 占用率",
+    METRIC_NET: "网速 实时",
+}
+
+DISK_COLORS = [
+    QColor("#f39c12"),
+    QColor("#27ae60"),
+    QColor("#3498db"),
+    QColor("#e74c3c"),
+    QColor("#9b59b6"),
+]
+
+NET_COLORS = [
+    QColor("#3498db"),
+    QColor("#27ae60"),
+    QColor("#e67e22"),
+    QColor("#9b59b6"),
+    QColor("#e74c3c"),
+]
+
+
+class PerformanceView(QWidget):
+    """性能面板主视图 - 上1大下2x2小"""
+
+    def __init__(self, perf_monitor: PerfMonitor, parent=None):
+        super().__init__(parent)
+        self._monitor = perf_monitor
+        self._is_dark = True
+        self._big_metric = METRIC_CPU
+
+        self._setup_ui()
+        self._monitor.data_updated.connect(self._on_data_updated)
+
+        from ..theme import get_theme_manager
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 8)
+        layout.setSpacing(6)
+
+        self.big_chart = MetricChart(self._big_metric, True)
+        layout.addWidget(self.big_chart, 3)
+
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        self.small_charts = {}
+        for i, m in enumerate(METRIC_ORDER):
+            chart = MetricChart(m, False)
+            chart.clicked.connect(self._on_small_clicked)
+            self.small_charts[m] = chart
+            grid.addWidget(chart, i // 2, i % 2)
+        layout.addLayout(grid, 2)
+
+    def _on_data_updated(self, data: dict):
+        datasets, primary_value = self._build_datasets(data, self._big_metric)
+        self.big_chart.set_data(datasets, primary_value)
+
+        for m in METRIC_ORDER:
+            ds, pv = self._build_datasets(data, m)
+            self.small_charts[m].set_data(ds, pv)
+
+    def _build_datasets(self, data: dict, metric: str):
+        if metric == METRIC_CPU:
+            h = data.get('cpu_history', [])
+            datasets = [{
+                'label': 'CPU',
+                'color': QColor("#007acc"),
+                'history': h
+            }]
+            primary = data.get('cpu', 0.0)
+            return datasets, primary
+
+        if metric == METRIC_MEM:
+            h = data.get('mem_history', [])
+            datasets = [{
+                'label': '内存',
+                'color': QColor("#27ae60"),
+                'history': h
+            }]
+            primary = data.get('memory', 0.0)
+            return datasets, primary
+
+        if metric == METRIC_DISK:
+            disk_mbps = data.get('disk_mbps', 0.0)
+            mbps_hist = data.get('disk_mbps_history', [])
+            disk_paths_current = data.get('disk_paths_current', {})
+            disk_paths_data = data.get('disk_paths_data', {})
+
+            if disk_paths_current:
+                datasets = []
+                for idx, (path,
+                          usage_pct) in enumerate(disk_paths_current.items()):
+                    short_label = self._shorten_path(path)
+                    label_with_pct = f"{short_label}({usage_pct:.0f}%)"
+                    datasets.append({
+                        'label':
+                        label_with_pct,
+                        'color':
+                        DISK_COLORS[idx % len(DISK_COLORS)],
+                        'history':
+                        mbps_hist,
+                        'show_curve':
+                        idx == 0,
+                    })
+                primary = disk_mbps
+            else:
+                h = mbps_hist or data.get('disk_history', [])
+                datasets = [{
+                    'label': 'C:',
+                    'color': DISK_COLORS[0],
+                    'history': h,
+                    'show_curve': True,
+                }]
+                primary = disk_mbps or data.get('disk_usage', 0.0)
+            return datasets, primary
+
+        if metric == METRIC_NET:
+            net_ifaces_data = data.get('net_ifaces_data', {})
+            net_ifaces_current = data.get('net_ifaces_current', {})
+            if net_ifaces_data:
+                datasets = []
+                up_val = 0.0
+                down_val = 0.0
+                for idx, (name,
+                          hist_dict) in enumerate(net_ifaces_data.items()):
+                    short_name = self._shorten_iface(name)
+                    color = NET_COLORS[idx % len(NET_COLORS)]
+                    datasets.append({
+                        'label': f'{short_name}↑↓',
+                        'color': color,
+                        'history': hist_dict.get('down', []),
+                        'dash': False,
+                    })
+                    datasets.append({
+                        'label': f'{short_name}↑',
+                        'color': color,
+                        'history': hist_dict.get('up', []),
+                        'dash': True,
+                        'show_legend': False,
+                    })
+                    cur = net_ifaces_current.get(name, {})
+                    up_val += cur.get('up', 0.0)
+                    down_val += cur.get('down', 0.0)
+                primary = up_val + down_val
+            else:
+                h_up = data.get('net_up_history', [])
+                h_down = data.get('net_down_history', [])
+                datasets = [
+                    {
+                        'label': '↑↓',
+                        'color': NET_COLORS[0],
+                        'history': h_down,
+                        'dash': False,
+                    },
+                    {
+                        'label': '↑',
+                        'color': NET_COLORS[0],
+                        'history': h_up,
+                        'dash': True,
+                        'show_legend': False,
+                    },
+                ]
+                primary = data.get('net_total', 0.0)
+            return datasets, primary
+
+        return [], 0.0
+
+    @staticmethod
+    def _shorten_path(path: str) -> str:
+        p = path.rstrip('\\/')
+        if len(p) <= 3:
+            return p
+        return p[:3]
+
+    @staticmethod
+    def _shorten_iface(name: str) -> str:
+        if len(name) <= 10:
+            return name
+        return name[:9] + '…'
+
+    def _on_small_clicked(self, metric: str):
+        if metric == self._big_metric:
+            return
+        self._big_metric = metric
+        self.big_chart.set_metric(metric)
+
+    def _on_theme_changed(self, theme):
+        from ..theme import ThemeMode
+        self._is_dark = (theme == ThemeMode.DARK)
+        self.big_chart.set_theme(self._is_dark)
+        for c in self.small_charts.values():
+            c.set_theme(self._is_dark)
+
+
+class MetricChart(QWidget):
+    """单个指标曲线图 - 支持多条数据集"""
+
+    clicked = Signal(str)
+
+    def __init__(self, metric: str, is_big: bool, parent=None):
+        super().__init__(parent)
+        self._metric = metric
+        self._is_big = is_big
+        self._is_dark = True
+        self._datasets = []
+        self._primary_value = 0.0
+
+        self.setObjectName("metric_chart")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(60)
+
+    def set_metric(self, metric: str):
+        self._metric = metric
+        self.update()
+
+    def set_data(self, datasets: list, primary_value: float):
+        self._datasets = datasets or []
+        self._primary_value = primary_value
+        self.update()
+
+    def set_theme(self, is_dark: bool):
+        self._is_dark = is_dark
+        self.update()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(self._metric)
+        super().mousePressEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+
+        w = self.width()
+        h = self.height()
+
+        if self._is_dark:
+            bg = QColor("#1e1e1e")
+            border = QColor("#3c3c3c")
+            text_color = QColor("#cccccc")
+            dim_color = QColor("#666666")
+            grid_color = QColor("#2a2a2a")
+        else:
+            bg = QColor("#ffffff")
+            border = QColor("#d0d0d0")
+            text_color = QColor("#1e1e1e")
+            dim_color = QColor("#888888")
+            grid_color = QColor("#eeeeee")
+
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(0, 0, w - 1, h - 1, 6, 6)
+
+        painter.setPen(QPen(border, 1))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(0, 0, w - 1, h - 1, 6, 6)
+
+        margin = 8 if self._is_big else 6
+        title_h = 22 if self._is_big else 22
+        y_label_w = 34 if self._is_big else 26
+        x_axis_h = 18 if self._is_big else 0
+        legend_h = 16 if self._is_big and len(self._datasets) > 0 else 0
+
+        chart_top = margin + title_h + legend_h
+        chart_bottom = h - margin - x_axis_h
+        chart_left = margin + y_label_w
+        chart_right = w - margin
+
+        self._draw_title(painter, text_color, dim_color, margin, title_h)
+
+        if self._is_big and legend_h > 0:
+            self._draw_legend(painter, margin, title_h, w - margin - 2,
+                              dim_color)
+
+        if chart_bottom > chart_top and chart_right > chart_left:
+            self._draw_grid(painter, grid_color, chart_left, chart_top,
+                            chart_right, chart_bottom)
+            self._draw_curves(painter, chart_left, chart_top, chart_right,
+                              chart_bottom)
+            self._draw_y_labels(painter, dim_color, chart_left, chart_top,
+                                chart_bottom)
+            if self._is_big:
+                self._draw_x_axis(painter, dim_color, chart_left, chart_right,
+                                  chart_bottom)
+
+    def _draw_title(self, painter, text_color, dim_color, margin, title_h):
+        title = METRIC_TITLE.get(self._metric, self._metric)
+        value_text = self._format_value(self._metric, self._primary_value)
+
+        if self._is_big:
+            title_font = painter.font()
+            title_font.setPointSize(11)
+            title_font.setBold(True)
+            painter.setFont(title_font)
+            painter.setPen(text_color)
+            painter.drawText(margin + 2, margin + 16, title)
+
+            val_font = painter.font()
+            val_font.setPointSize(11)
+            painter.setFont(val_font)
+            fm = QFontMetrics(val_font)
+            val_w = fm.horizontalAdvance(value_text)
+            painter.setPen(text_color)
+            painter.drawText(self.width() - val_w - margin - 2, margin + 16,
+                             value_text)
+        else:
+            small_font = painter.font()
+            small_font.setPointSize(8)
+            painter.setFont(small_font)
+            painter.setPen(dim_color)
+            painter.drawText(margin + 2, margin + 11, title)
+
+            val_font = painter.font()
+            val_font.setPointSize(9)
+            painter.setFont(val_font)
+            fm = QFontMetrics(val_font)
+            val_text = value_text.split("\n")[0]
+            val_w = fm.horizontalAdvance(val_text)
+            painter.setPen(text_color)
+            painter.drawText(self.width() - val_w - margin - 2, margin + 11,
+                             val_text)
+
+    def _draw_legend(self, painter, x, title_h, max_right, dim_color):
+        font = painter.font()
+        font.setPointSize(8)
+        painter.setFont(font)
+        fm = QFontMetrics(font)
+
+        y = title_h + 4
+        cur_x = x + 2
+        dot_size = 8
+        gap = 14
+
+        for ds in self._datasets:
+            if not ds.get('show_legend', True):
+                continue
+            label = ds['label']
+            lbl_w = fm.horizontalAdvance(label)
+            total_w = dot_size + 3 + lbl_w + gap
+            if cur_x + total_w > max_right:
+                break
+
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(ds['color'])
+            painter.drawEllipse(int(cur_x), y + 2, dot_size, dot_size)
+
+            painter.setPen(dim_color)
+            painter.drawText(int(cur_x) + dot_size + 3, y + fm.ascent(), label)
+
+            cur_x += total_w
+
+    def _draw_grid(self, painter, grid_color, left, top, right, bottom):
+        pen = QPen(grid_color, 1, Qt.DotLine)
+        painter.setPen(pen)
+        for i in range(5):
+            y = top + (bottom - top) * i / 4
+            painter.drawLine(left, int(y), right, int(y))
+        for i in range(1, 4):
+            x = left + (right - left) * i / 4
+            painter.drawLine(int(x), top, int(x), bottom)
+
+    def _draw_y_labels(self, painter, dim_color, left, top, bottom):
+        unit_max = self._resolve_unit_max()
+
+        font = painter.font()
+        font.setPointSize(8 if self._is_big else 7)
+        painter.setFont(font)
+        fm = QFontMetrics(font)
+
+        painter.setPen(dim_color)
+        for i in range(5):
+            val = unit_max * (4 - i) / 4
+            if self._metric in (METRIC_CPU, METRIC_MEM):
+                label = f"{val:.0f}"
+            else:
+                if val >= 1000:
+                    label = f"{val:.0f}"
+                elif val >= 10:
+                    label = f"{val:.0f}"
+                else:
+                    label = f"{val:.1f}"
+            y = top + (bottom - top) * i / 4
+            lbl_w = fm.horizontalAdvance(label)
+            painter.drawText(left - lbl_w - 3, int(y) + 4, label)
+
+    def _draw_x_axis(self, painter, dim_color, left, right, bottom):
+        font = painter.font()
+        font.setPointSize(8 if self._is_big else 7)
+        painter.setFont(font)
+        fm = QFontMetrics(font)
+
+        painter.setPen(dim_color)
+        labels = ["60S", "45S", "30S", "15S", "0S"]
+        for i, lbl in enumerate(labels):
+            x = left + (right - left) * i / 4
+            lbl_w = fm.horizontalAdvance(lbl)
+            painter.drawText(int(x) - lbl_w // 2, bottom + fm.height(), lbl)
+
+    def _resolve_unit_max(self) -> float:
+        if self._metric in (METRIC_CPU, METRIC_MEM):
+            return 100
+
+        all_vals = []
+        for ds in self._datasets:
+            h = ds.get('history', [])
+            if h:
+                all_vals.extend(h)
+
+        if not all_vals:
+            return 10
+        vmax = max(all_vals)
+        if vmax <= 10:
+            return 10
+        if vmax <= 50:
+            return 50
+        if vmax <= 100:
+            return 100
+        if vmax <= 200:
+            return 200
+        return int((vmax / 100 + 1) * 100)
+
+    def _draw_curves(self, painter, left, top, right, bottom):
+        unit_max = self._resolve_unit_max()
+        n_ds = len(self._datasets)
+        if n_ds == 0:
+            return
+
+        for ds_idx, ds in enumerate(self._datasets):
+            if not ds.get('show_curve', True):
+                continue
+            data = ds.get('history', [])
+            if not data or len(data) < 2:
+                continue
+
+            data = list(data)
+            while len(data) < 2:
+                data.append(data[-1] if data else 0)
+
+            color = ds['color']
+            dash = ds.get('dash', False)
+            self._draw_single_curve(painter,
+                                    data,
+                                    color,
+                                    unit_max,
+                                    left,
+                                    top,
+                                    right,
+                                    bottom,
+                                    draw_fill=(ds_idx == 0),
+                                    dash=dash)
+
+    def _draw_single_curve(self,
+                           painter,
+                           data,
+                           color,
+                           unit_max,
+                           left,
+                           top,
+                           right,
+                           bottom,
+                           draw_fill=True,
+                           dash=False):
+        n = len(data)
+        max_points = HISTORY_LEN
+
+        available_width = right - left
+        used_ratio = n / max_points
+        curve_start_x = right - available_width * used_ratio
+
+        points = []
+        for i, v in enumerate(data):
+            if n > 1:
+                x = curve_start_x + (right - curve_start_x) * i / (n - 1)
+            else:
+                x = right
+            if self._metric in (METRIC_CPU, METRIC_MEM):
+                val = min(max(v, 0), unit_max)
+            else:
+                val = v
+            y = bottom - (val / unit_max) * (bottom - top)
+            points.append(QPointF(x, y))
+
+        if not points:
+            return
+
+        path = QPainterPath()
+        path.moveTo(points[0])
+        for p in points[1:]:
+            path.lineTo(p)
+
+        if draw_fill:
+            fill_path = QPainterPath()
+            fill_path.moveTo(curve_start_x, bottom)
+            fill_path.lineTo(points[0])
+            for p in points[1:]:
+                fill_path.lineTo(p)
+            fill_path.lineTo(right, bottom)
+            fill_path.closeSubpath()
+
+            gradient = QLinearGradient(0, top, 0, bottom)
+            gradient.setColorAt(
+                0, QColor(color.red(), color.green(), color.blue(), 80))
+            gradient.setColorAt(
+                1, QColor(color.red(), color.green(), color.blue(), 5))
+
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(gradient)
+            painter.drawPath(fill_path)
+
+        pen = QPen(color, 2 if self._is_big else 1.5)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        pen.setStyle(Qt.DashLine if dash else Qt.SolidLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawPath(path)
+
+    def _format_value(self, metric: str, value: float) -> str:
+        if metric in (METRIC_CPU, METRIC_MEM):
+            return f"{value:.0f}%"
+        if metric in (METRIC_DISK, METRIC_NET):
+            return f"{value:.1f} MB/s"
+        return f"{value:.1f}"

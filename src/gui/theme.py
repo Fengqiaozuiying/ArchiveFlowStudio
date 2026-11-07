@@ -243,6 +243,7 @@ class ThemeManager(QObject):
                                 color: white;
                             }
                         """)
+                    child.refresh_icons()
                     child.update()
                     child.repaint()
 

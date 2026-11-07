@@ -37,6 +37,7 @@ class SystemTrayIcon(QSystemTrayIcon):
 
     request_show_window = Signal()
     request_quit = Signal()
+    request_show_sticky = Signal()
 
     def __init__(self, icon: QIcon, parent=None):
         super().__init__(icon, parent)
@@ -71,6 +72,12 @@ class SystemTrayIcon(QSystemTrayIcon):
         self.open_action = QAction(self.tr("打开 %1", APP_NAME), self)
         self.open_action.triggered.connect(self.request_show_window)
         menu.addAction(self.open_action)
+
+        menu.addSeparator()
+
+        self.sticky_action = QAction(self.tr("打开悬浮窗"), self)
+        self.sticky_action.triggered.connect(self.request_show_sticky)
+        menu.addAction(self.sticky_action)
 
         menu.addSeparator()
 

@@ -1,0 +1,343 @@
+# src/gui/sticky/sticky_settings_view.py
+"""
+悬浮窗设置面板 - 标题 / 硬盘选择(多选) / 网络接口(多选) / 完成保留时间
+"""
+
+import os
+import json
+
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                               QPushButton, QSpinBox, QFrame, QScrollArea,
+                               QLineEdit)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
+
+from ...utils.path_utils import get_config_path
+
+DISK_BTN_W = 60
+NET_BTN_W = 100
+BTN_H = 26
+
+
+def scan_disks():
+    import psutil
+    disks = []
+    seen = set()
+    for part in psutil.disk_partitions():
+        mount = part.mountpoint.rstrip("\\/")
+        if mount and mount not in seen:
+            seen.add(mount)
+            try:
+                usage = psutil.disk_usage(mount)
+                display = f"{mount} {usage.percent:.0f}%"
+            except Exception:
+                display = mount
+            disks.append({'mount': mount, 'display': display})
+    if not disks:
+        disks.append({'mount': "", 'display': "系统盘"})
+    return disks
+
+
+def scan_net_interfaces():
+    import psutil
+    ifaces = []
+    try:
+        for name, addrs in psutil.net_if_addrs().items():
+            ipv4 = next((a.address for a in addrs if a.family == 2), None)
+            ifaces.append({
+                'name': name,
+                'display': name,
+                'ipv4': ipv4 or "",
+            })
+    except Exception:
+        pass
+    if not ifaces:
+        ifaces.append({'name': "", 'display': "自动", 'ipv4': ""})
+    return ifaces
+
+
+class StickySettingsView(QWidget):
+    """悬浮窗设置视图"""
+
+    settings_changed = Signal()
+
+    def __init__(self, global_settings, parent=None):
+        super().__init__(parent)
+        self._gs = global_settings
+        self._is_dark = True
+        self._disk_btns = []
+        self._net_btns = []
+
+        self._setup_ui()
+
+        from ..theme import get_theme_manager
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _setup_ui(self):
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        container = QWidget()
+        container.setMaximumWidth(300)
+        scroll.setWidget(container)
+
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(10)
+
+        layout.addWidget(self._build_section_title(self.tr("悬浮窗")))
+
+        title_row = QHBoxLayout()
+        title_label = QLabel(self.tr("标题"))
+        self.title_input = QLineEdit()
+        self.title_input.setMaximumWidth(140)
+        self.title_input.setText(self._gs.sticky_title or self.tr("悬浮窗"))
+        self.title_input.textChanged.connect(self._on_title_changed)
+        title_row.addWidget(title_label)
+        title_row.addWidget(self.title_input, 1)
+        layout.addLayout(title_row)
+
+        layout.addWidget(self._build_section_title(self.tr("性能监控")))
+
+        disk_label = QLabel(self.tr("硬盘(多选)"))
+        disk_label.setStyleSheet("font-size: 11px;")
+        layout.addWidget(disk_label)
+
+        disks = scan_disks()
+        self._add_button_grid(layout, disks, 4, self._disk_btns, "disk_opt",
+                              DISK_BTN_W, self._select_disk)
+
+        self._disk_status = QLabel()
+        self._disk_status.setStyleSheet("font-size: 10px;")
+        layout.addWidget(self._disk_status)
+
+        net_label = QLabel(self.tr("网卡(多选)"))
+        net_label.setStyleSheet("font-size: 11px;")
+        layout.addWidget(net_label)
+
+        nets = scan_net_interfaces()
+        self._add_button_grid(layout,
+                              nets,
+                              2,
+                              self._net_btns,
+                              "net_opt",
+                              NET_BTN_W,
+                              self._select_net,
+                              show_sub=True)
+
+        layout.addWidget(self._build_section_title(self.tr("任务面板")))
+
+        linger_row = QHBoxLayout()
+        linger_label = QLabel(self.tr("完成/终止任务保留时间"))
+        self.linger_spin = QSpinBox()
+        self.linger_spin.setRange(5, 600)
+        self.linger_spin.setSuffix(self.tr(" 秒"))
+        self.linger_spin.setValue(self._gs.sticky_completed_linger or 60)
+        self.linger_spin.valueChanged.connect(self._on_linger_changed)
+        linger_row.addWidget(linger_label, 1)
+        linger_row.addWidget(self.linger_spin)
+        layout.addLayout(linger_row)
+
+        layout.addStretch()
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scroll)
+
+        self._sync_selection_state()
+        self._update_disk_status()
+        self._apply_btn_styles()
+
+    def _truncate_text(self, btn: QPushButton, full_text: str):
+        fm = QFontMetrics(btn.font())
+        avail = btn.width() - 14
+        if avail <= 0:
+            btn.setText(full_text)
+            return
+        elided = fm.elidedText(full_text, Qt.ElideRight, avail)
+        btn.setText(elided)
+        btn.setToolTip(full_text)
+
+    def _add_button_grid(self,
+                         parent_layout,
+                         items,
+                         per_row,
+                         storage,
+                         obj_name,
+                         btn_w,
+                         callback,
+                         show_sub=False):
+        count = len(items)
+        for row_start in range(0, count, per_row):
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            row.setContentsMargins(0, 0, 0, 0)
+            row_items = items[row_start:row_start + per_row]
+            for item in row_items:
+                full_text = item.get('display', '')
+                btn = QPushButton(full_text)
+                btn.setCheckable(True)
+                btn.setObjectName(obj_name)
+                btn.setFixedSize(btn_w, BTN_H)
+                btn.setCursor(Qt.PointingHandCursor)
+                key = item.get('mount') or item.get('name') or ""
+                ipv4 = item.get('ipv4', '')
+                btn.clicked.connect(lambda _=False, k=key: callback(k))
+                btn.showEvent = lambda e, b=btn, t=full_text: self._truncate_text(
+                    b, t)
+                storage.append((btn, key, full_text, ipv4))
+
+                if show_sub:
+                    cell = QVBoxLayout()
+                    cell.setSpacing(1)
+                    cell.setContentsMargins(0, 0, 0, 0)
+                    cell.addWidget(btn)
+                    sub = QLabel(ipv4 or self.tr("无 IP"))
+                    sub.setFixedWidth(btn_w)
+                    sub.setAlignment(Qt.AlignCenter)
+                    sub.setStyleSheet("font-size: 9px; color: #888;")
+                    sub.setObjectName("net_ip")
+                    cell.addWidget(sub)
+                    wrapper = QWidget()
+                    wrapper.setLayout(cell)
+                    row.addWidget(wrapper)
+                else:
+                    row.addWidget(btn)
+            row.addStretch()
+            parent_layout.addLayout(row)
+
+    def _build_section_title(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setStyleSheet(
+            "font-weight: bold; font-size: 11px; padding-top: 4px;")
+        return label
+
+    def _select_disk(self, mount: str):
+        paths = list(self._gs.sticky_disk_paths)
+        if mount in paths:
+            paths.remove(mount)
+        else:
+            paths.append(mount)
+        self._gs.sticky_disk_paths = paths
+        self._sync_selection_state()
+        self._update_disk_status()
+        self._save_settings()
+        self.settings_changed.emit()
+
+    def _select_net(self, name: str):
+        if not name:
+            return
+        ifaces = list(self._gs.sticky_net_interfaces)
+        if name in ifaces:
+            ifaces.remove(name)
+        else:
+            ifaces.append(name)
+        self._gs.sticky_net_interfaces = ifaces
+        self._sync_selection_state()
+        self._save_settings()
+        self.settings_changed.emit()
+
+    def _sync_selection_state(self):
+        disk_set = set(self._gs.sticky_disk_paths)
+        net_set = set(self._gs.sticky_net_interfaces)
+        for btn, key, *_ in self._disk_btns:
+            btn.setChecked(key in disk_set)
+        for btn, key, *_ in self._net_btns:
+            btn.setChecked(key in net_set)
+
+    def _on_linger_changed(self, value: int):
+        self._gs.sticky_completed_linger = value
+        self._save_settings()
+        self.settings_changed.emit()
+
+    def _on_title_changed(self, text: str):
+        self._gs.sticky_title = text or self.tr("悬浮窗")
+        self._save_settings()
+        self.settings_changed.emit()
+
+    def _update_disk_status(self):
+        paths = [p for p in self._gs.sticky_disk_paths if p]
+        if not paths:
+            self._disk_status.setText(self.tr("默认：系统盘"))
+            self._disk_status.setStyleSheet("font-size: 10px; color: #888;")
+            return
+        valid_count = sum(1 for p in paths if os.path.exists(p))
+        total = len(paths)
+        if valid_count == total:
+            self._disk_status.setText(self.tr("✓ %d 个路径有效") % total)
+            self._disk_status.setStyleSheet("font-size: 10px; color: #27ae60;")
+        elif valid_count == 0:
+            self._disk_status.setText(self.tr("✗ 所有路径不存在"))
+            self._disk_status.setStyleSheet("font-size: 10px; color: #e74c3c;")
+        else:
+            self._disk_status.setText(
+                self.tr("⚠ %d/%d 路径有效") % (valid_count, total))
+            self._disk_status.setStyleSheet("font-size: 10px; color: #f39c12;")
+
+    def _apply_btn_styles(self):
+        if self._is_dark:
+            normal_bg = "#2c2c2c"
+            normal_fg = "#cccccc"
+            hover_bg = "#3c3c3c"
+            checked_bg = "#007acc"
+            checked_fg = "#ffffff"
+            border = "#3c3c3c"
+            sub_fg = "#888888"
+        else:
+            normal_bg = "#f0f0f0"
+            normal_fg = "#333333"
+            hover_bg = "#e0e0e0"
+            checked_bg = "#007acc"
+            checked_fg = "#ffffff"
+            border = "#d0d0d0"
+            sub_fg = "#999999"
+
+        style = f"""
+            QPushButton#disk_opt, QPushButton#net_opt {{
+                background-color: {normal_bg};
+                color: {normal_fg};
+                border: 1px solid {border};
+                border-radius: 4px;
+                padding: 2px 6px;
+                font-size: 10px;
+            }}
+            QPushButton#disk_opt:hover, QPushButton#net_opt:hover {{
+                background-color: {hover_bg};
+            }}
+            QPushButton#disk_opt:checked, QPushButton#net_opt:checked {{
+                background-color: {checked_bg};
+                color: {checked_fg};
+                border: 1px solid {checked_bg};
+            }}
+            QLabel#net_ip {{
+                color: {sub_fg};
+            }}
+        """
+        self.setStyleSheet(style)
+
+    def _save_settings(self):
+        try:
+            settings_path = get_config_path("settings.json")
+            try:
+                with open(settings_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+
+            data['sticky_disk_paths'] = self._gs.sticky_disk_paths
+            data['sticky_net_interfaces'] = self._gs.sticky_net_interfaces
+            data['sticky_completed_linger'] = self._gs.sticky_completed_linger
+            data['sticky_title'] = self._gs.sticky_title
+
+            os.makedirs(os.path.dirname(str(settings_path)), exist_ok=True)
+            with open(settings_path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            print(f"[StickySettings] 保存失败: {e}")
+
+    def _on_theme_changed(self, theme):
+        from ..theme import ThemeMode
+        self._is_dark = (theme == ThemeMode.DARK)
+        self._apply_btn_styles()

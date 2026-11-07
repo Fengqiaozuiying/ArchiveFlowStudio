@@ -115,7 +115,7 @@ class IconLoader:
         if not svg_path.exists():
             return self._get_fallback_pixmap(color, size)
 
-        with open(svg_path, 'r', encoding='utf-8') as f:
+        with open(svg_path, 'r', encoding='utf-8-sig') as f:
             svg_content = f.read()
 
         if fragment_id:

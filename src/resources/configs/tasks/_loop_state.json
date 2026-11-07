@@ -1,10 +1,10 @@
 {
-  "新建任务1 (1)": {
+  "New Task 1 (1)": {
+    "enabled": true,
+    "interval": 600
+  },
+  "New Task 1": {
     "enabled": true,
     "interval": 60
-  },
-  "测试任务ftding1": {
-    "enabled": true,
-    "interval": 3600
   }
 }
