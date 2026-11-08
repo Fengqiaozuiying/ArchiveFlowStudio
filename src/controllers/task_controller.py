@@ -78,6 +78,10 @@ class TaskController(QObject):
         self._is_cleaning = False
         self._global_settings: Optional[GlobalSettings] = None
 
+        # 并行任务队列
+        self._task_queue: List[str] = []  # 等待执行的任务ID队列 (FIFO)
+        self._queue_lock = threading.Lock()
+
         # 组管理
         self.groups: Dict[str, TaskGroup] = {}
         self._load_global_settings()
@@ -171,6 +175,41 @@ class TaskController(QObject):
         self._cancel_schedule(task_id)
         self._stop_countdown(task_id)
 
+        # 如果任务已在队列中，先移除（稍后根据槽位情况决定是否重新入队或直接启动）
+        was_queued = task.status == TaskStatus.QUEUED
+        if was_queued:
+            with self._queue_lock:
+                if task_id in self._task_queue:
+                    self._task_queue.remove(task_id)
+
+        # 检查并行槽位 —— 如果已满则进入队列等待
+        active_count = self.get_active_count()
+        gs = self.get_global_settings()
+        max_parallel = max(1, int(getattr(gs, 'max_parallel_tasks', 1) or 1))
+
+        if active_count >= max_parallel:
+            # 并行槽位已满，进入队列
+            with self._queue_lock:
+                if task_id not in self._task_queue:
+                    self._task_queue.append(task_id)
+            task.status = TaskStatus.QUEUED
+            task.start_time = datetime.now()
+            task.end_time = None
+            task.error_message = ""
+            task.loop_enabled = loop_mode
+            task.stop_requested = False
+            task.pause_requested = False
+            self.task_status_changed.emit(task_id, TaskStatus.QUEUED)
+            return True
+
+        return self._actually_start_run(task_id, loop_mode)
+
+    def _actually_start_run(self, task_id: str, loop_mode: bool) -> bool:
+        """实际启动任务（已通过队列检查）"""
+        task = self.tasks.get(task_id)
+        if not task:
+            return False
+
         task.status = TaskStatus.PENDING
         task.start_time = datetime.now()
         task.end_time = None
@@ -180,6 +219,7 @@ class TaskController(QObject):
         task.current_run_modules_done = 0
         task.current_run_total_modules = 0
         task.forced_interrupted_modules = set()
+        task.loop_enabled = loop_mode
 
         gs = self.get_global_settings()
         limit = max(0, int(getattr(gs, 'max_completed_tasks', 10) or 10))
@@ -205,6 +245,31 @@ class TaskController(QObject):
         thread = threading.Thread(target=runner.run, daemon=True)
         thread.start()
         return True
+
+    def _check_and_start_queued(self):
+        """检查队列，有空闲并行槽位时启动下一个排队任务"""
+        with self._queue_lock:
+            if not self._task_queue:
+                return
+            next_id = self._task_queue[0]
+
+        active_count = self.get_active_count()
+        gs = self.get_global_settings()
+        max_parallel = max(1, int(getattr(gs, 'max_parallel_tasks', 1) or 1))
+
+        if active_count >= max_parallel:
+            return
+
+        # 启动队列中下一个
+        with self._queue_lock:
+            if self._task_queue and self._task_queue[0] == next_id:
+                self._task_queue.pop(0)
+
+        task = self.tasks.get(next_id)
+        if not task:
+            return
+
+        self._actually_start_run(next_id, task.loop_enabled)
 
     # ==================================================================
     # 暂停 / 继续 / 停止
@@ -246,6 +311,19 @@ class TaskController(QObject):
         if task:
             task.stop_requested = True
             task.loop_enabled = False
+
+            # 如果是队列中等待的任务，直接从队列移除并设为 IDLE
+            if task.status == TaskStatus.QUEUED:
+                with self._queue_lock:
+                    if task_id in self._task_queue:
+                        self._task_queue.remove(task_id)
+                task.status = TaskStatus.IDLE
+                task.error_message = ""
+                self.task_status_changed.emit(task_id, TaskStatus.IDLE)
+                self._save_loop_state()
+                self._check_and_start_queued()
+                return True
+
             if task.status in (TaskStatus.RUNNING, TaskStatus.PENDING,
                                TaskStatus.PAUSING, TaskStatus.WAITING_RESUME):
                 task.status = TaskStatus.STOPPING
@@ -267,6 +345,12 @@ class TaskController(QObject):
             self._stop_countdown(task_id)
             task_name = self.tasks[task_id].config.task_name
             group_id = self.tasks[task_id].config.group_id
+
+            # 从队列中移除
+            with self._queue_lock:
+                if task_id in self._task_queue:
+                    self._task_queue.remove(task_id)
+
             with self._lock:
                 del self.tasks[task_id]
             if task_id in self.runners:
@@ -283,6 +367,7 @@ class TaskController(QObject):
                 self._save_groups()
 
             self.task_removed.emit(task_id)
+            self._check_and_start_queued()
             return True
         return False
 
@@ -735,7 +820,11 @@ class TaskController(QObject):
                 task.status = TaskStatus.COUNTDOWN
                 self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
                 self._start_countdown(task_id, delay)
+                self._check_and_start_queued()
                 return
+
+            # 任务真正释放了执行槽位，检查队列
+            self._check_and_start_queued()
 
         task.error_message = message if status == TaskStatus.FAILED else ""
         self.task_status_changed.emit(task_id, status)

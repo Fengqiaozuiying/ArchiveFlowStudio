@@ -7,9 +7,10 @@ from enum import Enum
 
 
 class TaskStatus(Enum):
-    """任务运行状态枚举 — 支持单次运行 + 循环倒计时 + 暂停/停止请求"""
+    """任务运行状态枚举 — 支持单次运行 + 循环倒计时 + 暂停/停止请求 + 并行队列"""
     IDLE = "idle"  # 空闲/完成/停止后
     COUNTDOWN = "countdown"  # 循环模式倒计时等待中 (蓝色闪烁点)
+    QUEUED = "queued"  # 并行队列中, 等待执行槽位空闲 (◉ 外圈圆滑中间, 快速闪烁)
     PENDING = "pending"  # 启动后等待线程初始化
     RUNNING = "running"  # 正常运行中 (绿色常亮点, 橘黄暂停图标)
     PAUSING = "pausing"  # 暂停请求已发出, 当前模块完成后暂停 (绿色闪烁点)
@@ -23,6 +24,7 @@ class TaskStatus(Enum):
         return {
             TaskStatus.IDLE: "就绪",
             TaskStatus.COUNTDOWN: "待启动",
+            TaskStatus.QUEUED: "队列中",
             TaskStatus.PENDING: "启动中",
             TaskStatus.RUNNING: "运行中",
             TaskStatus.PAUSING: "暂停中…",
@@ -41,6 +43,7 @@ class TaskStatus(Enum):
         return {
             TaskStatus.IDLE: "#95a5a6",
             TaskStatus.COUNTDOWN: "#3498db",
+            TaskStatus.QUEUED: "#5eaa83",
             TaskStatus.PENDING: "#5eaa83",
             TaskStatus.RUNNING: "#27ae60",
             TaskStatus.PAUSING: "#8cb937",
@@ -53,12 +56,18 @@ class TaskStatus(Enum):
 
     def dot_blink(self) -> str:
         """状态点闪烁模式: 'none' | 'slow' | 'fast'"""
-        if self in (TaskStatus.PENDING, TaskStatus.PAUSING,
+        if self in (TaskStatus.QUEUED, TaskStatus.PENDING, TaskStatus.PAUSING,
                     TaskStatus.STOPPING):
             return "fast"
         if self == TaskStatus.RUNNING:
             return "slow"
         return "none"
+
+    def dot_symbol(self) -> str:
+        """状态点符号 - QUEUED 使用外圈+圆滑中间的 ◉"""
+        if self == TaskStatus.QUEUED:
+            return "◉"
+        return "●"
 
     def progress_bar_color(self) -> str:
         """进度条 chunk 颜色"""
@@ -72,10 +81,14 @@ class TaskStatus(Enum):
         }.get(self, "#95a5a6")
 
     def is_active(self) -> bool:
-        """是否占用执行槽位 (有线程在跑或即将跑)"""
+        """是否占用执行槽位 (有线程在跑或即将跑) — QUEUED 不占用槽位"""
         return self in (TaskStatus.PENDING, TaskStatus.RUNNING,
                         TaskStatus.PAUSING, TaskStatus.WAITING_RESUME,
                         TaskStatus.STOPPING)
+
+    def is_queued(self) -> bool:
+        """是否在队列中等待执行"""
+        return self == TaskStatus.QUEUED
 
     def is_finished(self) -> bool:
         """是否已到达终态"""
@@ -87,10 +100,11 @@ class TaskStatus(Enum):
         return self in (TaskStatus.IDLE, TaskStatus.COUNTDOWN)
 
     def can_start_once(self) -> bool:
-        """是否允许触发一次单次执行 (空闲+终态+倒计时+暂停等待)"""
+        """是否允许触发一次单次执行 (空闲+终态+倒计时+暂停等待+队列中)"""
         return self in (TaskStatus.IDLE, TaskStatus.COUNTDOWN,
                         TaskStatus.WAITING_RESUME, TaskStatus.COMPLETED,
-                        TaskStatus.FAILED, TaskStatus.INTERRUPTED)
+                        TaskStatus.FAILED, TaskStatus.INTERRUPTED,
+                        TaskStatus.QUEUED)
 
     def can_start_loop(self) -> bool:
         """是否允许开启循环倒计时 (空闲+终态)"""
@@ -107,9 +121,10 @@ class TaskStatus(Enum):
 
     def can_stop(self) -> bool:
         """是否允许发出停止请求"""
-        return self in (TaskStatus.PENDING, TaskStatus.RUNNING,
-                        TaskStatus.PAUSING, TaskStatus.WAITING_RESUME,
-                        TaskStatus.COUNTDOWN, TaskStatus.STOPPING)
+        return self in (TaskStatus.QUEUED, TaskStatus.PENDING,
+                        TaskStatus.RUNNING, TaskStatus.PAUSING,
+                        TaskStatus.WAITING_RESUME, TaskStatus.COUNTDOWN,
+                        TaskStatus.STOPPING)
 
 
 class FolderStatus(Enum):

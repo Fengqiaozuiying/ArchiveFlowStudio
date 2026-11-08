@@ -88,6 +88,7 @@ class GlobalSettings:
 
     # 任务管理
     max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
+    max_parallel_tasks: int = 5
 
     # 启动页面
     startup_page: StartupPage = StartupPage.LAST
@@ -118,6 +119,7 @@ class GlobalSettings:
             'log_retention_days': self.log_retention_days,
             'max_log_lines': self.max_log_lines,
             'max_completed_tasks': self.max_completed_tasks,
+            'max_parallel_tasks': self.max_parallel_tasks,
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
             'minimize_to_tray': self.minimize_to_tray,
@@ -145,6 +147,7 @@ class GlobalSettings:
                    log_retention_days=data.get('log_retention_days', 30),
                    max_log_lines=data.get('max_log_lines', 200),
                    max_completed_tasks=data.get('max_completed_tasks', 10),
+                   max_parallel_tasks=data.get('max_parallel_tasks', 1),
                    startup_page=StartupPage(data.get('startup_page', 'last')),
                    last_page=data.get('last_page', 'overview'),
                    minimize_to_tray=data.get('minimize_to_tray', False),

@@ -33,6 +33,7 @@ class IconLoader:
     STATUS_COLORS = {
         "idle": "#95a5a6",
         "countdown": "#3498db",
+        "queued": "#5eaa83",
         "pending": "#5eaa83",
         "running": "#27ae60",
         "pausing": "#8cb937",
@@ -192,6 +193,7 @@ class IconLoader:
         icon_map = {
             "idle": "sidebar/tasks_status_idle.svg",
             "countdown": "sidebar/tasks_status_countdown.svg",
+            "queued": "sidebar/tasks_status_queued.svg",
             "pending": "sidebar/tasks_status_pending.svg",
             "running": "sidebar/tasks_status_running.svg",
             "pausing": "sidebar/tasks_status_pausing.svg",

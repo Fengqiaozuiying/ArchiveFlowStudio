@@ -1064,7 +1064,10 @@ class MainWindow(QMainWindow):
 
     def show_from_tray(self):
         """托盘菜单"打开程序" / 双击托盘 —— 显示并激活主窗口"""
-        self.showNormal()
+        if self.isMinimized():
+            self.showNormal()
+        elif not self.isVisible():
+            self.show()
         self.raise_()
         self.activateWindow()
 

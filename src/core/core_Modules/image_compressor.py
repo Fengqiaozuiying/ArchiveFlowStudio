@@ -1,17 +1,16 @@
-"""File_Handler 模块 — 按匹配规则处理文件/文件夹。
+"""Image_Compressor 模块 — 按匹配规则压缩图片。
 
 本模块独立自包含:
-  - FileHandler 类: 文件处理核心逻辑
-  - convert_image 系列: 图像转换 (原 src/core/image_converter.py)
+  - ImageCompress 类: 图片压缩核心逻辑
+  - convert_image 系列: 图像转换辅助函数
   - MODULE 定义: 注册到模块发现器
 """
 
 import os
 import re
+import json
 import time
-import yaml
 import shutil
-import logging
 import numpy as np
 from pathlib import Path
 from PIL import Image
@@ -21,20 +20,23 @@ from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
 
 MODULE_TRANSLATIONS = {
-    "display_name": "图片压缩",
-    "description": "按匹配规则压缩图片,支持 BMP/JPG/PNG/TIFF/WebP 等格式",
-    "CC_Disabled": "CC任务已禁用",
-    "CC_Disabled_Time": "CC任务已禁用 (时间设置)",
-    "CC_Config_Disabled": "CC任务 %s 已禁用",
-    "CC_Config_Empty": "没有CC任务配置",
-    "CC_Config_Loaded": "已加载 %d 个CC任务",
-    "CC_Start": "CC任务开始执行...",
-    "CC_Done": "已处理 %d 个文件，目录: %s",
-    "CC_Succ": "CC任务完成: 处理 %d 个文件，耗时 %.1f 分钟",
-    "CC_Skip": "跳过 %d 个文件",
-    "CC_AllDone": "所有文件处理完成",
-    "CC_Zero": "没有文件需要处理",
-    "CC_NotAllDone": "部分文件未处理完成",
+    "Start": "开始压缩图片..",
+    "Task_Interrupt": "Image_Compressor 任务被中断",
+    "Task_Disabled": "Image_Compressor 任务 %s 已禁用",
+    "No_Tasks_Configured": "没有可执行任务",
+    "Tasks_Start": "[>>>>] 已加载 %d 个图片压缩任务, 处理任务开始执行...",
+    "Keyboard_Interrupt": "收到键盘中断信号，程序终止！",
+    "Done": "已处理 %d 个文件，目录: %s",
+    "InvidPath": "无效目录: %s",
+    "OSError": "无法获取文件状态 %s: %s",
+    "Action_Error": "执行 [%s] %s操作失败: %s",
+    "Lookup_Error": "遍历目录时出错 %s: %s",
+    "Update_Mark_File_Failed": "更新标记文件失败",
+    "Write_Mark_File_Failed": "写入标记文件失败: %s",
+    "Skip": "跳过 %d 个文件",
+    "AllDone": "所有文件处理完成",
+    "Zero": "没有文件需要处理",
+    "NotAllDone": "部分文件未处理完成",
 }
 
 # ======================================================================
@@ -152,6 +154,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
         return errors
 
     valid_formats = {"jpg", "png"}
+    min_depth = None
 
     for idx, task in enumerate(task_lists):
         if not isinstance(task, dict):
@@ -200,6 +203,15 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                             key=f"{scope}.matchs[{m_idx}]",
                             message=f"正则表达式无效: {exc}",
                         ))
+            min_depth = len(matchs) if min_depth is None else min(
+                min_depth, len(matchs))
+
+    if min_depth is not None and min_depth <= mark_depth:
+        errors.append(
+            ValidationError(
+                key="tasks.markDepth",
+                message=f"标记文件位置深度 {mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
+            ))
 
     return errors
 
@@ -207,12 +219,9 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
     g_threshold = int(settings.get("time_threshold", 10))
-    if g_threshold < 0:
-        ctx.log(ctx.tr('CC_Disabled_Time'))
-        return
 
     if manager._check_interrupted():
-        ctx.log("Image_Compressor任务被中断")
+        ctx.log(ctx.tr('Task_Interrupt'))
         return
 
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
@@ -223,23 +232,23 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(ctx.tr('CC_Config_Disabled') % name[1:])
+            ctx.log(ctx.tr('Task_Disabled') % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
         prepared_tasks.append([
             name,
-            task.get('action', ''), threshold,
+            task.get('format', ''),
+            threshold,
             task.get('matchs', []),
-            task.get('argv', '')
         ])
 
     if not prepared_tasks:
-        ctx.log(ctx.tr('CC_Config_Empty'))
+        ctx.log(ctx.tr('No_Tasks_Configured'))
         return
 
-    ctx.log(ctx.tr('CC_Config_Loaded') % len(prepared_tasks))
-    handler = ImageCompress(folder.orig_path, folder.relative, ctx)
+    ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
+    handler = ImageCompress(folder.orig_path, folder.relative_path, ctx)
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
     cc_count, sk_count = ccd, skd
@@ -247,23 +256,24 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if all_ccd and (cc_count > 0 or sk_count > 0):
         folder.all_cld = all(all_ccd.values())
-        ctx.log(ctx.tr('CC_Done') % (cc_count, folder.orig_path))
-
-    if folder.all_cld:
-        try:
+        if folder.all_cld:
             change_T = os.path.getmtime(folder.orig_path)
-            with open(os.path.join(folder.orig_path, 'CC TimeStamp.txt'),
-                      'w') as f:
-                f.write(str(change_T))
-        except Exception as e:
-            ctx.log(f"写入时间戳失败: {str(e)}", level='error')
+            mark_path = os.path.join(folder.orig_path,
+                                     'Image Compressor TimeStamp.txt')
+            try:
+                with open(mark_path, 'w') as f:
+                    f.write(str(change_T))
+            except Exception as e:
+                ctx.log(f"write Mark time Stamp with issues: {str(e)}",
+                        level='error')
+        ctx.log(ctx.tr('Done') % (cc_count, folder.orig_path))
 
     if sk_count > 0:
-        ctx.log(ctx.tr('CC_Skip') % sk_count, level='warning')
+        ctx.log(ctx.tr('Skip') % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(ctx.tr('CC_NotAllDone'), level='warning')
+        ctx.log(ctx.tr('NotAllDone'), level='warning')
     else:
-        ctx.log(ctx.tr('CC_AllDone') if cc_count > 0 else ctx.tr('CC_Zero'))
+        ctx.log(ctx.tr('AllDone') if cc_count > 0 else ctx.tr('Zero'))
 
     total = cc_count + sk_count
     completion = (cc_count / total * 100.0) if total > 0 else 100.0
@@ -279,7 +289,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 MODULE = ModuleDefinition(
     name="Image_Compressor",
     display_name="图片压缩模块",
-    description="按正则匹配规则批量压缩图片，支持 BMP/JPG/PNG/TIFF/WebP/BIN 等格式的格式转换与压缩。",
+    description="按正则匹配规则批量压缩图片，支持 BMP/BIN 格式的格式转换与压缩。",
     settings=[
         SettingDefinition(
             "tasks",
@@ -305,7 +315,7 @@ MODULE = ModuleDefinition(
                     default=[],
                     item_label="任务",
                     add_label="+ 添加 压缩任务",
-                    description="定义图片压缩规则列表，每个任务按正则匹配文件并转换为指定格式。",
+                    description="定义图片压缩规则列表，每个任务可按正则匹配文件并转换为指定格式。",
                     schema=[
                         SettingDefinition(
                             "name",
@@ -316,7 +326,7 @@ MODULE = ModuleDefinition(
                             "任务名称，用于标记文件追踪压缩进度。以 '-' 开头可禁用该任务，不会被加载执行。"),
                         SettingDefinition(
                             "format",
-                            "压缩格式",
+                            "目标格式",
                             "choice",
                             "jpg",
                             choices=["jpg", "png"],
@@ -329,7 +339,7 @@ MODULE = ModuleDefinition(
                             "integer",
                             0,
                             description=
-                            "文件最后一次修改至今需经过的最少秒数。0 表示使用全局时长阈值的值。设为正数则以此任务自己的阈值为准。"
+                            "文件最后一次修改至今需经过的最少秒数。0 表示使用全局 time_threshold 的值。设为正数则以此任务自己的阈值为准。"
                         ),
                         SettingDefinition(
                             "matchs",
@@ -361,9 +371,8 @@ MODULE = ModuleDefinition(
 
 class ImageCompress:
     """图片压缩核心类 — 同步执行, 通过 ModuleContext 报告过程"""
-
-    MARK_PATTERN = re.compile(
-        r'ImageCompressTasks(?:\[(.*?)\])?(?:_(\d+))?\.mark')
+    MARK_PREFIX = 'ImageCompressTasks'
+    MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
 
     def __init__(self, path: str, relative_path: List[str],
                  ctx: ModuleContext):
@@ -374,7 +383,8 @@ class ImageCompress:
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
         self.done: List[str] = []
-        self.history: List[str] = []
+        self.history: Dict[str, str] = {}
+        self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
 
@@ -384,7 +394,8 @@ class ImageCompress:
 
     def _cc_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
         self.done = []
-        self.history = []
+        self.history: Dict[str, str] = {}
+        self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = path
 
@@ -409,28 +420,39 @@ class ImageCompress:
                 with open(self.mark_path, 'r', encoding='utf-8') as f:
                     content = f.read().strip()
                 if content:
-                    mark = yaml.safe_load(content)
-                    self.history = mark.get('history', []) if isinstance(
-                        mark, dict) else []
+                    mark = json.loads(content)
+                    raw_history = mark.get('history') if isinstance(
+                        mark, dict) else None
+                    if isinstance(raw_history, dict):
+                        self.history = raw_history
+                        self._history_keys = set(raw_history.values())
+                    elif isinstance(raw_history, list):
+                        self.history = {k: "" for k in raw_history}
+                        self._history_keys = set(raw_history)
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
-                self.history = []
+                self.history = {}
+                self._history_keys = set()
 
         return pending
+
+    @staticmethod
+    def _history_key(action: str, file_name: str) -> str:
+        return f"{action}|{file_name}"
 
     def _update_mark_file(self) -> bool:
         try:
             if self.mark_path and os.path.exists(self.mark_path):
                 if self.done:
                     tmp = os.path.join(self.markDir,
-                                       'ImageCompressTasks_Saving.mark')
+                                       f'{self.MARK_PREFIX}_Saving.mark')
                     os.rename(self.mark_path, tmp)
                     mtime = int(os.path.getmtime(self.markDir))
                     done_str = '-'.join(self.done)
                     new_path = os.path.join(
                         self.markDir,
-                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
                     os.rename(tmp, new_path)
                     self.mark_path = new_path
             else:
@@ -439,20 +461,20 @@ class ImageCompress:
                 if self.done:
                     self.mark_path = os.path.join(
                         self.markDir,
-                        f'ImageCompressTasks[{done_str}]_{mtime}.mark')
+                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
                 else:
                     self.mark_path = os.path.join(self.markDir,
-                                                  'ImageCompressTasks.mark')
+                                                  f'{self.MARK_PREFIX}.mark')
 
             os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
             with open(self.mark_path, 'w', encoding='utf-8') as f:
-                yaml.dump({
+                json.dump({
                     'done': self.done,
                     'history': self.history
                 },
                           f,
-                          default_flow_style=False,
-                          allow_unicode=True)
+                          ensure_ascii=False,
+                          indent=2)
             return True
         except Exception as e:
             self.ctx.log(f"写入标记文件失败 {self.mark_path}: {str(e)}", level='error')
@@ -462,48 +484,33 @@ class ImageCompress:
     # 单个文件动作
     # ------------------------------------------------------------------
 
-    def _cc_action(self, path: str, task: Tuple, target: str) -> bool:
-        action = task[1]
-        argv = task[4]
+    def _cc_action(self,
+                   path: str,
+                   task: Tuple,
+                   target_path: str = "") -> bool:
+        fmt = task[1]
 
         try:
-            if action == 'cv':
-                if not path.lower().endswith(('.bin', '.bmp')):
-                    self.ctx.log(f"[CC] [SKIP] 非图像文件: {path}", level='warning')
-                    return False
-                if not os.path.isfile(path):
-                    return False
-                ret = convert_image(path, argv)
-                if ret == 0:
-                    self._record_log(
-                        f"[CC]  [Convert] {path} -> {os.path.basename(target)}"
-                    )
-                    os.remove(path)
-                    self._record_log(f"[CC]  [DEL] {path}")
-                else:
-                    self._record_log(
-                        f"[CC]  [ConvertFail] {path}, code: {ret}")
-                return True
-
-            if action in ['co', 'cc']:
-                if os.path.isfile(path):
-                    os.makedirs(os.path.dirname(target), exist_ok=True)
-                    shutil.copyfile(path, target)
-                else:
-                    shutil.copytree(path, target, dirs_exist_ok=True)
-                self._record_log(f"[CC]  [COPY] {path} -> {target}")
-                return True
-
-            if action in ['cl']:
-                if os.path.isfile(path):
-                    os.remove(path)
-                else:
-                    shutil.rmtree(path)
-                self._record_log(f"[CC]  [DEL] {path}")
-                return True
+            if not path.lower().endswith(('.bin', '.bmp')):
+                self.ctx.log(f"[CC] [SKIP] 非图像文件: {path}", level='warning')
+                return False
+            if not os.path.isfile(path):
+                return False
+            ret = convert_image(path, fmt)
+            if ret == 0:
+                new_ext = '.' + fmt
+                new_path = os.path.splitext(path)[0] + new_ext
+                self._record_log(action="Convert", msg=f"{path} -> {new_path}")
+                os.remove(path)
+                self._record_log(action="Delete", msg=f"{path}")
+            else:
+                self._record_log(action="ConvertFail",
+                                 msg=f"{path}, code: {ret}")
+            return True
 
         except Exception as e:
-            self.ctx.log(f"执行 {action} 时出错 {path}: {e}", level='error')
+            self.ctx.log(self.ctx.tr('Action_Error') % ("convert", path, e),
+                         level='error')
             return False
         return False
 
@@ -522,7 +529,7 @@ class ImageCompress:
         ab_ph = os.path.join(self.path, *re_ph)
 
         if not os.path.exists(ab_ph):
-            self.ctx.log(f"目录不存在: {ab_ph}", level='warning')
+            self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
             return
 
         if mark_level == 0:
@@ -539,7 +546,7 @@ class ImageCompress:
                 updt_tasks = []
 
                 for task in tasks:
-                    name, action, timing, match_str, argv = task
+                    name, fmt, timing, match_str = task
                     match_level = len(match_str)
 
                     if re.search(match_str[0], file_name):
@@ -547,41 +554,50 @@ class ImageCompress:
                             try:
                                 file_time = int(os.stat(file_abph).st_mtime)
                             except OSError as e:
-                                self.ctx.log(f"无法获取文件状态 {file_abph}: {e}",
+                                self.ctx.log(self.ctx.tr('OSError') %
+                                             (file_abph, e),
                                              level='error')
                                 self.skd += 1
                                 self.all_ccd[name] = False
+                                self._tick_log('[ERROR]', file_name)
                                 continue
 
                             if current_time - file_time < timing:
                                 self.all_ccd[name] = False
                                 self.skd += 1
-                                self.ctx.tick_action("SK", file_name)
+                                self._tick_log('[SKIP]', file_name)
+                                continue
+                            if self._history_key(
+                                    fmt, file_name) in self._history_keys:
+                                self._tick_log('[DONE]', file_name)
                                 continue
 
-                            target_path = os.path.join(argv, *self.relative,
+                            target_path = os.path.join("", *self.relative,
                                                        *re_ph, file_name)
                             if self._cc_action(file_abph, task, target_path):
                                 self.ccd += 1
-                                ts = time.strftime('[%Y-%m-%d %H:%M:%S]  ',
-                                                   time.localtime())
-                                self.history.append(
-                                    f'{ts}[{name}]  [{action}]  {file_name}')
-                                self.ctx.tick_action(action, file_name)
+                                ts = time.strftime(
+                                    '%Y-%m-%d %H:%M:%S.'
+                                ) + f"{int((time.time() % 1) * 1000):03d}"
+                                key = self._history_key(fmt, file_name)
+                                self.history[ts] = key
+                                self._history_keys.add(key)
+                                self._tick_log(f"[{fmt.upper()}]", file_name)
                             else:
                                 self.skd += 1
                                 self.all_ccd[name] = False
-                                self.ctx.tick_action("X", file_name)
+                                self._tick_log('[ERROR]', file_name)
                         else:
                             updt_tasks.append(
-                                (name, action, timing, match_str[1:], argv))
+                                (name, fmt, timing, match_str[1:]))
 
                 if os.path.isdir(file_abph) and updt_tasks:
                     self._cc_lookup(updt_tasks, mark_level - 1,
                                     [*re_ph, file_name])
 
         except Exception as e:
-            self.ctx.log(f"遍历目录时出错 {ab_ph}: {e}", level='error')
+            self.ctx.log(self.ctx.tr('Lookup_Error') % (ab_ph, e),
+                         level='error')
 
         if mark_level == 0:
             try:
@@ -591,9 +607,11 @@ class ImageCompress:
                 if not self._update_mark_file():
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
-                    self.ctx.log("更新标记文件失败", level='error')
+                    self.ctx.log(self.ctx.tr('Update_Mark_File_Failed'),
+                                 level='error')
             except Exception as e:
-                self.ctx.log(f"写入标记文件时出错: {e}", level='error')
+                self.ctx.log(self.ctx.tr('Write_Mark_File_Failed') % e,
+                             level='error')
                 for key in self.all_ccd:
                     self.all_ccd[key] = False
 
@@ -601,8 +619,15 @@ class ImageCompress:
     # 辅助
     # ------------------------------------------------------------------
 
-    def _record_log(self, msg: str):
-        self.ctx.log(msg)
+    def _record_log(self, action: str, msg: str):
+        self.ctx.store_log(action=action, msg=msg)
+
+    def _tick_log(self, action: str, filename: str):
+        data = [
+            "✓" + str(self.ccd), "✗" + str(self.skd),
+            "✔" + str(len(self.all_ccd))
+        ]
+        self.ctx.tick(action=action, filename=filename, data=data)
 
     # ------------------------------------------------------------------
     # 同步 run — 替代原有的线程+msg_q模型
@@ -614,13 +639,12 @@ class ImageCompress:
         self.skd = 0
         self.all_ccd = {}
 
-        # 启动一个空动画帧, 让 tick 机制有持续输出
-        self.ctx.tick_action("..", "开始扫描...")
+        self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 
         try:
             self._cc_lookup(tasks, mark_level)
         except KeyboardInterrupt:
-            self.ctx.log("CC任务被用户中断")
+            self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
             return self.ccd, self.skd, False
         except Exception as e:
             self.ctx.log(f"运行错误: {e}", level='error')

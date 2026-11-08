@@ -107,7 +107,8 @@ class TasksView(QWidget):
             if tid in self._hidden_finished:
                 continue
             status = task.status
-            if status.is_active() or status == TaskStatus.COUNTDOWN:
+            if status.is_active(
+            ) or status == TaskStatus.COUNTDOWN or status == TaskStatus.QUEUED:
                 visible[tid] = task
             elif status.is_finished():
                 if tid not in self._hidden_finished:
@@ -409,7 +410,8 @@ class TaskWidget(QWidget):
                               breath_alpha)
 
         inner_r = circle_r - 3
-        if status.is_active() or status == TaskStatus.COUNTDOWN:
+        if status.is_active(
+        ) or status == TaskStatus.COUNTDOWN or status == TaskStatus.QUEUED:
             painter.setPen(Qt.NoPen)
             painter.setBrush(breath_color)
             painter.drawEllipse(QPointF(circle_cx, circle_cy), inner_r,
@@ -492,6 +494,8 @@ class TaskWidget(QWidget):
     def _get_circle_text(self) -> str:
         from datetime import datetime
         status = self._task.status
+        if status == TaskStatus.QUEUED:
+            return "◉"
         if status == TaskStatus.COUNTDOWN:
             remaining = getattr(self._task, 'countdown_remaining', 0) or 0
             mm = remaining // 60
@@ -515,6 +519,8 @@ class TaskWidget(QWidget):
 
     def _get_mid_text(self) -> str:
         status = self._task.status
+        if status == TaskStatus.QUEUED:
+            return self.tr("队列等待中")
         if status == TaskStatus.COUNTDOWN:
             return self.tr("待执行")
         if status.is_active():

@@ -31,6 +31,7 @@ _STATUS_DETAIL_ORDER = [
     TaskStatus.PAUSING,
     TaskStatus.STOPPING,
     TaskStatus.PENDING,
+    TaskStatus.QUEUED,
     TaskStatus.WAITING_RESUME,
     TaskStatus.COUNTDOWN,
     TaskStatus.COMPLETED,

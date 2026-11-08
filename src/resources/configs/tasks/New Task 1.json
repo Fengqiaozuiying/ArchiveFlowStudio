@@ -11,12 +11,14 @@
   "modules": {
     "Test_Module": {
       "enabled": true,
-      "duration_seconds": 5,
+      "duration_seconds": 50,
       "tick_interval": "0.15",
       "log_every_n_ticks": 40,
       "store_every_n_ticks": 40,
       "enable_phase2": true,
-      "simulate_failure": false
+      "simulate_failure": false,
+      "force_result": "success",
+      "completion_percentage": 100
     },
     "File_Handler": {
       "enabled": true,
@@ -47,7 +49,8 @@
           }
         ]
       },
-      "time_threshold": 10
+      "time_threshold": 10,
+      "on_failure": "continue"
     },
     "Image_Compressor": {
       "enabled": false,
@@ -55,15 +58,22 @@
         "markDepth": 0,
         "task_lists": []
       },
-      "time_threshold": 10
+      "time_threshold": 10,
+      "on_failure": "continue"
     },
     "File_Archiver": {
       "enabled": false,
       "target_directory": "",
       "save_depth": 1,
       "time_threshold": 100,
-      "quantity": 50,
-      "arguments": "t7z-mx5-mmt2"
+      "arguments": "t7z-mx5-mmt2",
+      "compression_engine": "auto",
+      "seven_zip_path": "",
+      "name_separator": "_",
+      "name_include_timestamp": true,
+      "name_timestamp_format": "%y%m%d%H%M%S",
+      "name_timestamp_separator": "-",
+      "on_failure": "continue"
     }
   },
   "module_order": [
@@ -78,5 +88,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "c1c90087",
-  "last_run_end_time": "2026-11-08T14:09:02.175259"
+  "last_run_end_time": "2026-11-08T16:55:33.106277"
 }

@@ -174,11 +174,11 @@ class TaskListItem(QWidget):
         self.countdown_label.setVisible(False)
         layout.addWidget(self.countdown_label)
 
-        self.status_dot = QLabel("●")
+        self.status_dot = QLabel()
         self.status_dot.setAttribute(Qt.WA_TranslucentBackground, True)
         self.status_dot.setFixedWidth(12)
         self.status_dot.setAlignment(Qt.AlignCenter)
-        self.status_dot.setStyleSheet("font-size: 10px;")
+        self.status_dot.setStyleSheet("font-size: 12px;")
         if not self._show_status_dot:
             self.status_dot.setVisible(False)
         layout.addWidget(self.status_dot)
@@ -221,6 +221,7 @@ class TaskListItem(QWidget):
                 "settings": "⚙️",
                 "idle": "○",
                 "countdown": "◐",
+                "queued": "◉",
                 "pending": "○",
                 "running": "▶",
                 "pausing": "▶",
@@ -259,8 +260,10 @@ class TaskListItem(QWidget):
         self.status_dot.setVisible(True)
         self._dot_color = self._status.dot_color()
         self._dot_blink_on = True
+        symbol = self._status.dot_symbol()
+        self.status_dot.setText(symbol)
         self.status_dot.setStyleSheet(
-            f"color: {self._dot_color}; font-size: 10px;")
+            f"color: {self._dot_color}; font-size: 12px;")
 
     def _update_dot_blink(self):
         self._blink_timer.stop()
@@ -269,8 +272,10 @@ class TaskListItem(QWidget):
             self.status_dot.setVisible(False)
             return
         self.status_dot.setVisible(True)
+        symbol = self._status.dot_symbol()
+        self.status_dot.setText(symbol)
         self.status_dot.setStyleSheet(
-            f"color: {self._dot_color}; font-size: 10px;")
+            f"color: {self._dot_color}; font-size: 12px;")
 
         blink_mode = self._status.dot_blink()
         if blink_mode == "fast":
@@ -302,11 +307,13 @@ class TaskListItem(QWidget):
         self._dot_blink_on = not self._dot_blink_on
         if self.is_home or self.is_settings:
             return
+        symbol = self._status.dot_symbol()
         if self._dot_blink_on:
             color = self._dot_color
         else:
             color = self._hex_to_rgba(self._dot_color, 0.15)
-        self.status_dot.setStyleSheet(f"color: {color}; font-size: 10px;")
+        self.status_dot.setText(symbol)
+        self.status_dot.setStyleSheet(f"color: {color}; font-size: 12px;")
 
     def _toggle_blink_icon(self):
         self._icon_blink_on = not self._icon_blink_on

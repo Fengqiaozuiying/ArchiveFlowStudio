@@ -255,8 +255,23 @@ class SettingsTab(QWidget):
         self.task_mgmt_group = QGroupBox(self.tr("任务管理"))
         layout = QGridLayout(self.task_mgmt_group)
 
+        self.max_parallel_label = QLabel(self.tr("同时运行的任务数量:"))
+        layout.addWidget(self.max_parallel_label, 0, 0)
+        self._register_hint(
+            self.max_parallel_label,
+            self.tr(
+                "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
+
+        self.max_parallel_spin = NoWheelSpinBox()
+        self.max_parallel_spin.setRange(1, 32)
+        layout.addWidget(self.max_parallel_spin, 0, 1)
+        self._register_hint(
+            self.max_parallel_spin,
+            self.tr(
+                "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
+
         self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
-        layout.addWidget(self.max_completed_label, 0, 0)
+        layout.addWidget(self.max_completed_label, 1, 0)
         self._register_hint(
             self.max_completed_label,
             self.tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
@@ -264,13 +279,13 @@ class SettingsTab(QWidget):
         self.max_completed_spin = NoWheelSpinBox()
         self.max_completed_spin.setRange(0, 9999)
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
-        layout.addWidget(self.max_completed_spin, 0, 1)
+        layout.addWidget(self.max_completed_spin, 1, 1)
         self._register_hint(
             self.max_completed_spin,
             self.tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
 
         self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
-        layout.addWidget(self.max_log_lines_label, 1, 0)
+        layout.addWidget(self.max_log_lines_label, 2, 0)
         self._register_hint(
             self.max_log_lines_label,
             self.tr("运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
@@ -278,7 +293,7 @@ class SettingsTab(QWidget):
         self.max_log_lines_spin = NoWheelSpinBox()
         self.max_log_lines_spin.setRange(50, 50000)
         self.max_log_lines_spin.setSingleStep(50)
-        layout.addWidget(self.max_log_lines_spin, 1, 1)
+        layout.addWidget(self.max_log_lines_spin, 2, 1)
         self._register_hint(
             self.max_log_lines_spin,
             self.tr("运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
@@ -325,6 +340,8 @@ class SettingsTab(QWidget):
         self.startup_combo.setCurrentIndex(startup_map.get(sp, 0))
 
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
+        self.max_parallel_spin.setValue(
+            getattr(self.settings, 'max_parallel_tasks', 5) or 5)
         self.max_completed_spin.setValue(
             getattr(self.settings, 'max_completed_tasks', 10) or 0)
         self.max_log_lines_spin.setValue(
@@ -359,6 +376,7 @@ class SettingsTab(QWidget):
             self.startup_combo.currentIndex(), StartupPage.LAST)
 
         self.settings.global_schedule_time = self.schedule_spin.value()
+        self.settings.max_parallel_tasks = self.max_parallel_spin.value()
         self.settings.max_completed_tasks = self.max_completed_spin.value()
         self.settings.max_log_lines = self.max_log_lines_spin.value()
         self.settings.minimize_to_tray = self.minimize_to_tray_check.isChecked(

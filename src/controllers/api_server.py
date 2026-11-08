@@ -383,7 +383,9 @@ class APIService(QObject):
         if not task:
             return {'status': 'error', 'message': f'任务不存在: {task_id}'}
 
-        if task.status not in [TaskStatus.PENDING, TaskStatus.RUNNING]:
+        if task.status not in [
+                TaskStatus.PENDING, TaskStatus.RUNNING, TaskStatus.QUEUED
+        ]:
             return {
                 'status': 'error',
                 'message': f'任务已结束，当前状态: {task.status.value}'

@@ -557,6 +557,7 @@ class OverviewTab(QWidget):
         running = 0
         countdown = 0
         idle = 0
+        queued = 0
 
         active_task_ids: list[str] = []
         for tid, task in tasks.items():
@@ -567,10 +568,13 @@ class OverviewTab(QWidget):
                 running += 1
             elif s == TaskStatus.COUNTDOWN:
                 countdown += 1
+            elif s == TaskStatus.QUEUED:
+                queued += 1
             else:
                 idle += 1
 
-            if s.is_active() or s == TaskStatus.COUNTDOWN:
+            if s.is_active(
+            ) or s == TaskStatus.COUNTDOWN or s == TaskStatus.QUEUED:
                 active_task_ids.append(tid)
 
         self._card_total.set_value(str(total))

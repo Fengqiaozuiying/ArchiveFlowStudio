@@ -11,8 +11,9 @@
   "log_retention_days": 30,
   "max_log_lines": 200,
   "max_completed_tasks": 20,
+  "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "tasks",
+  "last_page": "settings",
   "minimize_to_tray": true,
   "sticky_disk_paths": [
     "D:"

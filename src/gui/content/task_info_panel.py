@@ -357,6 +357,12 @@ class TaskInfoPanel(QWidget):
             self.control_btn.setStyleSheet("background-color: #3498db;")
             self.stop_btn.setEnabled(True)
 
+        elif s == TaskStatus.QUEUED:
+            self.control_btn.setText("  " + self.tr("队列中等待..."))
+            self.control_btn.setEnabled(False)
+            self.control_btn.setStyleSheet("background-color: #555555;")
+            self.stop_btn.setEnabled(True)
+
         elif s == TaskStatus.PENDING:
             self.control_btn.setText("  " + self.tr("启动中..."))
             self.control_btn.setEnabled(False)
