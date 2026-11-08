@@ -8,8 +8,8 @@ import json
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QComboBox, QCheckBox, QGroupBox,
                                QGridLayout, QPushButton, QMessageBox,
-                               QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QEvent, QSize
+                               QSizePolicy, QLineEdit)
+from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon
 
 from ..widgets.spinbox import NoWheelSpinBox
@@ -56,18 +56,18 @@ class SettingsTab(QWidget):
         outer.setSpacing(0)
 
         # 上部：滚动区域 (设置项)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        scroll.setStyleSheet("""
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setWidgetResizable(True)
+        self._scroll_area.setFrameShape(QScrollArea.NoFrame)
+        self._scroll_area.setStyleSheet("""
             QScrollArea {
                 background-color: transparent;
                 border: none;
             }
         """)
 
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
+        self._scroll_content = QWidget()
+        content_layout = QVBoxLayout(self._scroll_content)
         content_layout.setSpacing(15)
 
         # 主题设置
@@ -90,10 +90,14 @@ class SettingsTab(QWidget):
         task_group = self._create_task_mgmt_group()
         content_layout.addWidget(task_group)
 
+        # Web 监控服务
+        web_group = self._create_web_server_group()
+        content_layout.addWidget(web_group)
+
         content_layout.addStretch()
 
-        scroll.setWidget(content)
-        outer.addWidget(scroll, 1)
+        self._scroll_area.setWidget(self._scroll_content)
+        outer.addWidget(self._scroll_area, 1)
 
         # 下部：固定栏 (提示框 + 保存按钮)
         bottom_bar = QWidget()
@@ -175,6 +179,13 @@ class SettingsTab(QWidget):
         layout.addWidget(self.theme_combo, 0, 1)
         self._register_hint(self.theme_combo,
                             self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
+
+        self.sidebar_logo_check = QCheckBox(self.tr("侧边栏显示 GIF Logo"))
+        self.sidebar_logo_check.setChecked(True)
+        layout.addWidget(self.sidebar_logo_check, 1, 0, 1, 2)
+        self._register_hint(
+            self.sidebar_logo_check,
+            self.tr("勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
 
         return self.theme_group
 
@@ -300,6 +311,82 @@ class SettingsTab(QWidget):
 
         return self.task_mgmt_group
 
+    def _create_web_server_group(self) -> QGroupBox:
+        self.web_server_group = QGroupBox(self.tr("Web 监控服务"))
+        layout = QGridLayout(self.web_server_group)
+
+        self.web_enabled_check = QCheckBox(
+            self.tr("启用 Web 监控服务 (局域网实时查看悬浮窗口)"))
+        self.web_enabled_check.setChecked(False)
+        self.web_enabled_check.toggled.connect(self._on_web_enabled_toggled)
+        layout.addWidget(self.web_enabled_check, 0, 0, 1, 2)
+        self._register_hint(
+            self.web_enabled_check,
+            self.
+            tr("启用后将在后台启动一个轻量级 Web 服务，同局域网内的其他设备 (手机/平板/其他电脑) 可通过浏览器实时查看当前电脑的悬浮窗口数据，包括任务进度、CPU/内存/网络曲线、硬盘容量等。\n\n保存设置后需重启软件生效。"
+               ))
+
+        self.web_host_label = QLabel(self.tr("监听地址:"))
+        layout.addWidget(self.web_host_label, 1, 0)
+        self._register_hint(
+            self.web_host_label,
+            self.
+            tr("0.0.0.0 = 允许局域网内所有设备访问 (推荐)\n127.0.0.1 = 仅本机浏览器可访问 (更安全)\n\n保存设置后需重启软件生效。"
+               ))
+
+        self.web_host_edit = QLineEdit("0.0.0.0")
+        self.web_host_edit.setFixedWidth(180)
+        layout.addWidget(self.web_host_edit, 1, 1)
+        self._register_hint(
+            self.web_host_edit,
+            self.
+            tr("0.0.0.0 = 允许局域网内所有设备访问 (推荐)\n127.0.0.1 = 仅本机浏览器可访问 (更安全)\n\n保存设置后需重启软件生效。"
+               ))
+
+        self.web_port_label = QLabel(self.tr("监听端口:"))
+        layout.addWidget(self.web_port_label, 2, 0)
+        self._register_hint(
+            self.web_port_label,
+            self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+
+        from ..widgets.spinbox import NoWheelSpinBox
+        self.web_port_spin = NoWheelSpinBox()
+        self.web_port_spin.setRange(1024, 65535)
+        self.web_port_spin.setValue(8765)
+        self.web_port_spin.setFixedWidth(120)
+        layout.addWidget(self.web_port_spin, 2, 1)
+        self._register_hint(
+            self.web_port_spin,
+            self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+
+        self.web_info_label = QLabel(
+            self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
+        self.web_info_label.setStyleSheet(
+            "color: #e67e22; font-size: 11px; padding: 4px 0;")
+        self.web_info_label.setWordWrap(True)
+        layout.addWidget(self.web_info_label, 3, 0, 1, 2)
+
+        return self.web_server_group
+
+    def _on_web_enabled_toggled(self, checked: bool):
+        self.web_host_edit.setEnabled(checked)
+        self.web_port_spin.setEnabled(checked)
+
+    def _navigate_to(self, index: int):
+        groups = [
+            self.theme_group,
+            self.startup_group,
+            self.lang_group,
+            self.schedule_group,
+            self.task_mgmt_group,
+            self.web_server_group,
+        ]
+        if 0 <= index < len(groups):
+            group = groups[index]
+            abs_y = group.mapTo(self._scroll_content, QPoint(0, 0)).y()
+            scrollbar = self._scroll_area.verticalScrollBar()
+            scrollbar.setValue(abs_y - 20)
+
     # ------------------------------------------------------------------
     # 设置的加载 / 保存
     # ------------------------------------------------------------------
@@ -350,6 +437,17 @@ class SettingsTab(QWidget):
         self.minimize_to_tray_check.setChecked(
             getattr(self.settings, 'minimize_to_tray', False))
 
+        self.sidebar_logo_check.setChecked(
+            getattr(self.settings, 'sidebar_show_logo', True))
+
+        self.web_enabled_check.setChecked(
+            getattr(self.settings, 'web_server_enabled', False))
+        self.web_host_edit.setText(
+            getattr(self.settings, 'web_server_host', '0.0.0.0'))
+        self.web_port_spin.setValue(
+            getattr(self.settings, 'web_server_port', 8765))
+        self._on_web_enabled_toggled(self.web_enabled_check.isChecked())
+
     def _save_settings(self):
         """保存设置"""
         theme_map = {
@@ -381,6 +479,12 @@ class SettingsTab(QWidget):
         self.settings.max_log_lines = self.max_log_lines_spin.value()
         self.settings.minimize_to_tray = self.minimize_to_tray_check.isChecked(
         )
+        self.settings.sidebar_show_logo = self.sidebar_logo_check.isChecked()
+
+        self.settings.web_server_enabled = self.web_enabled_check.isChecked()
+        self.settings.web_server_host = self.web_host_edit.text().strip(
+        ) or "0.0.0.0"
+        self.settings.web_server_port = self.web_port_spin.value()
 
         try:
             settings_path = get_config_path("settings.json")
@@ -499,6 +603,13 @@ class SettingsTab(QWidget):
         self.max_completed_label.setText(self.tr("文件列表留存上限:"))
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
+
+        self.web_server_group.setTitle(self.tr("Web 监控服务"))
+        self.web_enabled_check.setText(self.tr("启用 Web 监控服务 (局域网实时查看悬浮窗口)"))
+        self.web_host_label.setText(self.tr("监听地址:"))
+        self.web_port_label.setText(self.tr("监听端口:"))
+        self.web_info_label.setText(
+            self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
 
         self.hint_label.setText(DEFAULT_HINT)
 

@@ -145,7 +145,7 @@ class TasksView(QWidget):
             else:
                 empty.setStyleSheet("color: #999; font-size: 12px;")
             self._content_layout.addWidget(empty)
-            self._add_tab_row(["全部"])
+            self._add_tab_row([self.tr("全部")])
             return
 
         groups_with_tasks = {}
@@ -164,13 +164,27 @@ class TasksView(QWidget):
             groups_with_tasks.items(),
             key=lambda x: (x[0] == "default", display_names.get(x[0], "")))
 
-        tab_names = []
+        tab_names = [self.tr("全部")]
+        all_tids = []
         for gid, tids in sorted_groups:
             tab_names.append(display_names[gid])
+            all_tids.extend(tids)
 
         self._add_tab_row(tab_names)
 
-        tab_idx = 0
+        # Tab 0: 全部
+        all_frame = QFrame()
+        all_grid = FlowLayout(all_frame)
+        all_grid.setSpacing(8)
+        all_grid.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        for tid in all_tids:
+            task = visible[tid]
+            widget = TaskWidget(task, self._is_dark)
+            all_grid.addWidget(widget)
+        self._content_layout.addWidget(all_frame)
+        self._grid_frames.append(all_frame)
+
+        # Tab 1~N: 按分组
         for gid, tids in sorted_groups:
             grid_frame = QFrame()
             grid_layout = FlowLayout(grid_frame)
@@ -184,7 +198,6 @@ class TasksView(QWidget):
 
             self._content_layout.addWidget(grid_frame)
             self._grid_frames.append(grid_frame)
-            tab_idx += 1
 
         self._content_layout.setAlignment(Qt.AlignTop)
 

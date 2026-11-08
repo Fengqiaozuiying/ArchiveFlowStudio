@@ -8,7 +8,7 @@ import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
-                               QLineEdit)
+                               QLineEdit, QSlider)
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFontMetrics
 
@@ -176,6 +176,25 @@ class StickySettingsView(QWidget):
         linger_row.addWidget(self.linger_spin)
         layout.addLayout(linger_row)
 
+        layout.addWidget(self._build_section_title(self.tr("迷你模式")))
+
+        opacity_row = QHBoxLayout()
+        opacity_label = QLabel(self.tr("离开时透明度"))
+        opacity_row.addWidget(opacity_label)
+        self.opacity_slider = QSlider(Qt.Horizontal)
+        self.opacity_slider.setRange(20, 100)
+        self.opacity_slider.setValue(
+            int((self._gs.sticky_mini_opacity or 1.0) * 100))
+        self.opacity_slider.setMaximumWidth(140)
+        self.opacity_slider.setToolTip(self.tr("20% = 最低可见, 100% = 完全可见 (默认)"))
+        self.opacity_value = QLabel(f"{self.opacity_slider.value()}%")
+        self.opacity_value.setMinimumWidth(40)
+        self.opacity_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.opacity_slider.valueChanged.connect(self._on_mini_opacity_changed)
+        opacity_row.addWidget(self.opacity_slider, 1)
+        opacity_row.addWidget(self.opacity_value)
+        layout.addLayout(opacity_row)
+
         layout.addStretch()
 
         outer = QVBoxLayout(self)
@@ -308,6 +327,12 @@ class StickySettingsView(QWidget):
         self._save_settings()
         self.settings_changed.emit()
 
+    def _on_mini_opacity_changed(self, value: int):
+        self.opacity_value.setText(f"{value}%")
+        self._gs.sticky_mini_opacity = value / 100.0
+        self._save_settings()
+        self.settings_changed.emit()
+
     def _update_disk_status(self):
         paths = [p for p in self._gs.sticky_disk_paths if p]
         if not paths:
@@ -382,6 +407,7 @@ class StickySettingsView(QWidget):
             data['sticky_drives_enabled'] = self._gs.sticky_drives_enabled
             data['sticky_completed_linger'] = self._gs.sticky_completed_linger
             data['sticky_title'] = self._gs.sticky_title
+            data['sticky_mini_opacity'] = self._gs.sticky_mini_opacity
 
             os.makedirs(os.path.dirname(str(settings_path)), exist_ok=True)
             with open(settings_path, 'w', encoding='utf-8') as f:

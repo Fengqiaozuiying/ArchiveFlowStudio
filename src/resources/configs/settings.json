@@ -24,6 +24,11 @@
   "sticky_drives_enabled": [],
   "sticky_completed_linger": 60,
   "sticky_title": "系统仪表盘",
+  "sidebar_show_logo": true,
+  "web_server_enabled": true,
+  "web_server_host": "0.0.0.0",
+  "web_server_port": 8765,
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
-  "_window_maximized": false
+  "_window_maximized": false,
+  "sticky_mini_opacity": 1.0
 }

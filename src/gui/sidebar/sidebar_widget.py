@@ -196,6 +196,15 @@ class SidebarWidget(QWidget):
         self.logo_label.move(x, y)
         self.logo_label.lower()
 
+    def set_logo_visible(self, visible: bool):
+        self.logo_label.setVisible(visible)
+        if hasattr(self, 'logo_movie'):
+            if visible:
+                if self.logo_movie.state() != QMovie.Running:
+                    self.logo_movie.start()
+            else:
+                self.logo_movie.stop()
+
     def _connect_signals(self):
         tc = self.task_controller
         tc.task_added.connect(self._on_task_added)
@@ -349,19 +358,20 @@ class SidebarWidget(QWidget):
         loader = get_icon_loader()
         items = [
             (loader.get_sidebar_settings_icon("theme", 20), self.tr("主题"),
-             "theme", loader.icons_dir / "sidebar" / "settings" / "theme.svg"),
-            (loader.get_sidebar_settings_icon("starup",
-                                              20), self.tr("启动页"), "startup",
-             loader.icons_dir / "sidebar" / "settings" / "starup.svg"),
+             "theme", loader.icons_dir / "sidebar" / "settings_theme.svg"),
+            (loader.get_sidebar_settings_icon("starup", 20), self.tr("启动页"),
+             "startup", loader.icons_dir / "sidebar" / "settings_starup.svg"),
             (loader.get_sidebar_settings_icon("language",
                                               20), self.tr("语言"), "language",
-             loader.icons_dir / "sidebar" / "settings" / "language.svg"),
+             loader.icons_dir / "sidebar" / "settings_language.svg"),
             (loader.get_sidebar_settings_icon("schedule",
                                               20), self.tr("定时"), "schedule",
-             loader.icons_dir / "sidebar" / "settings" / "schedule.svg"),
+             loader.icons_dir / "sidebar" / "settings_schedule.svg"),
             (loader.get_sidebar_settings_icon("task", 20), self.tr("任务管理"),
              "taskmanager",
-             loader.icons_dir / "sidebar" / "settings" / "task.svg"),
+             loader.icons_dir / "sidebar" / "settings_task.svg"),
+            (loader.get_sidebar_settings_icon("web", 20), self.tr("Web 监控"),
+             "web", loader.icons_dir / "sidebar" / "settings_web.svg"),
         ]
         for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)

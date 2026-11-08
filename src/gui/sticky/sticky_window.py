@@ -6,9 +6,10 @@
 """
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                               QPushButton, QFrame, QStackedWidget)
-from PySide6.QtCore import Qt, Signal, QSize, QPoint
-from PySide6.QtGui import QIcon, QPainter, QColor
+                               QPushButton, QFrame, QStackedWidget,
+                               QGraphicsOpacityEffect)
+from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer
+from PySide6.QtGui import QIcon, QPainter, QColor, QMovie, QEnterEvent
 
 from .sticky_nav import StickyNav
 from .performance_view import PerformanceView
@@ -41,8 +42,11 @@ class StickyWindow(QWidget):
         self._gs = global_settings
         self._is_dark = True
         self._always_on_top = False
+        self._prev_always_on_top = False
         self._dragging = False
         self._drag_offset = QPoint()
+        self._mini_mode = False
+        self._mini_hover = False
 
         self._setup_flags()
         self._setup_perf_monitor()
@@ -120,6 +124,31 @@ class StickyWindow(QWidget):
         self._stack.addWidget(self._settings_view)
 
         content_layout.addWidget(self._stack)
+
+        import random
+        from ...utils.path_utils import get_icons_dir
+        icons_dir = get_icons_dir() / "Yingest"
+        gif_candidates = list(icons_dir.glob("*.gif"))
+        gif_path = random.choice(
+            gif_candidates
+        ) if gif_candidates else icons_dir / "Logo-Yingest.gif"
+        self._logo_label = QLabel(self._content_frame)
+        self._logo_label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._logo_label.setAttribute(Qt.WA_NoSystemBackground)
+        self._logo_label.setStyleSheet("background: transparent;")
+        self._logo_label.setAlignment(Qt.AlignCenter)
+        self._logo_label.setFixedSize(100, 100)
+        self._logo_opacity = QGraphicsOpacityEffect(self._logo_label)
+        self._logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
+        self._logo_label.setGraphicsEffect(self._logo_opacity)
+        if gif_path.exists():
+            self._logo_movie = QMovie(str(gif_path))
+            self._logo_movie.setScaledSize(QSize(100, 100))
+            self._logo_label.setMovie(self._logo_movie)
+            self._logo_movie.start()
+        self._logo_label.raise_()
+        self._logo_label.show()
+
         body.addWidget(self._content_frame, 1)
         container_layout.addLayout(body, 1)
 
@@ -158,6 +187,15 @@ class StickyWindow(QWidget):
 
         icon_loader = get_icon_loader()
         color = icon_loader.get_theme_color("normal")
+
+        self._mini_btn = QPushButton()
+        self._mini_btn.setFixedSize(30, 30)
+        self._mini_btn.setFlat(True)
+        self._mini_btn.setCursor(Qt.PointingHandCursor)
+        self._mini_btn.setToolTip(self.tr("迷你模式"))
+        self._mini_btn.clicked.connect(self._on_toggle_mini_mode)
+        layout.addWidget(self._mini_btn)
+        self._update_mini_icon()
 
         self._mainwin_btn = QPushButton()
         self._mainwin_btn.setFixedSize(30, 30)
@@ -375,6 +413,15 @@ class StickyWindow(QWidget):
 
     def _on_toggle_topmost(self):
         self._always_on_top = not self._always_on_top
+        self._apply_topmost()
+        self._update_topmost_icon()
+
+    def _set_always_on_top(self, enabled: bool):
+        self._always_on_top = enabled
+        self._apply_topmost()
+        self._update_topmost_icon()
+
+    def _apply_topmost(self):
         try:
             import ctypes
             import ctypes.wintypes
@@ -406,7 +453,6 @@ class StickyWindow(QWidget):
                 flags &= ~Qt.WindowStaysOnTopHint
             self.setWindowFlags(flags)
             self.show()
-        self._update_topmost_icon()
 
     def set_mainwindow_visible(self, visible: bool):
         if self._main_visible == visible:
@@ -440,6 +486,68 @@ class StickyWindow(QWidget):
             self._topmost_btn.setToolTip(self.tr("置顶"))
         self._topmost_btn.setIcon(icon)
 
+    def _update_mini_icon(self):
+        icon_loader = get_icon_loader()
+        color = icon_loader.get_theme_color("normal")
+        if self._mini_mode:
+            icon = icon_loader.get_colored_icon("sticky/mini_on.svg", color,
+                                                16)
+            self._mini_btn.setToolTip(self.tr("退出迷你模式"))
+        else:
+            icon = icon_loader.get_colored_icon("sticky/mini_off.svg", color,
+                                                16)
+            self._mini_btn.setToolTip(self.tr("迷你模式"))
+        self._mini_btn.setIcon(icon)
+
+    def _on_toggle_mini_mode(self):
+        self._mini_mode = not self._mini_mode
+        self._update_mini_icon()
+        anchor = self.geometry().bottomRight()
+        self._mini_anchor = anchor
+        if self._mini_mode:
+            self._prev_always_on_top = self._always_on_top
+            self._set_always_on_top(True)
+            self._mini_hover = True
+        else:
+            self._mini_hover = False
+            self._mini_show_chrome()
+            self.setWindowOpacity(1.0)
+            self._set_always_on_top(self._prev_always_on_top)
+
+    def _mini_hide_chrome(self):
+        self.setMinimumSize(0, 0)
+        self._title_bar.setFixedHeight(0)
+        self._nav.setFixedWidth(0)
+        target_w = self.WINDOW_W - 50
+        target_h = self.WINDOW_H - 36
+        anchor = getattr(self, '_mini_anchor', self.geometry().bottomRight())
+        self.setGeometry(anchor.x() - target_w,
+                         anchor.y() - target_h, target_w, target_h)
+        opacity = self._gs.sticky_mini_opacity or 1.0
+        self.setWindowOpacity(max(0.2, min(1.0, opacity)))
+
+    def _mini_show_chrome(self):
+        self._title_bar.setFixedHeight(36)
+        self._nav.setFixedWidth(50)
+        anchor = getattr(self, '_mini_anchor', self.geometry().bottomRight())
+        self.setGeometry(anchor.x() - self.WINDOW_W,
+                         anchor.y() - self.WINDOW_H, self.WINDOW_W,
+                         self.WINDOW_H)
+        self.setMinimumSize(self.WINDOW_W, self.WINDOW_H)
+        self.setWindowOpacity(1.0)
+
+    def enterEvent(self, event: QEnterEvent):
+        if self._mini_mode:
+            self._mini_hover = True
+            self._mini_show_chrome()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        if self._mini_mode:
+            self._mini_hover = False
+            self._mini_hide_chrome()
+        super().leaveEvent(event)
+
     def _on_close(self):
         self._perf_monitor.stop()
         self.hide()
@@ -453,20 +561,31 @@ class StickyWindow(QWidget):
     def _on_theme_changed(self, theme: ThemeMode):
         self._is_dark = (theme == ThemeMode.DARK)
         self._apply_border_style()
+        if hasattr(self, '_logo_opacity'):
+            self._logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
         icon_loader = get_icon_loader()
         color = icon_loader.get_theme_color("normal")
         self._update_mainwin_icon()
         self._close_btn.setIcon(
             icon_loader.get_colored_icon("window/close.svg", color, 16))
         self._update_topmost_icon()
+        self._update_mini_icon()
 
     # ========== 拖动窗口 ==========
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
-            self._dragging = True
-            self._drag_offset = event.globalPosition().toPoint(
-            ) - self.frameGeometry().topLeft()
-            event.accept()
+            if self._mini_mode:
+                self.setToolTip(self.tr("请先退出迷你模式"))
+                QTimer.singleShot(1500, lambda: self.setToolTip(""))
+                event.accept()
+                return
+            child = self.childAt(event.pos())
+            if child and self._title_bar.isAncestorOf(child):
+                self._dragging = True
+                self._drag_offset = event.globalPosition().toPoint(
+                ) - self.frameGeometry().topLeft()
+                event.accept()
+                return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
@@ -479,9 +598,25 @@ class StickyWindow(QWidget):
         self._dragging = False
         super().mouseReleaseEvent(event)
 
+    def _position_logo(self):
+        if not hasattr(self, '_logo_label'):
+            return
+        frame = self._content_frame
+        margin = 6
+        x = max(0, frame.width() - self._logo_label.width() - margin)
+        y = max(0, frame.height() - self._logo_label.height() - margin)
+        self._logo_label.move(x, y)
+        self._logo_label.raise_()
+        self._logo_label.show()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self._position_logo)
+
     def showEvent(self, event):
         self._perf_monitor.start()
         super().showEvent(event)
+        QTimer.singleShot(0, self._position_logo)
 
     def hideEvent(self, event):
         self._perf_monitor.stop()

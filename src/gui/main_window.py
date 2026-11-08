@@ -46,6 +46,7 @@ class MainWindow(QMainWindow):
         self._task_lock_flash_timer.timeout.connect(
             self._flash_task_lock_frame)
         self._sticky_window = None
+        self._web_server = None
 
         self._setup_ui()
         self._connect_signals()
@@ -57,6 +58,7 @@ class MainWindow(QMainWindow):
         self._restore_window_geometry()
 
         self._setup_tray()
+        self._setup_web_server()
 
     def _apply_window_icon(self):
         try:
@@ -133,6 +135,10 @@ class MainWindow(QMainWindow):
         self.sidebar = SidebarWidget(self.task_controller)
         sidebar_layout.addWidget(self.sidebar)
 
+        if self._global_settings:
+            self.sidebar.set_logo_visible(
+                self._global_settings.sidebar_show_logo)
+
         inner_layout.addWidget(self.sidebar_frame)
 
         # 第3列: 内容区域 (带圆角边框)
@@ -193,6 +199,10 @@ class MainWindow(QMainWindow):
 
         self.task_controller.task_added.connect(self._on_task_added)
         self.task_controller.task_removed.connect(self._on_task_removed)
+
+        if hasattr(self.content, 'settings_tab') and self.content.settings_tab:
+            self.content.settings_tab.settings_changed.connect(
+                self._on_app_settings_changed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
         self.task_controller.task_module_progress.connect(
@@ -311,6 +321,14 @@ class MainWindow(QMainWindow):
             theme_manager.set_theme(theme)
         except Exception as e:
             print(f"[ERROR] 应用全局设置失败: {e}")
+
+    def _on_app_settings_changed(self):
+        try:
+            gs = self.task_controller.get_global_settings()
+            self.sidebar.set_logo_visible(
+                getattr(gs, 'sidebar_show_logo', True))
+        except Exception:
+            pass
 
     def _on_theme_changed(self, theme: ThemeMode):
         """主题变更"""
@@ -532,6 +550,7 @@ class MainWindow(QMainWindow):
                     "language": 2,
                     "schedule": 3,
                     "taskmanager": 4,
+                    "web": 5,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):
@@ -666,6 +685,13 @@ class MainWindow(QMainWindow):
         """真正执行退出流程: 保存状态 + 清理资源。由 closeEvent 和托盘菜单共用。"""
         self._save_window_geometry()
         self._save_last_page()
+
+        if self._web_server:
+            try:
+                self._web_server.stop()
+            except Exception:
+                pass
+            self._web_server = None
 
         if self._sticky_window:
             try:
@@ -1036,6 +1062,32 @@ class MainWindow(QMainWindow):
 
     def _on_sticky_closed(self):
         self.title_bar.update_stick_icon(False)
+
+    # ========== Web 监控服务 ==========
+    def _setup_web_server(self):
+        """启动 Web 监控服务 (后台线程)"""
+        try:
+            gs = self.task_controller.get_global_settings()
+            enabled = getattr(gs, 'web_server_enabled', False)
+            if not enabled:
+                return
+
+            from ..web_server.server import WebMonitorServer
+            host = getattr(gs, 'web_server_host', '0.0.0.0')
+            port = getattr(gs, 'web_server_port', 8765)
+
+            self._web_server = WebMonitorServer(
+                task_controller=self.task_controller,
+                sticky_window=self._sticky_window,
+                global_settings=gs,
+                host=host,
+                port=port,
+            )
+            self._web_server.start()
+        except ImportError as e:
+            print(f"[WebMonitor] 缺少依赖: {e}")
+        except Exception as e:
+            print(f"[WebMonitor] 启动失败: {e}")
 
     # ========== 系统托盘 ==========
     def _setup_tray(self):
