@@ -16,6 +16,7 @@ from ...utils.path_utils import get_config_path
 
 DISK_BTN_W = 60
 NET_BTN_W = 100
+DRIVE_BTN_W = 60
 BTN_H = 26
 
 
@@ -56,6 +57,29 @@ def scan_net_interfaces():
     return ifaces
 
 
+def scan_drives():
+    import psutil
+    drives = []
+    seen = set()
+    for part in psutil.disk_partitions(all=False):
+        mount = part.mountpoint.rstrip("\\/")
+        if not mount or mount in seen:
+            continue
+        seen.add(mount)
+        try:
+            usage = psutil.disk_usage(mount)
+            gb = usage.total / (1024**3)
+            if gb >= 1024:
+                size_str = f"{gb / 1024:.1f}T"
+            else:
+                size_str = f"{gb:.0f}G"
+            display = f"{mount} {size_str}"
+        except Exception:
+            display = mount
+        drives.append({'mount': mount, 'display': display})
+    return drives
+
+
 class StickySettingsView(QWidget):
     """悬浮窗设置视图"""
 
@@ -67,6 +91,7 @@ class StickySettingsView(QWidget):
         self._is_dark = True
         self._disk_btns = []
         self._net_btns = []
+        self._drive_btns = []
 
         self._setup_ui()
 
@@ -74,6 +99,7 @@ class StickySettingsView(QWidget):
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
 
     def _setup_ui(self):
+        self.setStyleSheet("background-color: transparent;")
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -87,13 +113,13 @@ class StickySettingsView(QWidget):
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(10)
 
-        layout.addWidget(self._build_section_title(self.tr("悬浮窗")))
+        layout.addWidget(self._build_section_title(self.tr("仪表盘")))
 
         title_row = QHBoxLayout()
         title_label = QLabel(self.tr("标题"))
         self.title_input = QLineEdit()
         self.title_input.setMaximumWidth(140)
-        self.title_input.setText(self._gs.sticky_title or self.tr("悬浮窗"))
+        self.title_input.setText(self._gs.sticky_title or self.tr("系统仪表盘"))
         self.title_input.textChanged.connect(self._on_title_changed)
         title_row.addWidget(title_label)
         title_row.addWidget(self.title_input, 1)
@@ -126,6 +152,16 @@ class StickySettingsView(QWidget):
                               NET_BTN_W,
                               self._select_net,
                               show_sub=True)
+
+        layout.addWidget(self._build_section_title(self.tr("硬盘监控")))
+
+        drive_label = QLabel(self.tr("显示哪些硬盘"))
+        drive_label.setStyleSheet("font-size: 11px;")
+        layout.addWidget(drive_label)
+
+        drives = scan_drives()
+        self._add_button_grid(layout, drives, 3, self._drive_btns, "drive_opt",
+                              DRIVE_BTN_W, self._select_drive)
 
         layout.addWidget(self._build_section_title(self.tr("任务面板")))
 
@@ -239,13 +275,28 @@ class StickySettingsView(QWidget):
         self._save_settings()
         self.settings_changed.emit()
 
+    def _select_drive(self, mount: str):
+        enabled = list(self._gs.sticky_drives_enabled)
+        if mount in enabled:
+            enabled.remove(mount)
+        else:
+            enabled.append(mount)
+        self._gs.sticky_drives_enabled = enabled
+        self._sync_selection_state()
+        self._save_settings()
+        self.settings_changed.emit()
+
     def _sync_selection_state(self):
         disk_set = set(self._gs.sticky_disk_paths)
         net_set = set(self._gs.sticky_net_interfaces)
+        drive_set = set(self._gs.sticky_drives_enabled)
+        drives_all_enabled = not self._gs.sticky_drives_enabled
         for btn, key, *_ in self._disk_btns:
             btn.setChecked(key in disk_set)
         for btn, key, *_ in self._net_btns:
             btn.setChecked(key in net_set)
+        for btn, key, *_ in self._drive_btns:
+            btn.setChecked(drives_all_enabled or key in drive_set)
 
     def _on_linger_changed(self, value: int):
         self._gs.sticky_completed_linger = value
@@ -253,7 +304,7 @@ class StickySettingsView(QWidget):
         self.settings_changed.emit()
 
     def _on_title_changed(self, text: str):
-        self._gs.sticky_title = text or self.tr("悬浮窗")
+        self._gs.sticky_title = text or self.tr("系统仪表盘")
         self._save_settings()
         self.settings_changed.emit()
 
@@ -295,7 +346,7 @@ class StickySettingsView(QWidget):
             sub_fg = "#999999"
 
         style = f"""
-            QPushButton#disk_opt, QPushButton#net_opt {{
+            QPushButton#disk_opt, QPushButton#net_opt, QPushButton#drive_opt {{
                 background-color: {normal_bg};
                 color: {normal_fg};
                 border: 1px solid {border};
@@ -303,10 +354,10 @@ class StickySettingsView(QWidget):
                 padding: 2px 6px;
                 font-size: 10px;
             }}
-            QPushButton#disk_opt:hover, QPushButton#net_opt:hover {{
+            QPushButton#disk_opt:hover, QPushButton#net_opt:hover, QPushButton#drive_opt:hover {{
                 background-color: {hover_bg};
             }}
-            QPushButton#disk_opt:checked, QPushButton#net_opt:checked {{
+            QPushButton#disk_opt:checked, QPushButton#net_opt:checked, QPushButton#drive_opt:checked {{
                 background-color: {checked_bg};
                 color: {checked_fg};
                 border: 1px solid {checked_bg};
@@ -328,6 +379,7 @@ class StickySettingsView(QWidget):
 
             data['sticky_disk_paths'] = self._gs.sticky_disk_paths
             data['sticky_net_interfaces'] = self._gs.sticky_net_interfaces
+            data['sticky_drives_enabled'] = self._gs.sticky_drives_enabled
             data['sticky_completed_linger'] = self._gs.sticky_completed_linger
             data['sticky_title'] = self._gs.sticky_title
 

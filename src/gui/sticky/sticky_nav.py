@@ -15,15 +15,17 @@ class StickyNav(QWidget):
 
     perf_clicked = Signal()
     tasks_clicked = Signal()
+    drives_clicked = Signal()
     settings_clicked = Signal()
 
     PAGE_PERF = "performance"
     PAGE_TASKS = "tasks"
+    PAGE_DRIVES = "drives"
     PAGE_SETTINGS = "settings"
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._current = self.PAGE_PERF
+        self._current = self.PAGE_TASKS
         self._is_dark = True
         self._icon_size = 24
         self._setup_ui()
@@ -41,14 +43,18 @@ class StickyNav(QWidget):
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignTop)
 
+        self.tasks_btn = StickyNavButton("sticky/tasks.svg", self.tr("任务"))
+        self.tasks_btn.clicked.connect(self._on_tasks)
+        layout.addWidget(self.tasks_btn, alignment=Qt.AlignHCenter)
+
         self.perf_btn = StickyNavButton("sticky/performance.svg",
                                         self.tr("性能"))
         self.perf_btn.clicked.connect(self._on_perf)
         layout.addWidget(self.perf_btn, alignment=Qt.AlignHCenter)
 
-        self.tasks_btn = StickyNavButton("sticky/tasks.svg", self.tr("任务"))
-        self.tasks_btn.clicked.connect(self._on_tasks)
-        layout.addWidget(self.tasks_btn, alignment=Qt.AlignHCenter)
+        self.drives_btn = StickyNavButton("sticky/drives.svg", self.tr("硬盘"))
+        self.drives_btn.clicked.connect(self._on_drives)
+        layout.addWidget(self.drives_btn, alignment=Qt.AlignHCenter)
 
         layout.addStretch()
 
@@ -71,13 +77,17 @@ class StickyNav(QWidget):
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
         self._is_dark = (theme == ThemeMode.DARK)
-        for btn in [self.perf_btn, self.tasks_btn, self.settings_btn]:
+        for btn in [
+                self.perf_btn, self.tasks_btn, self.drives_btn,
+                self.settings_btn
+        ]:
             btn.set_theme(self._is_dark)
         self._update_selection()
 
     def _update_selection(self):
         self.perf_btn.set_selected(self._current == self.PAGE_PERF)
         self.tasks_btn.set_selected(self._current == self.PAGE_TASKS)
+        self.drives_btn.set_selected(self._current == self.PAGE_DRIVES)
         self.settings_btn.set_selected(self._current == self.PAGE_SETTINGS)
 
     def _on_perf(self):
@@ -89,6 +99,11 @@ class StickyNav(QWidget):
         self._current = self.PAGE_TASKS
         self._update_selection()
         self.tasks_clicked.emit()
+
+    def _on_drives(self):
+        self._current = self.PAGE_DRIVES
+        self._update_selection()
+        self.drives_clicked.emit()
 
     def _on_settings(self):
         self._current = self.PAGE_SETTINGS
@@ -105,6 +120,7 @@ class StickyNav(QWidget):
     def _retranslate(self):
         self.perf_btn.setToolTip(self.tr("性能"))
         self.tasks_btn.setToolTip(self.tr("任务"))
+        self.drives_btn.setToolTip(self.tr("硬盘"))
         self.settings_btn.setToolTip(self.tr("设置"))
 
 

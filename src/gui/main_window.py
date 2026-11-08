@@ -652,6 +652,16 @@ class MainWindow(QMainWindow):
         self._do_real_quit()
         event.accept()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._sticky_window:
+            self._sticky_window.set_mainwindow_visible(True)
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        if self._sticky_window:
+            self._sticky_window.set_mainwindow_visible(False)
+
     def _do_real_quit(self):
         """真正执行退出流程: 保存状态 + 清理资源。由 closeEvent 和托盘菜单共用。"""
         self._save_window_geometry()
@@ -974,9 +984,31 @@ class MainWindow(QMainWindow):
     # ========== 悬浮窗 ==========
     def _toggle_sticky_window(self):
         if self._sticky_window and self._sticky_window.isVisible():
-            self._hide_sticky_window()
+            if self._is_sticky_in_front_of_main():
+                self._hide_sticky_window()
+            else:
+                self._raise_sticky_above_main()
         else:
             self._show_sticky_window()
+
+    def _is_sticky_in_front_of_main(self) -> bool:
+        try:
+            import ctypes
+            import ctypes.wintypes
+            user32 = ctypes.windll.user32
+            user32.GetForegroundWindow.restype = ctypes.wintypes.HWND
+            fg = int(user32.GetForegroundWindow())
+            if fg == 0:
+                return False
+            sticky_hwnd = int(self._sticky_window.winId())
+            return fg == sticky_hwnd
+        except Exception:
+            return False
+
+    def _raise_sticky_above_main(self):
+        self._sticky_window.show()
+        self._sticky_window.place_below(int(self.winId()))
+        self._sticky_window.bring_to_front()
 
     def _show_sticky_window(self):
         if self._sticky_window is None:
@@ -985,16 +1017,22 @@ class MainWindow(QMainWindow):
             self._sticky_window = StickyWindow(self.task_controller, gs, None)
             self._sticky_window.closed.connect(self._on_sticky_closed)
             self._sticky_window.main_window_requested.connect(
-                self.show_from_tray)
+                self._bring_main_above_sticky)
             self._sticky_window._position_near_main(self.geometry())
         self._sticky_window.show()
         self._sticky_window.raise_()
+        self._sticky_window.set_mainwindow_visible(self.isVisible())
         self.title_bar.update_stick_icon(True)
 
     def _hide_sticky_window(self):
         if self._sticky_window:
             self._sticky_window.hide()
         self.title_bar.update_stick_icon(False)
+
+    def _bring_main_above_sticky(self):
+        self.show_from_tray()
+        if self._sticky_window and self._sticky_window.isVisible():
+            self._sticky_window.place_below(int(self.winId()))
 
     def _on_sticky_closed(self):
         self.title_bar.update_stick_icon(False)

@@ -50,18 +50,21 @@ class TasksView(QWidget):
 
     def _setup_ui(self):
         self._tabs_layout = QHBoxLayout()
-        self._tabs_layout.setContentsMargins(4, 4, 4, 0)
-        self._tabs_layout.setSpacing(2)
+        self._tabs_layout.setContentsMargins(6, 6, 6, 0)
+        self._tabs_layout.setSpacing(4)
 
         self._content_container = QFrame()
         self._content_container.setObjectName("sticky_task_content")
+        self._content_container.setStyleSheet(
+            "QFrame#sticky_task_content { background-color: transparent; border: none; }"
+        )
         self._content_layout = QVBoxLayout(self._content_container)
-        self._content_layout.setContentsMargins(6, 6, 6, 6)
+        self._content_layout.setContentsMargins(6, 4, 6, 6)
         self._content_layout.setSpacing(6)
 
         main = QVBoxLayout(self)
-        main.setContentsMargins(4, 4, 4, 4)
-        main.setSpacing(4)
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(0)
         main.addLayout(self._tabs_layout)
         main.addWidget(self._content_container, 1)
 
@@ -151,14 +154,18 @@ class TasksView(QWidget):
                 groups_with_tasks[gid] = []
             groups_with_tasks[gid].append(tid)
 
-        sorted_groups = sorted(groups_with_tasks.items(),
-                               key=lambda x: (x[0] == "default", x[0]))
+        display_names = {}
+        for gid in groups_with_tasks:
+            gname = groups.get(gid, None)
+            display_names[gid] = gname.name if gname else self.tr("默认组")
+
+        sorted_groups = sorted(
+            groups_with_tasks.items(),
+            key=lambda x: (x[0] == "default", display_names.get(x[0], "")))
 
         tab_names = []
         for gid, tids in sorted_groups:
-            gname = groups.get(gid, None)
-            display_name = gname.name if gname else self.tr("默认组")
-            tab_names.append(display_name)
+            tab_names.append(display_names[gid])
 
         self._add_tab_row(tab_names)
 
@@ -188,7 +195,7 @@ class TasksView(QWidget):
         for idx, name in enumerate(names):
             btn = QPushButton(self._truncate_tab_name(name))
             btn.setObjectName("sticky_tab")
-            btn.setFixedHeight(20)
+            btn.setFixedHeight(22)
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(lambda checked, i=idx: self._select_tab(i))
             self._tab_buttons.append(btn)
@@ -207,62 +214,58 @@ class TasksView(QWidget):
                 if selected:
                     btn.setStyleSheet("""
                         QPushButton#sticky_tab {
-                            background-color: #1a1a1a;
-                            border: 1px solid #3c3c3c;
-                            border-bottom: none;
-                            border-top-left-radius: 6px;
-                            border-top-right-radius: 6px;
+                            background-color: rgba(0, 122, 204, 0.25);
+                            border: 1px solid rgba(0, 122, 204, 0.5);
+                            border-radius: 11px;
                             color: #ffffff;
                             font-size: 10px;
-                            padding: 0px 8px;
+                            font-weight: bold;
+                            padding: 0px 10px;
                         }
                     """)
                 else:
                     btn.setStyleSheet("""
                         QPushButton#sticky_tab {
-                            background-color: #2c2c2c;
+                            background-color: transparent;
                             border: 1px solid #3c3c3c;
-                            border-bottom: none;
-                            border-top-left-radius: 6px;
-                            border-top-right-radius: 6px;
+                            border-radius: 11px;
                             color: #888888;
                             font-size: 10px;
-                            padding: 0px 8px;
+                            padding: 0px 10px;
                         }
                         QPushButton#sticky_tab:hover {
-                            background-color: #353535;
+                            background-color: rgba(255, 255, 255, 0.06);
                             color: #cccccc;
+                            border-color: #505050;
                         }
                     """)
             else:
                 if selected:
                     btn.setStyleSheet("""
                         QPushButton#sticky_tab {
-                            background-color: #ffffff;
-                            border: 1px solid #d0d0d0;
-                            border-bottom: none;
-                            border-top-left-radius: 6px;
-                            border-top-right-radius: 6px;
-                            color: #000000;
+                            background-color: rgba(0, 122, 204, 0.15);
+                            border: 1px solid rgba(0, 122, 204, 0.4);
+                            border-radius: 11px;
+                            color: #007acc;
                             font-size: 10px;
-                            padding: 0px 8px;
+                            font-weight: bold;
+                            padding: 0px 10px;
                         }
                     """)
                 else:
                     btn.setStyleSheet("""
                         QPushButton#sticky_tab {
-                            background-color: #e8e8e8;
+                            background-color: transparent;
                             border: 1px solid #d0d0d0;
-                            border-bottom: none;
-                            border-top-left-radius: 6px;
-                            border-top-right-radius: 6px;
-                            color: #666666;
+                            border-radius: 11px;
+                            color: #888888;
                             font-size: 10px;
-                            padding: 0px 8px;
+                            padding: 0px 10px;
                         }
                         QPushButton#sticky_tab:hover {
-                            background-color: #dcdcdc;
+                            background-color: rgba(0, 0, 0, 0.04);
                             color: #333333;
+                            border-color: #b0b0b0;
                         }
                     """)
 

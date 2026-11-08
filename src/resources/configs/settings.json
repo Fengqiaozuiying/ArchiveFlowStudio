@@ -20,9 +20,9 @@
   "sticky_net_interfaces": [
     "以太网"
   ],
+  "sticky_drives_enabled": [],
   "sticky_completed_linger": 60,
-  "sticky_title": "悬浮窗",
+  "sticky_title": "系统仪表盘",
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
-  "_window_maximized": false,
-  "sticky_history_minutes": 1
+  "_window_maximized": false
 }

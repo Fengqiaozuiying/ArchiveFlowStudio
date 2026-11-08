@@ -60,6 +60,7 @@ class PerformanceView(QWidget):
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
 
     def _setup_ui(self):
+        self.setStyleSheet("background-color: transparent;")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 8)
         layout.setSpacing(6)
@@ -261,41 +262,28 @@ class MetricChart(QWidget):
         h = self.height()
 
         if self._is_dark:
-            bg = QColor("#1e1e1e")
-            border = QColor("#3c3c3c")
             text_color = QColor("#cccccc")
             dim_color = QColor("#666666")
             grid_color = QColor("#2a2a2a")
         else:
-            bg = QColor("#ffffff")
-            border = QColor("#d0d0d0")
             text_color = QColor("#1e1e1e")
             dim_color = QColor("#888888")
             grid_color = QColor("#eeeeee")
-
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(bg)
-        painter.drawRoundedRect(0, 0, w - 1, h - 1, 6, 6)
-
-        painter.setPen(QPen(border, 1))
-        painter.setBrush(Qt.NoBrush)
-        painter.drawRoundedRect(0, 0, w - 1, h - 1, 6, 6)
 
         margin = 8 if self._is_big else 6
         title_h = 22 if self._is_big else 22
         y_label_w = 34 if self._is_big else 26
         x_axis_h = 18 if self._is_big else 0
-        legend_h = 16 if self._is_big and len(self._datasets) > 0 else 0
 
-        chart_top = margin + title_h + legend_h
+        chart_top = margin + title_h
         chart_bottom = h - margin - x_axis_h
         chart_left = margin + y_label_w
         chart_right = w - margin
 
         self._draw_title(painter, text_color, dim_color, margin, title_h)
 
-        if self._is_big and legend_h > 0:
-            self._draw_legend(painter, margin, title_h, w - margin - 2,
+        if self._is_big and len(self._datasets) > 0:
+            self._draw_legend(painter, chart_left, chart_top, chart_right,
                               dim_color)
 
         if chart_bottom > chart_top and chart_right > chart_left:
@@ -346,34 +334,40 @@ class MetricChart(QWidget):
             painter.drawText(self.width() - val_w - margin - 2, margin + 11,
                              val_text)
 
-    def _draw_legend(self, painter, x, title_h, max_right, dim_color):
+    def _draw_legend(self, painter, left, top, right, dim_color):
         font = painter.font()
         font.setPointSize(8)
         painter.setFont(font)
         fm = QFontMetrics(font)
 
-        y = title_h + 4
-        cur_x = x + 2
-        dot_size = 8
-        gap = 14
-
+        entries = []
         for ds in self._datasets:
             if not ds.get('show_legend', True):
                 continue
             label = ds['label']
             lbl_w = fm.horizontalAdvance(label)
-            total_w = dot_size + 3 + lbl_w + gap
-            if cur_x + total_w > max_right:
-                break
+            total_w = 8 + 3 + lbl_w
+            entries.append((label, ds['color'], total_w))
+
+        row_h = fm.height() + 2
+        dot_size = 8
+
+        total_rows = len(entries)
+        cur_y = top + 2
+        cur_x = right
+
+        for label, color, total_w in reversed(entries):
+            row_right = cur_x
+            row_left = row_right - total_w
 
             painter.setPen(Qt.NoPen)
-            painter.setBrush(ds['color'])
-            painter.drawEllipse(int(cur_x), y + 2, dot_size, dot_size)
+            painter.setBrush(color)
+            painter.drawEllipse(int(row_left), cur_y + 2, dot_size, dot_size)
 
             painter.setPen(dim_color)
-            painter.drawText(int(cur_x) + dot_size + 3, y + fm.ascent(), label)
-
-            cur_x += total_w
+            painter.drawText(
+                int(row_left) + dot_size + 3, cur_y + fm.ascent(), label)
+            cur_y += row_h
 
     def _draw_grid(self, painter, grid_color, left, top, right, bottom):
         pen = QPen(grid_color, 1, Qt.DotLine)
@@ -509,18 +503,16 @@ class MetricChart(QWidget):
         if not points:
             return
 
-        path = QPainterPath()
-        path.moveTo(points[0])
-        for p in points[1:]:
-            path.lineTo(p)
+        fade_count = max(2, int(n * 0.1))
 
-        if draw_fill:
+        if draw_fill and n > fade_count:
+            fill_points = points[fade_count:]
             fill_path = QPainterPath()
-            fill_path.moveTo(curve_start_x, bottom)
-            fill_path.lineTo(points[0])
-            for p in points[1:]:
+            fill_path.moveTo(fill_points[0].x(), bottom)
+            fill_path.lineTo(fill_points[0])
+            for p in fill_points[1:]:
                 fill_path.lineTo(p)
-            fill_path.lineTo(right, bottom)
+            fill_path.lineTo(fill_points[-1].x(), bottom)
             fill_path.closeSubpath()
 
             gradient = QLinearGradient(0, top, 0, bottom)
@@ -537,9 +529,50 @@ class MetricChart(QWidget):
         pen.setCapStyle(Qt.RoundCap)
         pen.setJoinStyle(Qt.RoundJoin)
         pen.setStyle(Qt.DashLine if dash else Qt.SolidLine)
-        painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
-        painter.drawPath(path)
+
+        if n <= fade_count + 1:
+            painter.setPen(pen)
+            path = QPainterPath()
+            path.moveTo(points[0])
+            for p in points[1:]:
+                path.lineTo(p)
+            painter.drawPath(path)
+            return
+
+        main_points = points[fade_count:]
+        fade_points = points[:fade_count + 1]
+
+        main_path = QPainterPath()
+        main_path.moveTo(main_points[0])
+        for p in main_points[1:]:
+            main_path.lineTo(p)
+        painter.setPen(pen)
+        painter.drawPath(main_path)
+
+        if fade_points and len(fade_points) >= 2:
+            segments = 4
+            seg_len = (len(fade_points) - 1) / segments
+            for s in range(segments):
+                s_start = int(s * seg_len)
+                s_end = int((s + 1) * seg_len) + 1
+                s_end = min(s_end, len(fade_points))
+                if s_end - s_start < 2:
+                    continue
+                alpha_ratio = (s + 1) / segments
+                alpha = max(30, int(255 * alpha_ratio * alpha_ratio))
+                seg_color = QColor(color.red(), color.green(), color.blue(),
+                                   alpha)
+                fade_pen = QPen(seg_color, 2 if self._is_big else 1.5)
+                fade_pen.setCapStyle(Qt.RoundCap)
+                fade_pen.setJoinStyle(Qt.RoundJoin)
+                fade_pen.setStyle(Qt.DashLine if dash else Qt.SolidLine)
+                painter.setPen(fade_pen)
+                seg_path = QPainterPath()
+                seg_path.moveTo(fade_points[s_start])
+                for p in fade_points[s_start + 1:s_end]:
+                    seg_path.lineTo(p)
+                painter.drawPath(seg_path)
 
     def _format_value(self, metric: str, value: float) -> str:
         if metric in (METRIC_CPU, METRIC_MEM):

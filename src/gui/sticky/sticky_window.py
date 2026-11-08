@@ -13,6 +13,7 @@ from PySide6.QtGui import QIcon, QPainter, QColor
 from .sticky_nav import StickyNav
 from .performance_view import PerformanceView
 from .tasks_view import TasksView
+from .drives_view import DrivesView
 from .sticky_settings_view import StickySettingsView
 from .perf_monitor import PerfMonitor
 from ...controllers.task_controller import TaskController
@@ -57,6 +58,7 @@ class StickyWindow(QWidget):
 
         self._perf_view._on_theme_changed(theme_mgr.current_theme)
         self._tasks_view._on_theme_changed(theme_mgr.current_theme)
+        self._drives_view._on_theme_changed(theme_mgr.current_theme)
         self._nav._on_theme_changed(theme_mgr.current_theme)
         self._settings_view._on_theme_changed(theme_mgr.current_theme)
 
@@ -95,18 +97,30 @@ class StickyWindow(QWidget):
         self._nav = StickyNav()
         body.addWidget(self._nav)
 
-        self._stack = QStackedWidget()
+        self._content_frame = QFrame()
+        self._content_frame.setObjectName("sticky_content_frame")
+        content_layout = QVBoxLayout(self._content_frame)
+        content_layout.setContentsMargins(2, 2, 2, 2)
+        content_layout.setSpacing(0)
 
-        self._perf_view = PerformanceView(self._perf_monitor)
-        self._stack.addWidget(self._perf_view)
+        self._stack = QStackedWidget()
+        self._stack.setStyleSheet(
+            "background-color: transparent; border: none;")
 
         self._tasks_view = TasksView(self._task_controller)
         self._stack.addWidget(self._tasks_view)
 
+        self._perf_view = PerformanceView(self._perf_monitor)
+        self._stack.addWidget(self._perf_view)
+
+        self._drives_view = DrivesView(self._gs)
+        self._stack.addWidget(self._drives_view)
+
         self._settings_view = StickySettingsView(self._gs)
         self._stack.addWidget(self._settings_view)
 
-        body.addWidget(self._stack, 1)
+        content_layout.addWidget(self._stack)
+        body.addWidget(self._content_frame, 1)
         container_layout.addLayout(body, 1)
 
     def _build_title_bar(self) -> QFrame:
@@ -136,7 +150,7 @@ class StickyWindow(QWidget):
         except Exception:
             pass
 
-        self._title_label = QLabel(self._gs.sticky_title or self.tr("悬浮窗"))
+        self._title_label = QLabel(self._gs.sticky_title or self.tr("系统仪表盘"))
         self._title_label.setStyleSheet(
             "font-size: 12px; font-weight: bold; padding-left: 2px;")
         layout.addWidget(self._title_label)
@@ -150,10 +164,10 @@ class StickyWindow(QWidget):
         self._mainwin_btn.setFlat(True)
         self._mainwin_btn.setCursor(Qt.PointingHandCursor)
         self._mainwin_btn.setToolTip(self.tr("打开主窗口"))
-        self._mainwin_btn.setIcon(
-            icon_loader.get_colored_icon("sticky/mainwindow.svg", color, 16))
         self._mainwin_btn.clicked.connect(self._on_open_main_window)
         layout.addWidget(self._mainwin_btn)
+        self._main_visible = True
+        self._update_mainwin_icon()
 
         self._topmost_btn = QPushButton()
         self._topmost_btn.setFixedSize(30, 30)
@@ -183,27 +197,29 @@ class StickyWindow(QWidget):
 
     def _apply_border_style(self):
         if self._is_dark:
-            border_color = "#3c3c3c"
-            bar_bg = "#2c2c2c"
-            body_bg = "#1e1e1e"
+            outer_border = "#383838"
+            container_bg = "#1e1e1e"
+            content_bg = "#181818"
+            content_border = "#3c3c3c"
             text_color = "#ffffff"
         else:
-            border_color = "#d0d0d0"
-            bar_bg = "#f0f0f0"
-            body_bg = "#ffffff"
+            outer_border = "#d0d0d0"
+            container_bg = "#f3f3f3"
+            content_bg = "#f8f8f8"
+            content_border = "#d0d0d0"
             text_color = "#1e1e1e"
 
         self._container.setStyleSheet(f"""
             QFrame#sticky_container {{
-                background-color: {body_bg};
-                border: 1px solid {border_color};
+                background-color: {container_bg};
+                border: 1px solid {outer_border};
                 border-radius: 8px;
             }}
         """)
 
         self._title_bar.setStyleSheet(f"""
             QFrame#sticky_titlebar {{
-                background-color: {bar_bg};
+                background-color: transparent;
                 border: none;
                 border-top-left-radius: 7px;
                 border-top-right-radius: 7px;
@@ -226,11 +242,22 @@ class StickyWindow(QWidget):
             }}
         """)
 
+        self._content_frame.setStyleSheet(f"""
+            QFrame#sticky_content_frame {{
+                background-color: {content_bg};
+                border: 1px solid {content_border};
+                border-radius: 8px;
+                margin: 4px 4px 4px 0px;
+            }}
+        """)
+
     def _connect_signals(self):
-        self._nav.perf_clicked.connect(lambda: self._stack.setCurrentIndex(0))
-        self._nav.tasks_clicked.connect(lambda: self._stack.setCurrentIndex(1))
-        self._nav.settings_clicked.connect(
+        self._nav.tasks_clicked.connect(lambda: self._stack.setCurrentIndex(0))
+        self._nav.perf_clicked.connect(lambda: self._stack.setCurrentIndex(1))
+        self._nav.drives_clicked.connect(
             lambda: self._stack.setCurrentIndex(2))
+        self._nav.settings_clicked.connect(
+            lambda: self._stack.setCurrentIndex(3))
 
         self._settings_view.settings_changed.connect(self._apply_settings)
 
@@ -241,7 +268,8 @@ class StickyWindow(QWidget):
         self._perf_monitor.set_disk_paths(self._gs.sticky_disk_paths)
         self._perf_monitor.set_net_interfaces(self._gs.sticky_net_interfaces)
         self._tasks_view.set_linger_seconds(self._gs.sticky_completed_linger)
-        self._title_label.setText(self._gs.sticky_title or self.tr("悬浮窗"))
+        self._drives_view.apply_settings()
+        self._title_label.setText(self._gs.sticky_title or self.tr("系统仪表盘"))
 
     def _position_near_main(self, main_geom=None):
         if main_geom is not None:
@@ -267,19 +295,137 @@ class StickyWindow(QWidget):
             y = avail.bottom() - self.height() - margin - 40
         self.move(x, y)
 
+    def bring_to_front(self):
+        try:
+            import ctypes
+            import ctypes.wintypes
+            user32 = ctypes.windll.user32
+            user32.SetWindowPos.restype = ctypes.wintypes.BOOL
+            user32.SetWindowPos.argtypes = [
+                ctypes.wintypes.HWND,
+                ctypes.wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.wintypes.UINT,
+            ]
+            HWND_TOP = ctypes.wintypes.HWND(0)
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            SWP_NOACTIVATE = 0x0010
+            hwnd = ctypes.wintypes.HWND(int(self.winId()))
+            user32.ShowWindow(hwnd, 9)
+            user32.SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
+                                SWP_NOMOVE | SWP_NOSIZE)
+            user32.SetForegroundWindow(hwnd)
+        except Exception:
+            self.show()
+            self.raise_()
+            self.activateWindow()
+
+    def place_above(self, other_hwnd: int):
+        try:
+            import ctypes
+            import ctypes.wintypes
+            user32 = ctypes.windll.user32
+            user32.SetWindowPos.restype = ctypes.wintypes.BOOL
+            user32.SetWindowPos.argtypes = [
+                ctypes.wintypes.HWND,
+                ctypes.wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.wintypes.UINT,
+            ]
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            hwnd = ctypes.wintypes.HWND(int(self.winId()))
+            user32.SetWindowPos(hwnd, ctypes.wintypes.HWND(other_hwnd), 0, 0,
+                                0, 0, SWP_NOMOVE | SWP_NOSIZE)
+        except Exception:
+            self.raise_()
+
+    def place_below(self, other_hwnd: int):
+        try:
+            import ctypes
+            import ctypes.wintypes
+            user32 = ctypes.windll.user32
+            user32.SetWindowPos.restype = ctypes.wintypes.BOOL
+            user32.SetWindowPos.argtypes = [
+                ctypes.wintypes.HWND,
+                ctypes.wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.wintypes.UINT,
+            ]
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            hwnd = ctypes.wintypes.HWND(int(self.winId()))
+            user32.SetWindowPos(hwnd, ctypes.wintypes.HWND(other_hwnd), 0, 0,
+                                0, 0, SWP_NOMOVE | SWP_NOSIZE)
+        except Exception:
+            pass
+
     def _on_open_main_window(self):
         self.main_window_requested.emit()
 
     def _on_toggle_topmost(self):
         self._always_on_top = not self._always_on_top
-        flags = self.windowFlags()
-        if self._always_on_top:
-            flags |= Qt.WindowStaysOnTopHint
-        else:
-            flags &= ~Qt.WindowStaysOnTopHint
-        self.setWindowFlags(flags)
-        self.show()
+        try:
+            import ctypes
+            import ctypes.wintypes
+            user32 = ctypes.windll.user32
+            user32.SetWindowPos.restype = ctypes.wintypes.BOOL
+            user32.SetWindowPos.argtypes = [
+                ctypes.wintypes.HWND,
+                ctypes.wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.wintypes.UINT,
+            ]
+            HWND_TOPMOST = ctypes.wintypes.HWND(-1)
+            HWND_NOTOPMOST = ctypes.wintypes.HWND(-2)
+            SWP_NOMOVE = 0x0002
+            SWP_NOSIZE = 0x0001
+            flags = SWP_NOMOVE | SWP_NOSIZE
+            hwnd = int(self.winId())
+            insert_after = HWND_TOPMOST if self._always_on_top else HWND_NOTOPMOST
+            user32.SetWindowPos(ctypes.wintypes.HWND(hwnd), insert_after, 0, 0,
+                                0, 0, flags)
+        except Exception:
+            flags = self.windowFlags()
+            if self._always_on_top:
+                flags |= Qt.WindowStaysOnTopHint
+            else:
+                flags &= ~Qt.WindowStaysOnTopHint
+            self.setWindowFlags(flags)
+            self.show()
         self._update_topmost_icon()
+
+    def set_mainwindow_visible(self, visible: bool):
+        if self._main_visible == visible:
+            return
+        self._main_visible = visible
+        self._update_mainwin_icon()
+
+    def _update_mainwin_icon(self):
+        icon_loader = get_icon_loader()
+        color = icon_loader.get_theme_color("normal")
+        if self._main_visible:
+            icon = icon_loader.get_colored_icon("sticky/mainwindow_on.svg",
+                                                color, 16)
+            self._mainwin_btn.setToolTip(self.tr("主窗口已打开"))
+        else:
+            icon = icon_loader.get_colored_icon("sticky/mainwindow_off.svg",
+                                                color, 16)
+            self._mainwin_btn.setToolTip(self.tr("打开主窗口"))
+        self._mainwin_btn.setIcon(icon)
 
     def _update_topmost_icon(self):
         icon_loader = get_icon_loader()
@@ -309,8 +455,7 @@ class StickyWindow(QWidget):
         self._apply_border_style()
         icon_loader = get_icon_loader()
         color = icon_loader.get_theme_color("normal")
-        self._mainwin_btn.setIcon(
-            icon_loader.get_colored_icon("sticky/mainwindow.svg", color, 16))
+        self._update_mainwin_icon()
         self._close_btn.setIcon(
             icon_loader.get_colored_icon("window/close.svg", color, 16))
         self._update_topmost_icon()
