@@ -5,17 +5,16 @@
 
 from pathlib import Path
 
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-                               QLabel, QLineEdit, QSpinBox, QCheckBox,
-                               QComboBox, QPushButton, QGroupBox, QGridLayout,
-                               QListWidget, QListWidgetItem, QFileDialog,
-                               QMessageBox, QFrame, QFormLayout, QTabWidget,
-                               QSizePolicy, QTableWidget, QTableWidgetItem,
-                               QHeaderView)
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QLabel, QLineEdit,
+    QSpinBox, QComboBox, QPushButton, QGroupBox, QGridLayout, QListWidget,
+    QListWidgetItem, QFileDialog, QMessageBox, QFrame, QFormLayout, QTabWidget,
+    QSizePolicy, QTableWidget, QTableWidgetItem, QHeaderView)
 from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent, QSize
 from PySide6.QtGui import QIcon
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
 from ..widgets.array_editor import PathEdit
+from ..widgets.checkbox import SVGCheckBox
 
 
 def _polish_combo(combo: QComboBox):
@@ -159,11 +158,10 @@ class TaskSettingsTab(QWidget):
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("settings_nav")
         self.nav_list.setFixedWidth(150)
-        self.nav_list.addItems([
-            self.tr("📋 通用"),
-            self.tr("🎯 开始"),
-            self.tr("🍵 处理"),
-        ])
+        self.nav_list.setIconSize(QSize(18, 18))
+        self.nav_list.addItem(self.tr("通用"))
+        self.nav_list.addItem(self.tr("开始"))
+        self.nav_list.addItem(self.tr("处理"))
         self.nav_list.currentRowChanged.connect(self._navigate_to)
         self._register_hint(self.nav_list,
                             self.tr("点击列表项可快速跳转到对应的设置分组，分组会短暂闪烁以提示位置。"))
@@ -302,7 +300,7 @@ class TaskSettingsTab(QWidget):
                 color: {fg};
                 background-color: transparent;
             }}
-            QGroupBox QCheckBox {{
+            QGroupBox SVGCheckBox {{
                 color: {fg};
                 background-color: transparent;
             }}
@@ -371,12 +369,40 @@ class TaskSettingsTab(QWidget):
         for group in self.module_groups:
             self._style_group(group, 1)
 
+        self._refresh_content_icons()
+
         self.update()
         self.repaint()
+
+    def _refresh_content_icons(self):
+        loader = get_icon_loader()
+        color = loader.get_theme_color("normal")
+
+        nav_icon_names = [
+            "content/tasks_general.svg",
+            "content/tasks_start.svg",
+            "content/tasks_handling.svg",
+        ]
+        for i, svg_name in enumerate(nav_icon_names):
+            item = self.nav_list.item(i)
+            if item:
+                item.setIcon(loader.get_colored_icon(svg_name, color, 18))
+
+        sub_icon = loader.get_colored_icon("content/tasks_sub.svg", color, 16)
+        for i in range(3, self.nav_list.count() - 1):
+            item = self.nav_list.item(i)
+            if item:
+                item.setIcon(sub_icon)
+
+        last = self.nav_list.item(self.nav_list.count() - 1)
+        if last:
+            last.setIcon(
+                loader.get_colored_icon("content/tasks_end.svg", color, 18))
 
     def _on_app_theme_changed(self, theme: ThemeMode):
         self._update_save_btn_style()
         self._update_template_btns_icons()
+        self._refresh_content_icons()
 
     def _update_save_btn_style(self):
         is_dark = get_theme_manager().current_theme == ThemeMode.DARK
@@ -461,7 +487,7 @@ class TaskSettingsTab(QWidget):
             self.tr(
                 "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。"))
 
-        self.schedule_check = QCheckBox(self.tr("使用全局设置"))
+        self.schedule_check = SVGCheckBox(self.tr("使用全局设置"))
         self.schedule_check.toggled.connect(
             self._on_use_global_schedule_toggled)
         layout.addWidget(self.schedule_check, 2, 2)
@@ -476,7 +502,7 @@ class TaskSettingsTab(QWidget):
         self._register_hint(self.adv_label, self.tr("调试模式可输出更详细的运行日志，方便排查问题。"))
 
         adv_layout = QHBoxLayout()
-        self.debug_check = QCheckBox(self.tr("调试模式"))
+        self.debug_check = SVGCheckBox(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
         self._register_hint(self.debug_check,
                             self.tr("启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。"))
@@ -619,7 +645,7 @@ class TaskSettingsTab(QWidget):
             row = 0
             disable_widgets = []
 
-            enabled = QCheckBox(self.tr("启用模块"))
+            enabled = SVGCheckBox(self.tr("启用模块"))
             enabled.setChecked(True)
             self._register_hint(enabled,
                                 self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
@@ -675,21 +701,21 @@ class TaskSettingsTab(QWidget):
                     name_item.setTextAlignment(Qt.AlignCenter)
                     table.setItem(i, 0, name_item)
 
-                    cb_succ = QCheckBox()
+                    cb_succ = SVGCheckBox()
                     cb_succ.setProperty("class", "dep_cb")
                     self._register_hint(
                         cb_succ, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
                     table.setCellWidget(i, 1, _center_widget(cb_succ))
                     dep_success_map[pm.name] = cb_succ
 
-                    cb_comp = QCheckBox()
+                    cb_comp = SVGCheckBox()
                     cb_comp.setProperty("class", "dep_cb")
                     self._register_hint(
                         cb_comp, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
                     table.setCellWidget(i, 2, _center_widget(cb_comp))
                     dep_completion_map[pm.name] = cb_comp
 
-                    cb_fresh = QCheckBox()
+                    cb_fresh = SVGCheckBox()
                     cb_fresh.setProperty("class", "dep_cb")
                     self._register_hint(
                         cb_fresh,
@@ -761,7 +787,7 @@ class TaskSettingsTab(QWidget):
             self._module_disable_widgets[module.name] = disable_widgets
             self._module_table_rows[module.name] = table_row_cbs
             self.module_groups.append(group)
-            self.nav_list.addItem(self.tr("　➤ %1", module.display_name))
+            self.nav_list.addItem(self.tr("%1", module.display_name))
             self._style_group(group, 1)
 
             enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
@@ -828,7 +854,7 @@ class TaskSettingsTab(QWidget):
             return
         if isinstance(control, PathEdit):
             control.setText(str(value) if value is not None else "")
-        elif isinstance(control, QCheckBox):
+        elif isinstance(control, SVGCheckBox):
             control.setChecked(bool(value))
         elif isinstance(control, QSpinBox):
             control.setValue(int(value or 0))
@@ -920,7 +946,7 @@ class TaskSettingsTab(QWidget):
         group.setObjectName("section_group")
         layout = QVBoxLayout(group)
 
-        self.cleanup_check = QCheckBox(self.tr("清理空文件夹"))
+        self.cleanup_check = SVGCheckBox(self.tr("清理空文件夹"))
         self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_check.toggled.connect(self._update_cleanup_state)
         self._register_hint(
@@ -964,7 +990,7 @@ class TaskSettingsTab(QWidget):
 
         layout.addWidget(self.cleanup_box)
 
-        self.log_save_check = QCheckBox(self.tr("保存日志到文件"))
+        self.log_save_check = SVGCheckBox(self.tr("保存日志到文件"))
         self.log_save_check.setToolTip(self.tr("勾选后任务日志将保存到指定路径"))
         self.log_save_check.toggled.connect(self._update_log_save_state)
         self._register_hint(
@@ -1636,15 +1662,15 @@ class TaskSettingsTab(QWidget):
         self.save_template_btn.setText(self.tr("保存模板"))
         self.save_btn.setText(self.tr("💾 保存"))
 
-        self.nav_list.item(0).setText(self.tr("📋 通用"))
-        self.nav_list.item(1).setText(self.tr("🎯 开始"))
-        self.nav_list.item(2).setText(self.tr("🍵 处理"))
-        self.nav_list.item(self.nav_list.count() - 1).setText(self.tr("🏁 结束"))
+        self.nav_list.item(0).setText(self.tr("通用"))
+        self.nav_list.item(1).setText(self.tr("开始"))
+        self.nav_list.item(2).setText(self.tr("处理"))
+        self.nav_list.item(self.nav_list.count() - 1).setText(self.tr("结束"))
 
         self.hint_group.setTitle(self.tr("提示"))
         self.hint_label.setText(self.tr("将鼠标悬停在设置项或按钮上方以获取提示"))
 
-        self.general_group.setTitle(self.tr("📋 通用"))
+        self.general_group.setTitle(self.tr("通用"))
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
         self.schedule_check.setText(self.tr("使用全局设置"))
@@ -1653,26 +1679,26 @@ class TaskSettingsTab(QWidget):
         self.max_folders_label.setText(self.tr("单次最多处理文件夹数:"))
         self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
 
-        self.start_group.setTitle(self.tr("🎯 开始"))
+        self.start_group.setTitle(self.tr("开始"))
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         self.browse_source_btn.setText(self.tr("浏览..."))
 
-        self.process_group.setTitle(self.tr("⚙️ 处理"))
+        self.process_group.setTitle(self.tr("处理"))
 
         for i, module in enumerate(ModuleRegistry().discover()):
             if i < len(self.module_groups):
                 self.module_groups[i].setTitle(
-                    self.tr("📦 %1", module.display_name))
+                    self.tr("%1", module.display_name))
             if i < self.nav_list.count() - 1:
                 offset = 3
                 item = self.nav_list.item(offset + i)
                 if item:
-                    item.setText(self.tr("　➤ %1", module.display_name))
+                    item.setText(self.tr("%1", module.display_name))
             cb = self.module_enabled.get(module.name)
             if cb:
                 cb.setText(self.tr("启用模块"))
 
-        self.end_group.setTitle(self.tr("🏁 结束"))
+        self.end_group.setTitle(self.tr("结束"))
         self.cleanup_check.setText(self.tr("清理空文件夹"))
         self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_box.setTitle(self.tr("清理空文件夹设置"))
@@ -1690,7 +1716,7 @@ class TaskSettingsTab(QWidget):
             return
         self._modules_built = True
         self._create_module_groups()
-        self.nav_list.addItem(self.tr("🏁 结束"))
+        self.nav_list.addItem(self.tr("结束"))
         task = self.controller.get_task(self.task_id)
         if task:
             self._load_module_settings(task.config)

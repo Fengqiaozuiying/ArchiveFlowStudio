@@ -204,7 +204,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  skipped_due_to_time=True)
         return
 
-    zip_argvs = _parse_zip_argvs(settings.get("arguments", "t7z-mx5-mmt2"))
+    zip_argvs = _build_zip_opts(settings)
     save_depth = int(settings.get("save_depth", 1))
     arc_dir_str = settings.get("target_directory")
     arc_directory = Path(arc_dir_str) if arc_dir_str else None
@@ -275,12 +275,39 @@ MODULE = ModuleDefinition(
             100,
             description="源文件夹最后一次修改至今需经过的最少秒数，到达此时间后才会触发压缩。范围 >= 0。"),
         SettingDefinition(
-            "arguments",
-            "压缩额外参数",
-            "string",
-            "t7z-mx5-mmt2",
+            "compression_format",
+            "压缩格式",
+            "choice",
+            "7z",
+            choices=["7z", "zip", "tar", "gzip"],
             description=
-            "传递给 7z 的额外命令行参数，以 '-' 分隔。如 t7z-mx5-mmt2 会解析为 -t7z -mx5 -mmt2。"),
+            "7z = 高压缩率，生成 .7z 文件 (推荐); zip = 通用格式，Windows/Mac/Linux 均可直接打开; tar = 仅打包不压缩; gzip = Linux 常用压缩格式。"
+        ),
+        SettingDefinition(
+            "compression_level",
+            "压缩等级",
+            "choice",
+            "normal",
+            choices=["store", "fastest", "fast", "normal", "maximum", "ultra"],
+            description=
+            "store = 仅打包不压缩 (最快但体积最大); fastest = 最快压缩速度, 压缩率最低; fast = 较快; normal = 正常 (推荐, 速度与压缩率平衡); maximum = 压缩率更高, 速度较慢; ultra = 极限压缩率, 速度最慢。"
+        ),
+        SettingDefinition(
+            "compression_threads",
+            "压缩线程数",
+            "integer",
+            0,
+            description=
+            "7-Zip 压缩时使用的 CPU 线程数。0 表示让 7-Zip 自动检测 CPU 核心数; 手动填写可限制线程数量 (如 2 = 使用 2 线程)。范围 0 ~ 64。"
+        ),
+        SettingDefinition(
+            "extra_arguments",
+            "自定义额外参数",
+            "string",
+            "",
+            description=
+            "可选。直接传递给 7-Zip 的额外命令行参数。多个参数用空格分隔, 如: -m0=LZMA2 -mfb=128。高级用户使用, 留空则忽略。\n参考文档: https://documentation.help/7-Zip-18.0/add1.html"
+        ),
         SettingDefinition(
             "compression_engine",
             "压缩引擎",
@@ -329,9 +356,57 @@ MODULE = ModuleDefinition(
     module_translations=MODULE_TRANSLATIONS,
 )
 
+_LEVEL_MAP = {
+    "store": "0",
+    "fastest": "1",
+    "fast": "3",
+    "normal": "5",
+    "maximum": "7",
+    "ultra": "9",
+}
+
+
+def _build_zip_opts(settings: dict) -> List[str]:
+    """从新的分字段设置组装 7-Zip 命令行参数。
+
+    兼容老配置: 如果只存在 'arguments' (遗留的 t7z-mx5 格式) 而新字段都还是默认值,
+    就 fallback 到老的解析逻辑。
+    """
+    fmt = str(settings.get("compression_format", "7z") or "7z")
+    level_key = str(settings.get("compression_level", "normal") or "normal")
+    threads = settings.get("compression_threads", 0) or 0
+    extra = str(settings.get("extra_arguments", "") or "").strip()
+
+    old_args = settings.get("arguments", "") or ""
+    has_new = any([
+        settings.get("compression_format") not in (None, "", "7z"),
+        settings.get("compression_level") not in (None, "", "normal"),
+        settings.get("compression_threads", 0) not in (0, None),
+        bool(settings.get("extra_arguments", "")),
+    ])
+
+    if old_args and not has_new:
+        return _parse_zip_argvs(old_args)
+
+    if fmt == "gzip":
+        fmt = "gz"
+    opts = [f"-t{fmt}"]
+
+    mx_val = _LEVEL_MAP.get(level_key, "5")
+    opts.append(f"-mx{mx_val}")
+
+    if int(threads) > 0:
+        opts.append(f"-mmt{int(threads)}")
+
+    if extra:
+        extra_parts = extra.split()
+        opts.extend(extra_parts)
+
+    return opts
+
 
 def _parse_zip_argvs(arg_str: str) -> List[str]:
-    """把 't7z-mx5-mmt2' 形式的字符串解析成 ['-t7z', '-mx5', '-mmt2']"""
+    """遗留兼容: 把 't7z-mx5-mmt2' 形式的字符串解析成 ['-t7z', '-mx5', '-mmt2']"""
     if not arg_str:
         return ['-t7z', '-mx5', '-mmt2']
     if isinstance(arg_str, list):

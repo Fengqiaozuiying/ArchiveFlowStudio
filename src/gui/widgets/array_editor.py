@@ -10,12 +10,13 @@ from typing import Any, List, Optional
 
 from PySide6.QtCore import QObject, QEvent, Signal, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-                               QSpinBox, QCheckBox, QComboBox, QPushButton,
-                               QTabWidget, QLabel, QFormLayout, QFileDialog)
+                               QSpinBox, QComboBox, QPushButton, QTabWidget,
+                               QLabel, QFormLayout, QFileDialog)
 
 from ...core.core_Modules import SettingDefinition
 from ..theme import get_nested_colors
 from .spinbox import NoWheelSpinBox, NoWheelComboBox
+from .checkbox import SVGCheckBox
 
 
 def _polish_combo(combo: QComboBox):
@@ -243,7 +244,7 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         return sub
 
     if vt == "boolean":
-        w = QCheckBox()
+        w = SVGCheckBox()
         w.setChecked(bool(value if value is not None else setting.default))
         return w
     if vt == "integer":
@@ -293,7 +294,7 @@ def read_control(w) -> Any:
         return w.value()
     if isinstance(w, PathEdit):
         return w.text()
-    if isinstance(w, QCheckBox):
+    if isinstance(w, SVGCheckBox):
         return w.isChecked()
     if isinstance(w, QSpinBox):
         return w.value()

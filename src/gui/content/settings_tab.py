@@ -6,13 +6,14 @@
 import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-                               QLabel, QComboBox, QCheckBox, QGroupBox,
-                               QGridLayout, QPushButton, QMessageBox,
-                               QSizePolicy, QLineEdit)
+                               QLabel, QComboBox, QGroupBox, QGridLayout,
+                               QPushButton, QMessageBox, QSizePolicy,
+                               QLineEdit)
 from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon
 
 from ..widgets.spinbox import NoWheelSpinBox
+from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import GlobalSettings, ThemeMode, Language, StartupPage
 from ...gui.theme import get_theme_manager
 from ...utils.path_utils import get_config_path, get_icons_dir
@@ -180,7 +181,7 @@ class SettingsTab(QWidget):
         self._register_hint(self.theme_combo,
                             self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
-        self.sidebar_logo_check = QCheckBox(self.tr("侧边栏显示 GIF Logo"))
+        self.sidebar_logo_check = SVGCheckBox(self.tr("侧边栏显示 GIF Logo"))
         self.sidebar_logo_check.setChecked(True)
         layout.addWidget(self.sidebar_logo_check, 1, 0, 1, 2)
         self._register_hint(
@@ -215,7 +216,7 @@ class SettingsTab(QWidget):
             self.startup_combo,
             self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
 
-        self.minimize_to_tray_check = QCheckBox(self.tr("关闭按钮最小化到系统托盘"))
+        self.minimize_to_tray_check = SVGCheckBox(self.tr("关闭按钮最小化到系统托盘"))
         layout.addWidget(self.minimize_to_tray_check, 1, 0, 1, 2)
         self._register_hint(
             self.minimize_to_tray_check,
@@ -315,7 +316,7 @@ class SettingsTab(QWidget):
         self.web_server_group = QGroupBox(self.tr("Web 监控服务"))
         layout = QGridLayout(self.web_server_group)
 
-        self.web_enabled_check = QCheckBox(
+        self.web_enabled_check = SVGCheckBox(
             self.tr("启用 Web 监控服务 (局域网实时查看悬浮窗口)"))
         self.web_enabled_check.setChecked(False)
         self.web_enabled_check.toggled.connect(self._on_web_enabled_toggled)

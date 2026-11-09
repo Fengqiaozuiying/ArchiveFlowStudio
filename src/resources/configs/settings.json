@@ -13,7 +13,7 @@
   "max_completed_tasks": 20,
   "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "tasks",
+  "last_page": "settings",
   "minimize_to_tray": true,
   "sticky_disk_paths": [
     "C:"
@@ -29,6 +29,6 @@
   "web_server_enabled": true,
   "web_server_host": "0.0.0.0",
   "web_server_port": 8765,
-  "_window_geometry": "AdnQywADAAAAAAFQAAAA+wAABscAAAR+AAABUAAAAPsAAAbHAAAEfgAAAAAAAAAACgAAAAFQAAAA+wAABscAAAR+",
+  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false
 }
