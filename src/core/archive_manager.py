@@ -324,7 +324,6 @@ class LogFolderDir:
         self.orig_path = os.path.join(directory, *relative_path)
         self.m_time = os.stat(self.orig_path).st_mtime
         self.logger = logger
-        self.all_cld = True
         self.module_status: Dict[str, Dict[str, Any]] = {}
 
     def set_module_status(self,
@@ -342,6 +341,7 @@ class LogFolderDir:
             "all_done": bool(all_done),
             "skipped_due_to_time": bool(skipped_due_to_time),
             "error_message": error_message,
+            "completed_at": time.time() if (success and all_done) else None,
         }
 
     def get_module_status(self, module_name: str) -> Dict[str, Any]:
@@ -353,6 +353,7 @@ class LogFolderDir:
                 "all_done": True,
                 "skipped_due_to_time": False,
                 "error_message": "",
+                "completed_at": None,
             })
 
     def module_success(self, module_name: str) -> bool:
@@ -363,6 +364,9 @@ class LogFolderDir:
 
     def module_all_done(self, module_name: str) -> bool:
         return self.get_module_status(module_name)["all_done"]
+
+    def module_completed_at(self, module_name: str) -> Optional[float]:
+        return self.get_module_status(module_name).get("completed_at")
 
 
 class LogArchiveManager:
@@ -699,6 +703,7 @@ class LogArchiveManager:
         """
         require_success = settings.get("require_success_from") or []
         require_completion = settings.get("require_completion_from") or []
+        require_freshness = settings.get("require_freshness_from") or []
 
         idx = enabled_modules.index(
             module) if module in enabled_modules else -1
@@ -718,6 +723,22 @@ class LogArchiveManager:
                     if not folder.module_all_done(dep_name):
                         return True, (f"前置模块 [{dep_name}] 未全部完成，"
                                       f"已配置为必须全部完成，跳过当前模块")
+                    break
+
+        for dep_name in require_freshness:
+            for pm in prev_modules:
+                if pm.name == dep_name:
+                    completed_at = folder.module_completed_at(dep_name)
+                    if completed_at is None:
+                        return True, (f"前置模块 [{dep_name}] 未记录完成时间，"
+                                      f"无法确认文件新鲜度，跳过当前模块")
+                    try:
+                        current_mtime = os.stat(folder.orig_path).st_mtime
+                    except OSError:
+                        current_mtime = 0
+                    if current_mtime - completed_at > 5:
+                        return True, (f"前置模块 [{dep_name}] 完成后文件夹有更新，"
+                                      f"检测到新文件变更，跳过当前模块")
                     break
 
         return False, ""

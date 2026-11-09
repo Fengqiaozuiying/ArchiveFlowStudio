@@ -151,92 +151,46 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  skipped_due_to_time=True)
         return
 
-    fh_mod = manager.task_config.module_settings("File_Handler")
-    fh_tasks_list = (fh_mod.get("cc_tasks") or {}).get("Tasks") or []
-    has_cc_tasks = manager.task_config.is_module_enabled("File_Handler") and \
-        len(fh_tasks_list) > 0
+    zip_argvs = _parse_zip_argvs(settings.get("arguments", "t7z-mx5-mmt2"))
+    save_depth = int(settings.get("save_depth", 1))
+    arc_dir_str = settings.get("target_directory")
+    arc_directory = Path(arc_dir_str) if arc_dir_str else None
+    target_path = os.path.join(
+        arc_directory if arc_directory else folder.directory,
+        *folder.relative_path[:save_depth])
+    Archiver = FileArchiver(folder, zip_argvs, target_path, ctx, settings)
+    Archiver.create_zip_name()
+    manager._flush_locker(
+        f"[>>>>] "
+        f"{Archiver.path} ==> {Archiver.new_path_name_type}  ⋙  ")
+    ctx.tick_action("zip", Archiver.new_path_name_type)
 
-    if has_cc_tasks:
-        if fo.all_cld:
-            mark_path = os.path.join(fo.orig_path,
-                                     'File Handler TimeStamp.txt')
-            try:
-                change_T = os.path.getmtime(fo.orig_path)
-                with open(mark_path, 'r') as f:
-                    mark_time = float(f.read())
-                if abs(mark_time - change_T) > 5:
-                    ctx.log(ctx.tr('FH_CheckFail') % fo.orig_path)
-                    manager._flush_locker(
-                        ctx.tr('FH_CheckFail') % fo.orig_path)
-                    manager._report_progress()
-                    folder.set_module_status(MODULE.name,
-                                             success=False,
-                                             completion=0.0,
-                                             all_done=False,
-                                             error_message="文件已更改")
-                    return
-                else:
-                    os.remove(mark_path)
-            except Exception as e:
-                ctx.log(ctx.tr('FH_CheckError') % str(e), level='error')
-        else:
-            ctx.log(ctx.tr('FH_CheckFail') % fo.orig_path)
-            manager._flush_locker(ctx.tr('FH_CheckFail') % fo.orig_path)
-            manager._report_progress()
-            folder.set_module_status(MODULE.name,
-                                     success=False,
-                                     completion=0.0,
-                                     all_done=False,
-                                     error_message="前置处理未完成")
-            return
+    result = Archiver.run()
 
-        zip_argvs = _parse_zip_argvs(settings.get("arguments", "t7z-mx5-mmt2"))
-        save_depth = int(settings.get("save_depth", 1))
-        arc_dir_str = settings.get("target_directory")
-        arc_directory = Path(arc_dir_str) if arc_dir_str else None
-        target_path = os.path.join(
-            arc_directory if arc_directory else folder.directory,
-            *folder.relative_path[:save_depth])
-        Archiver = FileArchiver(folder, zip_argvs, target_path, ctx, settings)
-        Archiver.create_zip_name()
-        manager._flush_locker(
-            f"[>>>>] "
-            f"{Archiver.path} ==> {Archiver.new_path_name_type}  ⋙  ")
-        ctx.tick_action("zip", Archiver.new_path_name_type)
-
-        result = Archiver.run()
-
-        if result == 0:
-            manager._flush_locker("✅")
-            ctx.log(f"[AR]  [Done]  {Archiver.new_path_name_type}")
-            ctx.tick_action("done", Archiver.new_path_name_type)
-            manager._report_progress()
-            folder.set_module_status(MODULE.name,
-                                     success=True,
-                                     completion=100.0,
-                                     all_done=True)
-        else:
-            if result == -88:
-                ctx.log(ctx.tr('ArchiveManager.LogA_ConflictErr'),
-                        level='warning')
-            else:
-                ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
-                        level='error')
-                ctx.log(f"压缩错误: {result}", level='error')
-                manager._flush_locker(f"⚠︎{result}")
-            ctx.log(ctx.tr('AR_Stop'), level='error')
-            manager._report_progress()
-            folder.set_module_status(MODULE.name,
-                                     success=False,
-                                     completion=0.0,
-                                     all_done=False,
-                                     error_message=f"压缩错误: {result}")
-            return
-    else:
+    if result == 0:
+        manager._flush_locker("✅")
+        ctx.log(f"[AR]  [Done]  {Archiver.new_path_name_type}")
+        ctx.tick_action("done", Archiver.new_path_name_type)
+        manager._report_progress()
         folder.set_module_status(MODULE.name,
                                  success=True,
                                  completion=100.0,
                                  all_done=True)
+    else:
+        if result == -88:
+            ctx.log(ctx.tr('ArchiveManager.LogA_ConflictErr'), level='warning')
+        else:
+            ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
+                    level='error')
+            ctx.log(f"压缩错误: {result}", level='error')
+            manager._flush_locker(f"⚠︎{result}")
+        ctx.log(ctx.tr('AR_Stop'), level='error')
+        manager._report_progress()
+        folder.set_module_status(MODULE.name,
+                                 success=False,
+                                 completion=0.0,
+                                 all_done=False,
+                                 error_message=f"压缩错误: {result}")
     return
 
 

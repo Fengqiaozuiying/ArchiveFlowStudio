@@ -14,7 +14,6 @@ from .archive_manager import LogArchiveManager, LogFolderDir, ModuleContext
 from .core_Modules import ModuleDefinition, ModuleRegistry, SettingDefinition
 from .core_Modules.file_handler import FileHandler
 from .core_Modules.file_archiver import FileArchiver
-from .core_Modules.image_compressor import ImageCompress, convert_image
 
 __all__ = [
     "LogArchiveManager",
@@ -26,6 +25,4 @@ __all__ = [
     "ModuleRegistry",
     "SettingDefinition",
     "FileArchiver",
-    "ImageCompress",
-    "convert_image",
 ]

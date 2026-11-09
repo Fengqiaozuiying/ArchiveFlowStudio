@@ -163,29 +163,6 @@ def safe_rename(src: Union[str, Path],
     return False
 
 
-def get_machine_name(config_path: Union[str, Path], index: int) -> str:
-    """
-    从配置文件获取机器名称
-    
-    Args:
-        config_path: 配置文件路径
-        index: 机器索引
-        
-    Returns:
-        str: 机器名称
-    """
-    try:
-        import yaml
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = yaml.safe_load(f)
-            machines = config.get('machines', [])
-            if 0 <= index < len(machines):
-                return machines[index].get('machine', f'机器{index}')
-    except Exception:
-        pass
-    return f'机器{index}'
-
-
 def truncate_path(path: Union[str, Path],
                   max_length: int = 60,
                   ellipsis: str = "...") -> str:

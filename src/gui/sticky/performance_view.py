@@ -109,7 +109,6 @@ class PerformanceView(QWidget):
 
         if metric == METRIC_DISK:
             disk_mbps = data.get('disk_mbps', 0.0)
-            mbps_hist = data.get('disk_mbps_history', [])
             disk_paths_current = data.get('disk_paths_current', {})
             disk_paths_data = data.get('disk_paths_data', {})
 
@@ -125,12 +124,14 @@ class PerformanceView(QWidget):
                         'color':
                         DISK_COLORS[idx % len(DISK_COLORS)],
                         'history':
-                        mbps_hist,
+                        disk_paths_data.get(path, []),
                         'show_curve':
-                        idx == 0,
+                        True,
                     })
-                primary = disk_mbps
+                primary = sum(
+                    disk_paths_current.values()) / len(disk_paths_current)
             else:
+                mbps_hist = data.get('disk_mbps_history', [])
                 h = mbps_hist or data.get('disk_history', [])
                 datasets = [{
                     'label': 'C:',
@@ -493,7 +494,7 @@ class MetricChart(QWidget):
                 x = curve_start_x + (right - curve_start_x) * i / (n - 1)
             else:
                 x = right
-            if self._metric in (METRIC_CPU, METRIC_MEM):
+            if self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK):
                 val = min(max(v, 0), unit_max)
             else:
                 val = v

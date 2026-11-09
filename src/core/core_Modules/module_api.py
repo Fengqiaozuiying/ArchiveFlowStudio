@@ -105,6 +105,34 @@ class ModuleDefinition:
         return errors
 
 
+def _get_resources_root() -> Path:
+    if getattr(sys, "frozen", False):
+        base = Path(sys.executable).parent
+        for candidate in [
+                base / "resources",
+                base / "_internal" / "resources",
+        ]:
+            if candidate.exists():
+                return candidate
+        return base / "resources"
+    return Path(__file__).resolve().parents[2] / "resources"
+
+
+def _get_builtin_modules_path() -> Path:
+    if getattr(sys, "frozen", False):
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+        for candidate in [
+                base / "src" / "core" / "core_Modules",
+                base / "_internal" / "src" / "core" / "core_Modules",
+                Path(sys.executable).parent / "_internal" / "src" / "core" /
+                "core_Modules",
+        ]:
+            if candidate.exists():
+                return candidate
+        return base / "src" / "core" / "core_Modules"
+    return Path(__file__).resolve().parent
+
+
 class ModuleRegistry:
     """发现并管理模块（内置 + 用户安装），维护已加载模块的顺序。"""
 
@@ -126,8 +154,7 @@ class ModuleRegistry:
     # ------------------------------------------------------------------
     @property
     def _config_base(self) -> Path:
-        return Path(__file__).resolve(
-        ).parents[2] / "resources" / "configs" / "modules"
+        return _get_resources_root() / "configs" / "modules"
 
     @property
     def _order_path(self) -> Path:
@@ -135,7 +162,7 @@ class ModuleRegistry:
 
     @property
     def _install_dir(self) -> Path:
-        return Path(__file__).resolve().parents[2] / "resources" / "modules"
+        return _get_resources_root() / "Modules"
 
     @property
     def _user_meta_path(self) -> Path:
@@ -143,7 +170,11 @@ class ModuleRegistry:
 
     @property
     def _builtin_path(self) -> Path:
-        return Path(__file__).resolve().parent
+        return _get_builtin_modules_path()
+
+    @property
+    def _lib_dir(self) -> Path:
+        return _get_resources_root() / "Lib"
 
     # ------------------------------------------------------------------
     # 发现
@@ -164,38 +195,70 @@ class ModuleRegistry:
         return self.modules()
 
     def _discover_builtin(self):
-        package = importlib.import_module(self.package_name)
-        for info in pkgutil.iter_modules(package.__path__):
-            if info.name.startswith("_") or info.name == "module_api":
+        discovered = set()
+
+        try:
+            package = importlib.import_module(self.package_name)
+            pkg_path = list(getattr(package, "__path__", []))
+            if not pkg_path:
+                pkg_path = [str(self._builtin_path)]
+            for info in pkgutil.iter_modules(pkg_path):
+                discovered.add(info.name)
+        except Exception:
+            pass
+
+        if not discovered:
+            discovered = self._scan_builtin_fs()
+
+        for name in discovered:
+            if name.startswith("_") or name == "module_api":
                 continue
-            try:
-                module = importlib.import_module(
-                    f"{self.package_name}.{info.name}")
-            except Exception:
-                continue
-            definition = getattr(module, "MODULE", None)
-            if not isinstance(definition, ModuleDefinition):
-                continue
-            if definition.paraCheck is None:
-                custom = getattr(module, "paraCheck", None)
-                if callable(custom):
-                    definition.paraCheck = custom
-            definition = ModuleDefinition(
-                name=definition.name,
-                display_name=definition.display_name,
-                description=definition.description,
-                settings=definition.settings,
-                execute=definition.execute,
-                order=definition.order,
-                version=definition.version,
-                author=getattr(definition, "author", "") or "",
-                source="builtin",
-                install_time="",
-                module_translations=definition.module_translations,
-                paraCheck=definition.paraCheck,
-            )
-            self._modules[definition.name] = definition
-            self._register_module_translations(definition)
+            self._load_builtin_module(name)
+
+    def _scan_builtin_fs(self) -> set:
+        result = set()
+        builtin_path = self._builtin_path
+        if builtin_path.exists():
+            for entry in builtin_path.iterdir():
+                if entry.is_file():
+                    name = entry.stem
+                    if entry.suffix in (".py",
+                                        ".pyc") and not name.startswith("_"):
+                        result.add(name)
+                elif entry.is_dir() and not entry.name.startswith("_"):
+                    if (entry / "__init__.py").exists() or (
+                            entry / "__init__.pyc").exists():
+                        result.add(entry.name)
+        return result
+
+    def _load_builtin_module(self, name: str):
+        try:
+            module = importlib.import_module(f"{self.package_name}.{name}")
+        except Exception:
+            return
+        definition = getattr(module, "MODULE", None)
+        if not isinstance(definition, ModuleDefinition):
+            return
+        if definition.paraCheck is None:
+            custom = getattr(module, "paraCheck", None)
+            if callable(custom):
+                definition.paraCheck = custom
+        definition = ModuleDefinition(
+            name=definition.name,
+            display_name=definition.display_name,
+            description=definition.description,
+            settings=definition.settings,
+            execute=definition.execute,
+            order=definition.order,
+            version=definition.version,
+            author=getattr(definition, "author", "") or "",
+            source="builtin",
+            install_time="",
+            module_translations=definition.module_translations,
+            paraCheck=definition.paraCheck,
+        )
+        self._modules[definition.name] = definition
+        self._register_module_translations(definition)
 
     def _discover_user_installed(self):
         install_dir = self._install_dir
@@ -424,58 +487,92 @@ class ModuleRegistry:
     # ------------------------------------------------------------------
     def install_module(self,
                        archive_path: str) -> tuple[bool, str, Optional[str]]:
-        """从 zip 安装模块。返回 (成功, 消息, 模块名)。"""
+        """从 .ygtpkg 安装模块。返回 (成功, 消息, 模块名)。"""
         archive = Path(archive_path)
         if not archive.exists():
             return False, "安装文件不存在", None
 
+        if archive.suffix.lower() != ".ygtpkg":
+            return False, f"只支持 .ygtpkg 格式文件 (当前: {archive.suffix})", None
+
         temp_extract = self._install_dir / f"_install_tmp_{uuid.uuid4().hex[:8]}"
         try:
             temp_extract.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(archive, "r") as zf:
-                zf.extractall(temp_extract)
 
-            module_dir: Optional[Path] = None
-            init_found = False
-            for child in temp_extract.iterdir():
-                if child.is_dir() and (child / "__init__.py").exists():
-                    module_dir = child
-                    init_found = True
-                    break
-                if child.is_file() and child.name == "__init__.py":
-                    module_dir = temp_extract
-                    init_found = True
-                    break
+            try:
+                with zipfile.ZipFile(archive, "r") as zf:
+                    zf.extractall(temp_extract)
+            except zipfile.BadZipFile:
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
+                return False, "文件损坏或不是有效的 .ygtpkg 压缩包", None
 
-            if module_dir is None or not init_found:
-                module_dir = None
-                for child in temp_extract.iterdir():
-                    if child.is_dir() and (child / "main.py").exists():
-                        module_dir = child
-                        break
+            manifest_path = temp_extract / "manifest.json"
+            if not manifest_path.exists():
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
+                return False, "安装包缺少 manifest.json", None
 
-            if module_dir is None:
-                shutil.rmtree(temp_extract, ignore_errors=True)
-                return False, "安装包中未找到有效模块（需 __init__.py 或 main.py）", None
+            try:
+                manifest = json.loads(
+                    manifest_path.read_text(encoding="utf-8"))
+            except Exception:
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
+                return False, "manifest.json 格式错误", None
 
-            if module_dir == temp_extract:
-                target_name = archive.stem
-            else:
-                target_name = module_dir.name
+            module_name = manifest.get("module", {}).get("name", "")
+            entry_dir_name = manifest.get("entry_dir", "")
+            if not module_name:
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
+                return False, "manifest.json 中缺少 module.name", None
 
-            init_check = module_dir / "__init__.py"
+            module_src: Optional[Path] = None
+            if entry_dir_name:
+                module_src = temp_extract / "module" / entry_dir_name
+            if module_src is None or not module_src.exists():
+                module_root = temp_extract / "module"
+                if module_root.exists():
+                    for child in module_root.iterdir():
+                        if child.is_dir() and (child / "__init__.py").exists():
+                            module_src = child
+                            break
+
+            if module_src is None or not module_src.exists():
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
+                return False, "安装包中未找到模块源码", None
+
+            init_check = module_src / "__init__.py"
             if not init_check.exists():
-                stub = module_dir / "__init__.py"
-                stub.write_text(
+                main_file = module_src / "main.py"
+                if not main_file.exists():
+                    shutil.rmtree(str(temp_extract), ignore_errors=True)
+                    return False, "模块缺少 __init__.py 或 main.py", None
+                (module_src / "__init__.py").write_text(
                     f"from .main import *\n",
                     encoding="utf-8",
                 )
 
+            target_name = entry_dir_name or module_name
+            existing_dir = self._install_dir / target_name
+            if existing_dir.exists():
+                backup = self._install_dir / f"{target_name}.bak_{uuid.uuid4().hex[:6]}"
+                shutil.move(str(existing_dir), str(backup))
+                shutil.rmtree(str(backup), ignore_errors=True)
+
+            shutil.copytree(str(module_src), str(existing_dir))
+
+            libs_dir = temp_extract / "libs"
+            installed_libs: List[str] = []
+            if libs_dir.exists():
+                self._lib_dir.mkdir(parents=True, exist_ok=True)
+                for whl_file in libs_dir.rglob("*.whl"):
+                    ok, lib_name = self._install_wheel(whl_file)
+                    if ok:
+                        installed_libs.append(lib_name)
+
             mod_name = f"_user_module_install_{uuid.uuid4().hex[:8]}"
             spec = importlib.util.spec_from_file_location(
                 mod_name,
-                module_dir / "__init__.py",
-                submodule_search_locations=[str(module_dir)],
+                existing_dir / "__init__.py",
+                submodule_search_locations=[str(existing_dir)],
             )
             test_mod = importlib.util.module_from_spec(spec)
             sys.modules[mod_name] = test_mod
@@ -483,37 +580,17 @@ class ModuleRegistry:
                 spec.loader.exec_module(test_mod)
             except Exception as exc:
                 sys.modules.pop(mod_name, None)
-                shutil.rmtree(temp_extract, ignore_errors=True)
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
                 return False, f"模块导入失败: {exc}", None
 
             definition = getattr(test_mod, "MODULE", None)
             if not isinstance(definition, ModuleDefinition):
                 sys.modules.pop(mod_name, None)
-                shutil.rmtree(temp_extract, ignore_errors=True)
+                shutil.rmtree(str(temp_extract), ignore_errors=True)
                 return False, "模块中未定义有效的 MODULE 对象", None
 
-            module_json_path = module_dir / "module.json"
-            meta_data: Dict[str, Any] = {}
-            if module_json_path.exists():
-                try:
-                    meta_data = json.loads(
-                        module_json_path.read_text(encoding="utf-8"))
-                except Exception:
-                    meta_data = {}
-            if not isinstance(meta_data, dict):
-                meta_data = {}
-
-            existing_dir = self._install_dir / target_name
-            if existing_dir.exists():
-                backup = self._install_dir / f"{target_name}.bak_{uuid.uuid4().hex[:6]}"
-                shutil.move(str(existing_dir), str(backup))
-                try:
-                    shutil.rmtree(str(backup), ignore_errors=True)
-                except Exception:
-                    pass
-
-            shutil.copytree(str(module_dir), str(existing_dir))
-            shutil.rmtree(temp_extract, ignore_errors=True)
+            meta_data = manifest if isinstance(manifest, dict) else {}
+            self._lib_dir.mkdir(parents=True, exist_ok=True)
 
             meta = {}
             if self._user_meta_path.exists():
@@ -527,12 +604,17 @@ class ModuleRegistry:
 
             meta[target_name] = {
                 "author":
-                meta_data.get("author") or getattr(definition, "author", "")
-                or "",
+                meta_data.get("module", {}).get("author", "")
+                or getattr(definition, "author", "") or "",
                 "install_time":
                 datetime.now().isoformat(timespec="seconds"),
                 "version":
-                getattr(definition, "version", "1.0"),
+                getattr(definition, "version",
+                        meta_data.get("module", {}).get("version", "1.0")),
+                "dependencies":
+                meta_data.get("dependencies", []),
+                "installed_libs":
+                installed_libs,
             }
             self._user_meta_path.parent.mkdir(parents=True, exist_ok=True)
             self._user_meta_path.write_text(
@@ -544,11 +626,52 @@ class ModuleRegistry:
             self._register_module_translations(definition)
             ModuleRegistry.invalidate_cache()
 
-            return True, f"模块 {definition.display_name} 安装成功", definition.name
+            shutil.rmtree(str(temp_extract), ignore_errors=True)
+
+            dep_msg = ""
+            if installed_libs:
+                dep_msg = f" (依赖 {len(installed_libs)} 个已安装)"
+            return True, f"模块 {definition.display_name} 安装成功{dep_msg}", definition.name
 
         except Exception as exc:
-            shutil.rmtree(temp_extract, ignore_errors=True)
+            shutil.rmtree(str(temp_extract), ignore_errors=True)
             return False, f"安装失败: {exc}", None
+
+    def _install_wheel(self, wheel_path: Path) -> tuple[bool, str]:
+        """解压 .whl 到 resources/Lib/ 并加入 sys.path。"""
+        import zipfile as _zf
+
+        target = self._lib_dir
+        target.mkdir(parents=True, exist_ok=True)
+
+        whl_name = wheel_path.stem
+        wheel_dest = target / whl_name
+        if wheel_dest.exists():
+            shutil.rmtree(str(wheel_dest), ignore_errors=True)
+
+        try:
+            with _zf.ZipFile(str(wheel_path), "r") as zf:
+                zf.extractall(str(wheel_dest))
+        except Exception as exc:
+            if wheel_dest.exists():
+                shutil.rmtree(str(wheel_dest), ignore_errors=True)
+            return False, f"{whl_name}: {exc}"
+
+        pkg_dirs = []
+        for item in wheel_dest.iterdir():
+            if item.is_dir() and not item.name.endswith(
+                    ".dist-info") and not item.name.endswith(".data"):
+                pkg_dirs.append(str(item))
+
+        for pd in pkg_dirs:
+            if pd not in sys.path:
+                sys.path.insert(0, pd)
+
+        lib_root = str(target)
+        if lib_root not in sys.path:
+            sys.path.insert(0, lib_root)
+
+        return True, whl_name
 
     def uninstall_module(self, module_name: str) -> bool:
         """卸载用户安装的模块（builtin 不能卸载）。"""

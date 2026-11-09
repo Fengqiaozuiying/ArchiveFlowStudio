@@ -8,8 +8,8 @@ import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
-                               QLineEdit, QSlider)
-from PySide6.QtCore import Qt, Signal
+                               QLineEdit, QSlider, QApplication)
+from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
 
 from ...utils.path_utils import get_config_path
@@ -128,14 +128,15 @@ class StickySettingsView(QWidget):
 
     def _setup_ui(self):
         self.setStyleSheet("background-color: transparent;")
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._scroll.viewport().installEventFilter(self)
 
         container = QWidget()
         container.setMaximumWidth(300)
-        scroll.setWidget(container)
+        self._scroll.setWidget(container)
 
         layout = QVBoxLayout(container)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -227,7 +228,7 @@ class StickySettingsView(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(scroll)
+        outer.addWidget(self._scroll)
 
         self._sync_selection_state()
         self._update_disk_status()
@@ -447,3 +448,18 @@ class StickySettingsView(QWidget):
         from ..theme import ThemeMode
         self._is_dark = (theme == ThemeMode.DARK)
         self._apply_btn_styles()
+
+    def eventFilter(self, watched, event):
+        if watched is self._scroll.viewport() and event.type() == QEvent.Wheel:
+            pos = event.position().toPoint()
+            child = self._scroll.viewport().childAt(pos)
+            target = None
+            while child:
+                if isinstance(child, (QSpinBox, QSlider)):
+                    target = child
+                    break
+                child = child.parentWidget()
+            if target is not None:
+                QApplication.sendEvent(target, event)
+                return True
+        return super().eventFilter(watched, event)

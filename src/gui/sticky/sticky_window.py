@@ -47,6 +47,7 @@ class StickyWindow(QWidget):
         self._drag_offset = QPoint()
         self._mini_mode = False
         self._mini_hover = False
+        self._task_locked = False
         self._mini_debounce_timer = QTimer(self)
         self._mini_debounce_timer.setSingleShot(True)
         self._mini_debounce_timer.setInterval(180)
@@ -652,3 +653,11 @@ class StickyWindow(QWidget):
 
     def get_global_settings(self):
         return self._gs
+
+    def set_task_locked(self, locked: bool):
+        self._task_locked = locked
+        self._mainwin_btn.setEnabled(not locked)
+        if locked:
+            self._mainwin_btn.setToolTip(self.tr("请先完成当前任务设置"))
+        else:
+            self._update_mainwin_icon()

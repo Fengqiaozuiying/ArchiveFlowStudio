@@ -404,6 +404,8 @@ class MainWindow(QMainWindow):
         self._pending_task_settings_id = task_id
         self._set_task_lock_border("#007acc")
         self.status_bar.set_status(self.tr("请保存当前任务后继续"), "#f39c12")
+        if self._sticky_window:
+            self._sticky_window.set_task_locked(True)
 
     def _on_task_settings_saved(self, task_id: str):
         """任务设置校验并保存成功，解除新建任务锁定"""
@@ -414,6 +416,8 @@ class MainWindow(QMainWindow):
         self._pending_task_settings_id = None
         self._task_lock_flash_timer.stop()
         self.status_bar.set_status(self.tr("就绪"), "#95a5a6")
+        if self._sticky_window:
+            self._sticky_window.set_task_locked(False)
 
     def _flash_task_lock_frame(self):
         """执行锁定提示的三次红蓝闪烁"""

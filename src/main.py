@@ -23,6 +23,42 @@ SRC_PATH = os.path.join(PROJECT_ROOT, 'src')
 if SRC_PATH not in sys.path:
     sys.path.insert(0, SRC_PATH)
 
+
+def _add_user_libs_to_path():
+    resource_roots = []
+    if getattr(sys, "frozen", False):
+        base = Path(sys.executable).parent
+        for candidate in [
+                base / "resources",
+                base / "_internal" / "resources",
+                Path(getattr(sys, "_MEIPASS", base)) / "resources",
+        ]:
+            if candidate.exists():
+                resource_roots.append(candidate)
+                break
+        else:
+            resource_roots.append(base / "resources")
+    else:
+        resource_roots.append(
+            Path(__file__).resolve().parents[1] / "resources")
+
+    for root in resource_roots:
+        for folder in ("Lib", "Modules"):
+            target = root / folder
+            if not target.exists():
+                continue
+            target_str = str(target)
+            if target_str not in sys.path:
+                sys.path.insert(0, target_str)
+            for item in target.iterdir():
+                if item.is_dir() and not item.name.endswith(".dist-info"):
+                    sub = str(item)
+                    if sub not in sys.path:
+                        sys.path.insert(0, sub)
+
+
+_add_user_libs_to_path()
+
 from src.utils.path_utils import MACHINES_CONFIG_PATH
 from src.utils.path_utils import get_resources_dir, get_config_path
 
@@ -101,7 +137,8 @@ def run_command_line_mode(task_name: str):
 
     from src.utils.logger import configure_logging
     from src.utils.constants import LOG_DIR_NAME
-    configure_logging(Path(os.getcwd()) / LOG_DIR_NAME, debug=False)
+    from src.utils.path_utils import get_project_root
+    configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
 
     try:
         from src.core.archive_manager import LogArchiveManager
@@ -133,7 +170,8 @@ def run_gui_mode():
 
     from src.utils.logger import configure_logging
     from src.utils.constants import LOG_DIR_NAME
-    configure_logging(Path(os.getcwd()) / LOG_DIR_NAME, debug=False)
+    from src.utils.path_utils import get_project_root
+    configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
@@ -212,23 +250,6 @@ def run_gui_mode():
     step("Building main window...", 90)
 
     from src.gui.main_window import MainWindow
-
-    if not os.path.exists(cfg):
-        os.makedirs(os.path.dirname(cfg), exist_ok=True)
-        with open(cfg, 'w', encoding='utf-8') as f:
-            f.write("""# Auto Archive Manager - 机器配置
-task_name: "General"
-cc_zip_waitTime: [10, 100, 5]
-zip_qty: 50
-
-machines:
-  - machine: "默认机器"
-    directory: "C:/Work"
-    list_clean_saveDepth: [3, 2, 1]
-    ccTasks:
-      Tasks: []
-      markDepth: 0
-""")
 
     window = MainWindow(cfg, global_settings=global_settings)
 

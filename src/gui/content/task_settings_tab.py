@@ -10,14 +10,26 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QComboBox, QPushButton, QGroupBox, QGridLayout,
                                QListWidget, QListWidgetItem, QFileDialog,
                                QMessageBox, QFrame, QFormLayout, QTabWidget,
-                               QSizePolicy)
+                               QSizePolicy, QTableWidget, QTableWidgetItem,
+                               QHeaderView)
 from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent, QSize
 from PySide6.QtGui import QIcon
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
+from ..widgets.array_editor import PathEdit
 
 
 def _polish_combo(combo: QComboBox):
     combo.view().setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+
+def _center_widget(widget: QWidget) -> QWidget:
+    box = QWidget()
+    box_layout = QHBoxLayout(box)
+    box_layout.setContentsMargins(0, 0, 0, 0)
+    box_layout.addStretch()
+    box_layout.addWidget(widget)
+    box_layout.addStretch()
+    return box
 
 
 from ...controllers.task_controller import TaskController
@@ -52,7 +64,10 @@ class TaskSettingsTab(QWidget):
         self.module_enabled = {}
         self.module_dep_success = {}
         self.module_dep_completion = {}
+        self.module_dep_freshness = {}
         self.module_on_failure = {}
+        self._module_disable_widgets = {}
+        self._module_table_rows = {}
         self._validating = False
         self._modules_built = False
         self._hint_map = {}
@@ -224,7 +239,7 @@ class TaskSettingsTab(QWidget):
             }
         """)
         hint_layout = QVBoxLayout(self.hint_group)
-        hint_layout.setContentsMargins(8, 14, 8, 8)
+        hint_layout.setContentsMargins(13, 14, 8, 8)
 
         self.hint_label = QLabel(self.tr("将鼠标悬停在设置项或按钮上方以获取提示"))
         self.hint_label.setStyleSheet("""
@@ -310,6 +325,36 @@ class TaskSettingsTab(QWidget):
             QGroupBox QPushButton:hover {{
                 border-color: #007acc;
                 color: #007acc;
+            }}
+            QFrame#module_separator {{
+                background-color: {border};
+                max-height: 1px;
+                min-height: 1px;
+                border: none;
+                margin: 4px 0px;
+            }}
+            QLabel#dep_title, .dep_title {{
+                color: {fg};
+                font-weight: bold;
+                font-size: 13px;
+                padding: 2px 0px;
+            }}
+            QTableWidget#precondition_table {{
+                background-color: {bg};
+                border: 1px solid {border};
+                border-radius: 6px;
+                gridline-color: {border};
+            }}
+            QTableWidget#precondition_table::item {{
+                padding: 4px 6px;
+            }}
+            QHeaderView::section {{
+                background-color: rgba(128,128,128,0.12);
+                color: {fg};
+                border: none;
+                border-bottom: 1px solid {border};
+                padding: 4px 6px;
+                font-weight: bold;
             }}
         """)
 
@@ -569,66 +614,104 @@ class TaskSettingsTab(QWidget):
             group = QGroupBox(self.tr("📦 %1", module.display_name))
             group.setObjectName("module_group")
             layout = QGridLayout(group)
+            layout.setHorizontalSpacing(15)
+            layout.setVerticalSpacing(6)
+            row = 0
+            disable_widgets = []
+
             enabled = QCheckBox(self.tr("启用模块"))
             enabled.setChecked(True)
             self._register_hint(enabled,
                                 self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
-            layout.addWidget(enabled, 0, 0, 1, 2)
-            row = 1
+            layout.addWidget(enabled, row, 0, 1, 2)
+            row += 1
 
             prev_modules = modules[:idx]
             dep_success_map = {}
             dep_completion_map = {}
+            dep_freshness_map = {}
+            table_row_cbs = []
 
             if prev_modules:
-                succ_lbl = QLabel(self.tr("以上模块必须成功执行:"))
-                succ_lbl.setProperty("class", "dep_label")
-                layout.addWidget(succ_lbl, row, 0, 1, 2)
-                self._register_hint(succ_lbl, self.tr("勾选的前置模块若执行失败，则跳过当前模块。"))
-                row += 1
-                succ_row_widget = QWidget()
-                succ_row_layout = QHBoxLayout(succ_row_widget)
-                succ_row_layout.setContentsMargins(0, 0, 0, 0)
-                for pm in prev_modules:
-                    cb = QCheckBox(pm.display_name)
-                    self._register_hint(
-                        cb, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
-                    succ_row_layout.addWidget(cb)
-                    dep_success_map[pm.name] = cb
-                succ_row_layout.addStretch()
-                layout.addWidget(succ_row_widget, row, 0, 1, 2)
+                precond_title = QLabel(self.tr("▸ 模块执行前置条件"))
+                precond_title.setProperty("class", "dep_title")
+                layout.addWidget(precond_title, row, 0, 1, 2)
+                self._register_hint(precond_title,
+                                    self.tr("配置当前模块对前置模块的依赖条件，任一不满足则跳过执行。"))
+                disable_widgets.append(precond_title)
                 row += 1
 
-                comp_lbl = QLabel(self.tr("以上模块必须全部完成:"))
-                comp_lbl.setProperty("class", "dep_label")
-                layout.addWidget(comp_lbl, row, 0, 1, 2)
-                self._register_hint(comp_lbl,
-                                    self.tr("勾选的前置模块若存在文件未全部处理，则跳过当前模块。"))
-                row += 1
-                comp_row_widget = QWidget()
-                comp_row_layout = QHBoxLayout(comp_row_widget)
-                comp_row_layout.setContentsMargins(0, 0, 0, 0)
-                for pm in prev_modules:
-                    cb = QCheckBox(pm.display_name)
-                    self._register_hint(
-                        cb, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
-                    comp_row_layout.addWidget(cb)
-                    dep_completion_map[pm.name] = cb
-                comp_row_layout.addStretch()
-                layout.addWidget(comp_row_widget, row, 0, 1, 2)
-                row += 1
-
-                fail_lbl = QLabel(self.tr("如果失败则:"))
-                layout.addWidget(fail_lbl, row, 0)
-                fail_combo = NoWheelComboBox()
-                fail_combo.addItems([
-                    self.tr("继续下一个模块"),
-                    self.tr("跳过该文件剩余模块"),
+                table = QTableWidget(len(prev_modules), 4)
+                table.setObjectName("precondition_table")
+                table.setHorizontalHeaderLabels([
+                    self.tr("模块名"),
+                    self.tr("必须成功完成"),
+                    self.tr("必须全部完成"),
+                    self.tr("完成新鲜度检查"),
                 ])
-                self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
-                layout.addWidget(fail_combo, row, 1)
-                self.module_on_failure[module.name] = fail_combo
+                table.verticalHeader().setVisible(False)
+                table.setEditTriggers(QTableWidget.NoEditTriggers)
+                table.setSelectionBehavior(QTableWidget.SelectRows)
+                table.setSelectionMode(QTableWidget.NoSelection)
+                table.setFocusPolicy(Qt.NoFocus)
+                table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+                table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+                table.setAlternatingRowColors(False)
+                table.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+                table.verticalHeader().setDefaultSectionSize(28)
+                header_height = table.horizontalHeader().height()
+                table.setFixedHeight(header_height + len(prev_modules) * 28 +
+                                     2)
+
+                header = table.horizontalHeader()
+                header.setSectionResizeMode(0, QHeaderView.Stretch)
+                for col in (1, 2, 3):
+                    header.setSectionResizeMode(col,
+                                                QHeaderView.ResizeToContents)
+
+                table_row_cbs = []
+                for i, pm in enumerate(prev_modules):
+                    name_item = QTableWidgetItem(pm.display_name)
+                    name_item.setTextAlignment(Qt.AlignCenter)
+                    table.setItem(i, 0, name_item)
+
+                    cb_succ = QCheckBox()
+                    cb_succ.setProperty("class", "dep_cb")
+                    self._register_hint(
+                        cb_succ, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
+                    table.setCellWidget(i, 1, _center_widget(cb_succ))
+                    dep_success_map[pm.name] = cb_succ
+
+                    cb_comp = QCheckBox()
+                    cb_comp.setProperty("class", "dep_cb")
+                    self._register_hint(
+                        cb_comp, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
+                    table.setCellWidget(i, 2, _center_widget(cb_comp))
+                    dep_completion_map[pm.name] = cb_comp
+
+                    cb_fresh = QCheckBox()
+                    cb_fresh.setProperty("class", "dep_cb")
+                    self._register_hint(
+                        cb_fresh,
+                        self.tr("若 %1 完成后有新文件变更则跳过本模块", pm.display_name))
+                    table.setCellWidget(i, 3, _center_widget(cb_fresh))
+                    dep_freshness_map[pm.name] = cb_fresh
+
+                    table_row_cbs.append(
+                        (pm.name, name_item, [cb_succ, cb_comp, cb_fresh]))
+
+                table.resizeRowsToContents()
+                layout.addWidget(table, row, 0, 1, 2)
+                disable_widgets.append(table)
                 row += 1
+
+            precondition_sep = QFrame()
+            precondition_sep.setFrameShape(QFrame.HLine)
+            precondition_sep.setFrameShadow(QFrame.Sunken)
+            precondition_sep.setObjectName("module_separator")
+            layout.addWidget(precondition_sep, row, 0, 1, 2)
+            disable_widgets.append(precondition_sep)
+            row += 1
 
             controls = {}
             for setting in module.settings:
@@ -636,26 +719,90 @@ class TaskSettingsTab(QWidget):
                 layout.addWidget(lbl, row, 0)
                 hint_text = setting.description or setting.label
                 self._register_hint(lbl, hint_text)
+                disable_widgets.append(lbl)
                 control = create_control(setting, level=2)
                 if isinstance(control, (QSpinBox, QComboBox)):
                     control.setFocusPolicy(Qt.StrongFocus)
                 layout.addWidget(control, row, 1)
                 self._register_hint(control, hint_text)
+                disable_widgets.append(control)
                 controls[setting.key] = control
                 self._register_nested_hints(setting, control)
                 row += 1
+
+            if controls:
+                main_sep = QFrame()
+                main_sep.setFrameShape(QFrame.HLine)
+                main_sep.setFrameShadow(QFrame.Sunken)
+                main_sep.setObjectName("module_separator")
+                layout.addWidget(main_sep, row, 0, 1, 2)
+                disable_widgets.append(main_sep)
+                row += 1
+
+            fail_lbl = QLabel(self.tr("如果失败则:"))
+            layout.addWidget(fail_lbl, row, 0)
+            disable_widgets.append(fail_lbl)
+            fail_combo = NoWheelComboBox()
+            fail_combo.addItems([
+                self.tr("继续下一个模块"),
+                self.tr("跳过该文件剩余模块"),
+            ])
+            self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
+            layout.addWidget(fail_combo, row, 1)
+            disable_widgets.append(fail_combo)
+            self.module_on_failure[module.name] = fail_combo
+            row += 1
 
             self.module_controls[module.name] = controls
             self.module_enabled[module.name] = enabled
             self.module_dep_success[module.name] = dep_success_map
             self.module_dep_completion[module.name] = dep_completion_map
+            self.module_dep_freshness[module.name] = dep_freshness_map
+            self._module_disable_widgets[module.name] = disable_widgets
+            self._module_table_rows[module.name] = table_row_cbs
             self.module_groups.append(group)
             self.nav_list.addItem(self.tr("　➤ %1", module.display_name))
             self._style_group(group, 1)
 
+            enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
+                                    ._apply_enabled_to_widgets(checked, wlist))
+
+            for pm_name, name_item, cbs in (table_row_cbs
+                                            if prev_modules else []):
+                pm_cb = self.module_enabled.get(pm_name)
+                if pm_cb is not None:
+                    pm_cb.toggled.connect(
+                        lambda checked, ni=name_item, row_cbs=cbs: self.
+                        _apply_row_enabled(checked, ni, row_cbs))
+
         process_layout = self.process_group.layout()
         for g in self.module_groups:
             process_layout.addWidget(g)
+
+        self._refresh_module_dep_states()
+
+    @staticmethod
+    def _apply_enabled_to_widgets(enabled: bool, widgets: list):
+        for w in widgets:
+            w.setEnabled(enabled)
+
+    def _apply_row_enabled(self, enabled: bool, name_item: QTableWidgetItem,
+                           cbs: list):
+        for cb in cbs:
+            cb.setEnabled(enabled)
+        font = name_item.font()
+        font.setBold(enabled)
+        font.setStrikeOut(not enabled)
+        name_item.setFont(font)
+        from PySide6.QtGui import QColor
+        name_item.setForeground(
+            QColor("#d0d0d0") if enabled else QColor("#7a7a7a"))
+
+    def _refresh_module_dep_states(self):
+        for module_name, rows in self._module_table_rows.items():
+            for pm_name, name_item, cbs in rows:
+                enabled = self.module_enabled[pm_name].isChecked()
+                self._apply_row_enabled(enabled, name_item, cbs)
 
     # ---- 递归加载 / 收集 ----
     def _set_control_value(self, control, value):
@@ -679,7 +826,9 @@ class TaskSettingsTab(QWidget):
                 if field and key is not None:
                     self._set_control_value(field, data.get(key))
             return
-        if isinstance(control, QCheckBox):
+        if isinstance(control, PathEdit):
+            control.setText(str(value) if value is not None else "")
+        elif isinstance(control, QCheckBox):
             control.setChecked(bool(value))
         elif isinstance(control, QSpinBox):
             control.setValue(int(value or 0))
@@ -715,6 +864,11 @@ class TaskSettingsTab(QWidget):
                                                               {}).items():
                 cb.setChecked(pm_name in req_comp)
 
+            req_fresh = module_values.get("require_freshness_from") or []
+            for pm_name, cb in self.module_dep_freshness.get(module_name,
+                                                             {}).items():
+                cb.setChecked(pm_name in req_fresh)
+
             fail_combo = self.module_on_failure.get(module_name)
             if fail_combo is not None:
                 on_fail = module_values.get("on_failure", "continue")
@@ -740,6 +894,13 @@ class TaskSettingsTab(QWidget):
             ]
             if req_comp:
                 values["require_completion_from"] = req_comp
+
+            req_fresh = [
+                pm_name for pm_name, cb in self.module_dep_freshness.get(
+                    module_name, {}).items() if cb.isChecked()
+            ]
+            if req_fresh:
+                values["require_freshness_from"] = req_fresh
 
             fail_combo = self.module_on_failure.get(module_name)
             if fail_combo is not None:

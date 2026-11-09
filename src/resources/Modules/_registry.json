@@ -1,0 +1,24 @@
+{
+  "Test_Module": {
+    "author": "Template by Yingest",
+    "install_time": "2026-11-09T16:11:54",
+    "version": "3.0",
+    "dependencies": [],
+    "installed_libs": []
+  },
+  "Image_Compressor": {
+    "author": "",
+    "install_time": "2026-11-09T16:12:09",
+    "version": "1.0",
+    "dependencies": [
+      "Pillow",
+      "opencv-python",
+      "numpy"
+    ],
+    "installed_libs": [
+      "numpy-2.5.4-cp313-cp313-win_amd64",
+      "opencv_python-5.0.0.93-cp37-abi3-win_amd64",
+      "pillow-13.0.0-cp313-cp313-win_amd64"
+    ]
+  }
+}

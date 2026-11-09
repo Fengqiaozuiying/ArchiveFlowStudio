@@ -16,8 +16,8 @@ from pathlib import Path
 from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
-from .module_api import ModuleDefinition, SettingDefinition, ValidationError
-from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
+from src.core.core_Modules.module_api import ModuleDefinition, SettingDefinition, ValidationError
+from src.core.archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
 
 MODULE_TRANSLATIONS = {
     "Start": "开始压缩图片..",
@@ -252,20 +252,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
 
     cc_count, sk_count = ccd, skd
-    all_ccd = handler.all_ccd
 
-    if all_ccd and (cc_count > 0 or sk_count > 0):
-        folder.all_cld = all(all_ccd.values())
-        if folder.all_cld:
-            change_T = os.path.getmtime(folder.orig_path)
-            mark_path = os.path.join(folder.orig_path,
-                                     'Image Compressor TimeStamp.txt')
-            try:
-                with open(mark_path, 'w') as f:
-                    f.write(str(change_T))
-            except Exception as e:
-                ctx.log(f"write Mark time Stamp with issues: {str(e)}",
-                        level='error')
+    if cc_count > 0 or sk_count > 0:
         ctx.log(ctx.tr('Done') % (cc_count, folder.orig_path))
 
     if sk_count > 0:

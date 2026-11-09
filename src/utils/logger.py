@@ -14,6 +14,7 @@ from typing import Optional, Callable
 from logging.handlers import RotatingFileHandler
 
 from .constants import LOG_DIR_NAME, LOG_FILE_PREFIX, LOG_MAX_BYTES, LOG_BACKUP_COUNT
+from .path_utils import get_project_root
 
 
 def configure_logging(log_dir: Path, debug: bool = False):
@@ -181,7 +182,7 @@ class LoggerContext:
     def __init__(self, task_name: str, debug: bool = False):
         self.task_name = task_name
         self.debug = debug
-        self.log_dir = Path(os.getcwd()) / LOG_DIR_NAME / task_name
+        self.log_dir = get_project_root() / LOG_DIR_NAME / task_name
 
     def __enter__(self) -> logging.Logger:
         configure_logging(self.log_dir, self.debug)

@@ -510,7 +510,7 @@ class ModuleEditPage(_ModulePageBase):
     def _on_install_module(self):
         archive, _ = QFileDialog.getOpenFileName(
             self, self.tr("选择模块安装包"), "",
-            self.tr("模块包 (*.zip *.module);;所有文件 (*)"))
+            self.tr("模块安装包 (*.ygtpkg);;所有文件 (*)"))
         if not archive:
             return
 
