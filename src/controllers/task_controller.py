@@ -897,6 +897,8 @@ class TaskController(QObject):
             folder.set_module_failed(mod_name, error_message)
         elif action == "skip":
             folder.set_module_skipped(mod_name, error_message)
+        elif action == "skip_on_failure":
+            folder.set_module_skipped_on_failure(mod_name, error_message)
         elif action == "aborted":
             folder.set_module_aborted(mod_name, error_message)
         elif action == "skip_after_interrupt":

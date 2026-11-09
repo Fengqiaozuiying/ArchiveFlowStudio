@@ -220,7 +220,7 @@ class TaskSettingsTab(QWidget):
         bottom_bar.setFixedHeight(72)
         bottom_bar.setStyleSheet("background-color: transparent;")
         bar_layout = QHBoxLayout(bottom_bar)
-        bar_layout.setContentsMargins(0, 4, 25, 4)
+        bar_layout.setContentsMargins(10, 4, 25, 4)
         bar_layout.setSpacing(0)
 
         self.hint_group = QGroupBox(self.tr("提示"))

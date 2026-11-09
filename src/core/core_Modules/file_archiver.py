@@ -28,6 +28,47 @@ MODULE_TRANSLATIONS = {
     "Zip_Error": "压缩错误",
 }
 
+_7Z_STANDARD_CODES = {
+    0: "成功 (No error)",
+    1: "警告 (有文件被锁定, 部分文件未压缩)",
+    2: "致命错误 (Fatal error)",
+    7: "命令行参数错误",
+    8: "内存不足",
+    255: "用户手动中止",
+}
+
+
+def _explain_exit_code(code: int) -> str:
+    """把 7-Zip 返回码翻译成人类可读的描述。
+
+    标准码 (0/1/2/7/8/255) 直接查表。
+    非标准负数/巨大正数通常是 Windows SEH 异常码 (STATUS_*),
+    转换成 0xHEX 格式方便查 Windows 文档。
+    """
+    if code is None:
+        return "未知 (None)"
+    if code in _7Z_STANDARD_CODES:
+        return f"{_7Z_STANDARD_CODES[code]} ({code})"
+
+    # Windows 异常码通常是 0xC0000xxx, 作为 signed int 显示为巨大正数或负数
+    hex_code = f"0x{code & 0xFFFFFFFF:08X}"
+
+    _NTSTATUS_HINTS = {
+        0xC0000005: "STATUS_ACCESS_VIOLATION — 访问冲突 (空指针/非法内存)",
+        0xC00000FD: "STATUS_STACK_OVERFLOW — 栈溢出",
+        0xC0000135: "STATUS_DLL_NOT_FOUND — 缺少依赖 DLL",
+        0xC0000225: "STATUS_NOT_FOUND — 文件/路径未找到",
+        0xC000033A: "STATUS_CRC_ERROR — CRC 校验失败 / 数据损坏",
+        0xC0000409: "STATUS_STACK_BUFFER_OVERRUN — 栈缓冲区溢出",
+        0xC0000022: "STATUS_ACCESS_DENIED — 权限被拒绝 (文件被占用?)",
+        0xC0000020: "STATUS_PORT_ALREADY_SET — 端口占用",
+        0x80000005: "STATUS_BUFFER_OVERFLOW — 缓冲区溢出警告",
+    }
+    hint = _NTSTATUS_HINTS.get(code & 0xFFFFFFFF)
+    if hint:
+        return f"Windows 异常 {hint} ({code}/{hex_code})"
+    return f"未知返回码 ({code}/{hex_code})"
+
 
 def _resolve_system_7z_path(custom_path: str = "") -> str:
     """查找系统安装的 7z.exe 路径。
@@ -132,6 +173,18 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     zip_t = int(settings.get("time_threshold", 100))
     ctx.log(ctx.tr('Tasks_Start'))
 
+    if ctx.debug:
+        ctx.log(f"[DEBUG] 源路径: {folder.orig_path}", level='debug')
+        ctx.log(f"[DEBUG] 相对路径: {folder.relative_path}", level='debug')
+        ctx.log(
+            f"[DEBUG] 文件夹 m_time: "
+            f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
+            level='debug')
+        ctx.log(
+            f"[DEBUG] 全局 time_threshold: {zip_t}s, "
+            f"已等待 {time.time() - folder.m_time:.0f}s",
+            level='debug')
+
     fo = folder
     if manager._check_interrupted():
         ctx.log("压缩任务被中断")
@@ -183,6 +236,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
                     level='error')
             ctx.log(f"压缩错误: {result}", level='error')
+            ctx.log(f"错误码解读: {_explain_exit_code(result)}", level='error')
             manager._flush_locker(f"⚠︎{result}")
         ctx.log(ctx.tr('AR_Stop'), level='error')
         manager._report_progress()
@@ -320,6 +374,12 @@ class FileArchiver:
 
         bundled = self._bundled_7zip_path()
 
+        if self.ctx.debug:
+            self.ctx.log(
+                f"[DEBUG] compression_engine={engine!r}, "
+                f"custom_path={custom!r}, bundled={bundled}",
+                level='debug')
+
         if engine == "bundled":
             return bundled
 
@@ -327,6 +387,7 @@ class FileArchiver:
             found = _resolve_system_7z_path(custom)
             if found:
                 self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
+                self._log_7z_version(found)
                 return found
             self.ctx.log("未找到系统 7z.exe，回退到自带库", level='warning')
             return bundled
@@ -334,9 +395,32 @@ class FileArchiver:
         found = _resolve_system_7z_path(custom)
         if found:
             self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
+            self._log_7z_version(found)
             return found
         self.ctx.log("未找到系统 7z.exe，使用自带库", level='info')
+        self._log_7z_version(bundled)
         return bundled
+
+    def _log_7z_version(self, exe_path: str):
+        """debug 模式下读取并输出 7-Zip 版本"""
+        if not self.ctx.debug or not exe_path or not os.path.isfile(exe_path):
+            return
+        try:
+            result = subprocess.run(
+                [exe_path],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                creationflags=0x08000000 if sys.platform == 'win32' else 0)
+            first_line = ""
+            for line in (result.stdout or "").splitlines():
+                if line.strip():
+                    first_line = line.strip()
+                    break
+            if first_line:
+                self.ctx.log(f"[DEBUG] 7-Zip 版本: {first_line}", level='debug')
+        except Exception as e:
+            self.ctx.log(f"[DEBUG] 读取 7-Zip 版本失败: {e}", level='debug')
 
     @staticmethod
     def _bundled_7zip_path() -> str:
@@ -659,6 +743,29 @@ class FileArchiver:
     # 主流程
     # ------------------------------------------------------------------
 
+    def _dir_size(self, path: str) -> int:
+        total = 0
+        if not os.path.exists(path):
+            return 0
+        if os.path.isfile(path):
+            return os.path.getsize(path)
+        for root, _, files in os.walk(path):
+            for f in files:
+                fp = os.path.join(root, f)
+                try:
+                    total += os.path.getsize(fp)
+                except OSError:
+                    pass
+        return total
+
+    @staticmethod
+    def _human_size(n: int) -> str:
+        for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
+            if abs(n) < 1024:
+                return f"{n:.1f} {unit}" if unit != 'B' else f"{n} {unit}"
+            n /= 1024
+        return f"{n:.1f} PiB"
+
     def _do_compress_and_delete(self, workpath: str) -> int:
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
         if os.path.exists(list_txt):
@@ -679,10 +786,48 @@ class FileArchiver:
                f'"{self.new_path_name}" "{workpath}"')
         self.ctx.log(f"执行: {cmd}", level='debug')
 
+        if self.ctx.debug:
+            work_size = self._dir_size(workpath)
+            target_dir = os.path.dirname(self.new_path_name_type)
+            target_free = -1
+            try:
+                if os.path.isdir(target_dir):
+                    usage = shutil.disk_usage(target_dir)
+                    target_free = usage.free
+            except Exception:
+                pass
+            self.ctx.log(f"[DEBUG] 源目录大小: {self._human_size(work_size)}",
+                         level='debug')
+            self.ctx.log(f"[DEBUG] 目标目录: {target_dir}", level='debug')
+            if target_free >= 0:
+                self.ctx.log(
+                    f"[DEBUG] 目标盘剩余空间: {self._human_size(target_free)}",
+                    level='debug')
+            self.ctx.log(f"[DEBUG] 压缩参数: {' '.join(self.zip_opts)}",
+                         level='debug')
+
+        t0 = time.time()
         returncode = self._zip_core(cmd)
+        elapsed = time.time() - t0
+
+        if self.ctx.debug:
+            self.ctx.log(
+                f"[DEBUG] 7-Zip 进程耗时: {elapsed:.1f}s, 返回码: {returncode}",
+                level='debug')
 
         if returncode == 0:
             self.ctx.log(f"[AR]  [Created] {self.new_path_name_type}")
+
+            if self.ctx.debug and os.path.isfile(self.new_path_name_type):
+                arc_size = os.path.getsize(self.new_path_name_type)
+                orig_size = self._dir_size(workpath)
+                ratio = (arc_size / orig_size * 100) if orig_size > 0 else 0
+                self.ctx.log(
+                    f"[DEBUG] 压缩比: {self._human_size(orig_size)} "
+                    f"→ {self._human_size(arc_size)} "
+                    f"({ratio:.1f}%)",
+                    level='debug')
+
             if self.delete:
                 self.ctx.log(f"开始删除源文件: {workpath}")
                 if self._safe_remove(workpath):
@@ -694,6 +839,10 @@ class FileArchiver:
                     returncode = -90
         else:
             self.ctx.log(f"7-Zip 返回错误码: {returncode}", level='error')
+            if self.ctx.debug:
+                self.ctx.log(
+                    f"[DEBUG] 错误码解读: {_explain_exit_code(returncode)}",
+                    level='debug')
 
         return returncode
 

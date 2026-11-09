@@ -175,9 +175,24 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ctx.log(ctx.tr('Task_Interrupt'))
         return
 
+    if ctx.debug:
+        ctx.log(f"[DEBUG] File_Handler 源路径: {folder.orig_path}", level='debug')
+        ctx.log(f"[DEBUG] 相对路径: {folder.relative_path}", level='debug')
+        ctx.log(
+            f"[DEBUG] 文件夹 m_time: "
+            f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
+            level='debug')
+
     tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
     raw_tasks = tasks_def.get("task_lists", [])
     mark_depth = int(tasks_def.get("markDepth", 0))
+
+    if ctx.debug:
+        ctx.log(
+            f"[DEBUG] 原始任务数: {len(raw_tasks)}, "
+            f"mark_depth={mark_depth}, "
+            f"全局阈值={g_threshold}s",
+            level='debug')
 
     prepared_tasks = []
     for task in raw_tasks:
@@ -193,6 +208,14 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             task.get('matchs', []),
             task.get('targetDir', '')
         ])
+        if ctx.debug:
+            ctx.log(
+                f"[DEBUG] 加载任务 name={name!r}, "
+                f"action={task.get('action', '')}, "
+                f"threshold={threshold}s, "
+                f"matchs={task.get('matchs', [])}, "
+                f"targetDir={task.get('targetDir', '')}",
+                level='debug')
 
     if not prepared_tasks:
         ctx.log(ctx.tr('No_Tasks_Configured'))

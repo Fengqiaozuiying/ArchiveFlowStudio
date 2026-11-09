@@ -271,6 +271,7 @@ class TaskRunner:
             "done": ModuleExecStatus.COMPLETED.value,
             "fail": ModuleExecStatus.FAILED.value,
             "skip": ModuleExecStatus.SKIPPED.value,
+            "skip_on_failure": ModuleExecStatus.SKIPPED_ON_FAILURE.value,
             "aborted": ModuleExecStatus.ABORTED.value,
             "skip_after_interrupt":
             ModuleExecStatus.SKIPPED_AFTER_INTERRUPT.value,
@@ -279,7 +280,7 @@ class TaskRunner:
         error_message = extra.get("error_message", "") if isinstance(
             extra, dict) else ""
 
-        if action in ("done", "skip", "fail", "aborted",
+        if action in ("done", "skip", "skip_on_failure", "fail", "aborted",
                       "skip_after_interrupt"):
             self._modules_done += 1
             self.module_callback(
@@ -295,6 +296,8 @@ class TaskRunner:
             elif action == "fail":
                 entry["failed_count"] = entry.get("failed_count", 0) + 1
             elif action == "skip":
+                entry["skipped_count"] = entry.get("skipped_count", 0) + 1
+            elif action == "skip_on_failure":
                 entry["skipped_count"] = entry.get("skipped_count", 0) + 1
             elif action == "aborted":
                 entry["aborted_count"] = entry.get("aborted_count", 0) + 1

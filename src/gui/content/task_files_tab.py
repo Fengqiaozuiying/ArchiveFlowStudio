@@ -221,8 +221,11 @@ class TaskFilesTab(QWidget):
                 item.setForeground(col_idx, QColor("#c62828"))
             elif s == ModuleExecStatus.SKIPPED:
                 item.setForeground(col_idx, QColor("#607d8b"))
-            elif s in (ModuleExecStatus.ABORTED,
-                       ModuleExecStatus.SKIPPED_AFTER_INTERRUPT):
+            elif s == ModuleExecStatus.SKIPPED_ON_FAILURE:
+                item.setForeground(col_idx, QColor("#ef6c00"))
+            elif s == ModuleExecStatus.ABORTED:
+                item.setForeground(col_idx, QColor("#c62828"))
+            elif s == ModuleExecStatus.SKIPPED_AFTER_INTERRUPT:
                 item.setForeground(col_idx, QColor("#c62828"))
 
     def _row_background(self, overall: FolderOverallStatus) -> QColor:
@@ -230,6 +233,7 @@ class TaskFilesTab(QWidget):
             FolderOverallStatus.DONE: QColor("#1b3d1b"),
             FolderOverallStatus.RUNNING: QColor("#3d351b"),
             FolderOverallStatus.ERROR: QColor("#3d1b1b"),
+            FolderOverallStatus.INTERRUPTED: QColor("#3d281b"),
             FolderOverallStatus.PENDING: QColor("transparent"),
         }.get(overall, QColor("transparent"))
 
@@ -238,6 +242,7 @@ class TaskFilesTab(QWidget):
             FolderOverallStatus.DONE: QColor("#81c784"),
             FolderOverallStatus.RUNNING: QColor("#ffb74d"),
             FolderOverallStatus.ERROR: QColor("#ef9a9a"),
+            FolderOverallStatus.INTERRUPTED: QColor("#ff8a65"),
             FolderOverallStatus.PENDING: QColor("#cccccc"),
         }.get(overall, QColor("#cccccc"))
 

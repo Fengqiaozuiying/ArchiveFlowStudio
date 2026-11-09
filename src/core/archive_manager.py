@@ -79,12 +79,14 @@ class ModuleContext:
     def __init__(self,
                  logger: logging.Logger,
                  backend: str = 'cli',
-                 tick_callback: Optional[Callable[[str, str], None]] = None):
+                 tick_callback: Optional[Callable[[str, str], None]] = None,
+                 debug: bool = False):
         import threading as _threading
         self.logger = logger
         self.backend = backend
         self._tick_cb = tick_callback
         self._current_module: Optional[str] = None
+        self.debug = debug
 
         self._ani: Optional[animate] = None
         self._ani_stop = _threading.Event()
@@ -154,7 +156,7 @@ class ModuleContext:
 
         extra = meta.get('data') or []
         if extra:
-            parts.append(" ".join(str(d) for d in extra))
+            parts.append("/".join(str(d) for d in extra))
         parts.append(f"[{progress:.0f}%]" if progress is not None else "")
         parts.append(ani.timetake())
 
@@ -408,10 +410,11 @@ class LogArchiveManager:
         self.logger.propagate = False
 
         # ---- 模块上下文 (tick / log / tr / progress) ----
-        self.module_context = module_context or ModuleContext(self.logger,
-                                                              backend='cli')
+        self.module_context = module_context or ModuleContext(
+            self.logger, backend='cli', debug=self._debug)
         if self.module_context.logger is None:
             self.module_context.logger = self.logger
+        self.module_context.debug = self._debug
 
         # 控制台标题
         title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
@@ -803,6 +806,10 @@ class LogArchiveManager:
 
                     skip, reason = self._should_skip_module(
                         folder, module, settings, enabled_modules)
+                    if self._debug:
+                        self.logger.debug(
+                            f"[DEBUG] 检查模块 [{module.name}] 跳过条件 — "
+                            f"skip={skip}, reason={reason!r}")
                     if skip:
                         self.logger.info(f"⏭️  跳过模块 [{module.name}]: {reason}")
                         self._notify_folder_status(folder_idx, module.name,
@@ -821,9 +828,14 @@ class LogArchiveManager:
                     self._flush_locker(f"{module.name}  ⋙  ")
                     self.module_context._current_module = module.name
 
+                    if self._debug:
+                        self.logger.debug(f"[DEBUG] 开始执行模块 [{module.name}] — "
+                                          f"folder={folder.orig_path}")
+
                     self._notify_folder_status(folder_idx, module.name,
                                                module.display_name, "start")
                     module_error = None
+                    t0_module = time.time()
                     try:
                         module.execute(folder, self, settings)
                         self.module_context.tick_done()
@@ -841,6 +853,12 @@ class LogArchiveManager:
                         module_error = f"{type(exc).__name__}: {exc}"
                         self.logger.error(
                             f"模块 [{module.name}] 执行异常: {module_error}")
+
+                    if self._debug:
+                        elapsed_m = time.time() - t0_module
+                        self.logger.debug(f"[DEBUG] 模块 [{module.name}] 执行结束 — "
+                                          f"耗时 {elapsed_m:.1f}s, "
+                                          f"异常={module_error!r}")
 
                     self.module_context._current_module = None
 
@@ -871,7 +889,7 @@ class LogArchiveManager:
                                                         index(module) + 1:]:
                                 self._notify_folder_status(
                                     folder_idx, rest.name, rest.display_name,
-                                    "skip",
+                                    "skip_on_failure",
                                     {"reason": f"前置模块 [{module.name}] 失败"})
                                 folder.set_module_status(
                                     rest.name,

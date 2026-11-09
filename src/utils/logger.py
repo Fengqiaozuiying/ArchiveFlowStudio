@@ -75,7 +75,7 @@ def configure_logging(log_dir: Path, debug: bool = False):
                                        maxBytes=LOG_MAX_BYTES,
                                        backupCount=LOG_BACKUP_COUNT,
                                        encoding='utf-8')
-    file_handler.setLevel(logging.INFO)
+    file_handler.setLevel(logging.DEBUG if debug else logging.INFO)
     file_handler.addFilter(LevelFilter(logging.DEBUG, formatter_debug))
     file_handler.addFilter(LevelFilter(logging.INFO, formatter_info))
     file_handler.addFilter(LevelFilter(logging.WARN, formatter_info))

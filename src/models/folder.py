@@ -28,38 +28,50 @@ class ModuleStatusInfo:
         except ValueError:
             return ModuleExecStatus.WAITING
 
+    @staticmethod
+    def _fmt_duration(seconds: float) -> str:
+        if seconds <= 0:
+            return ""
+        mins = int(seconds // 60)
+        secs = int(seconds % 60)
+        if mins > 0:
+            return f"，耗时{mins}min{secs:02d}s"
+        return f"，耗时{secs}s"
+
+    @staticmethod
+    def _truncate(text: str, max_len: int = 40) -> str:
+        if not text:
+            return ""
+        return text if len(text) <= max_len else text[:max_len - 3] + "..."
+
     def display_text(self) -> str:
         s = self.status_enum
         if s == ModuleExecStatus.WAITING:
-            return s.display_name()
+            return "等待中"
         if s == ModuleExecStatus.RUNNING:
-            return s.display_name()
+            return "进行中"
         if s == ModuleExecStatus.COMPLETED:
-            if self.duration_seconds > 0:
-                mins = int(self.duration_seconds // 60)
-                secs = int(self.duration_seconds % 60)
-                if mins > 0:
-                    return f"已完成，耗时{mins}min{secs:02d}s"
-                return f"已完成，耗时{secs}s"
-            return s.display_name()
-        if s == ModuleExecStatus.ABORTED:
-            if self.duration_seconds > 0:
-                mins = int(self.duration_seconds // 60)
-                secs = int(self.duration_seconds % 60)
-                if mins > 0:
-                    return f"执行被中止，耗时{mins}min{secs:02d}s"
-                return f"执行被中止，耗时{secs}s"
-            return s.display_name()
+            return f"✅ 已完成{self._fmt_duration(self.duration_seconds)}"
         if s == ModuleExecStatus.FAILED:
-            reason = self.error_message or "未知原因"
-            if len(reason) > 40:
-                reason = reason[:37] + "..."
-            return f"失败，{reason}"
+            reason = self._truncate(self.error_message or "未知原因")
+            return f"❌ 执行失败：{reason}"
         if s == ModuleExecStatus.SKIPPED:
-            reason = self.error_message or ""
+            reason = self._truncate(self.error_message or "")
             if reason:
-                return f"跳过，{reason}"
-            return "跳过"
+                return f"⏭️ 前置不满足跳过：{reason}"
+            return "⏭️ 前置不满足跳过"
+        if s == ModuleExecStatus.SKIPPED_ON_FAILURE:
+            reason = self._truncate(self.error_message or "")
+            if reason:
+                return f"⚠️ 前置失败跳过：{reason}"
+            return "⚠️ 前置失败跳过"
+        if s == ModuleExecStatus.ABORTED:
+            return f"🛑 执行被中止{self._fmt_duration(self.duration_seconds)}"
+        if s == ModuleExecStatus.SKIPPED_AFTER_INTERRUPT:
+            reason = self._truncate(self.error_message or "")
+            if reason:
+                return f"🚫 中止后跳过：{reason}"
+            return "🚫 中止后跳过"
         return s.display_name()
 
     def to_dict(self) -> dict:
@@ -87,6 +99,14 @@ class ModuleStatusInfo:
             error_message=data.get('error_message', ''),
             duration_seconds=data.get('duration_seconds', 0.0),
         )
+
+
+_TERMINAL_NORMAL = (ModuleExecStatus.COMPLETED, )
+_TERMINAL_SKIP = (ModuleExecStatus.SKIPPED, )
+_TERMINAL_FAIL = (ModuleExecStatus.FAILED, )
+_TERMINAL_ABORT = (ModuleExecStatus.ABORTED,
+                   ModuleExecStatus.SKIPPED_AFTER_INTERRUPT)
+_TERMINAL_FAIL_CHAIN = (ModuleExecStatus.SKIPPED_ON_FAILURE, )
 
 
 @dataclass
@@ -148,6 +168,14 @@ class FolderInfo:
         info.end_time = datetime.now()
         info.error_message = reason
 
+    def set_module_skipped_on_failure(self,
+                                      module_name: str,
+                                      reason: str = ""):
+        info = self.ensure_module(module_name)
+        info.status = ModuleExecStatus.SKIPPED_ON_FAILURE.value
+        info.end_time = datetime.now()
+        info.error_message = reason
+
     def set_module_aborted(self, module_name: str, reason: str = ""):
         info = self.ensure_module(module_name)
         info.status = ModuleExecStatus.ABORTED.value
@@ -170,28 +198,34 @@ class FolderInfo:
         has_running = False
         has_waiting = False
         has_failed = False
-        all_done = True
+        has_aborted = False
+        has_skip_on_failure = False
+        all_terminal = True
 
         for info in self.module_statuses.values():
             s = info.status_enum
             if s == ModuleExecStatus.RUNNING:
                 has_running = True
-                all_done = False
+                all_terminal = False
             elif s == ModuleExecStatus.WAITING:
                 has_waiting = True
-                all_done = False
+                all_terminal = False
             elif s == ModuleExecStatus.FAILED:
                 has_failed = True
-            elif s in [ModuleExecStatus.COMPLETED, ModuleExecStatus.SKIPPED]:
-                pass
-            else:
-                all_done = False
+            elif s in _TERMINAL_ABORT:
+                has_aborted = True
+            elif s in _TERMINAL_FAIL_CHAIN:
+                has_skip_on_failure = True
 
+        if has_aborted:
+            return FolderOverallStatus.INTERRUPTED
         if has_failed:
+            return FolderOverallStatus.ERROR
+        if has_skip_on_failure:
             return FolderOverallStatus.ERROR
         if has_running:
             return FolderOverallStatus.RUNNING
-        if all_done and not has_waiting:
+        if all_terminal and not has_waiting:
             return FolderOverallStatus.DONE
         return FolderOverallStatus.PENDING
 
@@ -268,7 +302,8 @@ class FolderStats:
         overall = folder.overall_status
         if overall == FolderOverallStatus.DONE:
             self.completed += 1
-        elif overall == FolderOverallStatus.ERROR:
+        elif overall in (FolderOverallStatus.ERROR,
+                         FolderOverallStatus.INTERRUPTED):
             self.failed += 1
 
     def to_dict(self) -> dict:

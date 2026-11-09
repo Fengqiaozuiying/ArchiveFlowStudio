@@ -182,6 +182,7 @@ class ModuleExecStatus(Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     SKIPPED = "skipped"
+    SKIPPED_ON_FAILURE = "skipped_on_failure"
     ABORTED = "aborted"
     SKIPPED_AFTER_INTERRUPT = "skipped_after_interrupt"
 
@@ -190,8 +191,9 @@ class ModuleExecStatus(Enum):
             ModuleExecStatus.WAITING: "等待中",
             ModuleExecStatus.RUNNING: "进行中",
             ModuleExecStatus.COMPLETED: "已完成",
-            ModuleExecStatus.FAILED: "失败",
-            ModuleExecStatus.SKIPPED: "跳过",
+            ModuleExecStatus.FAILED: "执行失败",
+            ModuleExecStatus.SKIPPED: "前置不满足跳过",
+            ModuleExecStatus.SKIPPED_ON_FAILURE: "前置失败跳过",
             ModuleExecStatus.ABORTED: "执行被中止",
             ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: "中止后跳过",
         }.get(self, self.value)
@@ -203,6 +205,7 @@ class ModuleExecStatus(Enum):
             ModuleExecStatus.COMPLETED: "✅",
             ModuleExecStatus.FAILED: "❌",
             ModuleExecStatus.SKIPPED: "⏭️",
+            ModuleExecStatus.SKIPPED_ON_FAILURE: "⚠️",
             ModuleExecStatus.ABORTED: "🛑",
             ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: "🚫",
         }.get(self, "•")
@@ -210,8 +213,8 @@ class ModuleExecStatus(Enum):
     def is_finished(self) -> bool:
         return self in [
             ModuleExecStatus.COMPLETED, ModuleExecStatus.FAILED,
-            ModuleExecStatus.SKIPPED, ModuleExecStatus.ABORTED,
-            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT
+            ModuleExecStatus.SKIPPED, ModuleExecStatus.SKIPPED_ON_FAILURE,
+            ModuleExecStatus.ABORTED, ModuleExecStatus.SKIPPED_AFTER_INTERRUPT
         ]
 
 

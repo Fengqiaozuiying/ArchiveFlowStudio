@@ -571,6 +571,7 @@ class StickyWindow(QWidget):
             self._title_bar_opacity.setOpacity(1.0)
             self._nav_opacity.setOpacity(1.0)
             self._apply_border_style()
+            self.setWindowOpacity(1.0)
         else:
             self._apply_mini_chrome()
 
