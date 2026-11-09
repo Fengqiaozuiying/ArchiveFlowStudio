@@ -72,6 +72,7 @@
 
     /* ===== 主容器 ===== */
     .app-container {
+      position: relative;
       display: flex;
       height: 100vh;
       max-width: 1400px;
@@ -627,10 +628,10 @@
     }
 
     .footer-logo {
-      position: fixed;
-      right: 16px;
-      bottom: 12px;
-      opacity: 0.45;
+      position: absolute;
+      right: 14px;
+      bottom: 10px;
+      opacity: 0.55;
       pointer-events: none;
       z-index: 1000;
       transition: opacity 0.3s;
@@ -641,18 +642,18 @@
     }
 
     .footer-logo img {
-      height: 36px;
+      height: 72px;
       display: block;
-      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
     }
 
     [data-theme="dark"] .footer-logo {
-      opacity: 0.55;
+      opacity: 0.6;
     }
 
     @media (max-width: 768px) {
       .footer-logo img {
-        height: 28px;
+        height: 48px;
       }
 
       .footer-logo {
@@ -739,6 +740,10 @@
           <div id="drives-list"></div>
         </div>
       </div>
+    </div>
+
+    <div class="footer-logo">
+      <img src="/logo/Logo-Ying_flow.gif?v=20251108" alt="Yingest">
     </div>
   </div>
 
@@ -1357,10 +1362,6 @@
     fetchAll();
     setInterval(fetchAll, 1000);
   </script>
-
-  <div class="footer-logo">
-    <img src="/logo/Logo-Ying_flow.gif?v=20251108" alt="Yingest">
-  </div>
 </body>
 
 </html>

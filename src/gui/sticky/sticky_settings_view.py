@@ -93,10 +93,38 @@ class StickySettingsView(QWidget):
         self._net_btns = []
         self._drive_btns = []
 
+        self._sanitize_config()
         self._setup_ui()
 
         from ..theme import get_theme_manager
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _sanitize_config(self):
+        real_disks = {d['mount'] for d in scan_disks() if d['mount']}
+        real_nets = {n['name'] for n in scan_net_interfaces() if n['name']}
+        real_drives = {d['mount'] for d in scan_drives() if d['mount']}
+
+        old_disks = list(self._gs.sticky_disk_paths or [])
+        old_nets = list(self._gs.sticky_net_interfaces or [])
+        old_drives = list(self._gs.sticky_drives_enabled or [])
+
+        new_disks = [p for p in old_disks if p in real_disks]
+        new_nets = [n for n in old_nets if n in real_nets]
+        new_drives = [d for d in old_drives if d in real_drives]
+
+        changed = False
+        if new_disks != old_disks:
+            self._gs.sticky_disk_paths = new_disks
+            changed = True
+        if new_nets != old_nets:
+            self._gs.sticky_net_interfaces = new_nets
+            changed = True
+        if new_drives != old_drives:
+            self._gs.sticky_drives_enabled = new_drives
+            changed = True
+
+        if changed:
+            self._save_settings()
 
     def _setup_ui(self):
         self.setStyleSheet("background-color: transparent;")

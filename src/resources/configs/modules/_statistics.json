@@ -2,21 +2,21 @@
   {
     "module_name": "Test_Module",
     "display_name": "测试模块",
-    "success_count": 241,
+    "success_count": 308,
     "failed_count": 0,
     "skipped_count": 0,
-    "aborted_count": 18,
-    "run_count": 254,
-    "last_run_time": "2026-11-08T23:12:03"
+    "aborted_count": 20,
+    "run_count": 289,
+    "last_run_time": "2026-11-09T11:17:39"
   },
   {
     "module_name": "File_Handler",
     "display_name": "文件处理模块",
-    "success_count": 240,
+    "success_count": 307,
     "failed_count": 0,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 253,
-    "last_run_time": "2026-11-08T23:12:03"
+    "run_count": 288,
+    "last_run_time": "2026-11-09T11:17:39"
   }
 ]

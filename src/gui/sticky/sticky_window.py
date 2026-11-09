@@ -47,6 +47,15 @@ class StickyWindow(QWidget):
         self._drag_offset = QPoint()
         self._mini_mode = False
         self._mini_hover = False
+        self._mini_debounce_timer = QTimer(self)
+        self._mini_debounce_timer.setSingleShot(True)
+        self._mini_debounce_timer.setInterval(180)
+        self._mini_debounce_timer.timeout.connect(self._do_mini_debounce)
+
+        self._title_bar_opacity = QGraphicsOpacityEffect(self)
+        self._title_bar_opacity.setOpacity(1.0)
+        self._nav_opacity = QGraphicsOpacityEffect(self)
+        self._nav_opacity.setOpacity(1.0)
 
         self._setup_flags()
         self._setup_perf_monitor()
@@ -412,6 +421,8 @@ class StickyWindow(QWidget):
         self.main_window_requested.emit()
 
     def _on_toggle_topmost(self):
+        if self._mini_mode:
+            return
         self._always_on_top = not self._always_on_top
         self._apply_topmost()
         self._update_topmost_icon()
@@ -479,7 +490,9 @@ class StickyWindow(QWidget):
         if self._always_on_top:
             icon = icon_loader.get_colored_icon("sticky/keep_visible_on.svg",
                                                 color, 16)
-            self._topmost_btn.setToolTip(self.tr("取消置顶"))
+            self._topmost_btn.setToolTip(
+                self.tr("取消置顶") if not self._mini_mode else self.
+                tr("迷你模式: 锁定置顶"))
         else:
             icon = icon_loader.get_colored_icon("sticky/keep_visible_off.svg",
                                                 color, 16)
@@ -500,53 +513,65 @@ class StickyWindow(QWidget):
         self._mini_btn.setIcon(icon)
 
     def _on_toggle_mini_mode(self):
+        self._mini_debounce_timer.stop()
         self._mini_mode = not self._mini_mode
         self._update_mini_icon()
-        anchor = self.geometry().bottomRight()
-        self._mini_anchor = anchor
         if self._mini_mode:
             self._prev_always_on_top = self._always_on_top
             self._set_always_on_top(True)
-            self._mini_hover = True
+            self._mini_hover = False
+            self._apply_mini_chrome()
         else:
             self._mini_hover = False
-            self._mini_show_chrome()
-            self.setWindowOpacity(1.0)
+            self._restore_full_chrome()
             self._set_always_on_top(self._prev_always_on_top)
 
-    def _mini_hide_chrome(self):
-        self.setMinimumSize(0, 0)
-        self._title_bar.setFixedHeight(0)
-        self._nav.setFixedWidth(0)
-        target_w = self.WINDOW_W - 50
-        target_h = self.WINDOW_H - 36
-        anchor = getattr(self, '_mini_anchor', self.geometry().bottomRight())
-        self.setGeometry(anchor.x() - target_w,
-                         anchor.y() - target_h, target_w, target_h)
-        opacity = self._gs.sticky_mini_opacity or 1.0
-        self.setWindowOpacity(max(0.2, min(1.0, opacity)))
+    def _apply_mini_chrome(self):
+        self._title_bar.setGraphicsEffect(self._title_bar_opacity)
+        self._nav.setGraphicsEffect(self._nav_opacity)
+        self._title_bar_opacity.setOpacity(0.05)
+        self._nav_opacity.setOpacity(0.05)
 
-    def _mini_show_chrome(self):
-        self._title_bar.setFixedHeight(36)
-        self._nav.setFixedWidth(50)
-        anchor = getattr(self, '_mini_anchor', self.geometry().bottomRight())
-        self.setGeometry(anchor.x() - self.WINDOW_W,
-                         anchor.y() - self.WINDOW_H, self.WINDOW_W,
-                         self.WINDOW_H)
-        self.setMinimumSize(self.WINDOW_W, self.WINDOW_H)
+        if self._is_dark:
+            faint_border = "rgba(60, 60, 60, 30)"
+        else:
+            faint_border = "rgba(208, 208, 208, 30)"
+
+        self._container.setStyleSheet(f"""
+            QFrame#sticky_container {{
+                background-color: transparent;
+                border: 1px solid {faint_border};
+                border-radius: 8px;
+            }}
+        """)
+
+        self.setWindowOpacity(self._gs.sticky_mini_opacity or 1.0)
+
+    def _restore_full_chrome(self):
+        self._title_bar_opacity.setOpacity(1.0)
+        self._nav_opacity.setOpacity(1.0)
+        self._apply_border_style()
         self.setWindowOpacity(1.0)
 
     def enterEvent(self, event: QEnterEvent):
-        if self._mini_mode:
+        if self._mini_mode and not self._mini_hover:
             self._mini_hover = True
-            self._mini_show_chrome()
+            self._mini_debounce_timer.start()
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        if self._mini_mode:
+        if self._mini_mode and self._mini_hover:
             self._mini_hover = False
-            self._mini_hide_chrome()
+            self._mini_debounce_timer.start()
         super().leaveEvent(event)
+
+    def _do_mini_debounce(self):
+        if self._mini_hover:
+            self._title_bar_opacity.setOpacity(1.0)
+            self._nav_opacity.setOpacity(1.0)
+            self._apply_border_style()
+        else:
+            self._apply_mini_chrome()
 
     def _on_close(self):
         self._perf_monitor.stop()
@@ -560,7 +585,10 @@ class StickyWindow(QWidget):
 
     def _on_theme_changed(self, theme: ThemeMode):
         self._is_dark = (theme == ThemeMode.DARK)
-        self._apply_border_style()
+        if self._mini_mode and not self._mini_hover:
+            self._apply_mini_chrome()
+        else:
+            self._apply_border_style()
         if hasattr(self, '_logo_opacity'):
             self._logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
         icon_loader = get_icon_loader()

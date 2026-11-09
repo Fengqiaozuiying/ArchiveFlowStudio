@@ -1,4 +1,4 @@
-# src/gui/content/task_info_panel.py
+﻿# src/gui/content/task_info_panel.py
 """
 任务信息面板 - 显示任务状态、进度和开始/停止按钮
 """
@@ -255,9 +255,9 @@ class TaskInfoPanel(QWidget):
 
         controls_layout = QHBoxLayout()
         controls_layout.setSpacing(12)
-        self._icon_run_path = "content/tasks/run.svg"
-        self._icon_pause_path = "content/tasks/pause.svg"
-        self._icon_stop_path = "content/tasks/stop.svg"
+        self._icon_run_path = "content/tasks_run.svg"
+        self._icon_pause_path = "content/tasks_pause.svg"
+        self._icon_stop_path = "content/tasks_stop.svg"
 
         self.control_btn = QPushButton("  " + self.tr("开始"))
         self.control_btn.setIconSize(QSize(18, 18))

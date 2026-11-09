@@ -1,4 +1,4 @@
-# src/gui/content/overview_tab.py
+﻿# src/gui/content/overview_tab.py
 """
 总览页 - 任务总览 + 活跃任务
 """
@@ -417,19 +417,19 @@ class OverviewTab(QWidget):
         self._card_total = _StatCard(self.tr("总任务数"),
                                      "0",
                                      "#2c3e50",
-                                     icon_path="content/home/total.svg")
+                                     icon_path="content/home_total.svg")
         self._card_running = _StatCard(self.tr("运行中"),
                                        "0",
                                        "#27ae60",
-                                       icon_path="content/home/running.svg")
+                                       icon_path="content/home_running.svg")
         self._card_countdown = _StatCard(self.tr("倒计时中"),
                                          "0",
                                          "#3498db",
-                                         icon_path="content/home/sheduled.svg")
+                                         icon_path="content/home_sheduled.svg")
         self._card_idle = _StatCard(self.tr("就绪 / 空闲"),
                                     "0",
                                     "#95a5a6",
-                                    icon_path="content/home/ready.svg")
+                                    icon_path="content/home_ready.svg")
 
         cards_layout.addWidget(self._card_total, 0, 0)
         cards_layout.addWidget(self._card_running, 0, 1)

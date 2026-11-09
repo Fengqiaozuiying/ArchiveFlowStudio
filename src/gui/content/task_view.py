@@ -1,4 +1,4 @@
-# src/gui/content/task_view.py
+﻿# src/gui/content/task_view.py
 """
 任务详情视图 - 显示单个任务的完整信息
 """
@@ -144,12 +144,12 @@ class TaskView(QWidget):
         color = "#cccccc" if is_dark else "#555555"
         loader = get_icon_loader()
         self.tab_widget.setTabIcon(
-            0, loader.get_colored_icon("content/tasks/filelists.svg", color,
+            0, loader.get_colored_icon("content/tasks_filelists.svg", color,
                                        16))
         self.tab_widget.setTabIcon(
-            1, loader.get_colored_icon("content/tasks/logs.svg", color, 16))
+            1, loader.get_colored_icon("content/tasks_logs.svg", color, 16))
         self.tab_widget.setTabIcon(
-            2, loader.get_colored_icon("content/tasks/settings.svg", color,
+            2, loader.get_colored_icon("content/tasks_settings.svg", color,
                                        16))
 
     def set_settings_lock_border(self, color: str):

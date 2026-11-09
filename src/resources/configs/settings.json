@@ -13,10 +13,10 @@
   "max_completed_tasks": 20,
   "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "settings",
+  "last_page": "tasks",
   "minimize_to_tray": true,
   "sticky_disk_paths": [
-    "D:"
+    "C:"
   ],
   "sticky_net_interfaces": [
     "以太网"
@@ -24,11 +24,11 @@
   "sticky_drives_enabled": [],
   "sticky_completed_linger": 60,
   "sticky_title": "系统仪表盘",
+  "sticky_mini_opacity": 0.85,
   "sidebar_show_logo": true,
   "web_server_enabled": true,
   "web_server_host": "0.0.0.0",
   "web_server_port": 8765,
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
-  "_window_maximized": false,
-  "sticky_mini_opacity": 1.0
+  "_window_maximized": false
 }

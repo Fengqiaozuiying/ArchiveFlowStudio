@@ -1,9 +1,5 @@
 {
-  "New Task 1 (1)": {
-    "enabled": true,
-    "interval": 70
-  },
-  "New Task 1": {
+  "新建任务1 (1)": {
     "enabled": true,
     "interval": 60
   }

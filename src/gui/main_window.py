@@ -687,11 +687,14 @@ class MainWindow(QMainWindow):
         self._save_last_page()
 
         if self._web_server:
+            if hasattr(self, '_web_conn_timer'):
+                self._web_conn_timer.stop()
             try:
                 self._web_server.stop()
             except Exception:
                 pass
             self._web_server = None
+            self.status_bar.set_web_server_status(False)
 
         if self._sticky_window:
             try:
@@ -1070,6 +1073,7 @@ class MainWindow(QMainWindow):
             gs = self.task_controller.get_global_settings()
             enabled = getattr(gs, 'web_server_enabled', False)
             if not enabled:
+                self.status_bar.set_web_server_status(False)
                 return
 
             from ..web_server.server import WebMonitorServer
@@ -1084,10 +1088,25 @@ class MainWindow(QMainWindow):
                 port=port,
             )
             self._web_server.start()
+            self.status_bar.set_web_server_status(True, 0)
+
+            self._web_conn_timer = QTimer(self)
+            self._web_conn_timer.setInterval(2000)
+            self._web_conn_timer.timeout.connect(self._refresh_web_conn_count)
+            self._web_conn_timer.start()
         except ImportError as e:
             print(f"[WebMonitor] 缺少依赖: {e}")
+            self.status_bar.set_web_server_status(False)
         except Exception as e:
             print(f"[WebMonitor] 启动失败: {e}")
+            self.status_bar.set_web_server_status(False)
+
+    def _refresh_web_conn_count(self):
+        if self._web_server and self._web_server.is_running():
+            self.status_bar.set_web_server_status(
+                True, self._web_server.get_connection_count())
+        else:
+            self.status_bar.set_web_server_status(False)
 
     # ========== 系统托盘 ==========
     def _setup_tray(self):

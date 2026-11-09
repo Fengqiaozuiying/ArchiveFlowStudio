@@ -15,7 +15,7 @@ from collections import deque
 from datetime import datetime, timedelta
 
 try:
-    from flask import Flask, jsonify, render_template, send_from_directory, abort
+    from flask import Flask, jsonify, render_template, send_from_directory, abort, request
     HAS_FLASK = True
 except ImportError:
     HAS_FLASK = False
@@ -69,12 +69,39 @@ class WebMonitorServer:
         self._prev_disk_io = None
         self._prev_time = None
 
+        self._active_clients = {}
+        self._clients_lock = threading.Lock()
+
         self._app = Flask(__name__,
                           template_folder=_TEMPLATES_DIR,
                           static_folder=None)
         if HAS_CORS:
             CORS(self._app)
+        self._install_conn_hooks()
         self._register_routes()
+
+    # ==================================================================
+    # 活跃客户端追踪
+    # ==================================================================
+
+    def _install_conn_hooks(self):
+        app = self._app
+
+        @app.before_request
+        def _on_request():
+            ip = request.remote_addr or "unknown"
+            with self._clients_lock:
+                self._active_clients[ip] = time.time()
+
+    def get_connection_count(self, window: float = 5.0) -> int:
+        """最近 window 秒内有请求的不同 IP 数量"""
+        cutoff = time.time() - window
+        with self._clients_lock:
+            self._active_clients = {
+                ip: ts
+                for ip, ts in self._active_clients.items() if ts > cutoff
+            }
+            return len(self._active_clients)
 
     # ==================================================================
     # 路由注册
@@ -193,8 +220,6 @@ class WebMonitorServer:
 
     def _collect_performance(self):
         try:
-            self._tick_perf()
-
             with self._perf_lock:
                 data = dict(self._perf_data)
 

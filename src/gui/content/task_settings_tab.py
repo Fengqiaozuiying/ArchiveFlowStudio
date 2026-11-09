@@ -1,4 +1,4 @@
-# src/gui/content/task_settings_tab.py
+﻿# src/gui/content/task_settings_tab.py
 """
 任务设置Tab - 四段式布局：通用 / 开始 / 处理 / 结束
 """
@@ -245,7 +245,7 @@ class TaskSettingsTab(QWidget):
         self.save_btn.setCursor(Qt.PointingHandCursor)
         self.save_btn.clicked.connect(self._save_settings)
         self.save_btn.setIcon(
-            QIcon(str(get_icons_dir() / "content" / "tasks" / "save.svg")))
+            QIcon(str(get_icons_dir() / "content" / "tasks_save.svg")))
         self.save_btn.setIconSize(QSize(20, 20))
         self._register_hint(self.save_btn,
                             self.tr("保存当前任务的所有设置。保存成功后任务将按照新配置运行。"))
@@ -357,9 +357,9 @@ class TaskSettingsTab(QWidget):
         color = "#cccccc" if is_dark else "#1e1e1e"
         loader = get_icon_loader()
         self.load_btn.setIcon(
-            loader.get_colored_icon("content/tasks/download.svg", color, 18))
+            loader.get_colored_icon("content/tasks_download.svg", color, 18))
         self.save_template_btn.setIcon(
-            loader.get_colored_icon("content/tasks/upload.svg", color, 18))
+            loader.get_colored_icon("content/tasks_upload.svg", color, 18))
 
     # ------------------------------------------------------------------ #
     # 1. 通用

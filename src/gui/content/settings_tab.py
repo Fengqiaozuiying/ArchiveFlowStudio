@@ -146,7 +146,7 @@ class SettingsTab(QWidget):
         self.save_btn.setCursor(Qt.PointingHandCursor)
         self.save_btn.clicked.connect(self._save_settings)
         self.save_btn.setIcon(
-            QIcon(str(get_icons_dir() / "content" / "home" / "save.svg")))
+            QIcon(str(get_icons_dir() / "content" / "home_save.svg")))
         self.save_btn.setIconSize(QSize(20, 20))
         save_wrap = QWidget()
         wrap_layout = QVBoxLayout(save_wrap)
