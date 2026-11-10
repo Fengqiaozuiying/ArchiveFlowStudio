@@ -6,6 +6,7 @@ Web 监控服务 - 通过 HTTP 提供悬浮窗口数据的网页展示
 在后台线程运行 Flask，不阻塞 Qt 主线程
 """
 
+import sys
 import threading
 import json
 import time
@@ -28,10 +29,33 @@ except ImportError:
 
 import psutil
 
-_TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              "templates")
-_LOGO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                         "resources", "icons", "Yingest")
+
+def _find_packaged_dir(relative_parts):
+    """
+    在打包环境下查找一个目录，尝试多个候选路径。
+    relative_parts: 相对于项目根的路径分段，如 ('src', 'web_server', 'templates')
+    """
+    candidates = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    exe_parent = os.path.dirname(sys.executable)
+    if meipass:
+        candidates.append(os.path.join(meipass, *relative_parts))
+    candidates.append(os.path.join(exe_parent, "_internal", *relative_parts))
+    candidates.append(os.path.join(exe_parent, *relative_parts))
+    for c in candidates:
+        if os.path.isdir(c):
+            return c
+    return candidates[0] if candidates else os.path.join(*relative_parts)
+
+
+if getattr(sys, "frozen", False):
+    _TEMPLATES_DIR = _find_packaged_dir(("src", "web_server", "templates"))
+    _LOGO_DIR = _find_packaged_dir(("resources", "icons", "Yingest"))
+else:
+    _HERE = os.path.dirname(os.path.abspath(__file__))
+    _TEMPLATES_DIR = os.path.join(_HERE, "templates")
+    _LOGO_DIR = os.path.normpath(
+        os.path.join(_HERE, "..", "resources", "icons", "Yingest"))
 
 
 class WebMonitorServer:

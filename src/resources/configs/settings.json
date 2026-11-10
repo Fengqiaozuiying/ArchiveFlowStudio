@@ -13,7 +13,7 @@
   "max_completed_tasks": 20,
   "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "settings",
+  "last_page": "tasks",
   "minimize_to_tray": true,
   "sticky_disk_paths": [
     "C:"

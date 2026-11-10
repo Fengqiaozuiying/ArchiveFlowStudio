@@ -163,7 +163,7 @@ dist/LogArchiveManager/
 
 1. 将 `.py` 放回 `src/core/core_Modules/`
 2. 在 `LogArchiveManager.spec` 的 `hiddenimports` 里加一行：
-   ```python
+    ```python
    hiddenimports=[..., 'src.core.core_Modules.my_new_builtin'],
    ```
 3. 重新打包：`pyinstaller LogArchiveManager.spec`

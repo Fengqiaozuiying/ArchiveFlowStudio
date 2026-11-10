@@ -51,6 +51,18 @@ def _load_colored_icon(name: str, color: QColor) -> QIcon:
     return icon
 
 
+_DISABLED_ICON_CACHE: dict[str, QIcon] = {}
+
+
+def _load_disabled_icon() -> QIcon:
+    name = "unchecked_disable.svg"
+    if name in _DISABLED_ICON_CACHE:
+        return _DISABLED_ICON_CACHE[name]
+    icon = QIcon(str(_icon_path(name)))
+    _DISABLED_ICON_CACHE[name] = icon
+    return icon
+
+
 _QSS_COLOR_CACHE: dict[str, QColor] = {}
 
 
@@ -106,7 +118,8 @@ class SVGCheckBox(QCheckBox):
         self.toggled.connect(self._on_toggle)
 
     def changeEvent(self, event):
-        if event.type() in (event.Type.PaletteChange, event.Type.StyleChange):
+        if event.type() in (event.Type.PaletteChange, event.Type.StyleChange,
+                            event.Type.EnabledChange):
             self._apply_icon()
         super().changeEvent(event)
 
@@ -135,6 +148,9 @@ class SVGCheckBox(QCheckBox):
 
     def _apply_icon(self):
         self.setIconSize(QSize(self._size, self._size))
+        if not self.isEnabled():
+            self.setIcon(_load_disabled_icon())
+            return
         color = self._text_color()
         icon_name = "checked.svg" if self.isChecked() else "unchecked.svg"
         self.setIcon(_load_colored_icon(icon_name, color))
@@ -144,6 +160,8 @@ class SVGCheckBox(QCheckBox):
             SVGCheckBox {{
                 spacing: 6px;
                 background: transparent;
+                padding: 0px;
+                margin: 0px;
             }}
             SVGCheckBox::indicator {{
                 width: {self._size}px;
@@ -175,10 +193,13 @@ class SVGCheckBox(QCheckBox):
             """)
 
     def _on_toggle(self, checked: bool):
+        if not self.isEnabled():
+            return
         color = self._text_color()
         icon_name = "checked.svg" if checked else "unchecked.svg"
         self.setIcon(_load_colored_icon(icon_name, color))
 
     def setChecked(self, checked: bool):
+        if self.isChecked() == checked:
+            return
         super().setChecked(checked)
-        self._apply_icon()

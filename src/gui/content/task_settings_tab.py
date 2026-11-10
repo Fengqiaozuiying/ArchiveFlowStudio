@@ -1711,10 +1711,16 @@ class TaskSettingsTab(QWidget):
             self.tr("留空使用默认路径 (全局log路径\\任务名\\)"))
         self.log_browse_btn.setText(self.tr("浏览..."))
 
-    def _ensure_modules_built(self):
+    def showEvent(self, event):
+        if not self._modules_built:
+            QTimer.singleShot(0, self._async_build_modules)
+        super().showEvent(event)
+
+    def _async_build_modules(self):
         if self._modules_built:
             return
         self._modules_built = True
+        self.setUpdatesEnabled(False)
         self._create_module_groups()
         self.nav_list.addItem(self.tr("结束"))
         task = self.controller.get_task(self.task_id)
@@ -1723,14 +1729,8 @@ class TaskSettingsTab(QWidget):
         is_dark = get_theme_manager().current_theme.value == "dark"
         for group in self.module_groups:
             self._style_group(group, 1)
+        self.setUpdatesEnabled(True)
         self.apply_theme(is_dark)
-
-    def showEvent(self, event):
-        if not self._modules_built:
-            self.setUpdatesEnabled(False)
-            self._ensure_modules_built()
-            self.setUpdatesEnabled(True)
-        super().showEvent(event)
 
     def changeEvent(self, event):
         if event.type() == QEvent.LanguageChange:

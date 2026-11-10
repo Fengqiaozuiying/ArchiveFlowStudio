@@ -4,6 +4,7 @@
 """
 
 import os
+import sys
 from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor, QPalette, QFont
@@ -11,6 +12,28 @@ from PySide6.QtWidgets import QApplication, QWidget, QLabel
 
 from ..models.settings import ThemeMode
 from ..utils.icon_loader import get_icon_loader
+
+
+def _find_styles_dir() -> Path:
+    """
+    查找 styles 目录，兼容开发环境和 PyInstaller 打包环境。
+    不依赖 Path(__file__)，因为打包后 __file__ 可能指向虚拟路径或 zip 内部。
+    """
+    if getattr(sys, "frozen", False):
+        candidates = []
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "src" / "gui" / "styles")
+        exe_parent = Path(sys.executable).parent
+        candidates.append(exe_parent / "_internal" / "src" / "gui" / "styles")
+        candidates.append(exe_parent / "src" / "gui" / "styles")
+        candidates.append(exe_parent / "styles")
+        for c in candidates:
+            if c.exists():
+                return c
+        return candidates[0] if candidates else Path("styles")
+    else:
+        return Path(__file__).resolve().parent / "styles"
 
 
 class ThemeManager(QObject):
@@ -21,7 +44,7 @@ class ThemeManager(QObject):
     def __init__(self):
         super().__init__()
         self._current_theme = ThemeMode.LIGHT
-        self._style_path = Path(__file__).parent / "styles"
+        self._style_path = _find_styles_dir()
         self._applied = False
 
     @property

@@ -56,6 +56,8 @@ class IconLoader:
         """初始化"""
         self.icons_dir = get_icons_dir()
         self._cache = {}
+        self._pixmap_cache = {}
+        self._svg_text_cache = {}
         self._current_theme = "dark"
 
     def set_theme(self, theme: str):
@@ -63,6 +65,7 @@ class IconLoader:
         if self._current_theme != theme:
             self._current_theme = theme
             self._cache.clear()
+            self._pixmap_cache.clear()
 
     def get_theme_color(self, state: str = "normal") -> str:
         """获取当前主题的颜色"""
@@ -102,22 +105,34 @@ class IconLoader:
                             color: str,
                             size: int = 20) -> QPixmap:
         """
-        获取带颜色的 SVG 渲染为 QPixmap
+        获取带颜色的 SVG 渲染为 QPixmap（带底层缓存）
         
         Args:
             svg_path_or_ref: Path 对象，或字符串（支持 "path/to/file.svg#fragment" 格式）
         """
         if isinstance(svg_path_or_ref, str):
             svg_path, fragment_id = self._resolve_svg_path(svg_path_or_ref)
+            cache_key = f"{svg_path}#{fragment_id}#{color}#{size}"
         else:
             svg_path = svg_path_or_ref
             fragment_id = None
+            cache_key = f"{svg_path}#{color}#{size}"
+
+        if cache_key in self._pixmap_cache:
+            return self._pixmap_cache[cache_key]
 
         if not svg_path.exists():
-            return self._get_fallback_pixmap(color, size)
+            fallback = self._get_fallback_pixmap(color, size)
+            self._pixmap_cache[cache_key] = fallback
+            return fallback
 
-        with open(svg_path, 'r', encoding='utf-8-sig') as f:
-            svg_content = f.read()
+        path_key = str(svg_path)
+        if path_key in self._svg_text_cache:
+            svg_content = self._svg_text_cache[path_key]
+        else:
+            with open(svg_path, 'r', encoding='utf-8-sig') as f:
+                svg_content = f.read()
+            self._svg_text_cache[path_key] = svg_content
 
         if fragment_id:
             svg_content = self._extract_fragment_svg(svg_content, fragment_id)
@@ -131,6 +146,7 @@ class IconLoader:
         renderer.render(painter)
         painter.end()
 
+        self._pixmap_cache[cache_key] = pixmap
         return pixmap
 
     def _get_fallback_pixmap(self, color: str, size: int = 20) -> QPixmap:
