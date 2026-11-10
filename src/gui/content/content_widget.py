@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
 from ...utils.path_utils import get_icons_dir
+from ...utils.performance_profiler import profiler
 from .welcome_tab import WelcomeTab
 from .overview_tab import OverviewTab
 from .help_tab import HelpTab
@@ -205,6 +206,10 @@ class ContentWidget(QWidget):
 
     def show_task(self, task_id: str, initial_tab: Optional[int] = None):
         """显示任务详情"""
+        profiler.section(f"切换到任务 [{task_id}]")
+        profiler.info(
+            f"show_task 开始, task_views 缓存已有 {len(self.task_views)} 个")
+
         self.current_task_id = task_id
         self._last_task_id = task_id
         view_created = False
@@ -212,7 +217,8 @@ class ContentWidget(QWidget):
         if task_id not in self.task_views:
             task = self.task_controller.get_task(task_id)
             if task:
-                view = TaskView(task_id, self.task_controller)
+                with profiler.trace_block(f"新建 TaskView [{task_id}]"):
+                    view = TaskView(task_id, self.task_controller)
                 self.task_views[task_id] = view
                 view.settings_saved.connect(self.task_settings_saved.emit)
                 view.task_stop_requested.connect(self.task_stop_requested.emit)
@@ -220,14 +226,17 @@ class ContentWidget(QWidget):
                     self.status_message.emit)
                 self.stacked.addWidget(view)
                 view_created = True
+                profiler.info(f"TaskView 已创建, 初始tab={initial_tab}")
 
         view = self.task_views.get(task_id)
         if view:
             self.stacked.setCurrentWidget(view)
-            view.refresh()
+            with profiler.trace_block(f"refresh TaskView [{task_id}]"):
+                view.refresh()
             if view_created or initial_tab is not None:
-                view.tab_widget.setCurrentIndex(0 if initial_tab is
-                                                None else initial_tab)
+                with profiler.trace_block(f"切换tab到 index={initial_tab or 0}"):
+                    view.tab_widget.setCurrentIndex(0 if initial_tab is
+                                                    None else initial_tab)
 
     def get_current_page_id(self) -> str:
         """获取当前页面标识（用于保存到 settings.last_page）"""

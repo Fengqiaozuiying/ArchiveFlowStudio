@@ -158,14 +158,16 @@ QProgressBar::chunk {
 /* ========== 滚动条 ========== */
 QScrollBar:vertical {
     background-color: #1e1e1e;
-    width: 10px;
-    border-radius: 5px;
+    width: 14px;
+    margin: 14px 0px;
+    border-radius: 7px;
 }
 
 QScrollBar::handle:vertical {
     background-color: #3c3c3c;
-    border-radius: 5px;
+    border-radius: 6px;
     min-height: 30px;
+    margin: 1px;
 }
 
 QScrollBar::handle:vertical:hover {
@@ -173,19 +175,75 @@ QScrollBar::handle:vertical:hover {
 }
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
+    subcontrol-origin: margin;
+    background-color: #2d2d2d;
+    border: 1px solid #3c3c3c;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+}
+
+QScrollBar::add-line:vertical:hover, QScrollBar::sub-line:vertical:hover {
+    background-color: #3c3c3c;
+}
+
+QScrollBar::add-line:vertical {
+    subcontrol-position: bottom;
+    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
+}
+
+QScrollBar::sub-line:vertical {
+    subcontrol-position: top;
+    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background-color: #1e1e1e;
 }
 
 QScrollBar:horizontal {
     background-color: #1e1e1e;
-    height: 10px;
-    border-radius: 5px;
+    height: 14px;
+    margin: 0px 14px;
+    border-radius: 7px;
 }
 
 QScrollBar::handle:horizontal {
     background-color: #3c3c3c;
-    border-radius: 5px;
+    border-radius: 6px;
     min-width: 30px;
+    margin: 1px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background-color: #4c4c4c;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    subcontrol-origin: margin;
+    background-color: #2d2d2d;
+    border: 1px solid #3c3c3c;
+    height: 14px;
+    width: 14px;
+    border-radius: 4px;
+}
+
+QScrollBar::add-line:horizontal:hover, QScrollBar::sub-line:horizontal:hover {
+    background-color: #3c3c3c;
+}
+
+QScrollBar::add-line:horizontal {
+    subcontrol-position: right;
+    image: url(src/resources/icons/spinbox/arrow_combo_dark.svg);
+}
+
+QScrollBar::sub-line:horizontal {
+    subcontrol-position: left;
+    image: url(src/resources/icons/spinbox/arrow_combo_dark.svg);
+}
+
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background-color: #1e1e1e;
 }
 
 /* ========== 复选框 ========== */
@@ -490,21 +548,6 @@ QScrollArea#settings_scroll {
     background-color: #1e1e1e;
     border: 1px solid #3c3c3c;
     border-radius: 4px;
-}
-
-QScrollArea#settings_scroll QScrollBar:vertical {
-    background-color: #1e1e1e;
-    width: 8px;
-}
-
-QScrollArea#settings_scroll QScrollBar::handle:vertical {
-    background-color: #3c3c3c;
-    border-radius: 4px;
-    min-height: 30px;
-}
-
-QScrollArea#settings_scroll QScrollBar::handle:vertical:hover {
-    background-color: #4c4c4c;
 }
 
 /* ========== 设置面板 - 底部提示栏 ========== */

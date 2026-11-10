@@ -95,6 +95,10 @@ class SettingsTab(QWidget):
         web_group = self._create_web_server_group()
         content_layout.addWidget(web_group)
 
+        # Debug 性能追踪
+        debug_group = self._create_debug_group()
+        content_layout.addWidget(debug_group)
+
         content_layout.addStretch()
 
         self._scroll_area.setWidget(self._scroll_content)
@@ -373,6 +377,29 @@ class SettingsTab(QWidget):
         self.web_host_edit.setEnabled(checked)
         self.web_port_spin.setEnabled(checked)
 
+    def _create_debug_group(self) -> QGroupBox:
+        self.debug_group = QGroupBox(self.tr("Debug 操作日志"))
+        layout = QGridLayout(self.debug_group)
+
+        self.debug_mode_check = SVGCheckBox(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
+        self.debug_mode_check.setChecked(False)
+        layout.addWidget(self.debug_mode_check, 0, 0, 1, 2)
+        self._register_hint(
+            self.debug_mode_check,
+            self.
+            tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"
+               ))
+
+        self.debug_hint_label = QLabel(
+            self.tr(
+                "💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。"))
+        self.debug_hint_label.setStyleSheet(
+            "color: #9b59b6; font-size: 11px; padding: 4px 0;")
+        self.debug_hint_label.setWordWrap(True)
+        layout.addWidget(self.debug_hint_label, 1, 0, 1, 2)
+
+        return self.debug_group
+
     def _navigate_to(self, index: int):
         groups = [
             self.theme_group,
@@ -381,6 +408,7 @@ class SettingsTab(QWidget):
             self.schedule_group,
             self.task_mgmt_group,
             self.web_server_group,
+            self.debug_group,
         ]
         if 0 <= index < len(groups):
             group = groups[index]
@@ -449,6 +477,9 @@ class SettingsTab(QWidget):
             getattr(self.settings, 'web_server_port', 8765))
         self._on_web_enabled_toggled(self.web_enabled_check.isChecked())
 
+        self.debug_mode_check.setChecked(
+            getattr(self.settings, 'debug_mode', False))
+
     def _save_settings(self):
         """保存设置"""
         theme_map = {
@@ -487,7 +518,12 @@ class SettingsTab(QWidget):
         ) or "0.0.0.0"
         self.settings.web_server_port = self.web_port_spin.value()
 
+        self.settings.debug_mode = self.debug_mode_check.isChecked()
+
         try:
+            from ...utils.user_operation_logger import operation_logger
+            operation_logger.set_enabled(self.settings.debug_mode)
+
             settings_path = get_config_path("settings.json")
             settings_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -496,6 +532,9 @@ class SettingsTab(QWidget):
                           f,
                           ensure_ascii=False,
                           indent=2)
+
+            operation_logger.log_setting("debug_mode",
+                                         new=str(self.settings.debug_mode))
 
             theme_manager = get_theme_manager()
             theme = self.settings.theme
@@ -518,9 +557,14 @@ class SettingsTab(QWidget):
                     theme = ThemeMode.LIGHT
 
             theme_manager.set_theme(theme)
+            operation_logger.log_setting("theme", new=str(self.settings.theme))
 
             from ...utils.translator import set_language
             set_language(self.settings.language.value)
+            operation_logger.log_setting("language",
+                                         new=str(self.settings.language.value))
+
+            operation_logger.log("保存全局设置")
 
             self.settings_changed.emit()
 
@@ -611,6 +655,12 @@ class SettingsTab(QWidget):
         self.web_port_label.setText(self.tr("监听端口:"))
         self.web_info_label.setText(
             self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
+
+        self.debug_group.setTitle(self.tr("Debug 操作日志"))
+        self.debug_mode_check.setText(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
+        self.debug_hint_label.setText(
+            self.tr(
+                "💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。"))
 
         self.hint_label.setText(DEFAULT_HINT)
 

@@ -1,0 +1,8 @@
+﻿python : C:\MyCodeSpace\90.Self Develop\Python\LogFiles_Auto_CleanZip\.venv\Scripts\python.exe: can't open file 'C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\main.py': [Errno 2] No such 
+file or directory
+所在位置 行:1 字符: 22
++ $env:DEBUG_PERF='1'; python main.py 2>&1 | Out-File -FilePath 'perf_o ...
++                      ~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\MyCodeSpace\...le or directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

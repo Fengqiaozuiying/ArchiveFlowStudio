@@ -113,6 +113,9 @@ class GlobalSettings:
     web_server_host: str = "0.0.0.0"  # 监听地址 (0.0.0.0 允许局域网)
     web_server_port: int = 8765  # 监听端口
 
+    # Debug / 性能追踪
+    debug_mode: bool = False  # 开启后记录程序操作及耗时至 Debug 日志
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -142,6 +145,7 @@ class GlobalSettings:
             'web_server_enabled': self.web_server_enabled,
             'web_server_host': self.web_server_host,
             'web_server_port': self.web_server_port,
+            'debug_mode': self.debug_mode,
         }
 
     @classmethod
@@ -179,7 +183,8 @@ class GlobalSettings:
                    sidebar_show_logo=data.get('sidebar_show_logo', True),
                    web_server_enabled=data.get('web_server_enabled', False),
                    web_server_host=data.get('web_server_host', '0.0.0.0'),
-                   web_server_port=data.get('web_server_port', 8765))
+                   web_server_port=data.get('web_server_port', 8765),
+                   debug_mode=data.get('debug_mode', False))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

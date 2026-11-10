@@ -171,7 +171,11 @@ def run_gui_mode():
     from src.utils.logger import configure_logging
     from src.utils.constants import LOG_DIR_NAME
     from src.utils.path_utils import get_project_root
+    from src.utils.performance_profiler import profiler
+    from src.utils.user_operation_logger import operation_logger
     configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
+
+    profiler.info("configure_logging 完成")
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
@@ -184,6 +188,8 @@ def run_gui_mode():
     app.setStyle("Fusion")
 
     _set_app_icon(app)
+
+    profiler.info("QApplication 创建完成")
 
     # ========== 启动画面 ==========
     from src.gui.splash_screen import SplashScreen
@@ -227,16 +233,21 @@ def run_gui_mode():
     from src.utils.translator import init_default_translator
     from src.core.core_Modules import ModuleRegistry
 
-    ModuleRegistry().discover()
+    with profiler.trace_block("模块发现 ModuleRegistry.discover()"):
+        ModuleRegistry().discover()
 
     step("Loading task configuration...", 40)
 
     cfg = str(MACHINES_CONFIG_PATH)
-    temp_controller = TaskController(cfg)
+    with profiler.trace_block("TaskController 创建"):
+        temp_controller = TaskController(cfg)
 
     step("Initializing global settings...", 55)
 
-    global_settings = temp_controller.get_global_settings()
+    with profiler.trace_block("加载全局设置 get_global_settings"):
+        global_settings = temp_controller.get_global_settings()
+
+    operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
 
     step("Loading machine profiles...", 70)
 
@@ -245,13 +256,15 @@ def run_gui_mode():
 
     step("Loading translations...", 80)
 
-    init_default_translator(global_settings.language.value)
+    with profiler.trace_block("加载翻译 init_default_translator"):
+        init_default_translator(global_settings.language.value)
 
     step("Building main window...", 90)
 
     from src.gui.main_window import MainWindow
 
-    window = MainWindow(cfg, global_settings=global_settings)
+    with profiler.trace_block("MainWindow 构建"):
+        window = MainWindow(cfg, global_settings=global_settings)
 
     step("Starting up...", 98)
 

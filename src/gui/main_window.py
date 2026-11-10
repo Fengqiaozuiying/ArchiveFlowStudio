@@ -14,6 +14,7 @@ from ..controllers.task_controller import TaskController
 from ..models.enums import TaskStatus
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
+from ..utils.performance_profiler import profiler
 from .theme import get_theme_manager, ThemeMode
 from .title_bar import TitleBar
 from .status_bar import StatusBar
@@ -35,7 +36,8 @@ class MainWindow(QMainWindow):
         self._apply_window_icon()
 
         self.config_path = config_path
-        self.task_controller = TaskController(config_path)
+        with profiler.trace_block("MainWindow.__init__ → 创建 TaskController"):
+            self.task_controller = TaskController(config_path)
         self._global_settings = global_settings
         self.drag_position = None
         self._current_theme = None
@@ -48,17 +50,26 @@ class MainWindow(QMainWindow):
         self._sticky_window = None
         self._web_server = None
 
-        self._setup_ui()
-        self._connect_signals()
+        with profiler.trace_block("MainWindow.__init__ → _setup_ui"):
+            self._setup_ui()
+        with profiler.trace_block("MainWindow.__init__ → _connect_signals"):
+            self._connect_signals()
         QApplication.instance().installEventFilter(self)
-        self._setup_timers()
+        with profiler.trace_block("MainWindow.__init__ → _setup_timers"):
+            self._setup_timers()
 
         self.setMinimumSize(900, 620)
-        self._apply_screen_adaptive_size()
-        self._restore_window_geometry()
+        with profiler.trace_block(
+                "MainWindow.__init__ → _apply_screen_adaptive_size"):
+            self._apply_screen_adaptive_size()
+        with profiler.trace_block(
+                "MainWindow.__init__ → _restore_window_geometry"):
+            self._restore_window_geometry()
 
-        self._setup_tray()
-        self._setup_web_server()
+        with profiler.trace_block("MainWindow.__init__ → _setup_tray"):
+            self._setup_tray()
+        with profiler.trace_block("MainWindow.__init__ → _setup_web_server"):
+            self._setup_web_server()
 
     def _apply_window_icon(self):
         try:

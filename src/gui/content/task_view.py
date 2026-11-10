@@ -12,6 +12,7 @@ from typing import Optional
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskStatus
 from ...utils.icon_loader import get_icon_loader
+from ...utils.performance_profiler import profiler
 from .task_info_panel import TaskInfoPanel
 from .task_files_tab import TaskFilesTab
 from .task_logs_tab import TaskLogsTab
@@ -47,8 +48,8 @@ class TaskView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # 任务信息面板 (顶部)
-        self.info_panel = TaskInfoPanel(self.task_id, self.controller)
+        with profiler.trace_block("TaskView → TaskInfoPanel"):
+            self.info_panel = TaskInfoPanel(self.task_id, self.controller)
         layout.addWidget(self.info_panel)
 
         # 分割线
@@ -61,16 +62,16 @@ class TaskView(QWidget):
         self.tab_widget = QTabWidget()
         self.tab_widget.setObjectName("task_tabs")
 
-        # 文件列表Tab
-        self.files_tab = TaskFilesTab(self.task_id, self.controller)
+        with profiler.trace_block("TaskView → TaskFilesTab"):
+            self.files_tab = TaskFilesTab(self.task_id, self.controller)
         self.tab_widget.addTab(self.files_tab, self.tr("文件列表"))
 
-        # 日志Tab
-        self.logs_tab = TaskLogsTab(self.task_id, self.controller)
+        with profiler.trace_block("TaskView → TaskLogsTab"):
+            self.logs_tab = TaskLogsTab(self.task_id, self.controller)
         self.tab_widget.addTab(self.logs_tab, self.tr("运行日志"))
 
-        # 设置Tab
-        self.settings_tab = TaskSettingsTab(self.task_id, self.controller)
+        with profiler.trace_block("TaskView → TaskSettingsTab (最重!)"):
+            self.settings_tab = TaskSettingsTab(self.task_id, self.controller)
         self.tab_widget.addTab(self.settings_tab, self.tr("任务设置"))
 
         self.tab_widget.tabBar().setIconSize(QSize(16, 16))

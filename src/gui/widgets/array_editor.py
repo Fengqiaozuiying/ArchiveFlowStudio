@@ -109,6 +109,26 @@ def _apply_container_style(widget: QWidget, level: int):
 
 
 # ====================================================================== #
+# ObjectFormWidget（object 类型设置的表单容器）                            #
+# ====================================================================== #
+class ObjectFormWidget(QWidget):
+    """object 类型设置项的表单容器 —— 持有 level 并支持 apply_theme。"""
+
+    def __init__(self, schema, level: int = 2, parent=None):
+        super().__init__(parent)
+        self.schema = schema
+        self._level = level
+        self.controls: dict = {}
+        self.setObjectName("array_editor_container")
+
+    def apply_theme(self):
+        _apply_container_style(self, self._level)
+        for ctrl in self.controls.values():
+            if hasattr(ctrl, "apply_theme"):
+                ctrl.apply_theme()
+
+
+# ====================================================================== #
 # Path Edit 组件（路径选择：文件 / 文件夹）                               #
 # ====================================================================== #
 class PathEdit(QWidget):
@@ -225,8 +245,7 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         )
 
     if vt == "object" and setting.schema:
-        sub = QWidget()
-        sub.setObjectName("array_editor_container")
+        sub = ObjectFormWidget(setting.schema, level=level)
         sub_layout = QFormLayout(sub)
         sub_layout.setContentsMargins(10, 10, 10, 10)
         sub_layout.setSpacing(6)
@@ -235,12 +254,13 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         for sub_def in setting.schema:
             ctrl = create_control(sub_def, data.get(sub_def.key), level)
             ctrl.setProperty("_field_key", sub_def.key)
+            sub.controls[sub_def.key] = ctrl
             lbl = QLabel(sub_def.label)
             hint = sub_def.description or sub_def.label
             lbl.setToolTip(hint)
             ctrl.setToolTip(hint)
             sub_layout.addRow(lbl, ctrl)
-        _apply_container_style(sub, level)
+        sub.apply_theme()
         return sub
 
     if vt == "boolean":
@@ -433,17 +453,26 @@ class ArrayEditor(QWidget):
         return result
 
     def set_value(self, items: Optional[List[str]]):
-        for w in list(self._rows):
-            self._inner_layout.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
-        self._ph_widget = None
+        if getattr(self, "_last_value", None) == items:
+            return
+        self._last_value = list(items) if items else None
+        self.setUpdatesEnabled(False)
+        self.blockSignals(True)
+        try:
+            for w in list(self._rows):
+                self._inner_layout.removeWidget(w)
+                w.deleteLater()
+            self._rows.clear()
+            self._ph_widget = None
 
-        if items:
-            for v in items:
-                self._add_row(str(v))
-        else:
-            self._show_placeholder()
+            if items:
+                for v in items:
+                    self._add_row(str(v))
+            else:
+                self._show_placeholder()
+        finally:
+            self.blockSignals(False)
+            self.setUpdatesEnabled(True)
 
     def row_count(self) -> int:
         return len(self._rows)
@@ -647,18 +676,48 @@ class StructArrayEditor(QWidget):
         return result
 
     def set_value(self, items: Optional[List[dict]]):
-        while self._tabs.count() > 0:
-            w = self._tabs.widget(0)
-            self._tabs.removeTab(0)
-            if w is not None:
-                w.deleteLater()
-        self._empty_widget = None
+        if getattr(self, "_last_value", None) == items:
+            return
+        self._last_value = [dict(it) for it in items] if items else None
+        self.setUpdatesEnabled(False)
+        self.blockSignals(True)
+        try:
+            while self._tabs.count() > 0:
+                w = self._tabs.widget(0)
+                self._tabs.removeTab(0)
+                if w is not None:
+                    w.deleteLater()
+            self._empty_widget = None
 
-        if items:
-            for item in items:
-                self._add_tab(item)
-        else:
-            self._show_empty_tab()
+            if items:
+                for idx, item in enumerate(items):
+                    self._build_tab(item, idx + 1)
+            else:
+                self._show_empty_tab()
+        finally:
+            self.blockSignals(False)
+            self.setUpdatesEnabled(True)
+
+    def _build_tab(self, data: dict, label_index: int):
+        form = _StructForm(self.schema, data, level=self._level + 1)
+
+        del_btn = QPushButton("✕ 删除")
+        del_btn.setObjectName("del_btn")
+        del_btn.clicked.connect(lambda _, f=form: self._remove_form(f))
+
+        form_main = QVBoxLayout()
+        form_main.setContentsMargins(0, 0, 0, 0)
+        form_main.addWidget(form, 1)
+
+        del_wrap = QHBoxLayout()
+        del_wrap.addStretch()
+        del_wrap.addWidget(del_btn)
+        form_main.addLayout(del_wrap)
+
+        wrapper = QWidget()
+        wrapper.setLayout(form_main)
+
+        self._tabs.addTab(wrapper, f"{self.item_label} {label_index}")
 
     def tab_count(self) -> int:
         if hasattr(self, "_empty_widget") and self._empty_widget is not None:
