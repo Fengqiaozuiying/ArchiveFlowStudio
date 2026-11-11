@@ -16,7 +16,8 @@
       "tick_interval": "0.15",
       "scan_max_children": 20,
       "simulate_error_count": 0,
-      "force_result": "success"
+      "force_result": "success",
+      "on_failure": "continue"
     },
     "File_Handler": {
       "enabled": true,
@@ -52,8 +53,11 @@
       "target_directory": "",
       "save_depth": 4,
       "time_threshold": 100,
-      "arguments": "t7z-mx5-mmt2",
-      "compression_engine": "system_7z",
+      "compression_format": "7z",
+      "compression_level": "normal",
+      "compression_threads": 0,
+      "extra_arguments": "",
+      "compression_engine": "bundled",
       "seven_zip_path": "C:/Program Files/7-Zip/7z.exe",
       "name_separator": "_",
       "name_include_timestamp": true,
@@ -63,6 +67,9 @@
         "File_Handler"
       ],
       "require_completion_from": [
+        "File_Handler"
+      ],
+      "require_freshness_from": [
         "File_Handler"
       ],
       "on_failure": "continue"
@@ -80,5 +87,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "d34a459b",
-  "last_run_end_time": "2026-11-11T13:29:15.227415"
+  "last_run_end_time": "2026-11-11T14:43:25.522586"
 }

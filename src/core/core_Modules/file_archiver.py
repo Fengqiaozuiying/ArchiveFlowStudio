@@ -503,7 +503,7 @@ class FileArchiver:
             base = sys._MEIPASS
         else:
             base = os.path.abspath(".")
-        bundled = os.path.join(base, "Modules", "Sevenzip", "7z2409-extra",
+        bundled = os.path.join(base, "src", "resources", "bin", "7zip",
                                "7za.exe")
         return bundled
 
