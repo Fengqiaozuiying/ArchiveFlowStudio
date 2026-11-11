@@ -108,7 +108,7 @@ class ModuleContext:
         if self._ani_started:
             return
         self._ani_started = True
-        self._ani = animate(25, 12)
+        self._ani = animate(self.backend == 'gui', 25, 12)
         self._ani.reset()
         self._ani_stop.clear()
         self._ani_thread = threading.Thread(target=self._ani_loop, daemon=True)
@@ -144,19 +144,16 @@ class ModuleContext:
         if not meta:
             return None
 
+        sep = "&nbsp;" if ani.html_mode else " "
         parts = []
-
         progress = meta.get('progress')
-        if progress is not None:
-            bar = ani.next1(progress) + ani.next2() + '|'
-        else:
-            bar = ani.next2() + '|'
+        bar = ani.mergeBar_next(progress)
 
         parts.append(bar)
 
         extra = meta.get('data') or []
         if extra:
-            parts.append("/".join(str(d) for d in extra))
+            parts.append(ani.esc("/".join(str(d) for d in extra)))
         parts.append(f"[{progress:.0f}%]" if progress is not None else "")
         parts.append(ani.timetake())
 
@@ -172,9 +169,9 @@ class ModuleContext:
             tail = action
 
         if tail:
-            parts.append(tail)
+            parts.append(ani.esc(tail))
 
-        return " ".join(parts)
+        return sep.join(parts)
 
     # ------------------------------------------------------------------
     # 翻译
@@ -279,13 +276,14 @@ class ModuleContext:
             self._tick_meta.update(meta)
 
     def tick_action(self, action: str, msg: str):
-        """薄包装 — 等价于 tick(action=action, filename=msg)"""
+        """薄包装 — 等价于 tick(action=action, filename=msg),而且会重置计时状态"""
         if len(msg) > 25:
             msg = ".." + msg[-25:]
         with self._tick_lock:
             self._tick_meta['action'] = action
             self._tick_meta['filename'] = msg
         self._ensure_ani_running()
+        self._ani.reset()
 
     def tick_done(self):
         """停止动画线程, 清空 tick 元数据, 通知 GUI 动画结束"""
@@ -903,16 +901,27 @@ class LogArchiveManager:
                             folder_fully_done = False
                             break
                     else:
-                        self._notify_folder_status(folder_idx, module.name,
-                                                   module.display_name, "done")
-                        if module.name not in folder.module_status:
-                            folder.set_module_status(module.name,
-                                                     success=True,
-                                                     completion=100.0,
-                                                     all_done=True)
+                        module_own = folder.module_status.get(module.name)
+                        if module_own and not module_own.get("success", True):
+                            self._notify_folder_status(
+                                folder_idx, module.name, module.display_name,
+                                "fail", {
+                                    "error_message":
+                                    module_own.get("error_message", "")
+                                })
+                            self._flush_locker("⚠︎")
+                        else:
+                            self._notify_folder_status(folder_idx, module.name,
+                                                       module.display_name,
+                                                       "done")
+                            if module.name not in folder.module_status:
+                                folder.set_module_status(module.name,
+                                                         success=True,
+                                                         completion=100.0,
+                                                         all_done=True)
+                            self._flush_locker("✅")
 
                     self._finished_pairs.add((folder_idx, module.name))
-                    self._flush_locker("✅")
                     self._report_progress()
                     if self.pause_event and self.pause_event.is_set():
                         while self.pause_event.is_set():

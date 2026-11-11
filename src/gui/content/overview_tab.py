@@ -9,7 +9,7 @@ from typing import Optional
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QFrame, QGridLayout, QScrollArea, QProgressBar)
 from PySide6.QtCore import Qt, QEvent, Signal, QTimer, QRectF
-from PySide6.QtGui import QPainter, QMouseEvent, QPixmap
+from PySide6.QtGui import QPainter, QMouseEvent, QPixmap, QTextDocumentFragment
 from PySide6.QtSvg import QSvgRenderer
 
 from ...controllers.task_controller import TaskController
@@ -260,7 +260,7 @@ class _TaskRow(QFrame):
             QLabel {{ font-size: 14px; font-weight: bold; color: {name_color}; background: transparent; }}
         """)
         self._sub.setStyleSheet(f"""
-            QLabel {{ font-family: Consolas; font-size: 11px; color: {sub_color}; background: transparent; }}
+            QLabel {{ font-family: "Source Code Pro", "Lucida Console", Consolas, monospace; font-size: 11px; color: {sub_color}; background: transparent; }}
         """)
         self._status.setStyleSheet(f"""
             QLabel {{ font-size: 12px; font-weight: 600; background: transparent; }}
@@ -329,7 +329,9 @@ class _TaskRow(QFrame):
             else:
                 sub_parts.append(f"倒计时 {s}s")
         if tick_message:
-            sub_parts.append(tick_message[:60])
+            # GUI 模式 tick 帧为 HTML (色块进度条), 概览页只显示摘要, 先转纯文本
+            plain = QTextDocumentFragment.fromHtml(tick_message).toPlainText()
+            sub_parts.append(plain[:60])
         elif current_file:
             sub_parts.append(current_file[:60])
 

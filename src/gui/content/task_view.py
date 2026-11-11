@@ -213,10 +213,8 @@ class TaskView(QWidget):
 
         if msg_type == 'tick':
             self._tick_active = True
-            width = max(120, self.log_preview.viewport().width() - 16)
-            display = QFontMetrics(self.log_preview.font()).elidedText(
-                text, Qt.ElideRight, width)
-            self.log_preview.setPlainText(display)
+            # tick 帧在 GUI 模式下已是 HTML (色块进度条), 直接渲染
+            self.log_preview.setHtml(text)
             self.log_preview.setStyleSheet(self._tick_active_style())
             return
 

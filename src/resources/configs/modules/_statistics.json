@@ -12,21 +12,21 @@
   {
     "module_name": "File_Handler",
     "display_name": "文件处理模块",
-    "success_count": 314,
+    "success_count": 323,
     "failed_count": 0,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 293,
-    "last_run_time": "2026-11-11T14:43:25"
+    "run_count": 301,
+    "last_run_time": "2026-11-11T17:37:43"
   },
   {
     "module_name": "File_Archiver",
     "display_name": "文件压缩模块",
-    "success_count": 6,
-    "failed_count": 0,
+    "success_count": 16,
+    "failed_count": 7,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 4,
-    "last_run_time": "2026-11-11T14:43:25"
+    "run_count": 19,
+    "last_run_time": "2026-11-11T18:13:29"
   }
 ]

@@ -4,6 +4,7 @@
 """
 
 import time
+import html
 import random
 from typing import List, Tuple
 
@@ -36,7 +37,10 @@ class animate:
     用于在命令行中显示进度条和动画效果
     """
 
-    def __init__(self, len1: int = 25, len2: int = 12):
+    def __init__(self,
+                 html_mode: bool = False,
+                 len1: int = 25,
+                 len2: int = 12):
         """
         初始化动画
         
@@ -46,6 +50,13 @@ class animate:
         """
         # 随机选择动画类型
         ty = random.randint(0, len(ANIMATE_TYPES) - 1)
+
+        self.html_mode = html_mode
+        if self.html_mode:
+            self.esc = lambda s: html.escape(s, quote=False).replace(
+                ' ', '&nbsp;')
+        else:
+            self.esc = lambda s: s
 
         # 进度条参数
         self.len1 = len1
@@ -81,13 +92,21 @@ class animate:
 
         self.bb = len(self.dire2) * [self.s[0] * self.len2]
 
-    def next1(self, progress: int) -> str:
+    def _advance(self, prog: int):
+        """推进箭头位置 (next1 / next1_html 共用, 保证两种模式状态一致)"""
+        if self.loca + self.dire1 >= self.len1 or self.loca + self.dire1 < prog:
+            self.dire1 *= -1
+        else:
+            self.loca += self.dire1
+
+    def next1(self, progress: int, fill_color: str = "#007acc") -> str:
         """
-        生成进度条
+        生成进度条 (纯文本, 用于 CLI 模式)
         
         Args:
             progress: 进度百分比 (-1表示无进度)
-            
+            html_mode: 是否生成 HTML 进度条 (默认 False)
+            fill_color: 填充色 (默认应用主题强调色 #007acc)
         Returns:
             str: 进度条字符串
         """
@@ -95,15 +114,37 @@ class animate:
             return ""
 
         prog = int(progress / 100 * self.len1)
-        a = '█' * prog + " " * (self.len1 - prog)
-        a = a[0:self.loca] + "-><"[self.dire1] + a[self.loca + 1:]
 
-        if self.loca + self.dire1 >= self.len1 or self.loca + self.dire1 < prog:
-            self.dire1 *= -1
-        else:
-            self.loca += self.dire1
+        if not self.html_mode:
+            a = '█' * prog + " " * (self.len1 - prog)
+            a = a[0:self.loca] + "-><"[self.dire1] + a[self.loca + 1:]
+            self._advance(prog)
+            return a
 
-        return "|" + a
+        # HTML 模式下生成HTML 实心色条, 用于 GUI 模式, 不依赖字体
+        arrow = "-><"[self.dire1]
+
+        cells = ['F' if i < prog else ' ' for i in range(self.len1)]
+        cells[self.loca] = 'A'
+        self._advance(prog)
+        out = []
+        i = 0
+        while i < self.len1:
+            if cells[i] == 'F':
+                j = i
+                while j < self.len1 and cells[j] == 'F':
+                    j += 1
+                out.append(f'<span style="background-color:{fill_color};">' +
+                           '&nbsp;' * (j - i) + '</span>')
+                i = j
+            elif cells[i] == 'A':
+                out.append(html.escape(arrow))
+                i += 1
+            else:
+                out.append('&nbsp;')
+                i += 1
+
+        return "".join(out)
 
     def _judge(self):
         """判断动画状态"""
@@ -160,7 +201,7 @@ class animate:
                               b[k]) + b[k + 1:]
 
         self.i += 1
-        return "|" + b
+        return b
 
     def timetake(self) -> str:
         """
@@ -170,4 +211,36 @@ class animate:
             str: 格式化时间字符串
         """
         timing = time.perf_counter() - self.zipstartT
-        return f"<{int(timing//3600):02d}:{int(timing%3600//60):02d}:{int(timing%60):02d}>"
+        ret = f"<{int(timing//3600):02d}:{int(timing%3600//60):02d}:{int(timing%60):02d}>"
+        return self.esc(ret)
+
+    def mergeBar_next(self,
+                      progress: int,
+                      link_str: str = "|",
+                      fill_color: str = "#007acc") -> str:
+        """
+            生成进度条合并进度条
+
+            Args:
+                progress: 进度百分比 (-1表示无进度)
+                fill_color: 填充色 (默认应用主题强调色 #007acc)
+
+            Returns:
+                str: 进度条字符串
+            """
+
+        if progress is not None:
+            if self.html_mode:
+                mid = [
+                    self.next1(progress, fill_color),
+                    self.esc(self.next2())
+                ]
+            else:
+                mid = [self.next1(progress), self.next2()]
+        else:
+            if self.html_mode:
+                mid = [self.esc(self.next2())]
+            else:
+                mid = [self.next2()]
+
+        return link_str.join(["", *mid, ""])

@@ -20,12 +20,9 @@ MODULE_TRANSLATIONS = {
     "FH_CheckFail": "文件已更改: %s, 需要重新执行File Handler模块, 压缩跳过",
     "FH_CheckError": "检查文件夹时间戳失败: %s",
     "TarExist": "重命名目标文件夹:'%s' 存在,\n 请重命名或将其删除后点击确认",
-    "AR_Done": "压缩完成: %s",
-    "AR_Succ": "压缩任务完成: 处理 %d 个文件",
-    "AR_Stop": "压缩任务停止",
-    "AR_Error": "压缩错误",
-    "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)",
-    "Zip_Error": "压缩错误",
+    "ContinueDel": "已完成压缩，开始删除",
+    "Stop": "压缩任务停止",
+    "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)"
 }
 
 _7Z_STANDARD_CODES = {
@@ -70,21 +67,36 @@ def _explain_exit_code(code: int) -> str:
     return f"未知返回码 ({code}/{hex_code})"
 
 
+def _is_valid_7z(path: str) -> bool:
+    """判断路径是否为真正可用的 7z 可执行文件。
+
+    过滤 Windows 的「应用执行别名」(App Execution Alias)：
+    位于 WindowsApps 目录下的同名文件是 0 字节的 stub，
+    运行时会跳转到 Microsoft Store，并非真实的 7-Zip。
+    """
+    if not path or not os.path.isfile(path):
+        return False
+    if "WindowsApps" in path:
+        return False
+    try:
+        if os.path.getsize(path) == 0:
+            return False
+    except OSError:
+        return False
+    return True
+
+
 def _resolve_system_7z_path(custom_path: str = "") -> str:
     """查找系统安装的 7z.exe 路径。
 
-    优先级：用户指定路径 > 系统 PATH > 常见安装目录。
+    优先级：用户指定路径 > 常见安装目录 > 系统 PATH。
     找不到返回空字符串。
     """
     if custom_path:
         p = custom_path.strip().strip('"')
-        if os.path.isfile(p):
+        if _is_valid_7z(p):
             return p
         return ""
-
-    path_exe = shutil.which("7z")
-    if path_exe:
-        return path_exe
 
     candidates = [
         r"C:\Program Files\7-Zip\7z.exe",
@@ -93,9 +105,30 @@ def _resolve_system_7z_path(custom_path: str = "") -> str:
         r"C:\Program Files (x86)\7-Zip\7za.exe",
     ]
     for p in candidates:
-        if os.path.isfile(p):
+        if _is_valid_7z(p):
             return p
+
+    path_exe = shutil.which("7z")
+    if _is_valid_7z(path_exe):
+        return path_exe
+
     return ""
+
+
+def _find_extra_conflicts(extra: str) -> list:
+    """找出 extra_arguments 中与分字段设置冲突的开关参数。
+
+    分字段设置已覆盖: -t (压缩格式), -mx (压缩等级), -mmt (压缩线程数)。
+    若 extra 中再次出现这些开关, 7-Zip 会按后值覆盖前面的设置,
+    造成设置失效或归档扩展名错位, 因此直接视为冲突。
+    """
+    conflicts = []
+    for tok in extra.split():
+        low = tok.lower()
+        if low.startswith("-mmt") or low.startswith("-mx") or low.startswith(
+                "-t"):
+            conflicts.append(tok)
+    return conflicts
 
 
 def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
@@ -163,6 +196,18 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                 ValidationError(
                     key="save_depth",
                     message="保存文件索引深度必须是整数",
+                ))
+
+    extra = str(values.get("extra_arguments", "") or "").strip()
+    if extra:
+        conflicts = _find_extra_conflicts(extra)
+        if conflicts:
+            errors.append(
+                ValidationError(
+                    key="extra_arguments",
+                    message=("自定义额外参数中包含与分字段设置重复的选项: %s。"
+                             "请改用对应的「压缩格式 / 压缩等级 / 压缩线程数」设置项。") %
+                    ", ".join(conflicts),
                 ))
 
     return errors
@@ -238,7 +283,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"压缩错误: {result}", level='error')
             ctx.log(f"错误码解读: {_explain_exit_code(result)}", level='error')
             manager._flush_locker(f"⚠︎{result}")
-        ctx.log(ctx.tr('AR_Stop'), level='error')
+        ctx.log(ctx.tr('Stop'), level='error')
         manager._report_progress()
         folder.set_module_status(MODULE.name,
                                  success=False,
@@ -367,26 +412,11 @@ _LEVEL_MAP = {
 
 
 def _build_zip_opts(settings: dict) -> List[str]:
-    """从新的分字段设置组装 7-Zip 命令行参数。
-
-    兼容老配置: 如果只存在 'arguments' (遗留的 t7z-mx5 格式) 而新字段都还是默认值,
-    就 fallback 到老的解析逻辑。
-    """
+    """从分字段设置组装 7-Zip 命令行参数。"""
     fmt = str(settings.get("compression_format", "7z") or "7z")
     level_key = str(settings.get("compression_level", "normal") or "normal")
     threads = settings.get("compression_threads", 0) or 0
     extra = str(settings.get("extra_arguments", "") or "").strip()
-
-    old_args = settings.get("arguments", "") or ""
-    has_new = any([
-        settings.get("compression_format") not in (None, "", "7z"),
-        settings.get("compression_level") not in (None, "", "normal"),
-        settings.get("compression_threads", 0) not in (0, None),
-        bool(settings.get("extra_arguments", "")),
-    ])
-
-    if old_args and not has_new:
-        return _parse_zip_argvs(old_args)
 
     if fmt == "gzip":
         fmt = "gz"
@@ -403,16 +433,6 @@ def _build_zip_opts(settings: dict) -> List[str]:
         opts.extend(extra_parts)
 
     return opts
-
-
-def _parse_zip_argvs(arg_str: str) -> List[str]:
-    """遗留兼容: 把 't7z-mx5-mmt2' 形式的字符串解析成 ['-t7z', '-mx5', '-mmt2']"""
-    if not arg_str:
-        return ['-t7z', '-mx5', '-mmt2']
-    if isinstance(arg_str, list):
-        return arg_str
-    parts = arg_str.replace(' ', '').split('-')
-    return [f'-{p}' for p in parts if p]
 
 
 class FileArchiver:
@@ -842,6 +862,7 @@ class FileArchiver:
         return f"{n:.1f} PiB"
 
     def _do_compress_and_delete(self, workpath: str) -> int:
+        self.ctx.tick_action("compressing", os.path.basename(workpath))
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
         if os.path.exists(list_txt):
             self._safe_remove(list_txt)
@@ -892,6 +913,8 @@ class FileArchiver:
 
         if returncode == 0:
             self.ctx.log(f"[AR]  [Created] {self.new_path_name_type}")
+            self.ctx.tick_action("packed",
+                                 os.path.basename(self.new_path_name_type))
 
             if self.ctx.debug and os.path.isfile(self.new_path_name_type):
                 arc_size = os.path.getsize(self.new_path_name_type)
@@ -904,6 +927,7 @@ class FileArchiver:
                     level='debug')
 
             if self.delete:
+                self.ctx.tick_action("deleting", os.path.basename(workpath))
                 self.ctx.log(f"开始删除源文件: {workpath}")
                 if self._safe_remove(workpath):
                     self.ctx.log(f"[AR]  [Deleted] {workpath}")
@@ -961,17 +985,24 @@ class FileArchiver:
                 has_marker = self._check_delete_marker(self.path)
                 if has_marker:
                     self._clear_delete_marker(self.path)
+                    self.ctx.tick_action(
+                        "deleting",
+                        os.path.basename(self.path) +
+                        self.ctx.tr("ContinueDel"))
                     if self._safe_remove(self.path):
                         self.ctx.log(f"[AR]  [Deleted] {self.path}")
-                        return 0
+                        returncode = 0
+                        return returncode
                     else:
                         self._write_delete_marker(self.path)
                         self.ctx.log(f"删除失败，已重写标志等待下次: {self.path}",
                                      level='error')
-                        return -90
+                        returncode = -90
+                        return returncode
                 else:
                     self.ctx.log(f"当前路径已是 workpath 但无标志，重新压缩: {self.path}")
-                    return self._do_compress_and_delete(self.path)
+                    returncode = self._do_compress_and_delete(self.path)
+                    return returncode
 
             # ======================================================
             # 分支 B: 正常新文件夹
@@ -979,69 +1010,98 @@ class FileArchiver:
 
             # ---- B1. workpath 不存在 → 正常流程 ----
             if not os.path.exists(workpath):
+                self.ctx.tick_action("renaming", os.path.basename(workpath))
                 self.ctx.log(f"重命名为 {workpath}")
                 if not self._safe_rename(self.path, workpath):
                     self.ctx.log(f"重命名失败 {self.path}", level='error')
-                    return -71
+                    returncode = -71
+                    return returncode
                 renamed_successfully = True
-                return self._do_compress_and_delete(workpath)
+                returncode = self._do_compress_and_delete(workpath)
+                return returncode
 
             # ---- B2. workpath 存在 ----
             # ---- B2a. 有标志且时间未变 → 删 workpath（删不掉就改名让开）----
             if self._check_delete_marker(workpath):
                 self._clear_delete_marker(workpath)
+                self.ctx.tick_action("evicting", os.path.basename(workpath))
                 if not self._evict_workpath(workpath):
                     self._write_delete_marker(workpath)
-                    return -90
+                    returncode = -90
+                    return returncode
 
+                self.ctx.tick_action("renaming", os.path.basename(workpath))
                 self.ctx.log(f"重命名为 {workpath}")
                 if not self._safe_rename(self.path, workpath):
                     self.ctx.log(f"重命名失败 {self.path}", level='error')
-                    return -71
+                    returncode = -71
+                    return returncode
                 renamed_successfully = True
-                return self._do_compress_and_delete(workpath)
+                returncode = self._do_compress_and_delete(workpath)
+                return returncode
 
             # ---- B2b. 有标志但时间变了 → 合并后一起压缩 ----
             if os.path.exists(os.path.join(workpath, self._MARKER_NAME)):
                 self.ctx.log(f"workpath 有标志但时间已变，合并当前文件夹后一起压缩")
                 self._clear_delete_marker(workpath)
                 try:
+                    self.ctx.tick_action(
+                        "merging",
+                        f"{os.path.basename(self.path)} → {os.path.basename(workpath)}"
+                    )
                     if self._merge_folders(self.path, workpath):
+                        self.ctx.tick_action("deleting",
+                                             os.path.basename(self.path))
                         self._safe_remove(self.path)
                         renamed_successfully = True
-                        return self._do_compress_and_delete(workpath)
+                        returncode = self._do_compress_and_delete(workpath)
+                        return returncode
                     else:
-                        return -70
+                        returncode = -70
+                        return returncode
                 except Exception as e:
                     self.ctx.log(f"合并文件夹失败: {e}", level='error')
-                    return -70
+                    returncode = -70
+                    return returncode
 
             # ---- B2c. 无标志 → 旧压缩失败遗留，合并回当前文件夹 ----
             self.ctx.log(self.ctx.tr('TarExist') % workpath, level='error')
             try:
+                self.ctx.tick_action(
+                    "merging",
+                    f"{os.path.basename(workpath)} → {os.path.basename(self.path)}"
+                )
                 if self._merge_folders(workpath, self.path):
+                    self.ctx.tick_action("delete", os.path.basename(workpath))
                     self._safe_remove(workpath)
                 else:
-                    return -70
+                    returncode = -70
+                    return returncode
             except Exception as e:
                 self.ctx.log(f"合并已存在文件夹失败: {e}", level='error')
-                return -70
+                returncode = -70
+                return returncode
 
             if not os.path.exists(workpath):
+                self.ctx.tick_action("renaming", os.path.basename(workpath))
                 self.ctx.log(f"重命名为 {workpath}")
                 if not self._safe_rename(self.path, workpath):
                     self.ctx.log(f"重命名失败 {self.path}", level='error')
-                    return -71
+                    returncode = -71
+                    return returncode
                 renamed_successfully = True
-                return self._do_compress_and_delete(workpath)
+                returncode = self._do_compress_and_delete(workpath)
+                return returncode
 
         except KeyboardInterrupt:
             self.interrupted = True
             self.ctx.log("压缩任务被用户中断")
-            return -99
+            returncode = -99
+            return returncode
         except Exception as e:
             self.ctx.log(f"压缩过程中出现意外错误: {e}", level='error')
-            return -100
+            returncode = -100
+            return returncode
         finally:
             if renamed_successfully:
                 should_restore = (returncode != 0 or self.interrupted
