@@ -436,10 +436,14 @@ class SettingsTab(QWidget):
             ThemeMode.LIGHT: 1,
             ThemeMode.DARK: 2
         }.get(self.settings.theme, 0)
+        self.theme_combo.blockSignals(True)
         self.theme_combo.setCurrentIndex(theme_index)
+        self.theme_combo.blockSignals(False)
 
+        self.lang_combo.blockSignals(True)
         self.lang_combo.setCurrentIndex(1 if self.settings.language ==
                                         Language.EN_US else 0)
+        self.lang_combo.blockSignals(False)
 
         startup_map = {
             StartupPage.LAST: 0,
@@ -453,7 +457,9 @@ class SettingsTab(QWidget):
         }
         sp = getattr(self.settings, 'startup_page',
                      StartupPage.LAST) or StartupPage.LAST
+        self.startup_combo.blockSignals(True)
         self.startup_combo.setCurrentIndex(startup_map.get(sp, 0))
+        self.startup_combo.blockSignals(False)
 
         self.schedule_spin.setValue(self.settings.global_schedule_time or 3600)
         self.max_parallel_spin.setValue(

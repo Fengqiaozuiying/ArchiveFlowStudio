@@ -204,6 +204,28 @@ class ContentWidget(QWidget):
         else:
             self.show_modules_home()
 
+    def _create_task_view(self, task_id: str) -> Optional[TaskView]:
+        task = self.task_controller.get_task(task_id)
+        if not task:
+            return None
+        with profiler.trace_block(f"新建 TaskView [{task_id}]"):
+            view = TaskView(task_id, self.task_controller)
+        self.task_views[task_id] = view
+        view.settings_saved.connect(self.task_settings_saved.emit)
+        view.task_stop_requested.connect(self.task_stop_requested.emit)
+        view.settings_tab.status_message.connect(self.status_message.emit)
+        self.stacked.addWidget(view)
+        return view
+
+    def warmup_tasks(self, task_ids: list, progress_callback=None):
+        total = len(task_ids)
+        for idx, tid in enumerate(task_ids):
+            if tid in self.task_views:
+                continue
+            self._create_task_view(tid)
+            if progress_callback:
+                progress_callback(idx + 1, total)
+
     def show_task(self, task_id: str, initial_tab: Optional[int] = None):
         """显示任务详情"""
         profiler.section(f"切换到任务 [{task_id}]")
@@ -215,16 +237,7 @@ class ContentWidget(QWidget):
         view_created = False
 
         if task_id not in self.task_views:
-            task = self.task_controller.get_task(task_id)
-            if task:
-                with profiler.trace_block(f"新建 TaskView [{task_id}]"):
-                    view = TaskView(task_id, self.task_controller)
-                self.task_views[task_id] = view
-                view.settings_saved.connect(self.task_settings_saved.emit)
-                view.task_stop_requested.connect(self.task_stop_requested.emit)
-                view.settings_tab.status_message.connect(
-                    self.status_message.emit)
-                self.stacked.addWidget(view)
+            if self._create_task_view(task_id):
                 view_created = True
                 profiler.info(f"TaskView 已创建, 初始tab={initial_tab}")
 

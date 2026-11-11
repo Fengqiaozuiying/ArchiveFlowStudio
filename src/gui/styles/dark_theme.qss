@@ -462,6 +462,62 @@ QGroupBox#sub_card QLabel {
     background-color: transparent;
 }
 
+/* ========== 设置面板 - 分组框内 SVGCheckBox ========== */
+QGroupBox#section_group SVGCheckBox,
+QGroupBox#module_group SVGCheckBox,
+QGroupBox#sub_card SVGCheckBox {
+    color: #cccccc;
+    background-color: transparent;
+}
+
+/* ========== 设置面板 - 分组框内按钮 ========== */
+QGroupBox#section_group QPushButton,
+QGroupBox#module_group QPushButton,
+QGroupBox#sub_card QPushButton {
+    background-color: transparent;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    padding: 4px 10px;
+    color: #cccccc;
+}
+
+QGroupBox#section_group QPushButton:hover,
+QGroupBox#module_group QPushButton:hover,
+QGroupBox#sub_card QPushButton:hover {
+    border-color: #007acc;
+    color: #007acc;
+}
+
+/* ========== 设置面板 - 模块分隔线 ========== */
+QFrame#module_separator {
+    background-color: #3c3c3c;
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+    margin: 4px 0px;
+}
+
+/* ========== 设置面板 - 前置条件标题 ========== */
+QLabel#dep_title,
+QLabel.dep_title {
+    color: #cccccc;
+    font-weight: bold;
+    font-size: 13px;
+    padding: 2px 0px;
+}
+
+/* ========== 设置面板 - 前置条件表格 ========== */
+QTableWidget#precondition_table {
+    background-color: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 6px;
+    gridline-color: #3c3c3c;
+}
+
+QTableWidget#precondition_table::item {
+    padding: 4px 6px;
+}
+
 /* ========== 设置面板 - 导航列表 ========== */
 QListWidget#settings_nav {
     background-color: #252526;

@@ -42,7 +42,7 @@ from ...core.core_Modules import (
     ValidationError,
 )
 from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
-from ..theme import get_theme_manager, get_nested_colors
+from ..theme import get_theme_manager
 from ...models.settings import ThemeMode
 
 
@@ -271,103 +271,10 @@ class TaskSettingsTab(QWidget):
 
         outer.addWidget(bottom_bar, 0)
 
-    # ------------------------------------------------------------------ #
-    # 主题
-    # ------------------------------------------------------------------ #
-    def _style_group(self, group: QGroupBox, level: int):
-        is_dark = get_theme_manager().current_theme == ThemeMode.DARK
-        colors = get_nested_colors(is_dark, level)
-        fg = colors['fg']
-        bg = colors['bg']
-        border = colors['border']
-        group.setStyleSheet(f"""
-            QGroupBox {{
-                background-color: {bg};
-                border: 1px solid {border};
-                border-radius: 8px;
-                margin-top: 12px;
-                padding: 12px 12px 8px 12px;
-                color: {fg};
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                subcontrol-position: top left;
-                padding: 2px 10px;
-                color: {fg};
-                font-weight: bold;
-            }}
-            QGroupBox QLabel {{
-                color: {fg};
-                background-color: transparent;
-            }}
-            QGroupBox SVGCheckBox {{
-                color: {fg};
-                background-color: transparent;
-            }}
-            QGroupBox QLineEdit,
-            QGroupBox QComboBox,
-            QGroupBox QSpinBox {{
-                background-color: {bg};
-                border: 1px solid {border};
-                border-radius: 4px;
-                padding: 4px 8px;
-                color: {fg};
-            }}
-            QGroupBox QPushButton {{
-                background-color: transparent;
-                border: 1px solid {border};
-                border-radius: 4px;
-                padding: 4px 10px;
-                color: {fg};
-            }}
-            QGroupBox QPushButton:hover {{
-                border-color: #007acc;
-                color: #007acc;
-            }}
-            QFrame#module_separator {{
-                background-color: {border};
-                max-height: 1px;
-                min-height: 1px;
-                border: none;
-                margin: 4px 0px;
-            }}
-            QLabel#dep_title, .dep_title {{
-                color: {fg};
-                font-weight: bold;
-                font-size: 13px;
-                padding: 2px 0px;
-            }}
-            QTableWidget#precondition_table {{
-                background-color: {bg};
-                border: 1px solid {border};
-                border-radius: 6px;
-                gridline-color: {border};
-            }}
-            QTableWidget#precondition_table::item {{
-                padding: 4px 6px;
-            }}
-            QHeaderView::section {{
-                background-color: rgba(128,128,128,0.12);
-                color: {fg};
-                border: none;
-                border-bottom: 1px solid {border};
-                padding: 4px 6px;
-                font-weight: bold;
-            }}
-        """)
-
     def apply_theme(self, is_dark: bool):
         for child in self.findChildren(QWidget):
             if hasattr(child, "apply_theme"):
                 child.apply_theme()
-
-        for group in [
-                self.general_group, self.start_group, self.process_group,
-                self.end_group
-        ]:
-            self._style_group(group, 0)
-        for group in self.module_groups:
-            self._style_group(group, 1)
 
         self._refresh_content_icons()
 
@@ -510,7 +417,6 @@ class TaskSettingsTab(QWidget):
         adv_layout.addStretch()
         layout.addLayout(adv_layout, 3, 1, 1, 3)
 
-        self._style_group(group, 0)
         return group
 
     # ------------------------------------------------------------------ #
@@ -561,7 +467,6 @@ class TaskSettingsTab(QWidget):
         self.list_depth_hint_label = QLabel(self.tr("(递归扫描子目录的最大层数)"))
         layout.addWidget(self.list_depth_hint_label, 1, 2, 1, 2)
 
-        self._style_group(group, 0)
         return group
 
     # ------------------------------------------------------------------ #
@@ -575,7 +480,6 @@ class TaskSettingsTab(QWidget):
         hint.setWordWrap(True)
         layout = QVBoxLayout(group)
         layout.addWidget(hint)
-        self._style_group(group, 0)
         return group
 
     def _register_nested_hints(self, setting_def, control_widget):
@@ -788,7 +692,6 @@ class TaskSettingsTab(QWidget):
             self._module_table_rows[module.name] = table_row_cbs
             self.module_groups.append(group)
             self.nav_list.addItem(self.tr("%1", module.display_name))
-            self._style_group(group, 1)
 
             enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
                                     ._apply_enabled_to_widgets(checked, wlist))
@@ -1031,7 +934,6 @@ class TaskSettingsTab(QWidget):
         self._update_cleanup_state(False)
         self._update_log_save_state(False)
 
-        self._style_group(group, 0)
         return group
 
     def _update_cleanup_state(self, enabled: bool):
@@ -1727,8 +1629,6 @@ class TaskSettingsTab(QWidget):
         if task:
             self._load_module_settings(task.config)
         is_dark = get_theme_manager().current_theme.value == "dark"
-        for group in self.module_groups:
-            self._style_group(group, 1)
         self.setUpdatesEnabled(True)
         self.apply_theme(is_dark)
 

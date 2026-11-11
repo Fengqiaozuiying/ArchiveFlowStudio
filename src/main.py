@@ -208,7 +208,7 @@ def run_gui_mode():
         splash.show_message(msg, progress)
         app.processEvents()
 
-    step("Initializing application...", 5)
+    step("Initializing application...", 4)
 
     APP_INSTANCE_KEY = "AutoArchiveManager_Yingest_SingleInstance"
     shared_mem = QSharedMemory(APP_INSTANCE_KEY)
@@ -242,13 +242,13 @@ def run_gui_mode():
     with profiler.trace_block("模块发现 ModuleRegistry.discover()"):
         ModuleRegistry().discover()
 
-    step("Loading task configuration...", 15)
+    step("Loading task configuration...", 12)
 
     cfg = str(MACHINES_CONFIG_PATH)
     with profiler.trace_block("TaskController 创建"):
         temp_controller = TaskController(cfg)
 
-    step("Initializing global settings...", 20)
+    step("Initializing global settings...", 14)
 
     with profiler.trace_block("加载全局设置 get_global_settings"):
         global_settings = temp_controller.get_global_settings()
@@ -259,24 +259,37 @@ def run_gui_mode():
         f"debug_mode={getattr(global_settings, 'debug_mode', False)} | language={global_settings.language.value} | theme={global_settings.theme.value} | max_parallel={getattr(global_settings, 'max_parallel_tasks', 1)}"
     )
 
-    step("Loading translations...", 22)
+    step("Loading translations...", 16)
 
     with profiler.trace_block("加载翻译 init_default_translator"):
         init_default_translator(global_settings.language.value)
 
-    step("Building main window...", 28)
+    step("Building main window...", 18)
 
     from src.gui.main_window import MainWindow
 
     with profiler.trace_block("MainWindow 构建"):
         window = MainWindow(cfg, global_settings=global_settings)
 
-    step("Warming up task views...", 90)
+    step("Preparing task views...", 50)
 
-    total_tasks = len(window.content.task_controller.get_all_tasks())
+    all_tasks = window.content.task_controller.get_all_tasks()
+    task_ids = list(all_tasks.keys())
+    total_tasks = len(task_ids)
     operation_logger.log_dbg("主窗口构建完成", f"任务总数={total_tasks}")
 
-    step("Starting up...", 96)
+    if total_tasks > 0:
+        step(f"Warming up task views (0/{total_tasks})...", 50)
+
+        def _warmup_progress(current: int, total: int):
+            pct = 50 + int((current / total) * 42)
+            step(f"Warming up task views ({current}/{total})...", pct)
+
+        with profiler.trace_block(f"TaskView warmup — {total_tasks} 个"):
+            window.content.warmup_tasks(task_ids,
+                                        progress_callback=_warmup_progress)
+
+    step("Starting up...", 95)
 
     profiler.info("▶ window.show() 调用")
     window.show()
