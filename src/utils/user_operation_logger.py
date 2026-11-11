@@ -47,7 +47,7 @@ class UserOperationLogger:
 
         self._enabled: bool = False
         self._start_time: float = time.time()
-        self._logger: logging.Logger = logging.getLogger("UserOperationLogger")
+        self._logger: logging.Logger = logging.getLogger()
         self._logger.propagate = True
 
     # ------------------------------------------------------------------
@@ -61,10 +61,10 @@ class UserOperationLogger:
         self._enabled = enabled
         if enabled:
             self._start_time = time.time()
-            self._logger.info("[OP] ─── Debug 模式已启用 ───")
+            self._logger.info("[Operator] Debug 模式已启用")
             self._log_system_info()
         else:
-            self._logger.info("[OP] ─── Debug 模式已禁用 ───")
+            self._logger.info("[Operator] Debug 模式已禁用")
 
     @property
     def enabled(self) -> bool:
@@ -78,24 +78,23 @@ class UserOperationLogger:
         """记录一条用户操作"""
         if not self._enabled:
             return
-        msg = f"[OP] {action}"
+        msg = f"[Operator] {action}"
         if detail:
             msg += f" — {detail}"
         self._logger.info(msg)
 
     def log_dbg(self, action: str, detail: str = ""):
-        """记录一条调试信息 (带耗时偏移)"""
+        """记录一条调试信息"""
         if not self._enabled:
             return
-        elapsed = (time.time() - self._start_time) * 1000
-        msg = f"[DBG] [{elapsed:10.2f}ms] {action}"
+        msg = f"[System] {action}"
         if detail:
             msg += f" — {detail}"
         self._logger.info(msg)
 
     def log_error(self, action: str, detail: str = "", exc: Exception = None):
         """记录错误信息 (即使 debug 关闭也会记)"""
-        msg = f"[ERR] {action}"
+        msg = f"[System] {action}"
         if detail:
             msg += f" — {detail}"
         if exc:
@@ -122,50 +121,51 @@ class UserOperationLogger:
         """记录完整的系统环境信息"""
         try:
             from .constants import APP_NAME, VERSION
-            self._logger.info(f"[DBG] ═══ 系统环境信息 ═══")
-            self._logger.info(f"[DBG]   应用: {APP_NAME} v{VERSION}")
-            self._logger.info(f"[DBG]   平台: {platform.platform()}")
+            self._logger.info("[System] ═══ 系统环境信息 ═══")
+            self._logger.info(f"[System]   应用: {APP_NAME} v{VERSION}")
+            self._logger.info(f"[System]   平台: {platform.platform()}")
             self._logger.info(
-                f"[DBG]   系统: {platform.system()} {platform.release()} ({platform.machine()})"
+                f"[System]   系统: {platform.system()} {platform.release()} ({platform.machine()})"
             )
-            self._logger.info(f"[DBG]   Python: {platform.python_version()}")
-            self._logger.info(f"[DBG]   可执行文件: {sys.executable}")
             self._logger.info(
-                f"[DBG]   frozen: {getattr(sys, 'frozen', False)}")
-            self._logger.info(f"[DBG]   工作目录: {os.getcwd()}")
-            self._logger.info(f"[DBG]   命令行参数: {sys.argv}")
+                f"[System]   Python: {platform.python_version()}")
+            self._logger.info(f"[System]   可执行文件: {sys.executable}")
+            self._logger.info(
+                f"[System]   frozen: {getattr(sys, 'frozen', False)}")
+            self._logger.info(f"[System]   工作目录: {os.getcwd()}")
+            self._logger.info(f"[System]   命令行参数: {sys.argv}")
 
             try:
-                from PySide6.QtCore import QT_VERSION_STR, PYQT_VERSION_STR
+                from PySide6.QtCore import QT_VERSION_STR
                 from PySide6.QtGui import QGuiApplication
-                self._logger.info(f"[DBG]   Qt: {QT_VERSION_STR}")
+                self._logger.info(f"[System]   Qt: {QT_VERSION_STR}")
                 screen = QGuiApplication.primaryScreen()
                 if screen:
                     geo = screen.geometry()
                     self._logger.info(
-                        f"[DBG]   屏幕: {geo.width()}x{geo.height()} ({screen.name()})"
+                        f"[System]   屏幕: {geo.width()}x{geo.height()} ({screen.name()})"
                     )
                     self._logger.info(
-                        f"[DBG]   DPI: {screen.logicalDotsPerInch()}")
+                        f"[System]   DPI: {screen.logicalDotsPerInch()}")
             except ImportError:
-                self._logger.info("[DBG]   PySide6: 未安装")
+                self._logger.info("[System]   PySide6: 未安装")
             except Exception as e:
-                self._logger.info(f"[DBG]   Qt 信息获取失败: {e}")
+                self._logger.info(f"[System]   Qt 信息获取失败: {e}")
 
             try:
                 import psutil
                 mem = psutil.virtual_memory()
                 self._logger.info(
-                    f"[DBG]   内存: 已用 {mem.percent}% | 总计 {mem.total / (1024**3):.1f}GB"
+                    f"[System]   内存: 已用 {mem.percent}% | 总计 {mem.total / (1024**3):.1f}GB"
                 )
                 cpu_count = psutil.cpu_count(logical=True)
-                self._logger.info(f"[DBG]   CPU 核心: {cpu_count}")
+                self._logger.info(f"[System]   CPU 核心: {cpu_count}")
             except ImportError:
                 pass
             except Exception:
                 pass
 
-            self._logger.info("[DBG] ════════════════════")
+            self._logger.info("[System] ════════════════════")
         except Exception:
             pass
 
@@ -378,8 +378,7 @@ class UserOperationLogger:
         """输出一条 verbose 调试信息"""
         if not self._enabled:
             return
-        elapsed = (time.time() - self._start_time) * 1000
-        self._logger.debug(f"[DBG-V] [{elapsed:10.2f}ms] {msg}")
+        self._logger.info(f"[System] {msg}")
 
 
 operation_logger = UserOperationLogger()

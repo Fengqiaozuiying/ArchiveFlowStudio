@@ -1,6 +1,18 @@
 # src/utils/logger.py
 """
-日志工具 - 配置和管理日志系统
+日志工具 - 管理全局软件运行日志 和 任务运行日志 两大块
+
+架构:
+    Root Logger              → 全局软件运行日志 (Logs/App_YYYY-MM-DD.log)
+    ArchiveManager Logger    → 任务运行日志 (Logs/Tasks/任务名/任务名_YYYY-MM-DD.log)
+
+Debug 开关 (settings.debug_mode):
+    控制 Root Logger handler 级别 INFO/DEBUG,
+    同时决定 UserOperationLogger 的 [Operator] 操作日志是否产生。
+
+任务 debug 开关 (task_config.debug):
+    控制 ArchiveManager Logger handler 级别 INFO/DEBUG,
+    决定模块级 [DEBUG] 日志是否写入任务日志文件。
 """
 
 import os
@@ -13,145 +25,188 @@ from pathlib import Path
 from typing import Optional, Callable
 from logging.handlers import RotatingFileHandler
 
-from .constants import LOG_DIR_NAME, LOG_FILE_PREFIX, LOG_MAX_BYTES, LOG_BACKUP_COUNT
-from .path_utils import get_project_root
+from .constants import (
+    LOG_MAX_BYTES,
+    LOG_BACKUP_COUNT,
+    LOG_FILE_APP,
+)
+from .path_utils import get_logs_dir, get_app_log_file, get_task_log_file
 
 
-def configure_logging(log_dir: Path, debug: bool = False):
+class _AppLogFormatter(logging.Formatter):
     """
-    配置日志系统
-    
-    Args:
-        log_dir: 日志目录
-        debug: 是否启用调试模式
+    全局软件运行日志专用格式 —— 固定简洁，始终不带源码位置。
+
+    输出: [时间] [级别]   [Category] 消息
+
+    Category 来源:
+        1. record.category 属性 — formatter 自动加前缀
+        2. record.msg 已有 [Category] 前缀 — 原样输出
     """
-    log_dir.mkdir(parents=True, exist_ok=True)
 
-    # 定义日志格式
-    formatter_info = logging.Formatter(
-        '[%(asctime)s] [%(levelname)-4s]   %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S')
-    formatter_debug = logging.Formatter(
-        '>>  [%(asctime)s] [%(levelname)s] %(module)s: %(lineno)d - %(message)s',
-        datefmt='%H:%M:%S')
-    formatter_console_info = logging.Formatter('[%(asctime)s]  %(message)s',
-                                               datefmt='%H:%M:%S')
-    formatter_console_wec = logging.Formatter(
-        '[%(asctime)s]  [%(levelname)-4s] %(message)s', datefmt='%H:%M:%S')
-    formatter_orig = logging.Formatter('\n%(message)s')
-    formatter_title = logging.Formatter('--%(message)s>----------------------')
-    formatter_end = logging.Formatter('%(message)s')
-    formatter_store = logging.Formatter('%(message)s')
+    FMT = '[%(asctime)s] [%(levelname)-4s]   %(message)s'
+    DATE_FMT = '%Y-%m-%d %H:%M:%S'
 
-    # 自定义过滤器
-    class LevelFilter(logging.Filter):
+    def __init__(self):
+        super().__init__(self.FMT, datefmt=self.DATE_FMT)
 
-        def __init__(self, level, formatter, skip_console=False):
-            self.level = level
-            self.formatter = formatter
-            self.skip_console = skip_console
-            super().__init__()
+    def format(self, record):
+        cat = getattr(record, 'category', None)
+        if cat and not record.getMessage().startswith(f'[{cat}]'):
+            record.msg = f'[{cat}] {record.getMessage()}'
+        return super().format(record)
 
-        def filter(self, record):
-            if getattr(record, 'store_log', False):
-                record.formatter = formatter_store
-                return True
-            if record.levelno == self.level:
-                record.formatter = self.formatter
-            msg = record.getMessage()
-            if msg.startswith("\n") or msg.startswith("->"):
-                record.formatter = formatter_orig
-            elif msg.startswith("-->"):
-                record.formatter = formatter_title
-            elif msg == '' or msg.startswith(' ·'):
-                record.formatter = formatter_end
-            if hasattr(record, 'file_only') and record.file_only:
-                return not self.skip_console
-            return True
 
-    # 文件日志处理器
-    log_file = log_dir / f'{LOG_FILE_PREFIX}{time.strftime("%Y-%m-%d")}.log'
+class _TaskLogFormatter(logging.Formatter):
+    """
+    任务运行日志专用格式 —— 固定简洁，始终不带源码位置。
+
+    输出: [时间] [级别]   [Category/模块名] 消息
+
+    debug 只影响 handler 级别 (INFO/DEBUG)，不影响格式。
+    """
+
+    FMT = '[%(asctime)s] [%(levelname)-4s]   %(message)s'
+    DATE_FMT = '%Y-%m-%d %H:%M:%S'
+
+    def __init__(self):
+        super().__init__(self.FMT, datefmt=self.DATE_FMT)
+
+    def format(self, record):
+        cat = getattr(record, 'category', None)
+        if cat and not record.getMessage().startswith(f'[{cat}]'):
+            record.msg = f'[{cat}] {record.getMessage()}'
+        return super().format(record)
+
+
+class _ConsoleFormatter(logging.Formatter):
+    """控制台专用 — 简化格式，不带 Category 前缀"""
+
+    FMT_NORMAL = '[%(asctime)s] %(message)s'
+    FMT_DEBUG = '[%(asctime)s] [%(levelname)-4s] %(message)s'
+    DATE_FMT = '%H:%M:%S'
+
+    def __init__(self, debug=False):
+        fmt = self.FMT_DEBUG if debug else self.FMT_NORMAL
+        super().__init__(fmt, datefmt=self.DATE_FMT)
+
+
+def configure_logging(debug: bool = False):
+    """
+    配置全局软件运行日志 (Root Logger)。
+
+    文件: Logs/App_YYYY-MM-DD.log
+    控制台: stdout
+
+    debug 只控制 handler 级别 (INFO/DEBUG)，不影响格式。
+    App 日志格式始终固定为简洁 category 格式。
+    """
+    log_dir = get_logs_dir()
+
+    log_file = log_dir / f'{LOG_FILE_APP}_{time.strftime("%Y-%m-%d")}.log'
+
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.NOTSET)
+
+    root_logger.handlers.clear()
+
     file_handler = RotatingFileHandler(log_file,
                                        maxBytes=LOG_MAX_BYTES,
                                        backupCount=LOG_BACKUP_COUNT,
                                        encoding='utf-8')
     file_handler.setLevel(logging.DEBUG if debug else logging.INFO)
-    file_handler.addFilter(LevelFilter(logging.DEBUG, formatter_debug))
-    file_handler.addFilter(LevelFilter(logging.INFO, formatter_info))
-    file_handler.addFilter(LevelFilter(logging.WARN, formatter_info))
-    file_handler.addFilter(LevelFilter(logging.ERROR, formatter_info))
-    file_handler.addFilter(LevelFilter(logging.CRITICAL, formatter_info))
+    file_handler.setFormatter(_AppLogFormatter())
 
-    # 控制台日志处理器
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(logging.DEBUG if debug else logging.INFO)
-    console_handler.addFilter(LevelFilter(logging.DEBUG, formatter_debug))
-    console_handler.addFilter(
-        LevelFilter(logging.INFO, formatter_console_info, skip_console=True))
-    console_handler.addFilter(LevelFilter(logging.WARN, formatter_console_wec))
-    console_handler.addFilter(LevelFilter(logging.ERROR,
-                                          formatter_console_wec))
-    console_handler.addFilter(
-        LevelFilter(logging.CRITICAL, formatter_console_wec))
+    console_handler.setFormatter(_ConsoleFormatter(debug=debug))
 
-    # 自定义格式化器
-    class CustomFormatter(logging.Formatter):
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(console_handler)
 
-        def format(self, record):
-            if hasattr(record, 'formatter'):
-                formatter = record.formatter
-            else:
-                formatter = self._fmt
 
-            if formatter == formatter_title:
-                original_msg = record.getMessage()
-                trimmed_msg = original_msg[3:]
-                width = sum(2 if ord(c) > 127 else 1 for c in trimmed_msg)
-                padding_length = max(0, 30 - width)
-                padded_msg = trimmed_msg + ' ' * padding_length
-                record.msg = '-->' + padded_msg
+def update_root_logging_level(debug: bool):
+    """
+    运行时切换 debug 模式 — 只改 Root Logger 的 handler 级别。
 
-            return formatter.format(record)
+    格式始终保持固定，不随 debug 开关变化。
+    settings_tab 中切换 debug_mode 后调用。
+    """
+    root_logger = logging.getLogger()
+    for h in root_logger.handlers:
+        h.setLevel(logging.DEBUG if debug else logging.INFO)
+        if isinstance(h, logging.StreamHandler) and not isinstance(
+                h, RotatingFileHandler):
+            h.setFormatter(_ConsoleFormatter(debug=debug))
 
-    custom_formatter = CustomFormatter()
-    file_handler.setFormatter(custom_formatter)
-    console_handler.setFormatter(custom_formatter)
 
-    # 配置根日志器
-    logger = logging.getLogger()
-    logger.setLevel(logging.NOTSET)
-    logger.handlers = [file_handler, console_handler]
+def create_task_log_handler(task_name: str,
+                            debug: bool = False) -> logging.Handler:
+    """
+    为 ArchiveManager Logger 创建一个任务日志文件 handler。
+
+    文件: Logs/Tasks/任务名/任务名_YYYY-MM-DD.log
+    返回的 handler 由调用方 (TaskRunner) 负责 addHandler / removeHandler。
+    """
+    log_file = get_task_log_file(task_name)
+
+    handler = RotatingFileHandler(log_file,
+                                  maxBytes=LOG_MAX_BYTES,
+                                  backupCount=LOG_BACKUP_COUNT,
+                                  encoding='utf-8')
+    handler.setLevel(logging.DEBUG if debug else logging.INFO)
+    handler.setFormatter(_TaskLogFormatter())
+
+    return handler
 
 
 def get_logger(name: str,
-               log_dir: Optional[Path] = None,
+               task_name: Optional[str] = None,
                debug: bool = False) -> logging.Logger:
     """
-    获取日志器实例
-    
+    获取 Logger 实例。
+
     Args:
-        name: 日志器名称
-        log_dir: 日志目录
-        debug: 是否调试模式
-        
-    Returns:
-        logging.Logger: 日志器实例
+        name: Logger 名称
+        task_name: 如果提供, 额外挂载一个任务日志文件 handler
+        debug: 是否 DEBUG 级别
     """
-    if log_dir:
-        configure_logging(log_dir, debug)
-    return logging.getLogger(name)
+    logger = logging.getLogger(name)
+    if task_name:
+        h = create_task_log_handler(task_name, debug)
+        logger.addHandler(h)
+        logger.propagate = False
+    return logger
+
+
+def log_with_category(logger: logging.Logger, level: str, category: str,
+                      msg: str, *args, **kwargs):
+    """
+    带 category 标签的便捷日志方法。
+
+    Usage:
+        log_with_category(logger, 'info', 'System', '应用启动完成')
+        → [2026-11-10 23:02:15] [INFO]   [System] 应用启动完成
+    """
+    level_map = {
+        'debug': logging.DEBUG,
+        'info': logging.INFO,
+        'warning': logging.WARNING,
+        'warn': logging.WARNING,
+        'error': logging.ERROR,
+        'critical': logging.CRITICAL,
+    }
+    lvl = level_map.get(level.lower(), logging.INFO)
+    record = logger.makeRecord(
+        logger.name, lvl, '(category)', 0, msg, args, None,
+        getattr(logger, 'findCaller', None) and logger.findCaller()[2] or None,
+        **kwargs)
+    record.category = category
+    logger.handle(record)
 
 
 def timed(func: Callable) -> Callable:
-    """
-    装饰器 - 记录函数执行时间
-    
-    Args:
-        func: 被装饰的函数
-        
-    Returns:
-        Callable: 装饰后的函数
-    """
+    """装饰器 — 记录函数执行耗时"""
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
@@ -171,10 +226,9 @@ def timed(func: Callable) -> Callable:
 
 
 class LoggerContext:
-    """
-    日志上下文管理器
-    
-    用法:
+    """日志上下文管理器 (CLI 模式用)
+
+    Usage:
         with LoggerContext("任务名称", debug=True) as logger:
             logger.info("任务开始")
     """
@@ -182,15 +236,22 @@ class LoggerContext:
     def __init__(self, task_name: str, debug: bool = False):
         self.task_name = task_name
         self.debug = debug
-        self.log_dir = get_project_root() / LOG_DIR_NAME / task_name
+        self.handler: Optional[logging.Handler] = None
+        self.logger: Optional[logging.Logger] = None
 
     def __enter__(self) -> logging.Logger:
-        configure_logging(self.log_dir, self.debug)
-        return logging.getLogger('ArchiveManager')
+        self.logger = logging.getLogger('ArchiveManager')
+        self.logger.propagate = False
+        self.handler = create_task_log_handler(self.task_name, self.debug)
+        self.logger.addHandler(self.handler)
+        return self.logger
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        logger = logging.getLogger('ArchiveManager')
+        if self.logger and self.handler:
+            self.logger.removeHandler(self.handler)
+            self.handler.close()
         if exc_type is None:
-            logger.info("任务正常结束")
+            logging.getLogger().info("[System] 任务正常结束")
         else:
-            logger.error(f"任务异常结束: {exc_type.__name__} - {exc_val}")
+            logging.getLogger().error(
+                f"[System] 任务异常结束: {exc_type.__name__} - {exc_val}")

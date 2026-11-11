@@ -87,8 +87,11 @@ import random
 import string
 from typing import Any, Dict, List
 
-from src.core.core_Modules.module_api import (ModuleDefinition, SettingDefinition, ValidationError)
-from src.core.archive_manager import (LogFolderDir, LogArchiveManager, ModuleContext)
+from src.core.core_Modules.module_api import (ModuleDefinition,
+                                              SettingDefinition,
+                                              ValidationError)
+from src.core.archive_manager import (LogFolderDir, LogArchiveManager,
+                                      ModuleContext)
 
 MODULE_TRANSLATIONS = {
     "display_name": "测试模块 (Template)",
@@ -225,7 +228,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     error_total = 0
 
     ctx.log("=" * 50)
-    ctx.log(f"[测试模块] 开始 — 目标文件夹: {folder.orig_path}")
+    ctx.log(f"开始 — 目标文件夹: {folder.orig_path}")
     ctx.store_log(
         action="TASK_START",
         msg=folder.orig_path,

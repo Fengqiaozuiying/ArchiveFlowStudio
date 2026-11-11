@@ -126,7 +126,7 @@ class TaskRunner:
 
     def run(self):
         self._running = True
-        save_handler: Optional[logging.Handler] = None
+        task_file_handler: Optional[logging.Handler] = None
         self._modules_done = 0
         self._modules_total = self._estimate_total_modules()
 
@@ -161,13 +161,13 @@ class TaskRunner:
                 self._lam = lam
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_flag
+
                 lam.logger.addHandler(self._create_queue_handler())
 
-                if self.task_config.log_save_enabled:
-                    save_handler = self._create_save_file_handler(
-                        lam.logger, self.task_config.log_save_path)
-                    if save_handler:
-                        lam.logger.addHandler(save_handler)
+                from ..utils.logger import create_task_log_handler
+                task_file_handler = create_task_log_handler(
+                    self.task_config.task_name, debug=self.task_config.debug)
+                lam.logger.addHandler(task_file_handler)
 
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list
@@ -240,14 +240,14 @@ class TaskRunner:
             self._emit_stats()
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
-            if save_handler and self._lam:
+            if task_file_handler and self._lam:
                 try:
-                    self._lam.logger.removeHandler(save_handler)
-                    save_handler.close()
+                    self._lam.logger.removeHandler(task_file_handler)
+                    task_file_handler.close()
                 except Exception:
                     pass
             self._running = False
-            self._pause_ack.set()  # 确保等待 resume 的外部不会再等
+            self._pause_ack.set()
 
     # ------------------------------------------------------------------
     # 核心 → GUI 桥接 (被 Lam 调用)
@@ -388,13 +388,10 @@ class TaskRunner:
                     if getattr(record, 'store_log', False):
                         return
                     msg = self.format(record)
-                    module_name = getattr(record, 'from_module', None)
-                    if module_name:
+                    if msg and not msg.isspace():
                         ts = time.strftime('%H:%M:%S',
                                            time.localtime(record.created))
-                        msg = f"<{ts}> [{module_name}] {msg}"
-                    if msg and not msg.isspace():
-                        self.queue.put_nowait(msg)
+                        self.queue.put_nowait(f"<{ts}> {msg}")
                 except Exception:
                     pass
 

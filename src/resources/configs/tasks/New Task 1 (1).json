@@ -2,7 +2,7 @@
   "task_name": "New Task 1 (1)",
   "schedule_time": 70,
   "use_global_schedule": false,
-  "debug": false,
+  "debug": true,
   "wait_time": 5,
   "max_folders_per_run": 0,
   "machine_name": "Gen6.5 EOL",
@@ -11,7 +11,7 @@
   "modules": {
     "Test_Module": {
       "enabled": true,
-      "scan_duration_seconds": "50",
+      "scan_duration_seconds": "6",
       "process_duration_seconds": "10",
       "tick_interval": "0.15",
       "scan_max_children": 20,
@@ -90,5 +90,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "d6fc36a3",
-  "last_run_end_time": "2026-11-10T22:42:46.358799"
+  "last_run_end_time": "2026-11-12T00:02:59.993512"
 }

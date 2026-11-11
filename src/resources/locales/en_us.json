@@ -20,6 +20,7 @@
     "ArchiveManager.LogA_Start": "--> Archive Tools: Starting execution!",
     "ArchiveManager.LogF_DelErr": "Compression completed, but failed to delete:\n'%s'.",
     "ArchiveManager.LogF_DelStart": "Starting to delete folder: '%s' ...",
+    "ArchiveManager.CleanEmpty": "Start cleaning empty folders",
     "--for File_Archiver--": "---------------------------------------",
     "File_Archiver.Tasks_Start": "[>>>>] Archive task started...",
     "File_Archiver.FH_CheckFail": "File modified: %s, need to reexecute File_Handler module, skip File_Archiver",

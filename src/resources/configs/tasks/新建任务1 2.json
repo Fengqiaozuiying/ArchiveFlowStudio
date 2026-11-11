@@ -1,22 +1,23 @@
 {
-  "task_name": "新建任务1 (1) (1) (2)",
+  "task_name": "新建任务1 2",
   "schedule_time": 60,
   "use_global_schedule": false,
   "debug": false,
   "wait_time": 5,
   "max_folders_per_run": 1,
   "machine_name": "Gen6AA",
-  "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
+  "directory": "C:/Users/Taoxi/Downloads/Programs",
   "list_depth": 6,
   "modules": {
     "Test_Module": {
       "enabled": true,
-      "duration_seconds": 50,
+      "scan_duration_seconds": "5",
+      "process_duration_seconds": "10",
       "tick_interval": "0.15",
-      "log_every_n_ticks": 40,
-      "store_every_n_ticks": 40,
-      "enable_phase2": true,
-      "simulate_failure": false
+      "scan_max_children": 20,
+      "simulate_error_count": 0,
+      "force_result": "success",
+      "on_failure": "continue"
     },
     "File_Handler": {
       "enabled": true,
@@ -47,7 +48,8 @@
           }
         ]
       },
-      "time_threshold": 10
+      "time_threshold": 10,
+      "on_failure": "continue"
     },
     "Image_Compressor": {
       "enabled": false,
@@ -55,15 +57,25 @@
         "markDepth": 0,
         "task_lists": []
       },
-      "time_threshold": 10
+      "time_threshold": 10,
+      "on_failure": "continue"
     },
     "File_Archiver": {
       "enabled": false,
       "target_directory": "",
       "save_depth": 1,
       "time_threshold": 100,
-      "quantity": 50,
-      "arguments": "t7z-mx5-mmt2"
+      "compression_format": "7z",
+      "compression_level": "normal",
+      "compression_threads": 0,
+      "extra_arguments": "",
+      "compression_engine": "auto",
+      "seven_zip_path": "",
+      "name_separator": "_",
+      "name_include_timestamp": true,
+      "name_timestamp_format": "%y%m%d%H%M%S",
+      "name_timestamp_separator": "-",
+      "on_failure": "continue"
     }
   },
   "module_order": [

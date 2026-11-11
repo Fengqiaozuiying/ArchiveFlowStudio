@@ -42,9 +42,18 @@ FILE_TIME_FORMAT = "%y%m%d%H%M%S"
 
 # ============ 日志 ============
 LOG_DIR_NAME = "Logs"
-LOG_FILE_PREFIX = "Archive_Manager_"
 LOG_MAX_BYTES = 10 * MB
 LOG_BACKUP_COUNT = 30
+
+LOG_FILE_APP = "App"
+LOG_DIR_TASKS = "Tasks"
+
+LOG_CATEGORY_SYSTEM = "System"
+LOG_CATEGORY_OPERATOR = "Operator"
+LOG_CATEGORY_TASKS = "Tasks"
+LOG_CATEGORY_MANAGER = "Manager"
+LOG_CATEGORY_HANDLING = "Handling"
+LOG_CATEGORY_FILE = "File Handling"
 
 # ============ 任务状态图标 ============
 STATUS_ICONS = {

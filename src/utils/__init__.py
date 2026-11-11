@@ -3,7 +3,15 @@
 工具包 - 通用工具函数和类
 """
 
-from .logger import configure_logging, get_logger, timed
+from .logger import (
+    configure_logging,
+    get_logger,
+    timed,
+    LoggerContext,
+    create_task_log_handler,
+    update_root_logging_level,
+    log_with_category,
+)
 from .module_translator import ModuleTranslationManager, module_translation
 from .animate import animate
 from .constants import *
@@ -46,6 +54,10 @@ from .path_utils import (
     get_icons_dir,
     get_locales_dir,
     get_logs_dir,
+    get_app_log_file,
+    get_tasks_log_dir,
+    get_task_log_dir,
+    get_task_log_file,
     get_temp_dir,
     ensure_dir,
     find_file,
@@ -59,6 +71,10 @@ __all__ = [
     "configure_logging",
     "get_logger",
     "timed",
+    "LoggerContext",
+    "create_task_log_handler",
+    "update_root_logging_level",
+    "log_with_category",
     # 模块本地化
     "ModuleTranslationManager",
     "module_translation",
@@ -139,6 +155,10 @@ __all__ = [
     "get_icons_dir",
     "get_locales_dir",
     "get_logs_dir",
+    "get_app_log_file",
+    "get_tasks_log_dir",
+    "get_task_log_dir",
+    "get_task_log_file",
     "get_temp_dir",
     "ensure_dir",
     "find_file",

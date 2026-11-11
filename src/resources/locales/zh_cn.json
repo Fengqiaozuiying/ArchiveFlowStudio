@@ -20,6 +20,7 @@
     "ArchiveManager.LogA_Start": "--> Archive Tools:开始运行！",
     "ArchiveManager.LogF_DelErr": "压缩已完成, 但是无法删除:\n'%s'.",
     "ArchiveManager.LogF_DelStart": "开始删除文件夹: '%s' 。。。",
+    "ArchiveManager.CleanEmpty": "开始清理空文件夹",
     "--for File_Archiver--": "---------------------------------------",
     "File_Archiver.Tasks_Start": "[>>>>] 压缩任务开始执行...",
     "File_Archiver.FH_CheckFail": "文件已更改: %s, 需要重新执行File Handler模块, 压缩跳过",

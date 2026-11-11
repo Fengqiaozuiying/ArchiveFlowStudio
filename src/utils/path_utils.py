@@ -7,6 +7,7 @@
 
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -91,10 +92,43 @@ def get_locales_dir() -> Path:
 
 
 def get_logs_dir() -> Path:
-    """获取日志目录"""
-    logs_dir = get_project_root() / "logs"
+    """获取日志根目录 (Logs/)"""
+    logs_dir = get_project_root() / "Logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
     return logs_dir
+
+
+def get_app_log_file() -> Path:
+    """获取全局软件运行日志文件路径"""
+    from .constants import LOG_FILE_APP, DATE_FORMAT
+    fname = f"{LOG_FILE_APP}_{time.strftime(DATE_FORMAT, time.localtime())}.log"
+    return get_logs_dir() / fname
+
+
+def get_tasks_log_dir() -> Path:
+    """获取任务日志目录 (Logs/Tasks/)"""
+    from .constants import LOG_DIR_TASKS
+    tasks_dir = get_logs_dir() / LOG_DIR_TASKS
+    tasks_dir.mkdir(parents=True, exist_ok=True)
+    return tasks_dir
+
+
+def get_task_log_dir(task_name: str) -> Path:
+    """获取指定任务的日志目录 (Logs/Tasks/任务名/)"""
+    safe_name = task_name.replace('/', '_').replace('\\',
+                                                    '_').replace(':', '_')
+    task_dir = get_tasks_log_dir() / safe_name
+    task_dir.mkdir(parents=True, exist_ok=True)
+    return task_dir
+
+
+def get_task_log_file(task_name: str) -> Path:
+    """获取指定任务当日日志文件路径"""
+    from .constants import DATE_FORMAT
+    safe_name = task_name.replace('/', '_').replace('\\',
+                                                    '_').replace(':', '_')
+    fname = f"{safe_name}_{time.strftime(DATE_FORMAT, time.localtime())}.log"
+    return get_task_log_dir(task_name) / fname
 
 
 def get_temp_dir() -> Path:

@@ -136,9 +136,7 @@ def run_command_line_mode(task_name: str):
     """)
 
     from src.utils.logger import configure_logging
-    from src.utils.constants import LOG_DIR_NAME
-    from src.utils.path_utils import get_project_root
-    configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
+    configure_logging(debug=False)
 
     try:
         from src.core.archive_manager import LogArchiveManager
@@ -169,16 +167,13 @@ def run_gui_mode():
         sys.exit(1)
 
     from src.utils.logger import configure_logging
-    from src.utils.constants import LOG_DIR_NAME
-    from src.utils.path_utils import get_project_root
+    from src.utils.path_utils import get_resources_dir
     from src.utils.performance_profiler import profiler
     from src.utils.user_operation_logger import operation_logger
-    configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
+    import logging
+    configure_logging(debug=False)
 
-    _root = operation_logger._logger
-    _root.info("════════════════════════════════════════════════════════════")
-    _root.info("  新启动 | PID=%s | args=%s", os.getpid(), sys.argv[1:])
-    _root.info("════════════════════════════════════════════════════════════")
+    logging.getLogger().info("[System] ════软件启动 | PID=%s════", os.getpid())
 
     operation_logger.log_dbg("日志系统初始化完成")
     profiler.info("configure_logging 完成")
@@ -254,10 +249,16 @@ def run_gui_mode():
         global_settings = temp_controller.get_global_settings()
 
     operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
-    operation_logger.log_dbg(
-        "全局设置加载完成",
-        f"debug_mode={getattr(global_settings, 'debug_mode', False)} | language={global_settings.language.value} | theme={global_settings.theme.value} | max_parallel={getattr(global_settings, 'max_parallel_tasks', 1)}"
-    )
+
+    from src.utils.logger import update_root_logging_level
+    update_root_logging_level(getattr(global_settings, 'debug_mode', False))
+
+    import logging as _logging
+    _logging.getLogger().info(
+        "[System] 全局设置加载完成 | debug_mode=%s | language=%s | theme=%s | max_parallel=%s",
+        getattr(global_settings, 'debug_mode', False),
+        global_settings.language.value, global_settings.theme.value,
+        getattr(global_settings, 'max_parallel_tasks', 1))
 
     step("Loading translations...", 16)
 

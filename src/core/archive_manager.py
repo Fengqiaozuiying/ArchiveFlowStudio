@@ -37,6 +37,7 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "Lock_File": ".processinglock.By_Yingest.txt",
     "Lock_Content":
     "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
+    "CleanEmpty": "开始清理空文件夹",
     "LogA_ConflictErr": "另一个压缩进程进行中, 请在其完成后重试！",
     "LogA_Start": "--> Archive Tools:开始运行！",
     "LogA_SeldD": "路径选择为 ",
@@ -101,7 +102,7 @@ class ModuleContext:
             try:
                 self._tick_cb(msg_type, text, color)
             except Exception as exc:
-                self.logger.warning(f"tick_callback 调用失败: {exc}")
+                self.logger.warning(f"[Manager] tick_callback 调用失败: {exc}")
 
     def _ensure_ani_running(self):
         """第一次 tick 到来时惰性启动动画线程 (CLI+GUI 通用)"""
@@ -200,6 +201,8 @@ class ModuleContext:
         extra = {}
         if self._current_module:
             extra['from_module'] = self._current_module
+            if not msg.startswith('['):
+                msg = f'[{self._current_module}] {msg}'
         getattr(self.logger, level)(msg, extra=extra if extra else None)
 
     # ------------------------------------------------------------------
@@ -430,7 +433,7 @@ class LogArchiveManager:
     def __enter__(self):
         is_gui = (hasattr(self, 'module_context') and self.module_context
                   and getattr(self.module_context, 'backend', None) == 'gui')
-
+        self.category = 'Manager'
         if os.path.exists(self.lockTXT):
             try:
                 os.remove(self.lockTXT)
@@ -442,9 +445,9 @@ class LogArchiveManager:
                             "⚠︎", m_tr['ArchiveManager.LogA_ConflictErr'])
                     except Exception:
                         pass
-                self.logger.warning(m_tr['ArchiveManager.LogA_ConflictErr'])
+                self._logWarn(m_tr['ArchiveManager.LogA_ConflictErr'])
                 logging.getLogger().error(
-                    f"[{self.task_config.task_name}] 锁文件冲突，任务已跳过: {self._directory}"
+                    f"[Tasks] [{self.task_config.task_name}] 锁文件冲突，任务已跳过: {self._directory}"
                 )
                 if not is_gui:
                     sys.exit(2)
@@ -458,7 +461,8 @@ class LogArchiveManager:
     -<-<-<-<                                >->->->-  
   ->->->->    Auto Archive Tool is RUNNING    <-<-<-<-
     -<-<-<-<                  -- by Yingest >->->->-
-    """)
+    
+""")
 
         if self._debug:
             registry = ModuleRegistry()
@@ -468,14 +472,12 @@ class LogArchiveManager:
                 enabled = self.task_config.is_module_enabled(mod.name)
                 mod_lines.append(
                     f"  [{('ON' if enabled else 'OFF')}] {mod.display_name}")
-            self.logger.debug(
-                f"调试模式已启用\n任务: {self.task_config.task_name}\n"
-                f"目录: {self._directory}\n列表深度: {self._list_depth}\n"
-                f"已加载模块:\n" + "\n".join(mod_lines))
+            self._logDebug(f"{self.task_config.task_name}\n"
+                           f"目录: {self._directory}\n列表深度: {self._list_depth}\n"
+                           f"已加载模块:\n" + "\n".join(mod_lines))
 
-        self.logger.info(m_tr['ArchiveManager.LogA_Start'])
-        self.logger.info(
-            f"{m_tr['ArchiveManager.LogA_SeldD']} {self._directory}")
+        self._logInfo(m_tr['ArchiveManager.LogA_Start'])
+        self._logInfo(f"{m_tr['ArchiveManager.LogA_SeldD']} {self._directory}")
 
         with open(self.lockTXT, 'w', encoding='utf-8') as fs:
             fs.write(m_tr['ArchiveManager.Lock_Content'])
@@ -485,29 +487,28 @@ class LogArchiveManager:
         self.folder_len = len(self.folder_list)
 
         if self.folder_len == 0:
-            self.logger.info(m_tr['ArchiveManager.LogA_NoF'])
+            self._logInfo(m_tr['ArchiveManager.LogA_NoF'])
             self.locker.close()
             os.remove(self.lockTXT)
             logging.getLogger().info(
-                f"[{self.task_config.task_name}] 启动 (目标 {self._directory}) — 无待处理文件夹"
+                f"[Tasks] [{self.task_config.task_name}] 启动 (目标 {self._directory}) — 无待处理文件夹"
             )
         else:
-            self.logger.info(m_tr['ArchiveManager.LogA_GOF'] % self.folder_len)
+            self._logInfo(m_tr['ArchiveManager.LogA_GOF'] % self.folder_len)
             for i, fo in enumerate(self.folder_list):
                 m_time_str = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(fo.m_time))
-                self.logger.info(
-                    f" · [{i+1}/{self.folder_len}] [{m_time_str}] {fo.orig_path}"
-                )
+                self._logInfo(f"[{i+1}/{self.folder_len}] {fo.orig_path}")
             self.logger.info("")
             logging.getLogger().info(
-                f"[{self.task_config.task_name}] 启动 (目标 {self._directory}) — 共 {self.folder_len} 个文件夹"
+                f"[Tasks] [{self.task_config.task_name}] 启动 (目标 {self._directory}) — 共 {self.folder_len} 个文件夹"
             )
             self.started = True
 
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        self.category = 'Manager'
         try:
             if hasattr(self, 'module_context') and self.module_context:
                 self.module_context.tick_done()
@@ -526,17 +527,20 @@ class LogArchiveManager:
                 pass
 
         if exc_type is None:
-            self.logger.info(m_tr['ArchiveManager.LogA_Done'])
-            logging.getLogger().info(f"[{self.task_config.task_name}] 正常完成")
+            self._logInfo(m_tr['ArchiveManager.LogA_Done'])
+            self._logInfo("══════运行结束═══════")
+            logging.getLogger().info(
+                f"[Tasks] [{self.task_config.task_name}] 正常完成")
         elif exc_type == KeyboardInterrupt or self.interrupted:
             print("")
-            self.logger.info(m_tr['ArchiveManager.LogA_Interrupt'])
-            logging.getLogger().warning(f"[{self.task_config.task_name}] 被中断")
+            self._logInfo(m_tr['ArchiveManager.LogA_Interrupt'])
+            logging.getLogger().warning(
+                f"[Tasks] [{self.task_config.task_name}] 被中断")
         else:
-            self.logger.error(f"错误: {exc_type.__name__} - {exc_val}")
-            self.logger.info(m_tr['ArchiveManager.LogA_DoneIssue'])
+            self._logError(f"{exc_type.__name__} - {exc_val}")
+            self._logInfo(m_tr['ArchiveManager.LogA_DoneIssue'])
             logging.getLogger().error(
-                f"[{self.task_config.task_name}] 异常结束: {exc_type.__name__} - {exc_val}"
+                f"[Tasks] [{self.task_config.task_name}] 异常结束: {exc_type.__name__} - {exc_val}"
             )
 
         is_gui = (hasattr(self, 'module_context') and self.module_context
@@ -546,6 +550,21 @@ class LogArchiveManager:
             time.sleep(self._wait_t)
 
         self.logger.info('')
+
+    # ==================================================================
+    # logger
+    # ==================================================================
+    def _logInfo(self, msg: str):
+        self.logger.info(f"[{self.category}] {msg}")
+
+    def _logWarn(self, msg: str):
+        self.logger.warning(f"[{self.category}] {msg}")
+
+    def _logDebug(self, msg: str):
+        self.logger.debug(f"[{self.category}] {msg}")
+
+    def _logError(self, msg: str):
+        self.logger.error(f"[{self.category}] {msg}")
 
     # ==================================================================
     # helpers
@@ -635,7 +654,7 @@ class LogArchiveManager:
             self.folder_status_callback(folder_index, module_name,
                                         display_name, action, extra or {})
         except Exception as exc:
-            self.logger.warning(f"folder_status_callback 调用失败: {exc}")
+            self._logWarn(f"folder_status_callback 调用失败: {exc}")
 
     # ==================================================================
     # cleanup
@@ -686,7 +705,7 @@ class LogArchiveManager:
                     while retry_count < 3:
                         try:
                             shutil.rmtree(full_path)
-                            self.logger.info(f"[RE]  [DEL]: {full_path}")
+                            self._logInfo(f"[Remove] {full_path}")
                             break
                         except Exception:
                             retry_count += 1
@@ -748,6 +767,7 @@ class LogArchiveManager:
         if not self.started:
             return
         pre_fix = "=" * 20
+        self.category = "Starting"
         self.logger.info(pre_fix + " " + m_tr["ArchiveManager.Start"] + " " +
                          pre_fix)
         registry = ModuleRegistry()
@@ -768,32 +788,33 @@ class LogArchiveManager:
         self._folders_fully_done = 0
         max_folders = getattr(self.task_config, 'max_folders_per_run', 0)
 
-        self.logger.info("📂 " + m_tr["ArchiveManager.HandleFolders"] %
-                         self.folder_len)
+        self._logInfo(
+            f"📂 {m_tr['ArchiveManager.HandleFolders']} {self.folder_len}")
         if enabled_modules:
-            self.logger.info(
+            self._logInfo(
                 f"🟢 {m_tr['ArchiveManager.EnabledModules']}: {', '.join(m.display_name for m in enabled_modules)}"
             )
         if disabled_modules:
-            self.logger.info(
+            self._logInfo(
                 f"⚪ {m_tr['ArchiveManager.DisabledModules']}: {', '.join(m.display_name for m in disabled_modules)}"
             )
         if enabled_modules:
             if self.folder_list:
-                self.logger.info(m_tr['ArchiveManager.FolderList'] + ":")
+                self._logInfo(f"{m_tr['ArchiveManager.FolderList']}:")
                 for i, folder in enumerate(self.folder_list):
                     self.logger.info(
-                        f"  [{i + 1}/{len(self.folder_list)}] {folder.orig_path}"
+                        f"       [{i + 1}/{len(self.folder_list)}] {folder.orig_path}"
                     )
-            self.logger.info(pre_fix + " " + m_tr["ArchiveManager.Handler"] +
-                             " " + pre_fix)
+            self._logInfo(
+                f"{pre_fix} {m_tr['ArchiveManager.Handler']} {pre_fix}")
             count = 0
+            self.category = "Handling"
             for folder_idx, folder in enumerate(self.folder_list, start=1):
                 count += 1
                 self._flush_locker(
                     f"[{count}/{self.folder_len}] {folder.orig_path} ⋙")
-                self.logger.info(
-                    f"  ⋙⋙⋙ [{count}/{self.folder_len}] {folder.orig_path}")
+                self._logInfo(
+                    f">>>>>> [{count}/{self.folder_len}] {folder.orig_path}")
                 folder_fully_done = True
                 for module in enabled_modules:
                     if self._check_interrupted():
@@ -805,11 +826,10 @@ class LogArchiveManager:
                     skip, reason = self._should_skip_module(
                         folder, module, settings, enabled_modules)
                     if self._debug:
-                        self.logger.debug(
-                            f"[DEBUG] 检查模块 [{module.name}] 跳过条件 — "
-                            f"skip={skip}, reason={reason!r}")
+                        self._logInfo(f"检查模块 [{module.name}] 跳过条件 — "
+                                      f"skip={skip}, reason={reason!r}")
                     if skip:
-                        self.logger.info(f"⏭️  跳过模块 [{module.name}]: {reason}")
+                        self._logInfo(f"跳过模块 [{module.name}]: {reason}")
                         self._notify_folder_status(folder_idx, module.name,
                                                    module.display_name, "skip",
                                                    {"reason": reason})
@@ -827,8 +847,8 @@ class LogArchiveManager:
                     self.module_context._current_module = module.name
 
                     if self._debug:
-                        self.logger.debug(f"[DEBUG] 开始执行模块 [{module.name}] — "
-                                          f"folder={folder.orig_path}")
+                        self._logDebug(f"开始执行模块 [{module.name}] — "
+                                       f"folder={folder.orig_path}")
 
                     self._notify_folder_status(folder_idx, module.name,
                                                module.display_name, "start")
@@ -849,14 +869,14 @@ class LogArchiveManager:
                         return
                     except Exception as exc:
                         module_error = f"{type(exc).__name__}: {exc}"
-                        self.logger.error(
+                        self._logError(
                             f"模块 [{module.name}] 执行异常: {module_error}")
 
                     if self._debug:
                         elapsed_m = time.time() - t0_module
-                        self.logger.debug(f"[DEBUG] 模块 [{module.name}] 执行结束 — "
-                                          f"耗时 {elapsed_m:.1f}s, "
-                                          f"异常={module_error!r}")
+                        self._logDebug(f"模块 [{module.name}] 执行结束 — "
+                                       f"耗时 {elapsed_m:.1f}s, "
+                                       f"异常={module_error!r}")
 
                     self.module_context._current_module = None
 
@@ -880,7 +900,7 @@ class LogArchiveManager:
                         folder_fully_done = False
                         on_failure = settings.get("on_failure", "continue")
                         if on_failure == "skip_file":
-                            self.logger.info(
+                            self._logInfo(
                                 f"⏹️  模块 [{module.name}] 失败，配置为跳过该文件，"
                                 f"跳过剩余模块")
                             for rest in enabled_modules[enabled_modules.
@@ -944,18 +964,21 @@ class LogArchiveManager:
                         })
                 self._flush_locker("-" * 50)
                 if count < self.folder_len:
-                    self.logger.info("-" * 50)
+                    self._logInfo("-" * 40)
 
                 if max_folders > 0 and self._folders_fully_done >= max_folders:
-                    self.logger.info(f"✅ 已达到单次最大处理文件夹数 {max_folders}，停止本次运行")
+                    self._logInfo(f"✅ 已达到单次最大处理文件夹数 {max_folders}，停止本次运行")
                     break
+
+        self.category = "Ending"
+        if self.task_config.cleanup_enabled and not self._check_interrupted():
+            import time as _time
+            self._logInfo(m_tr['ArchiveManager.CleanEmpty'])
+            self.remove_empty(cleanup_depth=self.task_config.cleanup_depth,
+                              blacklist=self.task_config.cleanup_blacklist)
 
         self.logger.info(pre_fix + " " + m_tr["ArchiveManager.End"] + " " +
                          pre_fix)
-        if self.task_config.cleanup_enabled and not self._check_interrupted():
-            import time as _time
-            self.remove_empty(cleanup_depth=self.task_config.cleanup_depth,
-                              blacklist=self.task_config.cleanup_blacklist)
 
     # ==================================================================
     # status query

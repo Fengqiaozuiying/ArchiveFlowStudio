@@ -176,10 +176,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         return
 
     if ctx.debug:
-        ctx.log(f"[DEBUG] File_Handler 源路径: {folder.orig_path}", level='debug')
-        ctx.log(f"[DEBUG] 相对路径: {folder.relative_path}", level='debug')
+        ctx.log(f"File_Handler 源路径: {folder.orig_path}", level='debug')
+        ctx.log(f"相对路径: {folder.relative_path}", level='debug')
         ctx.log(
-            f"[DEBUG] 文件夹 m_time: "
+            f"文件夹 m_time: "
             f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
             level='debug')
 
@@ -189,7 +189,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if ctx.debug:
         ctx.log(
-            f"[DEBUG] 原始任务数: {len(raw_tasks)}, "
+            f"原始任务数: {len(raw_tasks)}, "
             f"mark_depth={mark_depth}, "
             f"全局阈值={g_threshold}s",
             level='debug')
@@ -210,7 +210,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ])
         if ctx.debug:
             ctx.log(
-                f"[DEBUG] 加载任务 name={name!r}, "
+                f"加载任务 name={name!r}, "
                 f"action={task.get('action', '')}, "
                 f"threshold={threshold}s, "
                 f"matchs={task.get('matchs', [])}, "

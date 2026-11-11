@@ -530,7 +530,9 @@ class SettingsTab(QWidget):
 
         try:
             from ...utils.user_operation_logger import operation_logger
+            from ...utils.logger import update_root_logging_level
             operation_logger.set_enabled(self.settings.debug_mode)
+            update_root_logging_level(self.settings.debug_mode)
 
             settings_path = get_config_path("settings.json")
             settings_path.parent.mkdir(parents=True, exist_ok=True)
