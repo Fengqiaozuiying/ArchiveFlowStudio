@@ -162,6 +162,10 @@ class SidebarWidget(QWidget):
             QScrollArea#sidebar_scroll > QWidget > QWidget {
                 background-color: transparent;
             }
+            QScrollBar:horizontal {
+                height: 0px;
+                background: transparent;
+            }
             QScrollBar:vertical {
                 background-color: transparent;
                 width: 6px;
@@ -1110,6 +1114,10 @@ class SidebarWidget(QWidget):
                 QScrollArea#sidebar_scroll > QWidget > QWidget {
                     background-color: transparent;
                 }
+                QScrollBar:horizontal {
+                    height: 0px;
+                    background: transparent;
+                }
                 QScrollBar:vertical {
                     background-color: transparent;
                     width: 6px;
@@ -1132,6 +1140,10 @@ class SidebarWidget(QWidget):
                 }
                 QScrollArea#sidebar_scroll > QWidget > QWidget {
                     background-color: transparent;
+                }
+                QScrollBar:horizontal {
+                    height: 0px;
+                    background: transparent;
                 }
                 QScrollBar:vertical {
                     background-color: transparent;

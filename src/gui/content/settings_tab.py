@@ -58,8 +58,10 @@ class SettingsTab(QWidget):
 
         # 上部：滚动区域 (设置项)
         self._scroll_area = QScrollArea()
+        self._scroll_area.setObjectName("settings_tab_scroll")
         self._scroll_area.setWidgetResizable(True)
         self._scroll_area.setFrameShape(QScrollArea.NoFrame)
+        self._scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._scroll_area.setStyleSheet("""
             QScrollArea {
                 background-color: transparent;
@@ -562,8 +564,26 @@ class SettingsTab(QWidget):
                 else:
                     theme = ThemeMode.LIGHT
 
-            theme_manager.set_theme(theme)
             operation_logger.log_setting("theme", new=str(self.settings.theme))
+
+            if theme != theme_manager.current_theme:
+                ret = QMessageBox.question(
+                    self,
+                    self.tr("应用主题"),
+                    self.tr("主题切换可能耗时较长，是否立即生效？\n\n"
+                            "• 立即使用 — 应用新主题（可能卡顿几秒）\n"
+                            "• 下次开启生效 — 下次启动时自动应用"),
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                if ret == QMessageBox.Yes:
+                    theme_manager.set_theme(theme)
+                    apply_later = False
+                else:
+                    apply_later = True
+            else:
+                theme_manager.set_theme(theme)
+                apply_later = False
 
             from ...utils.translator import set_language
             set_language(self.settings.language.value)
@@ -574,16 +594,21 @@ class SettingsTab(QWidget):
 
             self.settings_changed.emit()
 
-            QMessageBox.information(self, self.tr("成功"), self.tr("设置已保存"))
+            if apply_later:
+                QMessageBox.information(
+                    self,
+                    self.tr("成功"),
+                    self.tr("设置已保存\n主题将在下次启动时生效"),
+                )
+            else:
+                QMessageBox.information(self, self.tr("成功"), self.tr("设置已保存"))
 
         except Exception as e:
             QMessageBox.critical(self, self.tr("错误"),
                                  self.tr("保存失败: %1", str(e)))
 
     def _on_theme_changed(self, index: int):
-        """主题变化"""
-        theme = ThemeMode.DARK if index == 1 else ThemeMode.LIGHT
-        get_theme_manager().set_theme(theme)
+        self._update_save_btn_style()
 
     def _on_app_theme_changed(self, theme: ThemeMode):
         self._update_save_btn_style()

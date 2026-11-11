@@ -172,10 +172,6 @@ QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
 }
 
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-
 QScrollBar:horizontal {
     background-color: #1e1e1e;
     height: 10px;
@@ -541,6 +537,11 @@ QListWidget#settings_nav::item:hover {
     background-color: #2d2d2d;
 }
 
+QListWidget#settings_nav QScrollBar:horizontal {
+    height: 0px;
+    background: transparent;
+}
+
 /* ========== 设置面板 - 滚动区 ========== */
 QScrollArea#settings_scroll {
     background-color: #1e1e1e;
@@ -550,17 +551,85 @@ QScrollArea#settings_scroll {
 
 QScrollArea#settings_scroll QScrollBar:vertical {
     background-color: #1e1e1e;
-    width: 8px;
+    width: 14px;
+    margin: 0;
 }
 
 QScrollArea#settings_scroll QScrollBar::handle:vertical {
     background-color: #3c3c3c;
     border-radius: 4px;
     min-height: 30px;
+    margin: 12px 2px;
 }
 
 QScrollArea#settings_scroll QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
+}
+
+QScrollArea#settings_scroll QScrollBar::add-line:vertical,
+QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
+    height: 14px;
+    background-color: #252526;
+}
+
+QScrollArea#settings_scroll QScrollBar::add-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
+}
+
+QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
+}
+
+QScrollArea#settings_scroll QScrollBar::add-line:vertical:hover,
+QScrollArea#settings_scroll QScrollBar::sub-line:vertical:hover {
+    background-color: #3c3c3c;
+}
+
+QScrollArea#settings_scroll QScrollBar::add-page:vertical,
+QScrollArea#settings_scroll QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+/* ========== 全局设置 - 滚动区 ========== */
+QScrollArea#settings_tab_scroll QScrollBar:vertical {
+    background-color: transparent;
+    width: 14px;
+    margin: 0;
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::handle:vertical {
+    background-color: #3c3c3c;
+    border-radius: 4px;
+    min-height: 30px;
+    margin: 12px 2px;
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::handle:vertical:hover {
+    background-color: #4c4c4c;
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical,
+QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical {
+    height: 14px;
+    background-color: #252526;
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical:hover,
+QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical:hover {
+    background-color: #3c3c3c;
+}
+
+QScrollArea#settings_tab_scroll QScrollBar::add-page:vertical,
+QScrollArea#settings_tab_scroll QScrollBar::sub-page:vertical {
+    background: transparent;
 }
 
 /* ========== 设置面板 - 底部提示栏 ========== */

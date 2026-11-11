@@ -157,8 +157,11 @@ class TaskSettingsTab(QWidget):
 
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("settings_nav")
-        self.nav_list.setFixedWidth(150)
+        self.nav_list.setFixedWidth(160)
         self.nav_list.setIconSize(QSize(18, 18))
+        self.nav_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.nav_list.setHorizontalScrollMode(QListWidget.ScrollPerPixel)
         self.nav_list.addItem(self.tr("通用"))
         self.nav_list.addItem(self.tr("开始"))
         self.nav_list.addItem(self.tr("处理"))
@@ -169,13 +172,6 @@ class TaskSettingsTab(QWidget):
 
         left_widget.setFixedWidth(180)
         content_layout.addWidget(left_widget)
-
-        divider = QFrame()
-        divider.setObjectName("divider")
-        divider.setFrameShape(QFrame.VLine)
-        divider.setFrameShadow(QFrame.Sunken)
-        self.divider = divider
-        content_layout.addWidget(divider)
 
         right_container = QWidget()
         right_container_layout = QVBoxLayout(right_container)
