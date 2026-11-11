@@ -36,7 +36,6 @@ from ...models.task import TaskConfig
 from ...utils.validators import validate_task_name, validate_directory
 from ...utils.path_utils import get_configs_dir, get_icons_dir
 from ...utils.icon_loader import get_icon_loader
-from ...utils.performance_profiler import profiler
 from ...core.core_Modules import (
     ModuleRegistry,
     SettingDefinition,
@@ -72,12 +71,8 @@ class TaskSettingsTab(QWidget):
         self._modules_built = False
         self._hint_map = {}
 
-        with profiler.trace_block(
-                f"TaskSettingsTab.__init__ → _setup_ui [{task_id}]"):
-            self._setup_ui()
-        with profiler.trace_block(
-                f"TaskSettingsTab.__init__ → _load_settings [{task_id}]"):
-            self._load_settings()
+        self._setup_ui()
+        self._load_settings()
 
         get_theme_manager().theme_changed.connect(self._on_app_theme_changed)
         self._update_save_btn_style()
@@ -162,8 +157,7 @@ class TaskSettingsTab(QWidget):
 
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("settings_nav")
-        self.nav_list.setFixedWidth(180)
-        self.nav_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_list.setFixedWidth(150)
         self.nav_list.setIconSize(QSize(18, 18))
         self.nav_list.addItem(self.tr("通用"))
         self.nav_list.addItem(self.tr("开始"))
@@ -173,14 +167,13 @@ class TaskSettingsTab(QWidget):
                             self.tr("点击列表项可快速跳转到对应的设置分组，分组会短暂闪烁以提示位置。"))
         left_layout.addWidget(self.nav_list)
 
-        left_widget.setFixedWidth(210)
+        left_widget.setFixedWidth(180)
         content_layout.addWidget(left_widget)
 
         divider = QFrame()
         divider.setObjectName("divider")
         divider.setFrameShape(QFrame.VLine)
         divider.setFrameShadow(QFrame.Sunken)
-        divider.setVisible(False)
         self.divider = divider
         content_layout.addWidget(divider)
 
@@ -364,26 +357,19 @@ class TaskSettingsTab(QWidget):
         """)
 
     def apply_theme(self, is_dark: bool):
-        with profiler.trace_block(
-                "apply_theme → findChildren + child.apply_theme"):
-            for child in self.findChildren(QWidget):
-                if hasattr(child, "apply_theme"):
-                    child.apply_theme()
+        for child in self.findChildren(QWidget):
+            if hasattr(child, "apply_theme"):
+                child.apply_theme()
 
-        with profiler.trace_block(
-                "apply_theme → _style_group 基础组 (general/start/process/end)"):
-            for group in [
-                    self.general_group, self.start_group, self.process_group,
-                    self.end_group
-            ]:
-                self._style_group(group, 0)
+        for group in [
+                self.general_group, self.start_group, self.process_group,
+                self.end_group
+        ]:
+            self._style_group(group, 0)
+        for group in self.module_groups:
+            self._style_group(group, 1)
 
-        with profiler.trace_block("apply_theme → _style_group 模块组 (重复调用!)"):
-            for group in self.module_groups:
-                self._style_group(group, 1)
-
-        with profiler.trace_block("apply_theme → _refresh_content_icons"):
-            self._refresh_content_icons()
+        self._refresh_content_icons()
 
         self.update()
         self.repaint()
@@ -417,21 +403,6 @@ class TaskSettingsTab(QWidget):
         self._update_save_btn_style()
         self._update_template_btns_icons()
         self._refresh_content_icons()
-
-        for child in self.findChildren(QWidget):
-            if hasattr(child, "apply_theme"):
-                child.apply_theme()
-
-        for group in [
-                self.general_group, self.start_group, self.process_group,
-                self.end_group
-        ]:
-            self._style_group(group, 0)
-        for group in self.module_groups:
-            self._style_group(group, 1)
-
-        self.update()
-        self.repaint()
 
     def _update_save_btn_style(self):
         is_dark = get_theme_manager().current_theme == ThemeMode.DARK
@@ -662,33 +633,30 @@ class TaskSettingsTab(QWidget):
         return None
 
     def _create_module_groups(self):
-        with profiler.trace_block("_create_module_groups → discover()"):
-            registry = ModuleRegistry()
-            modules = registry.discover()
-        profiler.info(f"discover() 找到 {len(modules)} 个模块")
+        registry = ModuleRegistry()
+        modules = registry.discover()
         ordered_names = [m.name for m in modules]
         for idx, module in enumerate(modules):
-            with profiler.trace_block(f"创建模块 [{module.name}] UI"):
-                group = QGroupBox(self.tr("📦 %1", module.display_name))
-                group.setObjectName("module_group")
-                layout = QGridLayout(group)
-                layout.setHorizontalSpacing(15)
-                layout.setVerticalSpacing(6)
-                row = 0
-                disable_widgets = []
+            group = QGroupBox(self.tr("📦 %1", module.display_name))
+            group.setObjectName("module_group")
+            layout = QGridLayout(group)
+            layout.setHorizontalSpacing(15)
+            layout.setVerticalSpacing(6)
+            row = 0
+            disable_widgets = []
 
-                enabled = SVGCheckBox(self.tr("启用模块"))
-                enabled.setChecked(True)
-                self._register_hint(enabled,
-                                    self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
-                layout.addWidget(enabled, row, 0, 1, 2)
-                row += 1
+            enabled = SVGCheckBox(self.tr("启用模块"))
+            enabled.setChecked(True)
+            self._register_hint(enabled,
+                                self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
+            layout.addWidget(enabled, row, 0, 1, 2)
+            row += 1
 
-                prev_modules = modules[:idx]
-                dep_success_map = {}
-                dep_completion_map = {}
-                dep_freshness_map = {}
-                table_row_cbs = []
+            prev_modules = modules[:idx]
+            dep_success_map = {}
+            dep_completion_map = {}
+            dep_freshness_map = {}
+            table_row_cbs = []
 
             if prev_modules:
                 precond_title = QLabel(self.tr("▸ 模块执行前置条件"))
@@ -820,8 +788,7 @@ class TaskSettingsTab(QWidget):
             self._module_table_rows[module.name] = table_row_cbs
             self.module_groups.append(group)
             self.nav_list.addItem(self.tr("%1", module.display_name))
-            with profiler.trace_block(f"_style_group [{module.name}] (循环内)"):
-                self._style_group(group, 1)
+            self._style_group(group, 1)
 
             enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
                                     ._apply_enabled_to_widgets(checked, wlist))
@@ -834,17 +801,11 @@ class TaskSettingsTab(QWidget):
                         lambda checked, ni=name_item, row_cbs=cbs: self.
                         _apply_row_enabled(checked, ni, row_cbs))
 
-        with profiler.trace_block("循环后: addWidget 到 process_group"):
-            self.process_group.setUpdatesEnabled(False)
-            process_layout = self.process_group.layout()
-            for g in self.module_groups:
-                process_layout.addWidget(g)
-            self.process_group.setUpdatesEnabled(True)
+        process_layout = self.process_group.layout()
+        for g in self.module_groups:
+            process_layout.addWidget(g)
 
-        with profiler.trace_block("循环后: _refresh_module_dep_states"):
-            self._refresh_module_dep_states()
-        profiler.info(
-            f"_create_module_groups 完成, 共 {len(self.module_groups)} 个模块组")
+        self._refresh_module_dep_states()
 
     @staticmethod
     def _apply_enabled_to_widgets(enabled: bool, widgets: list):
@@ -911,42 +872,33 @@ class TaskSettingsTab(QWidget):
     def _load_module_settings(self, config):
         values = config.modules or {}
         for module_name, controls in self.module_controls.items():
-            with profiler.trace_block(
-                    f"_load_module_settings → [{module_name}]"):
-                is_file_handler = module_name == "File_Handler"
-                module_values = values.get(module_name, {})
-                self.module_enabled[module_name].setChecked(
-                    module_values.get("enabled", True))
-                for key, control in controls.items():
-                    if key not in module_values:
-                        continue
-                    if is_file_handler:
-                        with profiler.trace_block(f"  → set_control [{key}]"):
-                            self._set_control_value(control,
-                                                    module_values[key])
-                    else:
-                        self._set_control_value(control, module_values[key])
+            module_values = values.get(module_name, {})
+            self.module_enabled[module_name].setChecked(
+                module_values.get("enabled", True))
+            for key, control in controls.items():
+                if key not in module_values:
+                    continue
+                self._set_control_value(control, module_values[key])
 
-                req_succ = module_values.get("require_success_from") or []
-                for pm_name, cb in self.module_dep_success.get(
-                        module_name, {}).items():
-                    cb.setChecked(pm_name in req_succ)
+            req_succ = module_values.get("require_success_from") or []
+            for pm_name, cb in self.module_dep_success.get(module_name,
+                                                           {}).items():
+                cb.setChecked(pm_name in req_succ)
 
-                req_comp = module_values.get("require_completion_from") or []
-                for pm_name, cb in self.module_dep_completion.get(
-                        module_name, {}).items():
-                    cb.setChecked(pm_name in req_comp)
+            req_comp = module_values.get("require_completion_from") or []
+            for pm_name, cb in self.module_dep_completion.get(module_name,
+                                                              {}).items():
+                cb.setChecked(pm_name in req_comp)
 
-                req_fresh = module_values.get("require_freshness_from") or []
-                for pm_name, cb in self.module_dep_freshness.get(
-                        module_name, {}).items():
-                    cb.setChecked(pm_name in req_fresh)
+            req_fresh = module_values.get("require_freshness_from") or []
+            for pm_name, cb in self.module_dep_freshness.get(module_name,
+                                                             {}).items():
+                cb.setChecked(pm_name in req_fresh)
 
-                fail_combo = self.module_on_failure.get(module_name)
-                if fail_combo is not None:
-                    on_fail = module_values.get("on_failure", "continue")
-                    fail_combo.setCurrentIndex(0 if on_fail ==
-                                               "continue" else 1)
+            fail_combo = self.module_on_failure.get(module_name)
+            if fail_combo is not None:
+                on_fail = module_values.get("on_failure", "continue")
+                fail_combo.setCurrentIndex(0 if on_fail == "continue" else 1)
 
     def _collect_module_settings(self, config):
         result = {}
@@ -1761,7 +1713,6 @@ class TaskSettingsTab(QWidget):
 
     def showEvent(self, event):
         if not self._modules_built:
-            profiler.info("showEvent → 第一次显示, 触发 _async_build_modules")
             QTimer.singleShot(0, self._async_build_modules)
         super().showEvent(event)
 
@@ -1769,24 +1720,17 @@ class TaskSettingsTab(QWidget):
         if self._modules_built:
             return
         self._modules_built = True
-        profiler.section("_async_build_modules (延迟构建模块)")
         self.setUpdatesEnabled(False)
-
-        with profiler.trace_block(
-                "_async_build_modules → _create_module_groups"):
-            self._create_module_groups()
-
+        self._create_module_groups()
         self.nav_list.addItem(self.tr("结束"))
-
         task = self.controller.get_task(self.task_id)
         if task:
-            with profiler.trace_block(
-                    "_async_build_modules → _load_module_settings"):
-                self._load_module_settings(task.config)
-
+            self._load_module_settings(task.config)
+        is_dark = get_theme_manager().current_theme.value == "dark"
+        for group in self.module_groups:
+            self._style_group(group, 1)
         self.setUpdatesEnabled(True)
-        self._refresh_content_icons()
-        profiler.section("_async_build_modules 完成")
+        self.apply_theme(is_dark)
 
     def changeEvent(self, event):
         if event.type() == QEvent.LanguageChange:

@@ -5,7 +5,7 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QTextEdit,
                                QSplitter, QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QEvent, QSize
+from PySide6.QtCore import Qt, Signal, QEvent, QSize, QTimer
 from PySide6.QtGui import QFontMetrics, QIcon
 from typing import Optional
 
@@ -41,6 +41,8 @@ class TaskView(QWidget):
         theme_manager = get_theme_manager()
         theme_manager.theme_changed.connect(self._on_theme_changed)
         self._on_theme_changed(theme_manager.current_theme)
+
+        self._prefetch_scheduled = False
 
     def _setup_ui(self):
         """设置UI"""
@@ -308,6 +310,12 @@ class TaskView(QWidget):
         self.files_tab.refresh()
         self.logs_tab.refresh()
         self.settings_tab.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._prefetch_scheduled and not self.settings_tab._modules_built:
+            self._prefetch_scheduled = True
+            QTimer.singleShot(300, self.settings_tab._async_build_modules)
 
     def _retranslate(self):
         self.tab_widget.setTabText(0, self.tr("文件列表"))

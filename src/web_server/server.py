@@ -417,6 +417,7 @@ class WebMonitorServer:
 
     def _run_server(self):
         try:
+            logging.getLogger('werkzeug').setLevel(logging.ERROR)
             self._app.run(
                 host=self._host,
                 port=self._port,

@@ -11,14 +11,13 @@
   "modules": {
     "Test_Module": {
       "enabled": true,
-      "duration_seconds": 50,
+      "scan_duration_seconds": "50",
+      "process_duration_seconds": "10",
       "tick_interval": "0.15",
-      "log_every_n_ticks": 40,
-      "store_every_n_ticks": 40,
-      "enable_phase2": true,
-      "simulate_failure": false,
+      "scan_max_children": 20,
+      "simulate_error_count": 0,
       "force_result": "success",
-      "completion_percentage": 100
+      "on_failure": "continue"
     },
     "File_Handler": {
       "enabled": true,
@@ -66,7 +65,10 @@
       "target_directory": "",
       "save_depth": 1,
       "time_threshold": 100,
-      "arguments": "t7z-mx5-mmt2",
+      "compression_format": "7z",
+      "compression_level": "normal",
+      "compression_threads": 0,
+      "extra_arguments": "",
       "compression_engine": "auto",
       "seven_zip_path": "",
       "name_separator": "_",
@@ -88,5 +90,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "d6fc36a3",
-  "last_run_end_time": "2026-11-08T22:57:45.465322"
+  "last_run_end_time": "2026-11-10T22:42:46.358799"
 }

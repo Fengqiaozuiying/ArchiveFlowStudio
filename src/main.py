@@ -175,6 +175,12 @@ def run_gui_mode():
     from src.utils.user_operation_logger import operation_logger
     configure_logging(get_project_root() / LOG_DIR_NAME, debug=False)
 
+    _root = operation_logger._logger
+    _root.info("════════════════════════════════════════════════════════════")
+    _root.info("  新启动 | PID=%s | args=%s", os.getpid(), sys.argv[1:])
+    _root.info("════════════════════════════════════════════════════════════")
+
+    operation_logger.log_dbg("日志系统初始化完成")
     profiler.info("configure_logging 完成")
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -227,7 +233,7 @@ def run_gui_mode():
         )
         sys.exit(1)
 
-    step("Discovering core modules...", 20)
+    step("Discovering core modules...", 8)
 
     from src.controllers.task_controller import TaskController
     from src.utils.translator import init_default_translator
@@ -236,40 +242,49 @@ def run_gui_mode():
     with profiler.trace_block("模块发现 ModuleRegistry.discover()"):
         ModuleRegistry().discover()
 
-    step("Loading task configuration...", 40)
+    step("Loading task configuration...", 15)
 
     cfg = str(MACHINES_CONFIG_PATH)
     with profiler.trace_block("TaskController 创建"):
         temp_controller = TaskController(cfg)
 
-    step("Initializing global settings...", 55)
+    step("Initializing global settings...", 20)
 
     with profiler.trace_block("加载全局设置 get_global_settings"):
         global_settings = temp_controller.get_global_settings()
 
     operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
+    operation_logger.log_dbg(
+        "全局设置加载完成",
+        f"debug_mode={getattr(global_settings, 'debug_mode', False)} | language={global_settings.language.value} | theme={global_settings.theme.value} | max_parallel={getattr(global_settings, 'max_parallel_tasks', 1)}"
+    )
 
-    step("Loading machine profiles...", 70)
-
-    temp_controller.cleanup()
-    del temp_controller
-
-    step("Loading translations...", 80)
+    step("Loading translations...", 22)
 
     with profiler.trace_block("加载翻译 init_default_translator"):
         init_default_translator(global_settings.language.value)
 
-    step("Building main window...", 90)
+    step("Building main window...", 28)
 
     from src.gui.main_window import MainWindow
 
     with profiler.trace_block("MainWindow 构建"):
         window = MainWindow(cfg, global_settings=global_settings)
 
-    step("Starting up...", 98)
+    step("Warming up task views...", 90)
 
+    total_tasks = len(window.content.task_controller.get_all_tasks())
+    operation_logger.log_dbg("主窗口构建完成", f"任务总数={total_tasks}")
+
+    step("Starting up...", 96)
+
+    profiler.info("▶ window.show() 调用")
     window.show()
+    profiler.info("▶ splash.close() 调用")
     splash.close()
+    profiler.info("▶ 进入 app.exec() — 事件循环启动")
+
+    operation_logger.log_app_start()
 
     sys.exit(app.exec())
 

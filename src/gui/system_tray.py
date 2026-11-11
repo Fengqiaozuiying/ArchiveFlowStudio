@@ -8,6 +8,7 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
 
 from ..utils.constants import APP_NAME
+from ..utils.user_operation_logger import operation_logger
 from ..models.enums import TaskStatus
 
 _STATUS_DETAIL_ORDER = [
@@ -90,6 +91,7 @@ class SystemTrayIcon(QSystemTrayIcon):
     # ---------- 事件 ----------
     def _on_activated(self, reason):
         if reason == QSystemTrayIcon.DoubleClick:
+            operation_logger.log_tray_action("双击托盘图标 → 请求显示主窗口")
             self.request_show_window.emit()
 
     def _on_quit_triggered(self):
@@ -103,6 +105,9 @@ class SystemTrayIcon(QSystemTrayIcon):
                 active_count = len(self._task_controller.get_active_tasks())
             except Exception:
                 active_count = 0
+
+        operation_logger.log_tray_action(
+            f"点击退出菜单 (active_tasks={active_count})")
 
         if active_count > 0:
             reply = QMessageBox.question(
@@ -118,6 +123,7 @@ class SystemTrayIcon(QSystemTrayIcon):
             if reply != QMessageBox.Yes:
                 return
 
+        operation_logger.log_tray_action(f"确认退出 (active_tasks={active_count})")
         self.request_quit.emit()
 
     # ---------- Tooltip 刷新 ----------

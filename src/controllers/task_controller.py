@@ -30,6 +30,7 @@ from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup, DEFAULT_GROUP_ID, new_group_id
 from ..models.statistics import StatisticsManager
 from ..utils.path_utils import get_config_path
+from ..utils.user_operation_logger import operation_logger
 from .task_runner import TaskRunner
 from ..core.core_Modules import ModuleRegistry
 
@@ -75,6 +76,7 @@ class TaskController(QObject):
         self._countdown_remaining: Dict[str, int] = {}  # 当前剩余秒数
         self._lock = threading.Lock()
         self._machines_cache = None
+        self._templates_cache = None
         self._is_cleaning = False
         self._global_settings: Optional[GlobalSettings] = None
 
@@ -111,6 +113,7 @@ class TaskController(QObject):
         task = self.tasks.get(task_id)
         if not task:
             return False
+        operation_logger.log_task_start(task_id, "single")
         if task.status == TaskStatus.COUNTDOWN:
             self._stop_countdown(task_id)
         else:
@@ -132,6 +135,7 @@ class TaskController(QObject):
         task.config.schedule_time = delay
         self.save_task(task_id)
         self._save_loop_state()
+        operation_logger.log_task_loop_start(task_id, delay)
 
         task.status = TaskStatus.COUNTDOWN
         task.pause_requested = False
@@ -147,6 +151,7 @@ class TaskController(QObject):
         task = self.tasks.get(task_id)
         if not task or task.status != TaskStatus.COUNTDOWN:
             return False
+        operation_logger.log_manual_trigger(task_id)
         self._stop_countdown(task_id)
         return self._trigger_run(task_id, loop_mode=task.loop_enabled)
 
@@ -157,6 +162,7 @@ class TaskController(QObject):
             return False
         task.loop_enabled = False
         self._save_loop_state()
+        operation_logger.log_task_loop_stop(task_id)
 
         if task.status == TaskStatus.COUNTDOWN:
             self._stop_countdown(task_id)
@@ -311,6 +317,7 @@ class TaskController(QObject):
         if task:
             task.stop_requested = True
             task.loop_enabled = False
+            operation_logger.log_task_stop(task_id, "controller.stop_task")
 
             # 如果是队列中等待的任务，直接从队列移除并设为 IDLE
             if task.status == TaskStatus.QUEUED:
@@ -345,6 +352,8 @@ class TaskController(QObject):
             self._stop_countdown(task_id)
             task_name = self.tasks[task_id].config.task_name
             group_id = self.tasks[task_id].config.group_id
+
+            operation_logger.log_task(task_id, "删除任务", f"name={task_name}")
 
             # 从队列中移除
             with self._queue_lock:
@@ -394,6 +403,7 @@ class TaskController(QObject):
             task.status = TaskStatus.PAUSING
             self.task_status_changed.emit(task_id, TaskStatus.PAUSING)
             runner.request_pause()
+            operation_logger.log_task_pause(task_id)
             return True
         return False
 
@@ -407,6 +417,7 @@ class TaskController(QObject):
         task.status = TaskStatus.RUNNING
         self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
         runner.resume()
+        operation_logger.log_task_resume(task_id)
         return True
 
     def cancel_pause(self, task_id: str) -> bool:
@@ -419,6 +430,7 @@ class TaskController(QObject):
         task.status = TaskStatus.RUNNING
         self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
         runner.cancel_pause()
+        operation_logger.log_task(task_id, "取消暂停")
         return True
 
     def update_task_settings(self, task_id: str, config: TaskConfig) -> bool:
@@ -501,8 +513,11 @@ class TaskController(QObject):
                                             ensure_ascii=False,
                                             indent=2),
                                  encoding="utf-8")
+            operation_logger.log_task(task_id, "保存任务",
+                                      f"name={task.config.task_name}")
             return True
-        except (OSError, TypeError, ValueError):
+        except (OSError, TypeError, ValueError) as e:
+            operation_logger.log_task(task_id, "保存任务失败", str(e))
             return False
 
     def _load_saved_tasks(self):
@@ -621,8 +636,10 @@ class TaskController(QObject):
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, 'w', encoding='utf-8') as f:
                 json.dump(state, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
+            operation_logger.log_dbg(f"循环状态已保存 — {len(state)} 个循环任务, "
+                                     f"path={os.path.basename(p)}")
+        except Exception as e:
+            operation_logger.log_error("循环状态保存失败", e)
 
     # ==================================================================
     # 倒计时调度
@@ -671,12 +688,19 @@ class TaskController(QObject):
     # ==================================================================
 
     def get_machine_templates(self) -> Dict[str, dict]:
+        if self._templates_cache is not None:
+            return self._templates_cache
         path = get_config_path("machines.json")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            return data.get("templates", data) if isinstance(
+            result = data.get("templates", data) if isinstance(
                 data.get("templates"), dict) else data
+            self._templates_cache = result
+            operation_logger.log_dbg(
+                f"载入机器模板 — {len(result)} 个, path={path.name}")
+            return result
         except (OSError, TypeError, ValueError):
+            self._templates_cache = {}
             return {}
 
     def get_machine_template(self, name: str) -> Optional[dict]:
@@ -727,8 +751,13 @@ class TaskController(QObject):
                                        ensure_ascii=False,
                                        indent=2),
                             encoding="utf-8")
+            self._templates_cache = None
+            self._machines_cache = None
+            operation_logger.log(
+                f"机器模板保存成功 — name={name}, overwrite={overwrite}")
             return "ok"
-        except Exception:
+        except Exception as e:
+            operation_logger.log_error(f"机器模板保存失败 — name={name}", e)
             return "invalid"
 
     def get_machine_names(self) -> List[str]:
@@ -783,6 +812,8 @@ class TaskController(QObject):
 
         old_status = task.status
         task.status = status
+        operation_logger.log_task_status_change(task_id, old_status.value,
+                                                status.value, message or "")
 
         # 状态后处理
         if status in (TaskStatus.RUNNING, TaskStatus.PENDING,
@@ -1046,19 +1077,26 @@ class TaskController(QObject):
         self.groups[gid] = TaskGroup(group_id=gid, name=name)
         self._save_groups()
         self.groups_changed.emit()
+        operation_logger.log(f"创建分组 — name={name}, id={gid}")
         return gid
 
     def rename_group(self, group_id: str, new_name: str) -> bool:
         if group_id not in self.groups or not new_name.strip():
             return False
+        old_name = self.groups[group_id].name
         self.groups[group_id].name = new_name.strip()
         self._save_groups()
         self.group_renamed.emit(group_id)
+        operation_logger.log(
+            f"重命名分组 — id={group_id}, {old_name} → {new_name.strip()}")
         return True
 
     def delete_group(self, group_id: str) -> bool:
         if group_id == DEFAULT_GROUP_ID or group_id not in self.groups:
             return False
+
+        group_name = self.groups[group_id].name
+        task_count = len(self.groups[group_id].task_order)
 
         for tid in list(self.groups[group_id].task_order):
             if tid in self.tasks:
@@ -1069,6 +1107,8 @@ class TaskController(QObject):
         del self.groups[group_id]
         self._save_groups()
         self.groups_changed.emit()
+        operation_logger.log(f"删除分组 — id={group_id}, name={group_name}, "
+                             f"迁移任务数={task_count}")
         return True
 
     def toggle_group_collapsed(self, group_id: str) -> bool:

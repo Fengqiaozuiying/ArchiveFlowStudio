@@ -52,7 +52,8 @@ class ThemeManager(QObject):
         return self._current_theme
 
     def set_theme(self, theme: ThemeMode):
-        """切换主题 - 全局禁用自动重绘，所有样式就位后一次性刷新"""
+        import time as _t
+        _t0 = _t.perf_counter()
         if theme == self._current_theme and self._applied:
             return
 
@@ -62,11 +63,11 @@ class ThemeManager(QObject):
         if not app:
             return
 
-        # ========== 全局禁用重绘，防止中途 Qt 自动刷一半 ==========
         for widget in app.topLevelWidgets():
             widget.setUpdatesEnabled(False)
 
         try:
+            _p0 = _t.perf_counter()
             if theme == ThemeMode.DARK:
                 self._apply_dark_palette(app)
                 style_file = "dark_theme.qss"
@@ -75,19 +76,19 @@ class ThemeManager(QObject):
                 self._apply_light_palette(app)
                 style_file = "light_theme.qss"
                 theme_name = "light"
+            _p1 = _t.perf_counter()
 
-            # icon_loader 切主题 + 清缓存
             loader = get_icon_loader()
             loader.set_theme(theme_name)
+            _p2 = _t.perf_counter()
 
-            # ① 让所有订阅者更新 inline stylesheet / 图标（不会触发重绘）
             self.theme_changed.emit(theme)
+            _p3 = _t.perf_counter()
 
-            # ② 更新标题栏内联样式（它自己不监听 theme_changed）
             self._update_title_bar_style(app,
                                          is_dark=(theme == ThemeMode.DARK))
+            _p4 = _t.perf_counter()
 
-            # ③ 应用全局 QSS
             style_path = self._style_path / style_file
             if style_path.exists():
                 with open(style_path, 'r', encoding='utf-8') as f:
@@ -99,22 +100,38 @@ class ThemeManager(QObject):
                 app.setStyleSheet(qss_content)
             else:
                 app.setStyleSheet("")
+            _p5 = _t.perf_counter()
 
-            # ④ 刷新 TaskListItem / NavIconButton 等图标（icon_loader 已切主题）
             self._refresh_task_icons_recursive(app)
+            _p6 = _t.perf_counter()
 
         finally:
-            # ========== 统一解锁重绘 + 一次性刷新 ==========
             for widget in app.topLevelWidgets():
                 widget.setUpdatesEnabled(True)
 
-            # 强制同步刷新所有顶层窗口及其子控件
             for widget in app.topLevelWidgets():
                 widget.update()
                 widget.repaint()
                 self._refresh_widgets(widget)
+            _p7 = _t.perf_counter()
 
         self._applied = True
+        _total = (_t.perf_counter() - _t0) * 1000
+        _parts = {
+            "palette": (_p1 - _p0) * 1000,
+            "icon_loader": (_p2 - _p1) * 1000,
+            "emit_signal": (_p3 - _p2) * 1000,
+            "title_bar": (_p4 - _p3) * 1000,
+            "qss": (_p5 - _p4) * 1000,
+            "refresh_icons": (_p6 - _p5) * 1000,
+            "finally": (_p7 - _p6) * 1000,
+        }
+        _slow = [(k, v) for k, v in _parts.items() if v > 1]
+        if _slow or _total > 5:
+            from ..utils.user_operation_logger import operation_logger
+            operation_logger.log_dbg(f"主题切换耗时 {_total:.1f}ms — " +
+                                     " | ".join(f"{k}={v:.1f}ms"
+                                                for k, v in _slow))
 
     def toggle_theme(self):
         """切换主题"""
