@@ -218,17 +218,17 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     zip_t = int(settings.get("time_threshold", 100))
     ctx.log(ctx.tr('Tasks_Start'))
 
-    if ctx.debug:
-        ctx.log(f"[DEBUG] 源路径: {folder.orig_path}", level='debug')
-        ctx.log(f"[DEBUG] 相对路径: {folder.relative_path}", level='debug')
-        ctx.log(
-            f"[DEBUG] 文件夹 m_time: "
-            f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
-            level='debug')
-        ctx.log(
-            f"[DEBUG] 全局 time_threshold: {zip_t}s, "
-            f"已等待 {time.time() - folder.m_time:.0f}s",
-            level='debug')
+    # For Debug Info
+    ctx.log(f"源路径: {folder.orig_path}", level='debug')
+    ctx.log(f"相对路径: {folder.relative_path}", level='debug')
+    ctx.log(
+        f"文件夹 m_time: "
+        f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
+        level='debug')
+    ctx.log(
+        f"全局 time_threshold: {zip_t}s, "
+        f"已等待 {time.time() - folder.m_time:.0f}s",
+        level='debug')
 
     fo = folder
     if manager._check_interrupted():
@@ -471,7 +471,7 @@ class FileArchiver:
 
         if self.ctx.debug:
             self.ctx.log(
-                f"[DEBUG] compression_engine={engine!r}, "
+                f"compression_engine={engine!r}, "
                 f"custom_path={custom!r}, bundled={bundled}",
                 level='debug')
 
@@ -513,9 +513,9 @@ class FileArchiver:
                     first_line = line.strip()
                     break
             if first_line:
-                self.ctx.log(f"[DEBUG] 7-Zip 版本: {first_line}", level='debug')
+                self.ctx.log(f"7-Zip 版本: {first_line}", level='debug')
         except Exception as e:
-            self.ctx.log(f"[DEBUG] 读取 7-Zip 版本失败: {e}", level='debug')
+            self.ctx.log(f"读取 7-Zip 版本失败: {e}", level='debug')
 
     @staticmethod
     def _bundled_7zip_path() -> str:
@@ -892,24 +892,21 @@ class FileArchiver:
                     target_free = usage.free
             except Exception:
                 pass
-            self.ctx.log(f"[DEBUG] 源目录大小: {self._human_size(work_size)}",
+            self.ctx.log(f"源目录大小: {self._human_size(work_size)}",
                          level='debug')
-            self.ctx.log(f"[DEBUG] 目标目录: {target_dir}", level='debug')
+            self.ctx.log(f"目标目录: {target_dir}", level='debug')
             if target_free >= 0:
-                self.ctx.log(
-                    f"[DEBUG] 目标盘剩余空间: {self._human_size(target_free)}",
-                    level='debug')
-            self.ctx.log(f"[DEBUG] 压缩参数: {' '.join(self.zip_opts)}",
-                         level='debug')
+                self.ctx.log(f"目标盘剩余空间: {self._human_size(target_free)}",
+                             level='debug')
+            self.ctx.log(f"压缩参数: {' '.join(self.zip_opts)}", level='debug')
 
         t0 = time.time()
         returncode = self._zip_core(cmd)
         elapsed = time.time() - t0
 
         if self.ctx.debug:
-            self.ctx.log(
-                f"[DEBUG] 7-Zip 进程耗时: {elapsed:.1f}s, 返回码: {returncode}",
-                level='debug')
+            self.ctx.log(f"7-Zip 进程耗时: {elapsed:.1f}s, 返回码: {returncode}",
+                         level='debug')
 
         if returncode == 0:
             self.ctx.log(f"[AR]  [Created] {self.new_path_name_type}")
@@ -921,7 +918,7 @@ class FileArchiver:
                 orig_size = self._dir_size(workpath)
                 ratio = (arc_size / orig_size * 100) if orig_size > 0 else 0
                 self.ctx.log(
-                    f"[DEBUG] 压缩比: {self._human_size(orig_size)} "
+                    f"压缩比: {self._human_size(orig_size)} "
                     f"→ {self._human_size(arc_size)} "
                     f"({ratio:.1f}%)",
                     level='debug')
@@ -939,9 +936,8 @@ class FileArchiver:
         else:
             self.ctx.log(f"7-Zip 返回错误码: {returncode}", level='error')
             if self.ctx.debug:
-                self.ctx.log(
-                    f"[DEBUG] 错误码解读: {_explain_exit_code(returncode)}",
-                    level='debug')
+                self.ctx.log(f"错误码解读: {_explain_exit_code(returncode)}",
+                             level='debug')
 
         return returncode
 

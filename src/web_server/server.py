@@ -406,14 +406,12 @@ class WebMonitorServer:
 
         logger = logging.getLogger("WebMonitor")
         logger.info(f"[Web] Monitor started: http://{self._host}:{self._port}")
-        print(f"[WebMonitor] 监控服务已启动: http://{self._host}:{self._port}")
         return True
 
     def stop(self):
         self._running = False
         logger = logging.getLogger("WebMonitor")
         logger.info("[Web] Monitor stopped")
-        print("[WebMonitor] 监控服务已停止")
 
     def _run_server(self):
         try:

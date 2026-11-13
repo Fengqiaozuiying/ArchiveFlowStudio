@@ -163,7 +163,7 @@ def run_gui_mode():
         from PySide6.QtWidgets import QApplication, QMessageBox
         from PySide6.QtCore import Qt, QSharedMemory
     except ImportError:
-        print("错误: 未安装PySide6，请运行: pip install PySide6")
+        print("Error: PySide6 is not installed.")
         sys.exit(1)
 
     from src.utils.logger import configure_logging
@@ -176,7 +176,7 @@ def run_gui_mode():
     logging.getLogger().info("[System] ════软件启动 | PID=%s════", os.getpid())
 
     operation_logger.log_dbg("日志系统初始化完成")
-    profiler.info("configure_logging 完成")
+    profiler.info("configure_logging Done")
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
@@ -190,7 +190,7 @@ def run_gui_mode():
 
     _set_app_icon(app)
 
-    profiler.info("QApplication 创建完成")
+    profiler.info("QApplication Created")
 
     # ========== 启动画面 ==========
     from src.gui.splash_screen import SplashScreen
@@ -203,54 +203,21 @@ def run_gui_mode():
         splash.show_message(msg, progress)
         app.processEvents()
 
-    step("Initializing application...", 4)
-
-    APP_INSTANCE_KEY = "AutoArchiveManager_Yingest_SingleInstance"
-    shared_mem = QSharedMemory(APP_INSTANCE_KEY)
-
-    if shared_mem.attach():
-        splash.close()
-        QMessageBox.critical(
-            None,
-            "程序已在运行",
-            "检测到该软件正在运行。\n\n本程序不支持多开，请先关闭已运行的程序。",
-            QMessageBox.Ok,
-        )
-        sys.exit(1)
-
-    if not shared_mem.create(1):
-        splash.close()
-        QMessageBox.critical(
-            None,
-            "启动失败",
-            f"无法创建单实例锁 (错误码: {shared_mem.error()})。\n\n如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。",
-            QMessageBox.Ok,
-        )
-        sys.exit(1)
-
-    step("Discovering core modules...", 8)
+    step("Initializing global settings...", 4)
 
     from src.controllers.task_controller import TaskController
-    from src.utils.translator import init_default_translator
+    from src.utils.translator import init_default_translator, tr
     from src.core.core_Modules import ModuleRegistry
-
-    with profiler.trace_block("模块发现 ModuleRegistry.discover()"):
-        ModuleRegistry().discover()
-
-    step("Loading task configuration...", 12)
+    from src.utils.logger import update_root_logging_level
 
     cfg = str(MACHINES_CONFIG_PATH)
     with profiler.trace_block("TaskController 创建"):
         temp_controller = TaskController(cfg)
 
-    step("Initializing global settings...", 14)
-
     with profiler.trace_block("加载全局设置 get_global_settings"):
         global_settings = temp_controller.get_global_settings()
 
     operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
-
-    from src.utils.logger import update_root_logging_level
     update_root_logging_level(getattr(global_settings, 'debug_mode', False))
 
     import logging as _logging
@@ -260,12 +227,44 @@ def run_gui_mode():
         global_settings.language.value, global_settings.theme.value,
         getattr(global_settings, 'max_parallel_tasks', 1))
 
-    step("Loading translations...", 16)
+    step("Loading translations...", 8)
 
     with profiler.trace_block("加载翻译 init_default_translator"):
         init_default_translator(global_settings.language.value)
 
-    step("Building main window...", 18)
+    step("Initializing application...", 12)
+
+    APP_INSTANCE_KEY = "AutoArchiveManager_Yingest_SingleInstance"
+    shared_mem = QSharedMemory(APP_INSTANCE_KEY)
+
+    if shared_mem.attach():
+        splash.close()
+        QMessageBox.critical(
+            None,
+            tr("Main", "程序已在运行"),
+            tr("Main", "检测到该软件正在运行。\n"
+               "本程序不支持多开，请先关闭已运行的程序。"),
+            QMessageBox.Ok,
+        )
+        sys.exit(1)
+
+    if not shared_mem.create(1):
+        splash.close()
+        QMessageBox.critical(
+            None,
+            tr("Main", "启动失败"),
+            tr("Main", "无法创建单实例锁 (错误码: %1)。\n"
+               "如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。", shared_mem.error()),
+            QMessageBox.Ok,
+        )
+        sys.exit(1)
+
+    step("Discovering core modules...", 20)
+
+    with profiler.trace_block("模块发现 ModuleRegistry.discover()"):
+        ModuleRegistry().discover()
+
+    step("Building main window...", 30)
 
     from src.gui.main_window import MainWindow
 
@@ -311,18 +310,10 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def is_gui_mode() -> bool:
-    if len(sys.argv) > 1:
-        args = sys.argv[1:]
-        if "-h" in args or "--help" in args:
-            return False
-        return False
-    return True
-
-
 def main():
     try:
-        if is_gui_mode():
+        # 无命令行参数 → GUI 模式；有参数（如 -n"任务名"、-h）→ 命令行模式
+        if len(sys.argv) <= 1:
             run_gui_mode()
         else:
             args = parse_arguments()

@@ -10,7 +10,6 @@ from .logger import (
     LoggerContext,
     create_task_log_handler,
     update_root_logging_level,
-    log_with_category,
 )
 from .module_translator import ModuleTranslationManager, module_translation
 from .animate import animate
@@ -74,7 +73,6 @@ __all__ = [
     "LoggerContext",
     "create_task_log_handler",
     "update_root_logging_level",
-    "log_with_category",
     # 模块本地化
     "ModuleTranslationManager",
     "module_translation",

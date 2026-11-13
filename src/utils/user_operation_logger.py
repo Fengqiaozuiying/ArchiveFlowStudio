@@ -122,44 +122,47 @@ class UserOperationLogger:
         try:
             from .constants import APP_NAME, VERSION
             self._logger.info("[System] ═══ 系统环境信息 ═══")
-            self._logger.info(f"[System]   应用: {APP_NAME} v{VERSION}")
-            self._logger.info(f"[System]   平台: {platform.platform()}")
+            self._logger.info(f"           应用: {APP_NAME} v{VERSION}")
+            self._logger.info(f"           平台: {platform.platform()}")
             self._logger.info(
-                f"[System]   系统: {platform.system()} {platform.release()} ({platform.machine()})"
+                f"           系统: {platform.system()} {platform.release()} ({platform.machine()})"
             )
             self._logger.info(
-                f"[System]   Python: {platform.python_version()}")
-            self._logger.info(f"[System]   可执行文件: {sys.executable}")
+                f"           Python: {platform.python_version()}")
+            self._logger.info(f"           可执行文件: {sys.executable}")
             self._logger.info(
-                f"[System]   frozen: {getattr(sys, 'frozen', False)}")
-            self._logger.info(f"[System]   工作目录: {os.getcwd()}")
-            self._logger.info(f"[System]   命令行参数: {sys.argv}")
+                f"           frozen: {getattr(sys, 'frozen', False)}")
+            self._logger.info(f"           工作目录: {os.getcwd()}")
+            self._logger.info(f"           命令行参数: {sys.argv}")
 
             try:
-                from PySide6.QtCore import QT_VERSION_STR
+                import PySide6
+                from PySide6.QtCore import QLibraryInfo
                 from PySide6.QtGui import QGuiApplication
-                self._logger.info(f"[System]   Qt: {QT_VERSION_STR}")
+                self._logger.info(
+                    f"           Qt: PySide6 {PySide6.__version__} "
+                    f"(Qt {QLibraryInfo.version()})")
                 screen = QGuiApplication.primaryScreen()
                 if screen:
                     geo = screen.geometry()
                     self._logger.info(
-                        f"[System]   屏幕: {geo.width()}x{geo.height()} ({screen.name()})"
-                    )
+                        f"           屏幕: {geo.width()}x{geo.height()} "
+                        f"({screen.name()})")
                     self._logger.info(
-                        f"[System]   DPI: {screen.logicalDotsPerInch()}")
+                        f"           DPI: {screen.logicalDotsPerInch()}")
             except ImportError:
-                self._logger.info("[System]   PySide6: 未安装")
+                self._logger.info("           Qt PySide6: 未安装")
             except Exception as e:
-                self._logger.info(f"[System]   Qt 信息获取失败: {e}")
+                self._logger.info(f"           Qt 信息获取失败: {e}")
 
             try:
                 import psutil
                 mem = psutil.virtual_memory()
                 self._logger.info(
-                    f"[System]   内存: 已用 {mem.percent}% | 总计 {mem.total / (1024**3):.1f}GB"
+                    f"           内存: 已用 {mem.percent}% | 总计 {mem.total / (1024**3):.1f}GB"
                 )
                 cpu_count = psutil.cpu_count(logical=True)
-                self._logger.info(f"[System]   CPU 核心: {cpu_count}")
+                self._logger.info(f"           CPU 核心: {cpu_count}")
             except ImportError:
                 pass
             except Exception:

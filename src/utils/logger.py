@@ -179,32 +179,6 @@ def get_logger(name: str,
     return logger
 
 
-def log_with_category(logger: logging.Logger, level: str, category: str,
-                      msg: str, *args, **kwargs):
-    """
-    带 category 标签的便捷日志方法。
-
-    Usage:
-        log_with_category(logger, 'info', 'System', '应用启动完成')
-        → [2026-11-10 23:02:15] [INFO]   [System] 应用启动完成
-    """
-    level_map = {
-        'debug': logging.DEBUG,
-        'info': logging.INFO,
-        'warning': logging.WARNING,
-        'warn': logging.WARNING,
-        'error': logging.ERROR,
-        'critical': logging.CRITICAL,
-    }
-    lvl = level_map.get(level.lower(), logging.INFO)
-    record = logger.makeRecord(
-        logger.name, lvl, '(category)', 0, msg, args, None,
-        getattr(logger, 'findCaller', None) and logger.findCaller()[2] or None,
-        **kwargs)
-    record.category = category
-    logger.handle(record)
-
-
 def timed(func: Callable) -> Callable:
     """装饰器 — 记录函数执行耗时"""
 

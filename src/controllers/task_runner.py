@@ -134,13 +134,12 @@ class TaskRunner:
             self.status_callback(
                 self.task_id, TaskStatus.RUNNING,
                 QCoreApplication.translate("TaskRunner", "任务启动中..."))
-            self.log_callback(self.task_id, "=" * 60)
-            self.log_callback(
-                self.task_id,
+            self._emit_log("=" * 60)
+            self._emit_log(
                 _tr_ph(
                     QCoreApplication.translate("TaskRunner", "任务 [%1] 开始执行"),
                     self.task_config.task_name))
-            self.log_callback(self.task_id, "=" * 60)
+            self._emit_log("=" * 60)
 
             self._start_log_processor()
 
@@ -162,7 +161,8 @@ class TaskRunner:
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_flag
 
-                lam.logger.addHandler(self._create_queue_handler())
+                lam.logger.addHandler(
+                    self._create_queue_handler(debug=self.task_config.debug))
 
                 from ..utils.logger import create_task_log_handler
                 task_file_handler = create_task_log_handler(
@@ -222,21 +222,20 @@ class TaskRunner:
                 self.status_callback(
                     self.task_id, TaskStatus.COMPLETED,
                     QCoreApplication.translate("TaskRunner", "任务完成"))
-                self.log_callback(self.task_id, "=" * 60)
-                self.log_callback(
-                    self.task_id,
+                self._emit_log("=" * 60)
+                self._emit_log(
                     _tr_ph(
                         QCoreApplication.translate("TaskRunner",
                                                    "任务 [%1] 执行完成"),
                         self.task_config.task_name))
-                self.log_callback(self.task_id, "=" * 60)
+                self._emit_log("=" * 60)
 
         except Exception as e:
             import traceback
             error_msg = _tr_ph(
                 QCoreApplication.translate("TaskRunner", "任务执行失败: %1"), str(e))
-            self.log_callback(self.task_id, error_msg)
-            self.log_callback(self.task_id, traceback.format_exc())
+            self._emit_log(error_msg, level='ERROR')
+            self._emit_log(traceback.format_exc(), level='ERROR')
             self._emit_stats()
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
@@ -358,6 +357,11 @@ class TaskRunner:
     # 辅助
     # ------------------------------------------------------------------
 
+    def _emit_log(self, msg: str, level: str = 'INFO'):
+        ts = time.strftime('%Y-%m-%d %H:%M:%S')
+        lvl = level.upper()
+        self.log_callback(self.task_id, f"[{ts}] [{lvl:<4}]   {msg}")
+
     def _estimate_total_modules(self) -> int:
         cfg = self.task_config
         names = cfg.module_order or list(cfg.modules.keys())
@@ -368,34 +372,40 @@ class TaskRunner:
         self.status_callback(
             self.task_id, TaskStatus.INTERRUPTED,
             QCoreApplication.translate("TaskRunner", "任务被强制中止"))
-        self.log_callback(self.task_id, "=" * 60)
-        self.log_callback(
-            self.task_id, QCoreApplication.translate("TaskRunner",
-                                                     "任务被用户强制中止"))
-        self.log_callback(self.task_id, "=" * 60)
+        self._emit_log("=" * 60, level='WARN')
+        self._emit_log(QCoreApplication.translate("TaskRunner", "任务被用户强制中止"),
+                       level='WARN')
+        self._emit_log("=" * 60, level='WARN')
 
-    def _create_queue_handler(self) -> logging.Handler:
+    def _create_queue_handler(self, debug: bool = False) -> logging.Handler:
 
         class QueueHandler(logging.Handler):
 
-            def __init__(self, queue):
+            def __init__(self, queue, handler_debug=False):
                 super().__init__()
                 self.queue = queue
+                self.setLevel(logging.DEBUG if handler_debug else logging.INFO)
                 self.setFormatter(logging.Formatter('%(message)s'))
 
             def emit(self, record):
                 try:
                     if getattr(record, 'store_log', False):
                         return
+                    cat = getattr(record, 'category', None)
+                    raw_msg = record.getMessage()
+                    if cat and not raw_msg.startswith(f'[{cat}]'):
+                        record.msg = f'[{cat}] {raw_msg}'
                     msg = self.format(record)
                     if msg and not msg.isspace():
-                        ts = time.strftime('%H:%M:%S',
+                        ts = time.strftime('%Y-%m-%d %H:%M:%S',
                                            time.localtime(record.created))
-                        self.queue.put_nowait(f"<{ts}> {msg}")
+                        lvl = logging._levelToName.get(record.levelno,
+                                                       record.levelname)
+                        self.queue.put_nowait(f"[{ts}] [{lvl:<4}]   {msg}")
                 except Exception:
                     pass
 
-        return QueueHandler(self._log_queue)
+        return QueueHandler(self._log_queue, debug)
 
     def _create_save_file_handler(self, logger: logging.Logger,
                                   save_path: str) -> Optional[logging.Handler]:

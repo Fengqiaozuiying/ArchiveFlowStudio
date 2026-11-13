@@ -51,7 +51,7 @@ class TaskConfig:
     任务配置 — LogArchiveManager 的唯一输入。
 
     结构分四段：
-        通用     task_name / wait_time / debug ...
+        通用     task_name / debug ...
         开始     directory / list_depth
         模块     modules / module_order  （各模块自行解析）
         结束     cleanup_* / log_save_*
@@ -62,7 +62,6 @@ class TaskConfig:
     schedule_time: Optional[int] = 3600
     use_global_schedule: bool = False
     debug: bool = False
-    wait_time: int = 5
     max_folders_per_run: int = 0
     machine_name: str = ""
 
@@ -129,7 +128,6 @@ class TaskConfig:
             'schedule_time': self.schedule_time,
             'use_global_schedule': self.use_global_schedule,
             'debug': self.debug,
-            'wait_time': self.wait_time,
             'max_folders_per_run': self.max_folders_per_run,
             'machine_name': self.machine_name,
             'directory': self.directory,
@@ -155,7 +153,6 @@ class TaskConfig:
             schedule_time=data.get('schedule_time', 3600),
             use_global_schedule=data.get('use_global_schedule', False),
             debug=data.get('debug', False),
-            wait_time=data.get('wait_time', 5),
             max_folders_per_run=data.get('max_folders_per_run', 0),
             machine_name=data.get('machine_name', ''),
             directory=data.get('directory', ''),

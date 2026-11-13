@@ -2687,4 +2687,8 @@ Consider overwriting the template after configuration to keep it in sync with cu
         <translation>Keyboard_Interrupt</translation>
     </message>
 </context>
-</TS>
+<context><name>Main</name><message><location filename="src/main.py" line="0" /><source>正在初始化应用程序...</source><translation>Initializing application...</translation></message><message><location filename="src/main.py" line="0" /><source>程序已在运行</source><translation>Application Already Running</translation></message><message><location filename="src/main.py" line="0" /><source>检测到该软件正在运行。
+本程序不支持多开，请先关闭已运行的程序。</source><translation>This application is already running.
+Multiple instances are not supported. Please close the running instance first.</translation></message><message><location filename="src/main.py" line="0" /><source>启动失败</source><translation>Startup Failed</translation></message><message><location filename="src/main.py" line="0" /><source>无法创建单实例锁 (错误码: %1)。
+如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。</source><translation>Failed to create single-instance lock (error: %1).
+If the application is not actually running, please delete the stale lock file or restart the computer.</translation></message></context></TS>
