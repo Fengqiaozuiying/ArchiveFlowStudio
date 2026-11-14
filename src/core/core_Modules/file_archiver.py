@@ -2,13 +2,16 @@
 
 import os
 import time
+import queue
+import threading
 from pathlib import Path
 import re
 import sys
 import json
 import shutil
 import subprocess
-from typing import List
+from typing import List, Optional
+from threading import Event
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
@@ -256,7 +259,12 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     target_path = os.path.join(
         arc_directory if arc_directory else folder.directory,
         *folder.relative_path[:save_depth])
-    Archiver = FileArchiver(folder, zip_argvs, target_path, ctx, settings)
+    Archiver = FileArchiver(folder,
+                            zip_argvs,
+                            target_path,
+                            ctx,
+                            settings,
+                            stop_event=manager.stop_event)
     Archiver.create_zip_name()
     manager._flush_locker(
         f"[>>>>] "
@@ -444,7 +452,8 @@ class FileArchiver:
                  target_path: str,
                  ctx: ModuleContext,
                  settings: dict = None,
-                 delete: bool = True):
+                 delete: bool = True,
+                 stop_event: Optional[Event] = None):
         self.settings = settings or {}
         self.zip_opts = zip_opts
         sep = str(self.settings.get("name_separator", "_") or "_")
@@ -455,6 +464,7 @@ class FileArchiver:
         self.ctx = ctx
         self.delete = delete
         self.interrupted = False
+        self.stop_event = stop_event
         self.name_created = False
         self.new_path_name = ""
         self.new_path_name_type = ""
@@ -717,7 +727,38 @@ class FileArchiver:
                     text=True,
                     bufsize=1,
             ) as proc:
-                for line in proc.stdout:
+                _q: "queue.Queue[str]" = queue.Queue()
+
+                def _reader():
+                    try:
+                        for ln in proc.stdout:
+                            _q.put(ln)
+                    except Exception:
+                        pass
+                    finally:
+                        _q.put(None)
+
+                threading.Thread(target=_reader, daemon=True).start()
+
+                while True:
+                    try:
+                        line = _q.get(timeout=0.5)
+                    except queue.Empty:
+                        if self.stop_event and self.stop_event.is_set():
+                            self.interrupted = True
+                            self.ctx.log("压缩任务被中断")
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+                                proc.wait()
+                            return -99
+                        continue
+
+                    if line is None:
+                        break
+
                     li = line.rstrip()
                     if not li.replace(" ", ""):
                         continue

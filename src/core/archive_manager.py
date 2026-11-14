@@ -10,10 +10,11 @@ import os
 import sys
 import time
 import shutil
+import psutil
 import logging
 import threading
 from pathlib import Path
-from typing import List, Optional, Dict, Any, Callable
+from typing import List, Optional, Dict, Any, Callable, TextIO
 
 from ..utils.module_translator import module_translation as m_tr
 from ..utils.logger import timed
@@ -423,36 +424,81 @@ class LogArchiveManager:
     # context manager
     # ==================================================================
 
+    def _acquire_lock(self) -> Optional[TextIO]:
+        """原子创建锁文件，返回已打开的文件对象。失败返回 None (另一实例正在运行)。
+
+        用 O_CREAT | O_EXCL 保证原子性；若遇到僵尸锁（上次崩溃残留），
+        读取里面记录的 PID 并检测是否存活，确认死亡后自动清理重试。
+        """
+        lock_content = f"PID={os.getpid()}\n{self._mtr('Lock_Content')}"
+        for attempt in range(3):
+            try:
+                fd = os.open(self.lockTXT, os.O_CREAT | os.O_EXCL | os.O_RDWR,
+                             0o644)
+            except FileExistsError:
+                try:
+                    with open(self.lockTXT, 'r', encoding='utf-8') as f:
+                        first_line = f.readline().strip()
+                    pid_str = first_line.split(
+                        '=', 1)[1] if first_line.startswith('PID=') else None
+                    if pid_str is not None and pid_str.isdigit():
+                        pid = int(pid_str)
+                        if psutil.pid_exists(pid):
+                            return None
+                except OSError:
+                    return None
+                try:
+                    os.remove(self.lockTXT)
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    return None
+                continue
+            except OSError:
+                return None
+            os.write(fd, lock_content.encode('utf-8'))
+            os.lseek(fd, 0, os.SEEK_SET)
+            return os.fdopen(fd, 'a+', encoding='utf-8')
+        return None
+
+    def _release_lock(self):
+        try:
+            if hasattr(self, 'locker') and self.locker:
+                self.locker.close()
+        except Exception:
+            pass
+        try:
+            if os.path.exists(self.lockTXT):
+                os.remove(self.lockTXT)
+        except Exception:
+            pass
+
     def __enter__(self):
         is_gui = (hasattr(self, 'module_context') and self.module_context
                   and getattr(self.module_context, 'backend', None) == 'gui')
         self.category = 'Manager'
-        if os.path.exists(self.lockTXT):
-            try:
-                os.remove(self.lockTXT)
-            except OSError:
-                if not is_gui:
-                    try:
-                        from tkinter import messagebox
-                        messagebox.showwarning("⚠︎",
-                                               self._mtr('LockConflictErr'))
-                    except Exception:
-                        pass
-                self._logWarn(self._mtr('LockConflictErr'))
-                self._logAppError(
-                    f"{self._mtr('LockConflictErr')}: {self._directory}")
-                if not is_gui:
-                    sys.exit(2)
-                else:
-                    self.started = False
-                    self.folder_list = []
-                    self.folder_len = 0
-                    return self
+
+        fd = self._acquire_lock()
+        if fd is None:
+            if not is_gui:
+                try:
+                    from tkinter import messagebox
+                    messagebox.showwarning("⚠︎", self._mtr('LockConflictErr'))
+                except Exception:
+                    pass
+            self._logWarn(self._mtr('LockConflictErr'))
+            self._logAppError(
+                f"{self._mtr('LockConflictErr')}: {self._directory}")
+            if not is_gui:
+                sys.exit(2)
+            else:
+                self.started = False
+                self.folder_list = []
+                self.folder_len = 0
+                return self
 
         self._logAppInfo(self._mtr('CLStart'))
-        with open(self.lockTXT, 'w', encoding='utf-8') as fs:
-            fs.write(self._mtr('Lock_Content'))
-        self.locker = open(self.lockTXT, 'a+', encoding='utf-8')
+        self.locker = fd
 
         return self
 
@@ -465,15 +511,7 @@ class LogArchiveManager:
             pass
 
         if self.started:
-            try:
-                self.locker.close()
-            except Exception:
-                pass
-            try:
-                if os.path.exists(self.lockTXT):
-                    os.remove(self.lockTXT)
-            except Exception:
-                pass
+            self._release_lock()
 
         if exc_type is None:
             self._logAppInfo(self._mtr('CLDone'))
@@ -749,8 +787,7 @@ class LogArchiveManager:
 
         if self.folder_len == 0:
             self._logInfo(self._mtr('NoFolder'), True)
-            self.locker.close()
-            os.remove(self.lockTXT)
+            self._release_lock()
         else:
             self.started = True
 
