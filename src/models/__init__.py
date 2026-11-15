@@ -10,15 +10,13 @@
 - GlobalSettings 全局应用设置（主题、语言等）
 """
 
-from .enums import TaskStatus, FolderStatus, ArchiveStatus, TaskMode
+from .enums import TaskStatus, TaskMode
 from .folder import FolderInfo, FolderStats
 from .task import TaskConfig, TaskInfo, CCTaskConfig
 from .settings import GlobalSettings, ThemeMode, Language
 
 __all__ = [
     "TaskStatus",
-    "FolderStatus",
-    "ArchiveStatus",
     "TaskMode",
     "ThemeMode",
     "Language",

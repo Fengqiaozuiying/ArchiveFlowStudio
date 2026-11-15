@@ -69,11 +69,11 @@ class TaskRunner:
     def stop(self):
         """请求强制停止"""
         self._stop_event.set()
-        self._pause_flag.set()
+        self._pause_flag.clear()
         self._resume_event.set()
         if self._lam:
             try:
-                self._lam.interrupted = True
+                self._lam.request_stop()
                 self._lam.stop_event = self._stop_event
             except Exception:
                 pass
@@ -150,16 +150,21 @@ class TaskRunner:
                                         tick_callback=lambda t, x, c="": self.
                                         tick_callback(self.task_id, t, x, c))
 
-            with LogArchiveManager(
-                    self.task_config,
-                    progress_callback=lambda current, total: self.
-                    progress_callback(self.task_id, current, total),
-                    module_context=gui_ctx,
-                    folder_status_callback=self._on_folder_module_status
-            ) as lam:
+            with LogArchiveManager(self.task_config,
+                                   progress_callback=self._on_lam_progress,
+                                   module_context=gui_ctx,
+                                   folder_status_callback=self.
+                                   _on_folder_module_status) as lam:
                 self._lam = lam
                 lam.stop_event = self._stop_event
                 lam.pause_event = self._pause_flag
+
+                for h in list(lam.logger.handlers):
+                    try:
+                        lam.logger.removeHandler(h)
+                        h.close()
+                    except Exception:
+                        pass
 
                 lam.logger.addHandler(
                     self._create_queue_handler(debug=self.task_config.debug))
@@ -192,13 +197,7 @@ class TaskRunner:
 
                     module_count = self._estimate_total_modules()
                     if module_count > 0:
-                        max_folders = getattr(self.task_config,
-                                              'max_folders_per_run', 0)
-                        effective_folders = len(folders)
-                        if max_folders and max_folders > 0:
-                            effective_folders = min(len(folders), max_folders)
-                        self._modules_total = module_count * max(
-                            1, effective_folders)
+                        self._modules_total = module_count * len(folders)
                     if self._modules_total > 0:
                         self.module_callback(
                             self.task_id, {
@@ -239,10 +238,10 @@ class TaskRunner:
             self._emit_stats()
             self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
         finally:
-            if task_file_handler and self._lam:
+            for h in list(self._lam.logger.handlers) if self._lam else []:
                 try:
-                    self._lam.logger.removeHandler(task_file_handler)
-                    task_file_handler.close()
+                    self._lam.logger.removeHandler(h)
+                    h.close()
                 except Exception:
                     pass
             self._running = False
@@ -251,6 +250,18 @@ class TaskRunner:
     # ------------------------------------------------------------------
     # 核心 → GUI 桥接 (被 Lam 调用)
     # ------------------------------------------------------------------
+
+    def _on_lam_progress(self, current, total):
+        self._modules_done = float(current)
+        if total > 0:
+            self._modules_total = int(total)
+        self.progress_callback(self.task_id, current, total)
+        if total > 0:
+            self.module_callback(
+                self.task_id, {
+                    'modules_done': self._modules_done,
+                    'modules_total': self._modules_total
+                })
 
     def _on_folder_module_status(self, folder_index: int, module_name: str,
                                  display_name: str, action: str, extra: dict):
@@ -281,13 +292,6 @@ class TaskRunner:
 
         if action in ("done", "skip", "skip_on_failure", "fail", "aborted",
                       "skip_after_interrupt"):
-            self._modules_done += 1
-            self.module_callback(
-                self.task_id, {
-                    'modules_done': self._modules_done,
-                    'modules_total': self._modules_total
-                })
-
             entry = self._get_or_create_stats_entry(module_name, display_name)
             entry["run_count"] = entry.get("run_count", 0) + 1
             if action == "done":
@@ -406,40 +410,6 @@ class TaskRunner:
                     pass
 
         return QueueHandler(self._log_queue, debug)
-
-    def _create_save_file_handler(self, logger: logging.Logger,
-                                  save_path: str) -> Optional[logging.Handler]:
-        from pathlib import Path
-
-        target = (save_path or "").strip()
-        if not target:
-            return None
-
-        try:
-            base_dir = Path(target)
-            today_dir = base_dir / time.strftime('%Y-%m-%d', time.localtime())
-            today_dir.mkdir(parents=True, exist_ok=True)
-            fname = f"{self.task_config.task_name}_{time.strftime('%H%M%S', time.localtime())}.log"
-            target_file = today_dir / fname
-
-            handler = logging.FileHandler(str(target_file), encoding='utf-8')
-            handler.setLevel(logging.DEBUG)
-            handler.setFormatter(
-                logging.Formatter(
-                    '[%(asctime)s] [%(levelname)-4s] %(message)s',
-                    datefmt='%Y-%m-%d %H:%M:%S'))
-            return handler
-
-        except Exception as exc:
-            try:
-                logger.warning(
-                    _tr_ph(
-                        QCoreApplication.translate(
-                            "TaskRunner", "[LogSave] 无法创建额外日志目录 %1: %2"),
-                        save_path, exc))
-            except Exception:
-                pass
-            return None
 
     def _start_log_processor(self):
         self._log_thread = threading.Thread(target=self._process_log_queue,

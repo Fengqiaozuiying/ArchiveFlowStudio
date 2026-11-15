@@ -363,7 +363,7 @@ class FileHandler:
     # mark file 检查 / 更新
     # ------------------------------------------------------------------
 
-    def _cc_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
+    def _fh_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
         self.done = []
         self.history: Dict[str, str] = {}
         self._history_keys: set = set()
@@ -455,7 +455,7 @@ class FileHandler:
     # 单个文件动作
     # ------------------------------------------------------------------
 
-    def _cc_action(self, path: str, task: Tuple, target_path: str) -> bool:
+    def _fh_action(self, path: str, task: Tuple, target_path: str) -> bool:
         action = task[1]
 
         try:
@@ -494,10 +494,77 @@ class FileHandler:
         return False
 
     # ------------------------------------------------------------------
+    # 任务匹配：对单路径匹配所有任务，分流叶子匹配和深层任务
+    # ------------------------------------------------------------------
+
+    def _match_tasks(self, file_name: str,
+                     tasks: List[Tuple]) -> Tuple[List[Tuple], List[Tuple]]:
+        """
+        Returns:
+            leaf_matches:  匹配且 match_level==1 的任务 (执行)
+            deeper_tasks:  匹配但 match_level>1 的任务 (递归, match_str 已截取)
+        """
+        leaf_matches = []
+        deeper_tasks = []
+        for task in tasks:
+            name, action, timing, match_str, targetDir = task
+            if not re.search(match_str[0], file_name):
+                continue
+            if len(match_str) == 1:
+                leaf_matches.append(task)
+            else:
+                deeper_tasks.append(
+                    (name, action, timing, match_str[1:], targetDir))
+        return leaf_matches, deeper_tasks
+
+    # ------------------------------------------------------------------
+    # 叶子匹配处理：时间检查 → 历史检查 → 执行动作 → 更新 mark
+    # ------------------------------------------------------------------
+
+    def _apply_match(self, file_abph: str, file_name: str, re_ph: List[str],
+                     task: Tuple, current_time: int):
+        name, action, timing, match_str, targetDir = task
+
+        try:
+            file_time = int(os.stat(file_abph).st_mtime)
+        except OSError as e:
+            self.ctx.log(self.ctx.tr('OSError') % (file_abph, e),
+                         level='error')
+            self.skd += 1
+            self.all_ccd[name] = False
+            self._tick_log('[ERROR]', file_name)
+            return
+
+        if current_time - file_time < timing:
+            self.all_ccd[name] = False
+            self.skd += 1
+            self._tick_log('[SKIP]', file_name)
+            return
+
+        if self._history_key(action, file_name) in self._history_keys:
+            self._tick_log('[DONE]', file_name)
+            return
+
+        target_path = os.path.join(targetDir, *self.relative, *re_ph,
+                                   file_name)
+        if self._fh_action(file_abph, task, target_path):
+            self.ccd += 1
+            ts = time.strftime('%Y-%m-%d %H:%M:%S.') + \
+                f"{int((time.time() % 1) * 1000):03d}"
+            key = self._history_key(action, file_name)
+            self.history[ts] = key
+            self._history_keys.add(key)
+            self._tick_log(f"[{action.upper()}] ", file_name)
+        else:
+            self.skd += 1
+            self.all_ccd[name] = False
+            self._tick_log('[ERROR]', file_name)
+
+    # ------------------------------------------------------------------
     # 递归遍历
     # ------------------------------------------------------------------
 
-    def _cc_lookup(self,
+    def _fh_lookup(self,
                    tasks: List[Tuple],
                    mark_level: int,
                    re_ph: List[str] = None):
@@ -507,15 +574,14 @@ class FileHandler:
         current_time = int(time.time())
         ab_ph = os.path.join(self.path, *re_ph)
 
-        # 检查目录是否存在
         if not os.path.exists(ab_ph):
             self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
             return
 
         if mark_level == 0:
-            tasks = self._cc_check(tasks, ab_ph)
+            tasks = self._fh_check(tasks, ab_ph)
             for task in tasks:
-                self.all_ccd[task[0]] = True  # Init for all tasks clean status
+                self.all_ccd[task[0]] = True
 
         if not tasks:
             return
@@ -523,58 +589,16 @@ class FileHandler:
         try:
             for file_name in os.listdir(ab_ph):
                 file_abph = os.path.join(ab_ph, file_name)
-                updt_tasks = []
 
-                for task in tasks:
-                    name, action, timing, match_str, targetDir = task
-                    match_level = len(match_str)
+                leaf_matches, deeper_tasks = self._match_tasks(
+                    file_name, tasks)
 
-                    if re.search(match_str[0], file_name):
-                        if match_level == 1:
-                            try:
-                                file_time = int(os.stat(file_abph).st_mtime)
-                            except OSError as e:
-                                self.ctx.log(self.ctx.tr('OSError') %
-                                             (file_abph, e),
-                                             level='error')
-                                self.skd += 1
-                                self.all_ccd[name] = False
-                                self._tick_log('[ERROR]', file_name)
-                                continue
+                for task in leaf_matches:
+                    self._apply_match(file_abph, file_name, re_ph, task,
+                                      current_time)
 
-                            if current_time - file_time < timing:
-                                self.all_ccd[name] = False
-                                self.skd += 1
-                                self._tick_log('[SKIP]', file_name)
-                                continue
-                            if self._history_key(
-                                    action, file_name) in self._history_keys:
-                                self._tick_log('[DONE]', file_name)
-                                continue
-
-                            target_path = os.path.join(targetDir,
-                                                       *self.relative, *re_ph,
-                                                       file_name)
-                            if self._cc_action(file_abph, task, target_path):
-                                self.ccd += 1
-                                ts = time.strftime(
-                                    '%Y-%m-%d %H:%M:%S.'
-                                ) + f"{int((time.time() % 1) * 1000):03d}"
-                                key = self._history_key(action, file_name)
-                                self.history[ts] = key
-                                self._history_keys.add(key)
-                                self._tick_log(f"[{action.upper()}] ",
-                                               file_name)
-                            else:
-                                self.skd += 1
-                                self.all_ccd[name] = False
-                                self._tick_log('[ERROR]', file_name)
-                        else:
-                            updt_tasks.append((name, action, timing,
-                                               match_str[1:], targetDir))
-
-                if os.path.isdir(file_abph) and updt_tasks:
-                    self._cc_lookup(updt_tasks, mark_level - 1,
+                if os.path.isdir(file_abph) and deeper_tasks:
+                    self._fh_lookup(deeper_tasks, mark_level - 1,
                                     [*re_ph, file_name])
 
         except Exception as e:
@@ -625,7 +649,7 @@ class FileHandler:
         self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 
         try:
-            self._cc_lookup(tasks, mark_level)
+            self._fh_lookup(tasks, mark_level)
         except KeyboardInterrupt:
             self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
             return self.ccd, self.skd, False

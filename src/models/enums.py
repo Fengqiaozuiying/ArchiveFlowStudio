@@ -127,54 +127,6 @@ class TaskStatus(Enum):
                         TaskStatus.STOPPING)
 
 
-class FolderStatus(Enum):
-    """文件夹状态枚举"""
-    WAITING = "waiting"  # 等待中
-    PROCESSING = "processing"  # 处理中
-    COMPLETED = "completed"  # 已完成
-    ERROR = "error"  # 错误
-    SKIPPED = "skipped"  # 跳过
-
-    def display_name(self) -> str:
-        """获取显示名称"""
-        return {
-            FolderStatus.WAITING: "等待中",
-            FolderStatus.PROCESSING: "处理中",
-            FolderStatus.COMPLETED: "✓ 已完成",
-            FolderStatus.ERROR: "✗ 错误",
-            FolderStatus.SKIPPED: "跳过"
-        }.get(self, self.value)
-
-    def icon(self) -> str:
-        """获取状态图标"""
-        return {
-            FolderStatus.WAITING: "⏳",
-            FolderStatus.PROCESSING: "🔄",
-            FolderStatus.COMPLETED: "✅",
-            FolderStatus.ERROR: "❌",
-            FolderStatus.SKIPPED: "⏭️"
-        }.get(self, "•")
-
-
-class ArchiveStatus(Enum):
-    """压缩状态枚举"""
-    WAITING = "waiting"  # 等待中
-    COMPRESSING = "compressing"  # 压缩中
-    COMPLETED = "completed"  # 已完成
-    ERROR = "error"  # 错误
-    SKIPPED = "skipped"  # 跳过
-
-    def display_name(self) -> str:
-        """获取显示名称"""
-        return {
-            ArchiveStatus.WAITING: "等待中",
-            ArchiveStatus.COMPRESSING: "压缩中",
-            ArchiveStatus.COMPLETED: "✓ 已完成",
-            ArchiveStatus.ERROR: "✗ 错误",
-            ArchiveStatus.SKIPPED: "跳过"
-        }.get(self, self.value)
-
-
 class ModuleExecStatus(Enum):
     """模块执行状态枚举"""
     WAITING = "waiting"

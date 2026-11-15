@@ -138,8 +138,6 @@ class TaskController(QObject):
         operation_logger.log_task_loop_start(task_id, delay)
 
         task.status = TaskStatus.COUNTDOWN
-        task.pause_requested = False
-        task.stop_requested = False
         task.error_message = ""
         self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
 
@@ -203,8 +201,6 @@ class TaskController(QObject):
             task.end_time = None
             task.error_message = ""
             task.loop_enabled = loop_mode
-            task.stop_requested = False
-            task.pause_requested = False
             self.task_status_changed.emit(task_id, TaskStatus.QUEUED)
             return True
 
@@ -220,8 +216,6 @@ class TaskController(QObject):
         task.start_time = datetime.now()
         task.end_time = None
         task.running_config = task.config.clone()
-        task.pause_requested = False
-        task.stop_requested = False
         task.current_run_modules_done = 0
         task.current_run_total_modules = 0
         task.forced_interrupted_modules = set()
@@ -281,33 +275,6 @@ class TaskController(QObject):
     # 暂停 / 继续 / 停止
     # ==================================================================
 
-    def request_pause_task(self, task_id: str) -> bool:
-        """发出暂停请求 (PAUSING)"""
-        task = self.tasks.get(task_id)
-        runner = self.runners.get(task_id)
-        if not task or not runner or not task.status.can_pause():
-            return False
-        task.pause_requested = True
-        return runner.request_pause()
-
-    def cancel_pause_task(self, task_id: str) -> bool:
-        """取消待暂停 — 从 PAUSING 回到 RUNNING"""
-        task = self.tasks.get(task_id)
-        runner = self.runners.get(task_id)
-        if not task or not runner or task.status != TaskStatus.PAUSING:
-            return False
-        task.pause_requested = False
-        return runner.cancel_pause()
-
-    def resume_task(self, task_id: str) -> bool:
-        """从 WAITING_RESUME 继续"""
-        task = self.tasks.get(task_id)
-        runner = self.runners.get(task_id)
-        if not task or not runner or not task.status.can_resume():
-            return False
-        task.pause_requested = False
-        return runner.resume()
-
     def stop_task(self, task_id: str) -> bool:
         """强制停止 —— 同时清除循环标记，防止重启后又自动开启"""
         self._cancel_schedule(task_id)
@@ -315,7 +282,6 @@ class TaskController(QObject):
 
         task = self.tasks.get(task_id)
         if task:
-            task.stop_requested = True
             task.loop_enabled = False
             operation_logger.log_task_stop(task_id, "controller.stop_task")
 
@@ -399,7 +365,6 @@ class TaskController(QObject):
         if not task or not runner:
             return False
         if task.status == TaskStatus.RUNNING:
-            task.pause_requested = True
             task.status = TaskStatus.PAUSING
             self.task_status_changed.emit(task_id, TaskStatus.PAUSING)
             runner.request_pause()
@@ -413,7 +378,6 @@ class TaskController(QObject):
         runner = self.runners.get(task_id)
         if not task or not runner or task.status != TaskStatus.WAITING_RESUME:
             return False
-        task.pause_requested = False
         task.status = TaskStatus.RUNNING
         self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
         runner.resume()
@@ -426,7 +390,6 @@ class TaskController(QObject):
         runner = self.runners.get(task_id)
         if not task or not runner or task.status != TaskStatus.PAUSING:
             return False
-        task.pause_requested = False
         task.status = TaskStatus.RUNNING
         self.task_status_changed.emit(task_id, TaskStatus.RUNNING)
         runner.cancel_pause()
@@ -652,18 +615,35 @@ class TaskController(QObject):
         def _tick():
             if task_id not in self._countdown_remaining:
                 return
-            remaining = self._countdown_remaining[task_id]
             task = self.tasks.get(task_id)
-            if task is not None:
-                task.countdown_remaining = remaining
+            if not task or not task.loop_enabled \
+                    or task.status != TaskStatus.COUNTDOWN:
+                self._countdown_timers.pop(task_id, None)
+                self._countdown_remaining.pop(task_id, None)
+                return
+
+            remaining = self._countdown_remaining[task_id]
+            task.countdown_remaining = remaining
             self.countdown_tick.emit(task_id, remaining)
+
             if remaining <= 0:
                 self._countdown_timers.pop(task_id, None)
                 self._countdown_remaining.pop(task_id, None)
                 task = self.tasks.get(task_id)
-                if task and task.status == TaskStatus.COUNTDOWN:
-                    self._trigger_run(task_id, loop_mode=task.loop_enabled)
+                if task and task.loop_enabled \
+                        and task.status == TaskStatus.COUNTDOWN:
+                    self._trigger_run(task_id, loop_mode=True)
                 return
+
+            if task_id not in self._countdown_remaining:
+                return
+            task = self.tasks.get(task_id)
+            if not task or not task.loop_enabled \
+                    or task.status != TaskStatus.COUNTDOWN:
+                self._countdown_timers.pop(task_id, None)
+                self._countdown_remaining.pop(task_id, None)
+                return
+
             self._countdown_remaining[task_id] = remaining - 1
             t = threading.Timer(1.0, _tick)
             t.daemon = True
@@ -822,31 +802,25 @@ class TaskController(QObject):
             if task.start_time is None or old_status.is_finished():
                 task.start_time = datetime.now()
 
-        if status == TaskStatus.PAUSING:
-            task.pause_requested = True
-        elif status == TaskStatus.WAITING_RESUME:
-            task.pause_requested = True
-        elif status in (TaskStatus.RUNNING, TaskStatus.PENDING):
-            task.pause_requested = False
-
-        if status == TaskStatus.STOPPING:
-            task.stop_requested = True
-
         if status.is_finished():
             task.end_time = datetime.now()
             task.running_config = None
-            task.pause_requested = False
-            task.stop_requested = False
             task.config.last_run_end_time = task.end_time.isoformat()
             self.save_task(task_id)
 
             if status == TaskStatus.COMPLETED:
-                task.current_run_total_modules = max(
-                    task.current_run_total_modules,
-                    task.current_run_modules_done)
-                task.current_run_modules_done = task.current_run_total_modules
+                if task.current_run_modules_done > 0:
+                    task.current_run_total_modules = max(
+                        task.current_run_total_modules,
+                        task.current_run_modules_done)
+                    task.current_run_modules_done = task.current_run_total_modules
 
             if status == TaskStatus.COMPLETED and task.loop_enabled:
+                if not task.loop_enabled \
+                        or old_status in (TaskStatus.STOPPING,
+                                          TaskStatus.PAUSING):
+                    self._check_and_start_queued()
+                    return
                 delay = self._resolve_schedule_time(task)
                 task.status = TaskStatus.COUNTDOWN
                 self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)

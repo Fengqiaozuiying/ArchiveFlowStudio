@@ -3,7 +3,7 @@
   "schedule_time": 60,
   "use_global_schedule": false,
   "debug": false,
-  "max_folders_per_run": 1,
+  "max_runtime_seconds": 0,
   "machine_name": "Gen6AA",
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 6,

@@ -4,37 +4,23 @@
     "name": "默认组",
     "collapsed": false,
     "task_order": [
-      "357df88d"
+      "db13d54c",
+      "08abf3a2",
+      "d97da2fc",
+      "2234b2ed",
+      "02c15501",
+      "dcd3fcb9",
+      "f1229595",
+      "05d580b9",
+      "b99fd55a"
     ]
   },
   {
-    "group_id": "d6fc36a3",
-    "name": "Home_Test1",
+    "group_id": "4e76740b",
+    "name": "Test at Home",
     "collapsed": false,
     "task_order": [
-      "83eba514",
-      "364e5fae",
-      "c3381173"
-    ]
-  },
-  {
-    "group_id": "d34a459b",
-    "name": "Test2",
-    "collapsed": false,
-    "task_order": [
-      "aafa39a8",
-      "4b8d9673",
-      "5e6efdd1",
-      "83010095",
-      "1bd8f4f0"
-    ]
-  },
-  {
-    "group_id": "c1c90087",
-    "name": "Home_Test2",
-    "collapsed": false,
-    "task_order": [
-      "d35d827d"
+      "e9068df0"
     ]
   }
 ]

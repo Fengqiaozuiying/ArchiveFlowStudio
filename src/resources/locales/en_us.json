@@ -22,7 +22,7 @@
     "ArchiveManager.ModuleErrorSkip": "⏹️  Module [%s] execution failed, configured to skip this file, skip remaining modules",
     "ArchiveManager.ModuleSkipReason": "Previous Module [%s] failed",
     "ArchiveManager.ModuleSkipStatus": "Previous Module failed",
-    "ArchiveManager.MaxFolders": "Max folders processed: %d, stop this run",
+    "ArchiveManager.MaxRuntime": "Max runtime time limit: %ds, stop this run",
     "ArchiveManager.LogF_DelErr": "Compression completed, but failed to delete:\n'%s'.",
     "ArchiveManager.LogF_DelStart": "Starting to delete folder: '%s' ...",
     "ArchiveManager.CleanEmpty": "Start cleaning empty folders",

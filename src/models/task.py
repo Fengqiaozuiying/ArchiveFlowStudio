@@ -62,7 +62,7 @@ class TaskConfig:
     schedule_time: Optional[int] = 3600
     use_global_schedule: bool = False
     debug: bool = False
-    max_folders_per_run: int = 0
+    max_runtime_seconds: int = 0
     machine_name: str = ""
 
     # ========== 开始 ==========
@@ -128,7 +128,7 @@ class TaskConfig:
             'schedule_time': self.schedule_time,
             'use_global_schedule': self.use_global_schedule,
             'debug': self.debug,
-            'max_folders_per_run': self.max_folders_per_run,
+            'max_runtime_seconds': self.max_runtime_seconds,
             'machine_name': self.machine_name,
             'directory': self.directory,
             'list_depth': self.list_depth,
@@ -153,7 +153,7 @@ class TaskConfig:
             schedule_time=data.get('schedule_time', 3600),
             use_global_schedule=data.get('use_global_schedule', False),
             debug=data.get('debug', False),
-            max_folders_per_run=data.get('max_folders_per_run', 0),
+            max_runtime_seconds=data.get('max_runtime_seconds', 0),
             machine_name=data.get('machine_name', ''),
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
@@ -208,9 +208,7 @@ class TaskInfo:
     # === 循环/倒计时运行时字段 (不序列化) ===
     loop_enabled: bool = False  # 是否处于循环倒计时模式
     countdown_remaining: int = 0  # 倒计时剩余秒数
-    pause_requested: bool = False  # 是否已请求暂停 (PAUSING)
-    stop_requested: bool = False  # 是否已请求停止 (STOPPING)
-    current_run_modules_done: int = 0  # 当前这一轮已完成的模块数
+    current_run_modules_done: float = 0.0
     current_run_total_modules: int = 0  # 当前这一轮应执行的总模块数
     forced_interrupted_modules: set = field(default_factory=set)  # 被强制停止的模块名集合
 
@@ -326,24 +324,6 @@ class TaskInfo:
             self.finished_at = self.end_time
         if message:
             self.error_message = message
-
-    def to_dict(self) -> dict:
-        return {
-            'task_id': self.task_id,
-            'task_name': self.config.task_name,
-            'machine_name': self.machine_name,
-            'status': self.status.value,
-            'start_time':
-            self.start_time.isoformat() if self.start_time else None,
-            'end_time': self.end_time.isoformat() if self.end_time else None,
-            'total_folders': self.total_folders,
-            'processed_folders': self.processed_folders,
-            'progress': self.progress_percent,
-            'duration': self.duration,
-            'error_message': self.error_message,
-            'folders': [f.to_dict() for f in self.folders],
-            'stats': self.stats.to_dict()
-        }
 
 
 @dataclass

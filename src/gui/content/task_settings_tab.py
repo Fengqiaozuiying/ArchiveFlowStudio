@@ -359,20 +359,18 @@ class TaskSettingsTab(QWidget):
             self.machine_name_edit,
             self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
-        self.max_folders_label = QLabel(self.tr("单次最多处理文件夹数:"))
-        layout.addWidget(self.max_folders_label, 1, 0)
-        self._register_hint(
-            self.max_folders_label,
-            self.tr("限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。"))
+        self.max_runtime_label = QLabel(self.tr("单次运行时间上限(秒):"))
+        layout.addWidget(self.max_runtime_label, 1, 0)
+        self._register_hint(self.max_runtime_label,
+                            self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
 
-        self.max_folders_spin = NoWheelSpinBox()
-        self.max_folders_spin.setRange(0, 100000)
-        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
-        self.max_folders_spin.setValue(0)
-        layout.addWidget(self.max_folders_spin, 1, 1)
-        self._register_hint(
-            self.max_folders_spin,
-            self.tr("限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。"))
+        self.max_runtime_spin = NoWheelSpinBox()
+        self.max_runtime_spin.setRange(0, 86400)
+        self.max_runtime_spin.setSpecialValueText(self.tr("不限制"))
+        self.max_runtime_spin.setValue(0)
+        layout.addWidget(self.max_runtime_spin, 1, 1)
+        self._register_hint(self.max_runtime_spin,
+                            self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
 
         self.schedule_label = QLabel(self.tr("循环时间:"))
         layout.addWidget(self.schedule_label, 2, 0)
@@ -964,8 +962,8 @@ class TaskSettingsTab(QWidget):
         self.schedule_spin.setEnabled(not config.use_global_schedule)
         self.machine_name_edit.setText(task.machine_name)
         self.debug_check.setChecked(config.debug)
-        self.max_folders_spin.setValue(
-            getattr(config, 'max_folders_per_run', 0))
+        self.max_runtime_spin.setValue(
+            getattr(config, 'max_runtime_seconds', 0))
 
         # 开始
         self.source_dir_edit.setText(config.directory)
@@ -1011,7 +1009,7 @@ class TaskSettingsTab(QWidget):
         config.schedule_time = self.schedule_spin.value()
         config.use_global_schedule = self.schedule_check.isChecked()
         config.debug = self.debug_check.isChecked()
-        config.max_folders_per_run = self.max_folders_spin.value()
+        config.max_runtime_seconds = self.max_runtime_spin.value()
 
         # 开始
         config.directory = self.source_dir_edit.text().strip()
@@ -1462,7 +1460,7 @@ class TaskSettingsTab(QWidget):
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
         config.debug = self.debug_check.isChecked()
-        config.max_folders_per_run = self.max_folders_spin.value()
+        config.max_runtime_seconds = self.max_runtime_spin.value()
         config.cleanup_enabled = self.cleanup_check.isChecked()
         config.cleanup_depth = self.cleanup_depth_spin.value()
         blacklist_text = self.cleanup_blacklist_edit.text().strip()
@@ -1574,8 +1572,8 @@ class TaskSettingsTab(QWidget):
         self.schedule_check.setText(self.tr("使用全局设置"))
         self.debug_check.setText(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
-        self.max_folders_label.setText(self.tr("单次最多处理文件夹数:"))
-        self.max_folders_spin.setSpecialValueText(self.tr("不限制"))
+        self.max_runtime_label.setText(self.tr("单次运行时间上限(秒):"))
+        self.max_runtime_spin.setSpecialValueText(self.tr("不限制"))
 
         self.start_group.setTitle(self.tr("开始"))
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))

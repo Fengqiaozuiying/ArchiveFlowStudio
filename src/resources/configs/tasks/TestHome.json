@@ -1,17 +1,16 @@
 {
-  "task_name": "New Task 1 (1)",
+  "task_name": "TestHome",
   "schedule_time": 70,
   "use_global_schedule": false,
   "debug": true,
-  "wait_time": 5,
-  "max_folders_per_run": 0,
+  "max_runtime_seconds": 15,
   "machine_name": "Gen6.5 EOL",
-  "directory": "C:/Users/Taoxi/Downloads/Programs",
-  "list_depth": 1,
+  "directory": "C:/Users/Taoxi/Downloads/LogTest",
+  "list_depth": 6,
   "modules": {
     "Test_Module": {
-      "enabled": true,
-      "scan_duration_seconds": "6",
+      "enabled": false,
+      "scan_duration_seconds": "5",
       "process_duration_seconds": "10",
       "tick_interval": "0.15",
       "scan_max_children": 20,
@@ -27,12 +26,12 @@
           {
             "name": "BigQuery",
             "action": "copy",
-            "remaining": 3600,
+            "remaining": 36,
             "matchs": [
               "",
               "([^\\s]+\\.csv)$"
             ],
-            "targetDir": "C:/Users/tding1/Downloads/First OFF check"
+            "targetDir": "C:/Users/Taoxi/Downloads/Target"
           },
           {
             "name": "Test2",
@@ -63,7 +62,7 @@
     "File_Archiver": {
       "enabled": false,
       "target_directory": "",
-      "save_depth": 1,
+      "save_depth": 3,
       "time_threshold": 100,
       "compression_format": "7z",
       "compression_level": "normal",
@@ -85,10 +84,10 @@
     "File_Archiver"
   ],
   "cleanup_enabled": true,
-  "cleanup_depth": 1,
+  "cleanup_depth": 4,
   "cleanup_blacklist": [],
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
-  "group_id": "d6fc36a3",
-  "last_run_end_time": "2026-11-12T00:02:59.993512"
+  "group_id": "4e76740b",
+  "last_run_end_time": "2026-11-15T23:52:05.169242"
 }

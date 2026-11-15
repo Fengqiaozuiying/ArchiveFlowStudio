@@ -4,13 +4,14 @@ import os
 import time
 import queue
 import threading
+import binascii
 from pathlib import Path
 import re
 import sys
 import json
 import shutil
 import subprocess
-from typing import List, Optional
+from typing import Callable, List, Optional
 from threading import Event
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
@@ -244,7 +245,6 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ctx.tick_action("wait", fo.orig_path)
         manager._flush_locker(
             ctx.tr('Zip_TimeCheck') % (fo.orig_path, time_left))
-        manager._report_progress()
         folder.set_module_status(MODULE.name,
                                  success=True,
                                  completion=0.0,
@@ -264,7 +264,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                             target_path,
                             ctx,
                             settings,
-                            stop_event=manager.stop_event)
+                            stop_event=manager.stop_event,
+                            progress_reporter=manager.report_module_progress)
     Archiver.create_zip_name()
     manager._flush_locker(
         f"[>>>>] "
@@ -277,7 +278,6 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         manager._flush_locker("✅")
         ctx.log(f"[AR]  [Done]  {Archiver.new_path_name_type}")
         ctx.tick_action("done", Archiver.new_path_name_type)
-        manager._report_progress()
         folder.set_module_status(MODULE.name,
                                  success=True,
                                  completion=100.0,
@@ -292,7 +292,6 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"错误码解读: {_explain_exit_code(result)}", level='error')
             manager._flush_locker(f"⚠︎{result}")
         ctx.log(ctx.tr('Stop'), level='error')
-        manager._report_progress()
         folder.set_module_status(MODULE.name,
                                  success=False,
                                  completion=0.0,
@@ -453,18 +452,23 @@ class FileArchiver:
                  ctx: ModuleContext,
                  settings: dict = None,
                  delete: bool = True,
-                 stop_event: Optional[Event] = None):
+                 stop_event: Optional[Event] = None,
+                 progress_reporter: Optional[Callable[[float], None]] = None):
         self.settings = settings or {}
         self.zip_opts = zip_opts
         sep = str(self.settings.get("name_separator", "_") or "_")
         self.new_name = sep.join(folder.relative_path)
         self.path = folder.orig_path
         self.relative_path = folder.relative_path
+        basename = os.path.basename(folder.orig_path)
+        crc = self._compute_workpath_suffix(folder.orig_path)
+        self._workpath_name = f"{basename}_{crc}"
         self.target_path = target_path
         self.ctx = ctx
         self.delete = delete
         self.interrupted = False
         self.stop_event = stop_event
+        self._progress_reporter = progress_reporter
         self.name_created = False
         self.new_path_name = ""
         self.new_path_name_type = ""
@@ -473,6 +477,16 @@ class FileArchiver:
     # ------------------------------------------------------------------
     # 工具方法
     # ------------------------------------------------------------------
+    @staticmethod
+    def _compute_workpath_suffix(orig_path: str) -> str:
+        h = binascii.crc32(orig_path.encode()) & 0xFFFFFFFF
+        return format(h, '08x')
+
+    @staticmethod
+    def _match_workpath_name(name: str) -> Optional[tuple]:
+        m = re.match(r'^(.+?)_([0-9a-fA-F]{8})$', name)
+        return (m.group(1), m.group(2).lower()) if m else None
+
     def _find_7zip(self) -> str:
         engine = self.settings.get("compression_engine", "auto")
         custom = self.settings.get("seven_zip_path", "") or ""
@@ -867,6 +881,8 @@ class FileArchiver:
                     # ---- tick 动画，持续刷新 ----
                     if state in (2, 6, 9):
                         self.ctx.tick(action, filename, progress, data)
+                        if progress >= 0 and self._progress_reporter:
+                            self._progress_reporter(progress)
 
                 proc.wait()
                 return proc.returncode
@@ -920,7 +936,7 @@ class FileArchiver:
 
         cmd = (f'"{self.executable_path}" a -bso1 -bsp1 -bse1 '
                f'{" ".join(self.zip_opts)} '
-               f'"{self.new_path_name}" "{workpath}"')
+               f'"{self.new_path_name}" "{os.path.join(workpath, "*")}"')
         self.ctx.log(f"执行: {cmd}", level='debug')
 
         if self.ctx.debug:
@@ -1002,17 +1018,22 @@ class FileArchiver:
         if not self.name_created:
             self.create_zip_name()
 
-        workpath = os.path.join(os.path.dirname(self.path), self.new_name)
+        workpath = os.path.join(os.path.dirname(self.path),
+                                self._workpath_name)
         original_path = self.path
         renamed_successfully = False
         returncode = -1
         self_name = os.path.basename(self.path)
 
-        sep = str(self.settings.get("name_separator", "_") or "_")
-        parent_prefix = (sep.join(self.relative_path[:-1])
-                         if len(self.relative_path) > 1 else "")
-        is_renamed = (self_name.startswith(parent_prefix + sep)
-                      if parent_prefix else self_name == self.new_name)
+        match = self._match_workpath_name(self_name)
+        if match:
+            base_part, crc_suffix = match
+            natural_crc = self._compute_workpath_suffix(
+                os.path.join(os.path.dirname(self.path), base_part))
+            is_renamed = (crc_suffix == natural_crc
+                          or self._check_delete_marker(self.path))
+        else:
+            is_renamed = self._check_delete_marker(self.path)
 
         try:
             # ======================================================

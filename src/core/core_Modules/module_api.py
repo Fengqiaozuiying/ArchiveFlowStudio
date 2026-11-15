@@ -15,6 +15,7 @@ import os
 import pkgutil
 import shutil
 import sys
+import threading
 import uuid
 import zipfile
 from dataclasses import dataclass, field
@@ -138,6 +139,7 @@ class ModuleRegistry:
 
     _global_cache: Optional[Dict[str, ModuleDefinition]] = None
     _global_loaded: Optional[List[str]] = None
+    _cache_lock = threading.RLock()
 
     def __init__(self, package_name: str = __package__):
         self.package_name = package_name
@@ -146,8 +148,9 @@ class ModuleRegistry:
 
     @classmethod
     def invalidate_cache(cls):
-        cls._global_cache = None
-        cls._global_loaded = None
+        with cls._cache_lock:
+            cls._global_cache = None
+            cls._global_loaded = None
 
     # ------------------------------------------------------------------
     # 路径
@@ -180,19 +183,20 @@ class ModuleRegistry:
     # 发现
     # ------------------------------------------------------------------
     def discover(self) -> List[ModuleDefinition]:
-        if ModuleRegistry._global_cache is not None and ModuleRegistry._global_loaded is not None:
-            self._modules = dict(ModuleRegistry._global_cache)
-            self._loaded_order = list(ModuleRegistry._global_loaded)
+        with ModuleRegistry._cache_lock:
+            if ModuleRegistry._global_cache is not None and ModuleRegistry._global_loaded is not None:
+                self._modules = dict(ModuleRegistry._global_cache)
+                self._loaded_order = list(ModuleRegistry._global_loaded)
+                return self.modules()
+
+            self._discover_builtin()
+            self._discover_user_installed()
+            self._load_default_settings()
+            self._load_loaded_order()
+
+            ModuleRegistry._global_cache = dict(self._modules)
+            ModuleRegistry._global_loaded = list(self._loaded_order)
             return self.modules()
-
-        self._discover_builtin()
-        self._discover_user_installed()
-        self._load_default_settings()
-        self._load_loaded_order()
-
-        ModuleRegistry._global_cache = dict(self._modules)
-        ModuleRegistry._global_loaded = list(self._loaded_order)
-        return self.modules()
 
     def _discover_builtin(self):
         discovered = set()
@@ -552,12 +556,17 @@ class ModuleRegistry:
 
             target_name = entry_dir_name or module_name
             existing_dir = self._install_dir / target_name
+            backup: Optional[Path] = None
             if existing_dir.exists():
                 backup = self._install_dir / f"{target_name}.bak_{uuid.uuid4().hex[:6]}"
                 shutil.move(str(existing_dir), str(backup))
-                shutil.rmtree(str(backup), ignore_errors=True)
 
-            shutil.copytree(str(module_src), str(existing_dir))
+            try:
+                shutil.copytree(str(module_src), str(existing_dir))
+            except Exception:
+                if backup is not None:
+                    shutil.move(str(backup), str(existing_dir))
+                raise
 
             libs_dir = temp_extract / "libs"
             installed_libs: List[str] = []
@@ -581,12 +590,18 @@ class ModuleRegistry:
             except Exception as exc:
                 sys.modules.pop(mod_name, None)
                 shutil.rmtree(str(temp_extract), ignore_errors=True)
+                shutil.rmtree(str(existing_dir), ignore_errors=True)
+                if backup is not None:
+                    shutil.move(str(backup), str(existing_dir))
                 return False, f"模块导入失败: {exc}", None
 
             definition = getattr(test_mod, "MODULE", None)
             if not isinstance(definition, ModuleDefinition):
                 sys.modules.pop(mod_name, None)
                 shutil.rmtree(str(temp_extract), ignore_errors=True)
+                shutil.rmtree(str(existing_dir), ignore_errors=True)
+                if backup is not None:
+                    shutil.move(str(backup), str(existing_dir))
                 return False, "模块中未定义有效的 MODULE 对象", None
 
             meta_data = manifest if isinstance(manifest, dict) else {}
@@ -627,6 +642,8 @@ class ModuleRegistry:
             ModuleRegistry.invalidate_cache()
 
             shutil.rmtree(str(temp_extract), ignore_errors=True)
+            if backup is not None:
+                shutil.rmtree(str(backup), ignore_errors=True)
 
             dep_msg = ""
             if installed_libs:
@@ -635,6 +652,10 @@ class ModuleRegistry:
 
         except Exception as exc:
             shutil.rmtree(str(temp_extract), ignore_errors=True)
+            if backup is not None:
+                shutil.rmtree(str(existing_dir), ignore_errors=True)
+                if backup.exists():
+                    shutil.move(str(backup), str(existing_dir))
             return False, f"安装失败: {exc}", None
 
     def _install_wheel(self, wheel_path: Path) -> tuple[bool, str]:

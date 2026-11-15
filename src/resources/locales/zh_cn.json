@@ -22,7 +22,7 @@
     "ArchiveManager.ModuleErrorSkip": "⏹️  模块 [%s]执行失败, 配置为跳过该文件,跳过剩余模块",
     "ArchiveManager.ModuleSkipReason": "前置模块[%s]执行失败",
     "ArchiveManager.ModuleSkipStatus": "前置模块执行失败",
-    "ArchiveManager.MaxFolders": "已达到单次最大处理文件夹数 %d，停止本次运行",
+    "ArchiveManager.MaxRuntime": "已达到单次运行时间上限 %ds，停止本次运行",
     "ArchiveManager.LogF_DelErr": "压缩已完成, 但是无法删除:\n'%s'.",
     "ArchiveManager.LogF_DelStart": "开始删除文件夹: '%s' 。。。",
     "ArchiveManager.CleanEmpty": "开始清理空文件夹",

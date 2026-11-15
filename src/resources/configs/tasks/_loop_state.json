@@ -1,6 +1,6 @@
 {
-  "TdingTest": {
+  "TestHome": {
     "enabled": true,
-    "interval": 60
+    "interval": 70
   }
 }

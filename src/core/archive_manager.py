@@ -47,7 +47,7 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "ModuleErrorSkip": "⏹️  模块 [%s]执行失败, 配置为跳过该文件,跳过剩余模块",
     "ModuleSkipReason": "前置模块[%s]执行失败",
     "ModuleSkipStatus": "前置模块执行失败",
-    "MaxFolders": "已达到单次最大处理文件夹数 %d，停止本次运行",
+    "MaxRuntime": "已达到单次运行时间上限 %ds，停止本次运行",
     "SLIDone": "--> Archive Tools:运行结束!",
     "LogA_Interrupt": "收到键盘终止信号，程序结束！",
     "LogA_DoneIssue": "清理压缩结束，但发生了一些错误！",
@@ -392,7 +392,9 @@ class LogArchiveManager:
         self.folder_status_callback = folder_status_callback
         self._progress_current = 0
         self._progress_total = 0
+        self._current_module_progress = 0.0
         self._finished_pairs: set = set()
+        self._state_lock = threading.RLock()
 
         self.task_config = task_config
 
@@ -499,6 +501,14 @@ class LogArchiveManager:
 
         self._logAppInfo(self._mtr('CLStart'))
         self.locker = fd
+
+        self.folder_list = self._get_all_folders()
+        self.folder_len = len(self.folder_list)
+        if self.folder_len == 0:
+            self._logInfo(self._mtr('NoFolder'), True)
+            self._release_lock()
+        else:
+            self.started = True
 
         return self
 
@@ -608,11 +618,6 @@ class LogArchiveManager:
         if depth > self._list_depth:
             return []
 
-        archive_mod = self.task_config.module_settings("archive")
-        # save_depth = int(archive_mod.get("save_depth", 1))
-        # arc_dir_str = archive_mod.get("target_directory")
-        # arc_directory = Path(arc_dir_str) if arc_dir_str else None
-
         base_dir = working_dir if depth > 1 else str(self._directory)
         folders = sorted(os.listdir(base_dir))
         folder_list = []
@@ -631,28 +636,53 @@ class LogArchiveManager:
 
         return folder_list
 
-    def _check_interrupted(self) -> bool:
-        if self.stop_event and self.stop_event.is_set():
+    def request_stop(self):
+        """线程安全地请求中断。可在任意线程调用。"""
+        with self._state_lock:
             self.interrupted = True
-            return True
-        return self.interrupted
+
+    def _check_interrupted(self) -> bool:
+        with self._state_lock:
+            if self.stop_event and self.stop_event.is_set():
+                self.interrupted = True
+                return True
+            return self.interrupted
 
     def _notify_aborted_remaining(self, enabled_modules):
         if not self.folder_status_callback:
             return
+        with self._state_lock:
+            finished = set(self._finished_pairs)
         module_list = list(enabled_modules)
         for f_idx in range(1, self.folder_len + 1):
             for m in module_list:
-                if (f_idx, m.name) in self._finished_pairs:
+                if (f_idx, m.name) in finished:
                     continue
                 self._notify_folder_status(f_idx, m.name, m.display_name,
                                            "skip_after_interrupt")
 
-    def _report_progress(self):
-        self._progress_current += 1
-        if self.progress_callback:
-            self.progress_callback(self._progress_current,
-                                   self._progress_total)
+    def report_module_progress(self, pct: float):
+        """模块内部进度汇报 — pct 为该模块自身完成度 0~100。"""
+        pct = max(0.0, min(100.0, float(pct)))
+        with self._state_lock:
+            self._current_module_progress = pct
+            current = self._progress_current + pct / 100.0
+            total = self._progress_total
+        if self.progress_callback and total > 0:
+            self.progress_callback(current, total)
+
+    def _mark_finished(self,
+                       folder_idx: int,
+                       module_name: str,
+                       report_progress: bool = True):
+        with self._state_lock:
+            self._finished_pairs.add((folder_idx, module_name))
+            if report_progress:
+                self._progress_current += 1
+                current = self._progress_current
+                total = self._progress_total
+        if report_progress and self.progress_callback:
+            self.progress_callback(current, total)
 
     def _notify_folder_status(self,
                               folder_index: int,
@@ -782,15 +812,6 @@ class LogArchiveManager:
         banner = pre_fix + " " + self._mtr('Start') + " " + pre_fix
         self.logger.info(banner)
         self._logAppInfo(banner)
-        self.folder_list = self._get_all_folders()
-        self.folder_len = len(self.folder_list)
-
-        if self.folder_len == 0:
-            self._logInfo(self._mtr('NoFolder'), True)
-            self._release_lock()
-        else:
-            self.started = True
-
         if not self.started:
             return
         # log分隔符
@@ -807,10 +828,16 @@ class LogArchiveManager:
             if not self.task_config.is_module_enabled(m.name)
         ]
 
-        self._progress_total = self.folder_len * len(enabled_modules)
+        max_runtime = getattr(self.task_config, 'max_runtime_seconds', 0)
+
+        with self._state_lock:
+            self._progress_current = 0
+            self._progress_total = self.folder_len * len(enabled_modules)
+            self._current_module_progress = 0.0
+            self._finished_pairs.clear()
         self._folders_done = 0
         self._folders_fully_done = 0
-        max_folders = getattr(self.task_config, 'max_folders_per_run', 0)
+        _run_start = time.time()
 
         self._logInfo(f"📂 {self._mtr('HandleFolders')} {self.folder_len}",
                       True)
@@ -868,12 +895,13 @@ class LogArchiveManager:
                                                  all_done=False,
                                                  error_message=reason)
                         folder_fully_done = False
-                        self._finished_pairs.add((folder_idx, module.name))
-                        self._report_progress()
+                        self._mark_finished(folder_idx, module.name)
                         continue
 
                     self._flush_locker(f"{module.name}  ⋙  ")
                     self.module_context._current_module = module.name
+                    with self._state_lock:
+                        self._current_module_progress = 0.0
 
                     if self._debug:
                         self._logDebug(f"Start module [{module.name}] — "
@@ -894,7 +922,9 @@ class LogArchiveManager:
                         self._notify_folder_status(folder_idx, module.name,
                                                    module.display_name,
                                                    "aborted")
-                        self._finished_pairs.add((folder_idx, module.name))
+                        self._mark_finished(folder_idx,
+                                            module.name,
+                                            report_progress=False)
                         self._notify_aborted_remaining(enabled_modules)
                         return
                     except Exception as exc:
@@ -915,7 +945,9 @@ class LogArchiveManager:
                         self._notify_folder_status(folder_idx, module.name,
                                                    module.display_name,
                                                    "aborted")
-                        self._finished_pairs.add((folder_idx, module.name))
+                        self._mark_finished(folder_idx,
+                                            module.name,
+                                            report_progress=False)
                         self._notify_aborted_remaining(enabled_modules)
                         return
 
@@ -949,9 +981,7 @@ class LogArchiveManager:
                                     all_done=False,
                                     error_message=self._mtr(
                                         'ModuleSkipStatus'))
-                                self._finished_pairs.add(
-                                    (folder_idx, rest.name))
-                                self._report_progress()
+                                self._mark_finished(folder_idx, rest.name)
                             folder_fully_done = False
                             break
                     else:
@@ -979,8 +1009,7 @@ class LogArchiveManager:
                                     folder_fully_done = False
                             self._flush_locker("✅")
 
-                    self._finished_pairs.add((folder_idx, module.name))
-                    self._report_progress()
+                    self._mark_finished(folder_idx, module.name)
                     if self.pause_event and self.pause_event.is_set():
                         while self.pause_event.is_set():
                             if self._check_interrupted():
@@ -1005,8 +1034,9 @@ class LogArchiveManager:
                     self._logInfo("-" * 40)
                     self._logAppInfo("-" * 40)
 
-                if max_folders > 0 and self._folders_fully_done >= max_folders:
-                    self._logInfo(self._mtr("MaxFolders") % max_folders)
+                if max_runtime > 0 and (time.time() -
+                                        _run_start) >= max_runtime:
+                    self._logInfo(self._mtr("MaxRuntime") % max_runtime)
                     break
 
         self.category = "Ending"
