@@ -34,5 +34,8 @@
   "python-envs.defaultEnvManager": "ms-python.python:venv",
   "svg.preview.background": "transparent",
   "trae.tab.enableRename": false,
-  "trae.tab.enableAutoImport": false
+  "trae.tab.enableAutoImport": false,
+  "python.analysis.extraPaths": [
+    "./src/resources/Lib/opencv_python-5.0.0.93-cp37-abi3-win_amd64"
+  ]
 }

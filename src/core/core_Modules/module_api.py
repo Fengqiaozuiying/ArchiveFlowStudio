@@ -9,10 +9,12 @@
 """
 
 import importlib
+import importlib.metadata
 import importlib.util
 import json
 import os
 import pkgutil
+import re
 import shutil
 import sys
 import threading
@@ -21,7 +23,7 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -570,12 +572,16 @@ class ModuleRegistry:
 
             libs_dir = temp_extract / "libs"
             installed_libs: List[str] = []
+            skipped_libs: List[str] = []
             if libs_dir.exists():
                 self._lib_dir.mkdir(parents=True, exist_ok=True)
                 for whl_file in libs_dir.rglob("*.whl"):
-                    ok, lib_name = self._install_wheel(whl_file)
+                    ok, lib_name, skipped = self._install_wheel(whl_file)
                     if ok:
-                        installed_libs.append(lib_name)
+                        if skipped:
+                            skipped_libs.append(lib_name)
+                        else:
+                            installed_libs.append(lib_name)
 
             mod_name = f"_user_module_install_{uuid.uuid4().hex[:8]}"
             spec = importlib.util.spec_from_file_location(
@@ -645,9 +651,12 @@ class ModuleRegistry:
             if backup is not None:
                 shutil.rmtree(str(backup), ignore_errors=True)
 
-            dep_msg = ""
+            dep_parts = []
             if installed_libs:
-                dep_msg = f" (依赖 {len(installed_libs)} 个已安装)"
+                dep_parts.append(f"新安装 {len(installed_libs)} 个依赖")
+            if skipped_libs:
+                dep_parts.append(f"{len(skipped_libs)} 个依赖已存在已跳过")
+            dep_msg = f" ({', '.join(dep_parts)})" if dep_parts else ""
             return True, f"模块 {definition.display_name} 安装成功{dep_msg}", definition.name
 
         except Exception as exc:
@@ -658,14 +667,93 @@ class ModuleRegistry:
                     shutil.move(str(backup), str(existing_dir))
             return False, f"安装失败: {exc}", None
 
-    def _install_wheel(self, wheel_path: Path) -> tuple[bool, str]:
-        """解压 .whl 到 resources/Lib/ 并加入 sys.path。"""
+    @staticmethod
+    def _pip_name_from_wheel(wheel_path: Path) -> Optional[str]:
+        """从 .whl 内部的 .dist-info/METADATA 读取包的 PyPI 名称。"""
+        import zipfile as _zf
+        try:
+            with _zf.ZipFile(str(wheel_path), "r") as zf:
+                meta_files = [
+                    n for n in zf.namelist()
+                    if n.endswith(".dist-info/METADATA")
+                ]
+                if not meta_files:
+                    return None
+                content = zf.read(meta_files[0]).decode("utf-8",
+                                                        errors="replace")
+                for line in content.splitlines():
+                    if line.startswith("Name:"):
+                        return line.split(":", 1)[1].strip()
+        except Exception:
+            pass
+        name = wheel_path.stem
+        for suffix in ("-win_amd64", "-win32", "-manylinux_2_28_x86_64",
+                       "-linux_x86_64", "-macosx_10_9_universal2",
+                       "-macosx_10_9_x86_64"):
+            if name.endswith(suffix):
+                name = name[:-len(suffix)]
+                break
+        name = re.sub(r"-cp\d{2}-cp\d{2,3}-?$", "", name)
+        name = re.sub(r"-abi3$", "", name)
+        name = re.sub(r"-\d{4,}$", "", name)
+        name = re.sub(r"-[cp]p\d{2,}$", "", name)
+        last_dash = name.rfind("-")
+        if last_dash > 0:
+            return name[:last_dash]
+        return name or None
+
+    def _is_package_available(self, pip_name: str) -> bool:
+        """检测 pip 包是否已可用：先查主程序 site-packages，再查 resources/Lib/。"""
+        try:
+            importlib.metadata.version(pip_name)
+            return True
+        except importlib.metadata.PackageNotFoundError:
+            pass
+        except Exception:
+            pass
+
+        lib_dir = self._lib_dir
+        if not lib_dir.exists():
+            return False
+        normalized = pip_name.replace("-", "_").replace(".", "_").lower()
+        for entry in lib_dir.iterdir():
+            if not entry.is_dir():
+                continue
+            if not (entry.name.endswith(".dist-info")
+                    or entry.name.endswith(".data")):
+                for sub in entry.iterdir():
+                    if not sub.is_dir():
+                        continue
+                    sub_name = sub.name.replace("-", "_").replace(".",
+                                                                  "_").lower()
+                    if sub_name == normalized:
+                        return True
+                    if (sub /
+                            "__init__.py").exists() and sub_name == normalized:
+                        return True
+                top = entry.name.replace("-", "_").replace(".", "_").lower()
+                if top == normalized:
+                    if (entry / "__init__.py").exists():
+                        return True
+        return False
+
+    def _install_wheel(self, wheel_path: Path) -> Tuple[bool, str, bool]:
+        """解压 .whl 到 resources/Lib/ 并加入 sys.path。
+
+        返回 (成功/跳过, 包名, 是否跳过)。
+        """
         import zipfile as _zf
 
         target = self._lib_dir
         target.mkdir(parents=True, exist_ok=True)
 
         whl_name = wheel_path.stem
+        pip_name = self._pip_name_from_wheel(wheel_path)
+        display_name = pip_name or whl_name
+
+        if pip_name and self._is_package_available(pip_name):
+            return True, display_name, True
+
         wheel_dest = target / whl_name
         if wheel_dest.exists():
             shutil.rmtree(str(wheel_dest), ignore_errors=True)
@@ -676,7 +764,7 @@ class ModuleRegistry:
         except Exception as exc:
             if wheel_dest.exists():
                 shutil.rmtree(str(wheel_dest), ignore_errors=True)
-            return False, f"{whl_name}: {exc}"
+            return False, f"{display_name}: {exc}", False
 
         pkg_dirs = []
         for item in wheel_dest.iterdir():
@@ -692,7 +780,7 @@ class ModuleRegistry:
         if lib_root not in sys.path:
             sys.path.insert(0, lib_root)
 
-        return True, whl_name
+        return True, display_name, False
 
     def uninstall_module(self, module_name: str) -> bool:
         """卸载用户安装的模块（builtin 不能卸载）。"""

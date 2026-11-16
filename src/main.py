@@ -23,42 +23,6 @@ SRC_PATH = os.path.join(PROJECT_ROOT, 'src')
 if SRC_PATH not in sys.path:
     sys.path.insert(0, SRC_PATH)
 
-
-def _add_user_libs_to_path():
-    resource_roots = []
-    if getattr(sys, "frozen", False):
-        base = Path(sys.executable).parent
-        for candidate in [
-                base / "resources",
-                base / "_internal" / "resources",
-                Path(getattr(sys, "_MEIPASS", base)) / "resources",
-        ]:
-            if candidate.exists():
-                resource_roots.append(candidate)
-                break
-        else:
-            resource_roots.append(base / "resources")
-    else:
-        resource_roots.append(
-            Path(__file__).resolve().parents[1] / "resources")
-
-    for root in resource_roots:
-        for folder in ("Lib", "Modules"):
-            target = root / folder
-            if not target.exists():
-                continue
-            target_str = str(target)
-            if target_str not in sys.path:
-                sys.path.insert(0, target_str)
-            for item in target.iterdir():
-                if item.is_dir() and not item.name.endswith(".dist-info"):
-                    sub = str(item)
-                    if sub not in sys.path:
-                        sys.path.insert(0, sub)
-
-
-_add_user_libs_to_path()
-
 from src.utils.path_utils import MACHINES_CONFIG_PATH
 from src.utils.path_utils import get_resources_dir, get_config_path, get_tasks_dir
 

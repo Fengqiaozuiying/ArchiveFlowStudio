@@ -121,7 +121,7 @@ pip install pyinstaller pyside6
 项目根目录执行：
 
 ```bash
-pyinstaller LogArchiveManager.spec
+python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 ```
 
 ### spec 文件说明 (`LogArchiveManager.spec`)
@@ -166,8 +166,8 @@ dist/LogArchiveManager/
     ```python
    hiddenimports=[..., 'src.core.core_Modules.my_new_builtin'],
    ```
-3. 重新打包：`pyinstaller LogArchiveManager.spec`
+3. 重新打包：`python -m PyInstaller --clean --noconfirm LogArchiveManager.spec`
 
-### 新增用户模块
+### 新增用户模块python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 
 直接用 `module_packager.py` 打包为 `.ygtpkg`，exe 端安装即可，无需重新打包。
