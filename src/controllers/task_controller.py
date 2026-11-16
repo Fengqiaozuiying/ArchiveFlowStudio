@@ -1,4 +1,4 @@
-# src/controllers/task_controller.py
+﻿# src/controllers/task_controller.py
 """
 任务控制器 - 管理所有任务的创建、运行、监控、销毁
 
@@ -19,8 +19,13 @@ import threading
 import time
 import os
 import json
+import shutil
+import tempfile
+import logging
 from typing import Dict, Optional, List
 from datetime import datetime
+
+_logger = logging.getLogger(__name__)
 
 from PySide6.QtCore import QObject, Signal
 
@@ -29,18 +34,10 @@ from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup, DEFAULT_GROUP_ID, new_group_id
 from ..models.statistics import StatisticsManager
-from ..utils.path_utils import get_config_path
+from ..utils.path_utils import get_config_path, get_tasks_dir, LOOP_STATE_PATH, GROUPS_PATH
 from ..utils.user_operation_logger import operation_logger
 from .task_runner import TaskRunner
 from ..core.core_Modules import ModuleRegistry
-
-
-def _loop_state_path() -> str:
-    return str(get_config_path("tasks").parent / "tasks" / "_loop_state.json")
-
-
-def _groups_path() -> str:
-    return str(get_config_path("tasks").parent / "tasks" / "_groups.json")
 
 
 class TaskController(QObject):
@@ -468,7 +465,7 @@ class TaskController(QObject):
         task = self.tasks.get(task_id)
         if not task or not task.config.task_name:
             return False
-        task_dir = get_config_path("tasks").parent / "tasks"
+        task_dir = get_tasks_dir()
         task_dir.mkdir(parents=True, exist_ok=True)
         task_path = task_dir / f"{self._safe_task_filename(task.config.task_name)}.json"
         try:
@@ -484,7 +481,7 @@ class TaskController(QObject):
             return False
 
     def _load_saved_tasks(self):
-        task_dir = get_config_path("tasks").parent / "tasks"
+        task_dir = get_tasks_dir()
         if not task_dir.exists():
             return
 
@@ -504,7 +501,7 @@ class TaskController(QObject):
                         for t in self.tasks.values()
                     }:
                 continue
-            tid = self._add_idle_task(config)
+            tid = self._add_idle_task(config, _persist=False)
             if config.last_run_end_time:
                 try:
                     self.tasks[tid].end_time = datetime.fromisoformat(
@@ -542,8 +539,14 @@ class TaskController(QObject):
         self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
         self._start_countdown(task_id, delay)
 
-    def _add_idle_task(self, config: TaskConfig) -> str:
-        task_id = str(uuid.uuid4())[:8]
+    def _add_idle_task(self, config: TaskConfig, _persist: bool = True) -> str:
+        task_id = config.task_id or ("t_" + str(uuid.uuid4())[:8])
+        config.task_id = task_id
+
+        gid = config.group_id or DEFAULT_GROUP_ID
+        if gid not in self.groups:
+            gid = DEFAULT_GROUP_ID
+
         task_info = TaskInfo(task_id=task_id,
                              config=config,
                              machine_name=config.machine_name,
@@ -552,12 +555,12 @@ class TaskController(QObject):
         with self._lock:
             self.tasks[task_id] = task_info
 
-        gid = config.group_id or DEFAULT_GROUP_ID
         if gid not in self.groups:
             gid = DEFAULT_GROUP_ID
         if task_id not in self.groups[gid].task_order:
             self.groups[gid].task_order.append(task_id)
-        self._save_groups()
+        if _persist:
+            self._save_groups()
 
         self.task_added.emit(task_id)
         self.task_status_changed.emit(task_id, TaskStatus.IDLE)
@@ -570,7 +573,7 @@ class TaskController(QObject):
                        for c in task_name).strip() or "未命名任务"
 
     def _delete_task_file(self, task_name: str):
-        task_dir = get_config_path("tasks").parent / "tasks"
+        task_dir = get_tasks_dir()
         p = task_dir / f"{self._safe_task_filename(task_name)}.json"
         try:
             if p.exists():
@@ -580,7 +583,7 @@ class TaskController(QObject):
 
     def _load_loop_state(self) -> Dict[str, bool]:
         try:
-            with open(_loop_state_path(), 'r', encoding='utf-8') as f:
+            with open(LOOP_STATE_PATH, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 return {k: bool(v) for k, v in data.items()}
         except Exception:
@@ -595,7 +598,7 @@ class TaskController(QObject):
             for tid, t in self.tasks.items() if t.loop_enabled
         }
         try:
-            p = _loop_state_path()
+            p = LOOP_STATE_PATH
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, 'w', encoding='utf-8') as f:
                 json.dump(state, f, ensure_ascii=False, indent=2)
@@ -993,34 +996,77 @@ class TaskController(QObject):
     # ==================================================================
 
     def _load_groups(self):
-        path = _groups_path()
+        path = GROUPS_PATH
+        loaded = False
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            if isinstance(data, list):
-                for g in data:
-                    grp = TaskGroup.from_dict(g)
-                    self.groups[grp.group_id] = grp
-            elif isinstance(data, dict) and "groups" in data:
-                for g in data["groups"]:
-                    grp = TaskGroup.from_dict(g)
-                    self.groups[grp.group_id] = grp
-        except Exception:
-            pass
+            if path.exists():
+                with open(path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                if isinstance(data, list):
+                    for g in data:
+                        grp = TaskGroup.from_dict(g)
+                        self.groups[grp.group_id] = grp
+                    loaded = True
+                elif isinstance(data, dict) and "groups" in data:
+                    for g in data["groups"]:
+                        grp = TaskGroup.from_dict(g)
+                        self.groups[grp.group_id] = grp
+                    loaded = True
+        except Exception as e:
+            _logger.warning("_load_groups 加载失败: %s, 尝试从备份恢复", e)
+
+        if not loaded:
+            backup = path.with_suffix(path.suffix + ".bak")
+            if backup.exists():
+                try:
+                    with open(backup, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    if isinstance(data, list):
+                        for g in data:
+                            grp = TaskGroup.from_dict(g)
+                            self.groups[grp.group_id] = grp
+                        loaded = True
+                    elif isinstance(data, dict) and "groups" in data:
+                        for g in data["groups"]:
+                            grp = TaskGroup.from_dict(g)
+                            self.groups[grp.group_id] = grp
+                        loaded = True
+                    if loaded:
+                        try:
+                            shutil.copy2(backup, path)
+                        except Exception:
+                            pass
+                except Exception as e2:
+                    _logger.warning("_load_groups 备份也加载失败: %s", e2)
 
         if DEFAULT_GROUP_ID not in self.groups:
             self.groups[DEFAULT_GROUP_ID] = TaskGroup(
                 group_id=DEFAULT_GROUP_ID, name="默认组")
 
     def _save_groups(self):
-        path = _groups_path()
+        path = GROUPS_PATH
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             data = [g.to_dict() for g in self.groups.values()]
-            with open(path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
+            if path.exists():
+                try:
+                    shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
+                except Exception:
+                    pass
+            fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path),
+                                            suffix=".tmp")
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
+                raise
+        except Exception as e:
+            _logger.error("_save_groups 保存失败: %s", e)
 
     def _rebuild_group_task_orders(self):
         for gid, group in self.groups.items():

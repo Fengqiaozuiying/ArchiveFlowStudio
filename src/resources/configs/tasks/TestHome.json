@@ -1,4 +1,5 @@
 {
+  "task_id": "t_3328660d",
   "task_name": "TestHome",
   "schedule_time": 70,
   "use_global_schedule": false,
@@ -88,6 +89,6 @@
   "cleanup_blacklist": [],
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
-  "group_id": "4e76740b",
+  "group_id": "g_3c633c0c",
   "last_run_end_time": "2026-11-15T23:52:05.169242"
 }

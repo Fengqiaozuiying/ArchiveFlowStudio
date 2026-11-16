@@ -77,6 +77,13 @@ def get_config_path(filename: str) -> Path:
     return config_dir / filename
 
 
+def get_tasks_dir() -> Path:
+    """获取任务保存目录 (resources/configs/tasks/)"""
+    tasks_dir = get_configs_dir() / "tasks"
+    tasks_dir.mkdir(parents=True, exist_ok=True)
+    return tasks_dir
+
+
 def get_icons_dir() -> Path:
     """获取图标目录"""
     icons_dir = get_resources_dir() / "icons"
@@ -175,3 +182,8 @@ def find_file(filename: str, search_dirs: list = None) -> Optional[Path]:
 MACHINES_CONFIG_PATH = get_config_path("machines.yaml")
 TASKS_CONFIG_PATH = get_config_path("tasks.yaml")
 SETTINGS_CONFIG_PATH = get_config_path("settings.json")
+
+# tasks/ 子目录下的状态文件
+TASKS_DIR = get_tasks_dir()
+LOOP_STATE_PATH = get_tasks_dir() / "_loop_state.json"
+GROUPS_PATH = get_tasks_dir() / "_groups.json"

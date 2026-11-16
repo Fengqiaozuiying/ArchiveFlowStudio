@@ -1,4 +1,4 @@
-# build_translations.py
+# tools/build_translations.py
 """生成 .qm 翻译文件的构建脚本"""
 """使用说明
 
@@ -1099,6 +1099,46 @@ EN_TRANSLATIONS = {
     "Freshness Check on Completion",
     "若 %1 完成后有新文件变更则跳过本模块":
     "Skip this module if new files have changed after %1 completes",
+    "Debug 操作日志":
+    "Debug Operation Log",
+    "启用 Debug 模式 (记录用户操作到日志)":
+    "Enable Debug mode (log user operations to file)",
+    "开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。":
+    "When enabled, the app will automatically log your key operations to file, e.g.: theme/language switch, task create/delete/edit, manual trigger, scheduled auto-trigger, setting changes, etc.\n\nUsed to track app behavior for troubleshooting. Takes effect immediately after saving, no restart needed.",
+    "💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。":
+    "💡 Takes effect immediately on enable, stops recording immediately on disable. Logs are saved to the main log file in the app's Logs directory, marked with [OP] prefix.",
+    "应用主题":
+    "Apply Theme",
+    "主题切换可能耗时较长，是否立即生效？\n\n• 立即使用 — 应用新主题（可能卡顿几秒）\n• 下次开启生效 — 下次启动时自动应用":
+    "Theme switching may take a while. Apply now?\n\n• Apply Now — Apply the new theme (may freeze for a few seconds)\n• Apply on Next Launch — Auto-apply on next startup",
+    "设置已保存\n主题将在下次启动时生效":
+    "Settings saved\nTheme will apply on next startup",
+    "警告: 合作式停止超时 (%1s), 线程仍未退出. 状态已强制标记, 线程将在后台被清理.":
+    "Warning: Cooperative stop timed out (%1s). Thread still alive. Status forcefully marked; thread will be cleaned up in background.",
+    "通用":
+    "General",
+    "处理":
+    "Process",
+    "单次运行时间上限(秒):":
+    "Max runtime per run (seconds):",
+    "限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。":
+    "Max duration per run in seconds. Safe exit when limit reached. 0 = unlimited.",
+    "%1":
+    "%1",
+    "结束":
+    "End",
+    "Stop":
+    "Stop",
+    "ContinueDel":
+    "ContinueDel",
+    "程序已在运行":
+    "Already Running",
+    "检测到该软件正在运行。\n本程序不支持多开，请先关闭已运行的程序。":
+    "Another instance is already running.\nMultiple instances are not supported. Please close the running instance first.",
+    "启动失败":
+    "Startup Failed",
+    "无法创建单实例锁 (错误码: %1)。\n如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。":
+    "Cannot create single-instance lock (error code: %1).\nIf no instance is actually running, try deleting the residual lock file or restart your computer.",
 }
 
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}
@@ -1160,6 +1200,23 @@ def fill_ts(filepath: Path, translations: dict):
             print(f"      {u!r}")
 
 
+def check_stale_entries():
+    print("==> Checking stale dict entries ...")
+    tree = ET.parse(LOCALES / "app_en.ts")
+    ts_sources = {(src.text or "")
+                  for src in tree.iter("source") if src.text is not None}
+    stale = [k for k in EN_TRANSLATIONS if k not in ts_sources]
+    if stale:
+        print(
+            f"    Found {len(stale)} stale key(s) in EN_TRANSLATIONS (no longer in source):"
+        )
+        for s in stale:
+            print(f"      {s!r}")
+        print("    💡 建议: 从字典中删除这些已废弃的条目，保持整洁")
+    else:
+        print("    OK — 字典中无废弃条目")
+
+
 def run_lrelease():
     print("==> Running lrelease ...")
     ts_zh = str(LOCALES / "app_zh.ts")
@@ -1181,6 +1238,7 @@ def run_lrelease():
 
 def main():
     run_lupdate()
+    check_stale_entries()
     fill_ts(LOCALES / "app_zh.ts", ZH_TRANSLATIONS)
     fill_ts(LOCALES / "app_en.ts", EN_TRANSLATIONS)
     run_lrelease()

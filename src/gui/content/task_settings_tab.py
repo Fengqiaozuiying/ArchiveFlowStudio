@@ -473,6 +473,7 @@ class TaskSettingsTab(QWidget):
         hint.setProperty("class", "hint_text")
         hint.setWordWrap(True)
         layout = QVBoxLayout(group)
+        layout.setSpacing(17)
         layout.addWidget(hint)
         return group
 
@@ -685,7 +686,7 @@ class TaskSettingsTab(QWidget):
             self._module_disable_widgets[module.name] = disable_widgets
             self._module_table_rows[module.name] = table_row_cbs
             self.module_groups.append(group)
-            self.nav_list.addItem(self.tr("%1", module.display_name))
+            self.nav_list.addItem(self.tr(module.display_name))
 
             enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
                                     ._apply_enabled_to_widgets(checked, wlist))
@@ -1483,7 +1484,7 @@ class TaskSettingsTab(QWidget):
             group = groups[index]
             abs_y = group.mapTo(self.scroll_content, QPoint(0, 0)).y()
             scrollbar = self.settings_scroll.verticalScrollBar()
-            scrollbar.setValue(abs_y)
+            scrollbar.setValue(max(0, abs_y - 10))
 
             self._flash_group(group)
 
@@ -1516,7 +1517,6 @@ class TaskSettingsTab(QWidget):
             return """
                 QGroupBox {
                     border: 1px solid #007acc;
-                    background-color: #1a3a5c;
                 }
                 QGroupBox::title {
                     color: #007acc;
@@ -1526,7 +1526,6 @@ class TaskSettingsTab(QWidget):
             return """
                 QGroupBox {
                     border: 1px solid #007acc;
-                    background-color: #d0e4f5;
                 }
                 QGroupBox::title {
                     color: #007acc;
@@ -1583,13 +1582,12 @@ class TaskSettingsTab(QWidget):
 
         for i, module in enumerate(ModuleRegistry().discover()):
             if i < len(self.module_groups):
-                self.module_groups[i].setTitle(
-                    self.tr("%1", module.display_name))
+                self.module_groups[i].setTitle(self.tr(module.display_name))
             if i < self.nav_list.count() - 1:
                 offset = 3
                 item = self.nav_list.item(offset + i)
                 if item:
-                    item.setText(self.tr("%1", module.display_name))
+                    item.setText(self.tr(module.display_name))
             cb = self.module_enabled.get(module.name)
             if cb:
                 cb.setText(self.tr("启用模块"))

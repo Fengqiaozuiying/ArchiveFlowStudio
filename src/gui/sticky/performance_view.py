@@ -503,11 +503,11 @@ class MetricChart(QWidget):
 
         if not points:
             return
+        clear_count = int(max_points * 0.9)
+        fade_count = n - clear_count if n > clear_count else 0
 
-        fade_count = max(2, int(n * 0.1))
-
-        if draw_fill and n > fade_count:
-            fill_points = points[fade_count:]
+        if draw_fill:
+            fill_points = points
             fill_path = QPainterPath()
             fill_path.moveTo(fill_points[0].x(), bottom)
             fill_path.lineTo(fill_points[0])

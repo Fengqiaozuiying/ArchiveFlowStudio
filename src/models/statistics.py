@@ -6,9 +6,15 @@
 """
 
 import json
+import logging
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
+import os
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -87,38 +93,86 @@ class StatisticsManager:
             return
         self._loaded = True
         path = self._storage_path
-        if not path.exists():
-            StatisticsManager._data = {}
-            return
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, list):
-                StatisticsManager._data = {}
-                for item in raw:
-                    if isinstance(item, dict):
-                        ms = ModuleStatistics.from_dict(item)
-                        StatisticsManager._data[ms.module_name] = ms
-            elif isinstance(raw, dict):
-                StatisticsManager._data = {}
-                for key, val in raw.items():
-                    if isinstance(val, dict):
-                        ms = ModuleStatistics.from_dict(val)
-                        StatisticsManager._data[key] = ms
-            else:
-                StatisticsManager._data = {}
-        except (OSError, json.JSONDecodeError):
+        loaded = False
+        if path.exists():
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(raw, list):
+                    StatisticsManager._data = {}
+                    for item in raw:
+                        if isinstance(item, dict):
+                            ms = ModuleStatistics.from_dict(item)
+                            StatisticsManager._data[ms.module_name] = ms
+                    loaded = True
+                elif isinstance(raw, dict):
+                    StatisticsManager._data = {}
+                    for key, val in raw.items():
+                        if isinstance(val, dict):
+                            ms = ModuleStatistics.from_dict(val)
+                            StatisticsManager._data[key] = ms
+                    loaded = True
+            except (OSError, json.JSONDecodeError) as e:
+                _logger.warning(
+                    "StatisticsManager._ensure_loaded 主文件加载失败: %s, 尝试备份", e)
+
+        if not loaded:
+            backup = path.with_suffix(path.suffix + ".bak")
+            if backup.exists():
+                try:
+                    raw = json.loads(backup.read_text(encoding="utf-8"))
+                    if isinstance(raw, list):
+                        StatisticsManager._data = {}
+                        for item in raw:
+                            if isinstance(item, dict):
+                                ms = ModuleStatistics.from_dict(item)
+                                StatisticsManager._data[ms.module_name] = ms
+                        loaded = True
+                        _logger.info("StatisticsManager 已从备份恢复 (%d 条)",
+                                     len(StatisticsManager._data))
+                        try:
+                            shutil.copy2(backup, path)
+                        except Exception:
+                            pass
+                    elif isinstance(raw, dict):
+                        StatisticsManager._data = {}
+                        for key, val in raw.items():
+                            if isinstance(val, dict):
+                                ms = ModuleStatistics.from_dict(val)
+                                StatisticsManager._data[key] = ms
+                        loaded = True
+                        try:
+                            shutil.copy2(backup, path)
+                        except Exception:
+                            pass
+                except (OSError, json.JSONDecodeError) as e2:
+                    _logger.warning("StatisticsManager 备份也加载失败: %s", e2)
+
+        if not loaded:
             StatisticsManager._data = {}
 
     def save(self):
         path = self._storage_path
         try:
             data = [ms.to_dict() for ms in StatisticsManager._data.values()]
-            path.write_text(
-                json.dumps(data, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except OSError:
-            pass
+            if path.exists():
+                try:
+                    shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
+                except Exception:
+                    pass
+            fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(str(path)),
+                                            suffix=".tmp")
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
+                raise
+        except OSError as e:
+            _logger.error("StatisticsManager.save 失败: %s", e)
 
     # ------------------------------------------------------------------
     # 查询

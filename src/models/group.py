@@ -6,7 +6,7 @@ DEFAULT_GROUP_ID = "default"
 
 
 def new_group_id() -> str:
-    return str(uuid.uuid4())[:8]
+    return "g_" + str(uuid.uuid4())[:8]
 
 
 @dataclass

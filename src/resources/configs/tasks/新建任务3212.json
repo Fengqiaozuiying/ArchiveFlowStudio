@@ -1,9 +1,9 @@
 {
+  "task_id": "t_93ecb9d6",
   "task_name": "新建任务3212",
   "schedule_time": 62,
   "use_global_schedule": false,
   "debug": false,
-  "wait_time": 5,
   "max_runtime_seconds": 0,
   "machine_name": "Test",
   "directory": "C:/Users/tding1/Desktop/27-Failure",
@@ -54,6 +54,6 @@
   "cleanup_blacklist": [],
   "log_save_enabled": false,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\src\\resources\\configs\\logs\\新建任务2",
-  "group_id": "d6fc36a3",
+  "group_id": "default",
   "last_run_end_time": "2026-10-30T10:34:37.706465"
 }

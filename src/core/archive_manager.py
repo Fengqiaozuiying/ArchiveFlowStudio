@@ -374,7 +374,8 @@ class LogArchiveManager:
                  task_config: TaskConfig,
                  progress_callback=None,
                  module_context: Optional[ModuleContext] = None,
-                 folder_status_callback=None):
+                 folder_status_callback=None,
+                 control=None):
         """
         Args:
             task_config: 已构建好的任务配置
@@ -383,11 +384,11 @@ class LogArchiveManager:
             folder_status_callback: 文件夹模块状态回调 (folder_index, module_name, display_name, action, extra)
                 action: "start" / "done" / "fail" / "skip"
                 extra: dict, 可选的附加信息 (error_message 等)
+            control: ControlEvent 统一控制对象 (推荐)。传 None 时内部创建空壳。
         """
         self.started = False
-        self.interrupted = False
-        self.stop_event = None
-        self.pause_event = None
+        from .control import ControlEvent
+        self.control = control if control is not None else ControlEvent()
         self.progress_callback = progress_callback
         self.folder_status_callback = folder_status_callback
         self._progress_current = 0
@@ -525,7 +526,7 @@ class LogArchiveManager:
 
         if exc_type is None:
             self._logAppInfo(self._mtr('CLDone'))
-        elif exc_type == KeyboardInterrupt or self.interrupted:
+        elif exc_type == KeyboardInterrupt or self.control.is_stopped:
             self._logAppWarn(self._mtr('CLInterrupt'))
         else:
             self._logAppInfo(self._mtr('CLDoneIssue'))
@@ -636,17 +637,8 @@ class LogArchiveManager:
 
         return folder_list
 
-    def request_stop(self):
-        """线程安全地请求中断。可在任意线程调用。"""
-        with self._state_lock:
-            self.interrupted = True
-
     def _check_interrupted(self) -> bool:
-        with self._state_lock:
-            if self.stop_event and self.stop_event.is_set():
-                self.interrupted = True
-                return True
-            return self.interrupted
+        return self.control.is_stopped
 
     def _notify_aborted_remaining(self, enabled_modules):
         if not self.folder_status_callback:
@@ -839,7 +831,7 @@ class LogArchiveManager:
         self._folders_fully_done = 0
         _run_start = time.time()
 
-        self._logInfo(f"📂 {self._mtr('HandleFolders')} {self.folder_len}",
+        self._logInfo(f"📂 {self._mtr('HandleFolders') % self.folder_len}",
                       True)
         if enabled_modules:
             self._logInfo(
@@ -1010,15 +1002,13 @@ class LogArchiveManager:
                             self._flush_locker("✅")
 
                     self._mark_finished(folder_idx, module.name)
-                    if self.pause_event and self.pause_event.is_set():
-                        while self.pause_event.is_set():
-                            if self._check_interrupted():
-                                self._notify_folder_status(
-                                    folder_idx, module.name,
-                                    module.display_name, "aborted")
-                                self._notify_aborted_remaining(enabled_modules)
-                                return
-                            time.sleep(0.1)
+                    if self.control.should_break_for_pause:
+                        if not self.control.wait_resume():
+                            self._notify_folder_status(folder_idx, module.name,
+                                                       module.display_name,
+                                                       "aborted")
+                            self._notify_aborted_remaining(enabled_modules)
+                            return
                 self._folders_done += 1
                 if folder_fully_done:
                     self._folders_fully_done += 1
@@ -1058,7 +1048,7 @@ class LogArchiveManager:
     def get_status(self) -> Dict[str, Any]:
         return {
             'started': self.started,
-            'interrupted': self.interrupted,
+            'interrupted': self._check_interrupted(),
             'folder_count': self.get_folder_count(),
             'task_name': self.task_config.task_name,
             'directory': str(self._directory),

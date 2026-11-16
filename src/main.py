@@ -60,7 +60,7 @@ def _add_user_libs_to_path():
 _add_user_libs_to_path()
 
 from src.utils.path_utils import MACHINES_CONFIG_PATH
-from src.utils.path_utils import get_resources_dir, get_config_path
+from src.utils.path_utils import get_resources_dir, get_config_path, get_tasks_dir
 
 APP_USER_MODEL_ID = "Yingest.AutoArchiveManager.GUI"
 
@@ -96,7 +96,7 @@ def _load_saved_task_config(task_name: str):
     """
     from src.models.task import TaskConfig
 
-    task_dir = get_config_path("tasks").parent / "tasks"
+    task_dir = get_tasks_dir()
     if not task_dir.exists():
         raise FileNotFoundError(f"任务目录不存在: {task_dir}")
 
@@ -161,7 +161,7 @@ def run_command_line_mode(task_name: str):
 def run_gui_mode():
     try:
         from PySide6.QtWidgets import QApplication, QMessageBox
-        from PySide6.QtCore import Qt, QSharedMemory
+        from PySide6.QtCore import Qt, QSharedMemory, QCoreApplication
     except ImportError:
         print("Error: PySide6 is not installed.")
         sys.exit(1)
@@ -209,13 +209,16 @@ def run_gui_mode():
     from src.utils.translator import init_default_translator, tr
     from src.core.core_Modules import ModuleRegistry
     from src.utils.logger import update_root_logging_level
+    from src.models.settings import GlobalSettings
 
-    cfg = str(MACHINES_CONFIG_PATH)
-    with profiler.trace_block("TaskController 创建"):
-        temp_controller = TaskController(cfg)
-
-    with profiler.trace_block("加载全局设置 get_global_settings"):
-        global_settings = temp_controller.get_global_settings()
+    global_settings = GlobalSettings()
+    settings_path = get_config_path("settings.json")
+    if settings_path.exists():
+        try:
+            with open(settings_path, 'r', encoding='utf-8') as _f:
+                global_settings = GlobalSettings.from_dict(json.load(_f))
+        except Exception:
+            pass
 
     operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
     update_root_logging_level(getattr(global_settings, 'debug_mode', False))
@@ -241,20 +244,23 @@ def run_gui_mode():
         splash.close()
         QMessageBox.critical(
             None,
-            tr("Main", "程序已在运行"),
-            tr("Main", "检测到该软件正在运行。\n"
-               "本程序不支持多开，请先关闭已运行的程序。"),
+            QCoreApplication.translate("Main", "程序已在运行"),
+            QCoreApplication.translate("Main", "检测到该软件正在运行。\n"
+                                       "本程序不支持多开，请先关闭已运行的程序。"),
             QMessageBox.Ok,
         )
         sys.exit(1)
 
     if not shared_mem.create(1):
         splash.close()
+        err_msg = QCoreApplication.translate(
+            "Main", "无法创建单实例锁 (错误码: %1)。\n"
+            "如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。").replace("%1",
+                                                   str(shared_mem.error()))
         QMessageBox.critical(
             None,
-            tr("Main", "启动失败"),
-            tr("Main", "无法创建单实例锁 (错误码: %1)。\n"
-               "如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。", shared_mem.error()),
+            QCoreApplication.translate("Main", "启动失败"),
+            err_msg,
             QMessageBox.Ok,
         )
         sys.exit(1)
@@ -269,6 +275,7 @@ def run_gui_mode():
     from src.gui.main_window import MainWindow
 
     with profiler.trace_block("MainWindow 构建"):
+        cfg = str(MACHINES_CONFIG_PATH)
         window = MainWindow(cfg, global_settings=global_settings)
 
     step("Preparing task views...", 50)

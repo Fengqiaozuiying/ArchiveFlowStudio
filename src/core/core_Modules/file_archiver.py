@@ -264,7 +264,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                             target_path,
                             ctx,
                             settings,
-                            stop_event=manager.stop_event,
+                            control=manager.control,
                             progress_reporter=manager.report_module_progress)
     Archiver.create_zip_name()
     manager._flush_locker(
@@ -452,7 +452,7 @@ class FileArchiver:
                  ctx: ModuleContext,
                  settings: dict = None,
                  delete: bool = True,
-                 stop_event: Optional[Event] = None,
+                 control=None,
                  progress_reporter: Optional[Callable[[float], None]] = None):
         self.settings = settings or {}
         self.zip_opts = zip_opts
@@ -467,7 +467,7 @@ class FileArchiver:
         self.ctx = ctx
         self.delete = delete
         self.interrupted = False
-        self.stop_event = stop_event
+        self.control = control
         self._progress_reporter = progress_reporter
         self.name_created = False
         self.new_path_name = ""
@@ -758,7 +758,7 @@ class FileArchiver:
                     try:
                         line = _q.get(timeout=0.5)
                     except queue.Empty:
-                        if self.stop_event and self.stop_event.is_set():
+                        if self.control and self.control.stop_requested:
                             self.interrupted = True
                             self.ctx.log("压缩任务被中断")
                             proc.terminate()

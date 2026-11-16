@@ -1,9 +1,9 @@
 {
+  "task_id": "t_d0134633",
   "task_name": "测试任务ftding1",
   "schedule_time": 3600,
   "use_global_schedule": false,
   "debug": false,
-  "wait_time": 5,
   "max_runtime_seconds": 0,
   "machine_name": "",
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
@@ -64,6 +64,6 @@
   "cleanup_blacklist": [],
   "log_save_enabled": false,
   "log_save_path": "",
-  "group_id": "d34a459b",
+  "group_id": "default",
   "last_run_end_time": "2026-11-04T18:20:52.785354"
 }

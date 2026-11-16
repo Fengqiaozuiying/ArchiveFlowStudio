@@ -17,6 +17,7 @@ from PySide6.QtCore import QCoreApplication
 from ..models.task import TaskConfig
 from ..models.enums import TaskStatus
 from ..core.archive_manager import LogArchiveManager, ModuleContext
+from ..core.control import ControlEvent
 
 
 def _tr_ph(text: str, *args) -> str:
@@ -48,13 +49,11 @@ class TaskRunner:
         self.tick_callback = tick_callback
         self.stats_callback = stats_callback
 
-        self._stop_event = threading.Event()
-        self._pause_flag = threading.Event()  # true = 请求暂停, 当前模块完后进入等待
-        self._resume_event = threading.Event()  # true = 继续执行
-        self._resume_event.set()  # 初始为"不暂停"状态
+        self._control = ControlEvent()
         self._lam = None
         self._running = False
-        self._pause_ack = threading.Event()  # Runner 内部标记：已进入暂停等待
+        self._thread: Optional[threading.Thread] = None
+        self._stop_called = False
         self._log_queue: queue.Queue = queue.Queue()
         self._log_thread: Optional[threading.Thread] = None
         self._folder_lock = threading.Lock()
@@ -66,25 +65,35 @@ class TaskRunner:
     # 外部控制 (线程安全, 可在 GUI 线程调用)
     # ------------------------------------------------------------------
 
-    def stop(self):
-        """请求强制停止"""
-        self._stop_event.set()
-        self._pause_flag.clear()
-        self._resume_event.set()
-        if self._lam:
-            try:
-                self._lam.request_stop()
-                self._lam.stop_event = self._stop_event
-            except Exception:
-                pass
+    def stop(self, timeout: float = 30.0):
+        """请求强制停止，带超时兜底。
+
+        先发合作式停止信号，然后等待最多 timeout 秒让线程自行退出。
+        如果超时仍未退出（说明某个模块忘了检查中断标志），
+        打 Error 日志、强制标记 _running=False，外部 TaskController 会将状态置为 INTERRUPTED。
+        线程本身仍是 daemon 线程，进程退出时会被清理。
+        """
+        self._stop_called = True
+        self._control.request_stop()
+
+        t = self._thread
+        if t is not None and t.is_alive():
+            t.join(timeout=timeout)
+            if t.is_alive():
+                self._emit_log(QCoreApplication.translate(
+                    "TaskRunner",
+                    "警告: 合作式停止超时 (%1s), 线程仍未退出. 状态已强制标记, 线程将在后台被清理.").replace(
+                        "%1", f"{timeout:.0f}"),
+                               level='ERROR')
+                self._running = False
 
     def request_pause(self):
         """发出暂停请求 (当前模块完成后生效)"""
         if not self._running:
             return False
-        if self._pause_flag.is_set():
+        if self._control.pause_requested:
             return True
-        self._pause_flag.set()
+        self._control.request_pause()
         self.status_callback(
             self.task_id, TaskStatus.PAUSING,
             QCoreApplication.translate("TaskRunner", "已请求暂停, 当前模块完成后生效"))
@@ -94,10 +103,9 @@ class TaskRunner:
         """取消待暂停状态 → 继续正常运行"""
         if not self._running:
             return False
-        if not self._pause_flag.is_set():
+        if not self._control.pause_requested:
             return True
-        self._pause_flag.clear()
-        self._resume_event.set()
+        self._control.cancel_pause()
         self.status_callback(
             self.task_id, TaskStatus.RUNNING,
             QCoreApplication.translate("TaskRunner", "已取消暂停, 继续运行"))
@@ -105,9 +113,7 @@ class TaskRunner:
 
     def resume(self):
         """从 WAITING_RESUME 状态继续"""
-        self._pause_flag.clear()
-        self._resume_event.set()
-        self._pause_ack.clear()
+        self._control.resume()
         self.status_callback(
             self.task_id, TaskStatus.RUNNING,
             QCoreApplication.translate("TaskRunner", "任务继续执行"))
@@ -115,7 +121,7 @@ class TaskRunner:
 
     def is_waiting_resume(self) -> bool:
         """线程是否已进入暂停等待状态"""
-        return self._pause_ack.is_set() and not self._stop_event.is_set()
+        return self._control.is_paused
 
     def update_config(self, new_config: TaskConfig):
         self.task_config = new_config
@@ -125,7 +131,9 @@ class TaskRunner:
     # ------------------------------------------------------------------
 
     def run(self):
+        self._thread = threading.current_thread()
         self._running = True
+        self._stop_called = False
         task_file_handler: Optional[logging.Handler] = None
         self._modules_done = 0
         self._modules_total = self._estimate_total_modules()
@@ -150,14 +158,13 @@ class TaskRunner:
                                         tick_callback=lambda t, x, c="": self.
                                         tick_callback(self.task_id, t, x, c))
 
-            with LogArchiveManager(self.task_config,
-                                   progress_callback=self._on_lam_progress,
-                                   module_context=gui_ctx,
-                                   folder_status_callback=self.
-                                   _on_folder_module_status) as lam:
+            with LogArchiveManager(
+                    self.task_config,
+                    progress_callback=self._on_lam_progress,
+                    module_context=gui_ctx,
+                    folder_status_callback=self._on_folder_module_status,
+                    control=self._control) as lam:
                 self._lam = lam
-                lam.stop_event = self._stop_event
-                lam.pause_event = self._pause_flag
 
                 for h in list(lam.logger.handlers):
                     try:
@@ -177,7 +184,7 @@ class TaskRunner:
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list
                     for i, folder in enumerate(folders):
-                        if self._stop_event.is_set():
+                        if self._control.stop_requested:
                             break
 
                         folder_info = {
@@ -205,7 +212,7 @@ class TaskRunner:
                                 'modules_total': self._modules_total
                             })
 
-                if self._stop_event.is_set():
+                if self._control.stop_requested:
                     self._finish_interrupted()
                     return
 
@@ -213,7 +220,7 @@ class TaskRunner:
 
                 self._stop_log_processor()
 
-            if self._stop_event.is_set():
+            if self._control.stop_requested:
                 self._emit_stats()
                 self._finish_interrupted()
             else:
@@ -245,7 +252,7 @@ class TaskRunner:
                 except Exception:
                     pass
             self._running = False
-            self._pause_ack.set()
+            self._control.ack_paused()
 
     # ------------------------------------------------------------------
     # 核心 → GUI 桥接 (被 Lam 调用)
@@ -305,12 +312,11 @@ class TaskRunner:
             elif action == "aborted":
                 entry["aborted_count"] = entry.get("aborted_count", 0) + 1
 
-            if self._pause_flag.is_set() and not self._stop_event.is_set() \
-                    and action == "done":
+            if self._control.pause_requested and action == "done":
                 self.status_callback(
                     self.task_id, TaskStatus.WAITING_RESUME,
                     QCoreApplication.translate("TaskRunner", "当前模块完成, 任务暂停"))
-                self._pause_ack.set()
+                self._control.ack_paused()
 
         with self._folder_lock:
             folder_info = {

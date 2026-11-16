@@ -1,0 +1,33 @@
+[
+  {
+    "group_id": "default",
+    "name": "默认组",
+    "collapsed": false,
+    "task_order": [
+      "t_84d65e4c",
+      "t_c6388c80",
+      "t_61f71880",
+      "t_efc923d9",
+      "t_8e58f301",
+      "t_93ecb9d6",
+      "t_97c7a044",
+      "t_d0134633"
+    ]
+  },
+  {
+    "group_id": "g_fe36f61a",
+    "name": "Test at Valeo",
+    "collapsed": false,
+    "task_order": [
+      "t_bd92fd85"
+    ]
+  },
+  {
+    "group_id": "g_3c633c0c",
+    "name": "Test at Home",
+    "collapsed": false,
+    "task_order": [
+      "t_3328660d"
+    ]
+  }
+]

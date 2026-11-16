@@ -1,9 +1,9 @@
 {
+  "task_id": "t_c6388c80",
   "task_name": "新建任务1 2",
   "schedule_time": 60,
   "use_global_schedule": false,
   "debug": false,
-  "wait_time": 5,
   "max_runtime_seconds": 0,
   "machine_name": "Gen6AA",
   "directory": "C:/Users/Taoxi/Downloads/Programs",
@@ -89,6 +89,6 @@
   "cleanup_blacklist": [],
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
-  "group_id": "d6fc36a3",
+  "group_id": "default",
   "last_run_end_time": "2026-10-22T16:22:52.601718"
 }

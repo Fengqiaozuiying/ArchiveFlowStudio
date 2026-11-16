@@ -1,0 +1,32 @@
+[
+  {
+    "module_name": "Test_Module",
+    "display_name": "测试模块 (Template)",
+    "success_count": 315,
+    "failed_count": 0,
+    "skipped_count": 0,
+    "aborted_count": 20,
+    "run_count": 296,
+    "last_run_time": "2026-11-12T00:02:59"
+  },
+  {
+    "module_name": "File_Handler",
+    "display_name": "文件处理模块",
+    "success_count": 380,
+    "failed_count": 0,
+    "skipped_count": 0,
+    "aborted_count": 0,
+    "run_count": 355,
+    "last_run_time": "2026-11-15T23:52:05"
+  },
+  {
+    "module_name": "File_Archiver",
+    "display_name": "文件压缩模块",
+    "success_count": 48,
+    "failed_count": 10,
+    "skipped_count": 0,
+    "aborted_count": 14,
+    "run_count": 65,
+    "last_run_time": "2026-11-16T12:10:17"
+  }
+]

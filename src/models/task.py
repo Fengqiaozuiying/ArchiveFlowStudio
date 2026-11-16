@@ -84,6 +84,7 @@ class TaskConfig:
     group_id: str = "default"
 
     # ========== 元信息 ==========
+    task_id: str = ""
     last_run_end_time: Optional[str] = None
 
     # ------------------------------------------------------------------
@@ -124,6 +125,7 @@ class TaskConfig:
 
     def to_dict(self) -> dict:
         return {
+            'task_id': self.task_id,
             'task_name': self.task_name,
             'schedule_time': self.schedule_time,
             'use_global_schedule': self.use_global_schedule,
@@ -149,6 +151,7 @@ class TaskConfig:
         module_order = data.get('module_order', []) or []
 
         return cls(
+            task_id=data.get('task_id', ''),
             task_name=data.get('task_name', 'General'),
             schedule_time=data.get('schedule_time', 3600),
             use_global_schedule=data.get('use_global_schedule', False),
