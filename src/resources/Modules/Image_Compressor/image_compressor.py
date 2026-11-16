@@ -371,7 +371,7 @@ class ImageCompress:
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
         self.done: List[str] = []
-        self.history: Dict[str, str] = {}
+        self.history: List[str] = []
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
@@ -380,9 +380,9 @@ class ImageCompress:
     # mark file 检查 / 更新
     # ------------------------------------------------------------------
 
-    def _cc_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
+    def _ic_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
         self.done = []
-        self.history: Dict[str, str] = {}
+        self.history: List[str] = []
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = path
@@ -411,23 +411,24 @@ class ImageCompress:
                     mark = json.loads(content)
                     raw_history = mark.get('history') if isinstance(
                         mark, dict) else None
-                    if isinstance(raw_history, dict):
-                        self.history = raw_history
-                        self._history_keys = set(raw_history.values())
-                    elif isinstance(raw_history, list):
-                        self.history = {k: "" for k in raw_history}
-                        self._history_keys = set(raw_history)
+                    if isinstance(raw_history, list):
+                        self.history = list(raw_history)
+                        self._history_keys = {
+                            item.split('|', 1)[1]
+                            for item in raw_history if '|' in item
+                        }
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
-                self.history = {}
+                self.history = []
                 self._history_keys = set()
 
         return pending
 
     @staticmethod
-    def _history_key(action: str, file_name: str) -> str:
-        return f"{action}|{file_name}"
+    def _history_key(src_name: str, fmt: str) -> str:
+        stem = os.path.splitext(src_name)[0]
+        return f"{src_name}->{stem}.{fmt}"
 
     def _update_mark_file(self) -> bool:
         try:
@@ -472,7 +473,7 @@ class ImageCompress:
     # 单个文件动作
     # ------------------------------------------------------------------
 
-    def _cc_action(self,
+    def _ic_action(self,
                    path: str,
                    task: Tuple,
                    target_path: str = "") -> bool:
@@ -506,7 +507,7 @@ class ImageCompress:
     # 递归遍历
     # ------------------------------------------------------------------
 
-    def _cc_lookup(self,
+    def _ic_lookup(self,
                    tasks: List[Tuple],
                    mark_level: int,
                    re_ph: List[str] = None):
@@ -521,7 +522,7 @@ class ImageCompress:
             return
 
         if mark_level == 0:
-            tasks = self._cc_check(tasks, ab_ph)
+            tasks = self._ic_check(tasks, ab_ph)
             for task in tasks:
                 self.all_ccd[task[0]] = True
 
@@ -555,20 +556,19 @@ class ImageCompress:
                                 self.skd += 1
                                 self._tick_log('[SKIP]', file_name)
                                 continue
-                            if self._history_key(
-                                    fmt, file_name) in self._history_keys:
+                            if self._history_key(file_name,
+                                                 fmt) in self._history_keys:
                                 self._tick_log('[DONE]', file_name)
                                 continue
 
                             target_path = os.path.join("", *self.relative,
                                                        *re_ph, file_name)
-                            if self._cc_action(file_abph, task, target_path):
+                            if self._ic_action(file_abph, task, target_path):
                                 self.ccd += 1
-                                ts = time.strftime(
-                                    '%Y-%m-%d %H:%M:%S.'
-                                ) + f"{int((time.time() % 1) * 1000):03d}"
-                                key = self._history_key(fmt, file_name)
-                                self.history[ts] = key
+                                ts = time.strftime('%Y-%m-%d %H:%M:%S',
+                                                   time.localtime())
+                                key = self._history_key(file_name, fmt)
+                                self.history.append(f"{ts}|{key}")
                                 self._history_keys.add(key)
                                 self._tick_log(f"[{fmt.upper()}]", file_name)
                             else:
@@ -580,7 +580,7 @@ class ImageCompress:
                                 (name, fmt, timing, match_str[1:]))
 
                 if os.path.isdir(file_abph) and updt_tasks:
-                    self._cc_lookup(updt_tasks, mark_level - 1,
+                    self._ic_lookup(updt_tasks, mark_level - 1,
                                     [*re_ph, file_name])
 
         except Exception as e:
@@ -630,7 +630,7 @@ class ImageCompress:
         self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 
         try:
-            self._cc_lookup(tasks, mark_level)
+            self._ic_lookup(tasks, mark_level)
         except KeyboardInterrupt:
             self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
             return self.ccd, self.skd, False

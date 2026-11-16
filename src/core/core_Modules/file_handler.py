@@ -354,7 +354,7 @@ class FileHandler:
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
         self.done: List[str] = []
-        self.history: Dict[str, str] = {}
+        self.history: List[str] = []
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
@@ -365,7 +365,7 @@ class FileHandler:
 
     def _fh_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
         self.done = []
-        self.history: Dict[str, str] = {}
+        self.history: List[str] = []
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = path
@@ -394,16 +394,16 @@ class FileHandler:
                     mark = json.loads(content)
                     raw_history = mark.get('history') if isinstance(
                         mark, dict) else None
-                    if isinstance(raw_history, dict):
-                        self.history = raw_history
-                        self._history_keys = set(raw_history.values())
-                    elif isinstance(raw_history, list):
-                        self.history = {k: "" for k in raw_history}
-                        self._history_keys = set(raw_history)
+                    if isinstance(raw_history, list):
+                        self.history = list(raw_history)
+                        self._history_keys = {
+                            item.split('|', 1)[1]
+                            for item in raw_history if '|' in item
+                        }
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
-                self.history = {}
+                self.history = []
                 self._history_keys = set()
 
         return pending
@@ -549,10 +549,9 @@ class FileHandler:
                                    file_name)
         if self._fh_action(file_abph, task, target_path):
             self.ccd += 1
-            ts = time.strftime('%Y-%m-%d %H:%M:%S.') + \
-                f"{int((time.time() % 1) * 1000):03d}"
             key = self._history_key(action, file_name)
-            self.history[ts] = key
+            ts = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
+            self.history.append(f"{ts}|{key}")
             self._history_keys.add(key)
             self._tick_log(f"[{action.upper()}] ", file_name)
         else:
