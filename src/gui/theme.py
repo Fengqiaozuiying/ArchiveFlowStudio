@@ -97,6 +97,10 @@ class ThemeManager(QObject):
                 qss_content = qss_content.replace(
                     "@check_mark@",
                     check_mark_path.resolve().as_posix())
+                from ..utils.path_utils import get_resources_dir
+                resources_posix = get_resources_dir().resolve().as_posix()
+                qss_content = qss_content.replace("src/resources/",
+                                                  resources_posix + "/")
                 app.setStyleSheet(qss_content)
             else:
                 app.setStyleSheet("")

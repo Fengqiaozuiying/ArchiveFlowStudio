@@ -56,7 +56,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['unittest', 'email', 'xmlrpc'],
+    excludes=[],
     noarchive=False,
     optimize=0,
 )
