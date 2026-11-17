@@ -8,7 +8,7 @@ import json
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QComboBox, QGroupBox, QGridLayout,
                                QPushButton, QMessageBox, QSizePolicy,
-                               QLineEdit)
+                               QLineEdit, QFileDialog)
 from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon
 
@@ -17,6 +17,23 @@ from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import GlobalSettings, ThemeMode, Language, StartupPage
 from ...gui.theme import get_theme_manager
 from ...utils.path_utils import get_config_path, get_icons_dir
+from ...utils.icon_loader import get_icon_loader
+from ...utils.startup_manager import get_registry_password_token
+import re
+import secrets
+
+_TOKEN_PREFIX = "pwd_"
+_TOKEN_PATTERN = re.compile(r'^pwd_[a-f0-9]{32}$')
+
+
+def _generate_password_token() -> str:
+    return _TOKEN_PREFIX + secrets.token_hex(16)
+
+
+def _is_valid_password_token(token) -> bool:
+    if not isinstance(token, str) or not token:
+        return False
+    return bool(_TOKEN_PATTERN.match(token))
 
 
 class SettingsTab(QWidget):
@@ -97,9 +114,9 @@ class SettingsTab(QWidget):
         web_group = self._create_web_server_group()
         content_layout.addWidget(web_group)
 
-        # Debug 性能追踪
-        debug_group = self._create_debug_group()
-        content_layout.addWidget(debug_group)
+        # 高级设置（Debug + 密码管控）
+        advanced_group = self._create_advanced_group()
+        content_layout.addWidget(advanced_group)
 
         content_layout.addStretch()
 
@@ -228,6 +245,13 @@ class SettingsTab(QWidget):
             self.minimize_to_tray_check,
             self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。"))
 
+        self.auto_startup_check = SVGCheckBox(self.tr("开机自动启动软件"))
+        self.auto_startup_check.setChecked(False)
+        layout.addWidget(self.auto_startup_check, 2, 0, 1, 2)
+        self._register_hint(
+            self.auto_startup_check,
+            self.tr("勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。"))
+
         return self.startup_group
 
     def _create_language_group(self) -> QGroupBox:
@@ -316,7 +340,56 @@ class SettingsTab(QWidget):
             self.max_log_lines_spin,
             self.tr("运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
+        self.log_dir_label = QLabel(self.tr("日志保存目录:"))
+        layout.addWidget(self.log_dir_label, 3, 0)
+        self._register_hint(
+            self.log_dir_label,
+            self.
+            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
+               ))
+
+        log_dir_row = QHBoxLayout()
+        self.log_dir_edit = QLineEdit()
+        self.log_dir_edit.setPlaceholderText(self.tr("默认（软件同目录 Logs/）"))
+        self.log_dir_edit.setMinimumWidth(240)
+        log_dir_row.addWidget(self.log_dir_edit)
+        loader = get_icon_loader()
+        normal_color = loader.get_theme_color("normal")
+        self.log_dir_browse_btn = QPushButton()
+        self.log_dir_browse_btn.setFixedSize(28, 28)
+        self.log_dir_browse_btn.setCursor(Qt.PointingHandCursor)
+        self.log_dir_browse_btn.setIcon(
+            loader.get_colored_icon("content/settings_open.svg", normal_color,
+                                    16))
+        self.log_dir_browse_btn.setIconSize(QSize(16, 16))
+        self.log_dir_browse_btn.clicked.connect(self._browse_log_dir)
+        log_dir_row.addWidget(self.log_dir_browse_btn)
+        self.log_dir_clear_btn = QPushButton()
+        self.log_dir_clear_btn.setFixedSize(28, 28)
+        self.log_dir_clear_btn.setCursor(Qt.PointingHandCursor)
+        self.log_dir_clear_btn.setIcon(
+            loader.get_colored_icon("content/settings_clean.svg", normal_color,
+                                    16))
+        self.log_dir_clear_btn.setIconSize(QSize(16, 16))
+        self.log_dir_clear_btn.clicked.connect(
+            lambda: self.log_dir_edit.clear())
+        log_dir_row.addWidget(self.log_dir_clear_btn)
+        log_wrap = QWidget()
+        log_wrap.setLayout(log_dir_row)
+        layout.addWidget(log_wrap, 3, 1)
+        self._register_hint(
+            self.log_dir_edit,
+            self.
+            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
+               ))
+
         return self.task_mgmt_group
+
+    def _browse_log_dir(self):
+        path = QFileDialog.getExistingDirectory(self, self.tr("选择日志保存目录"),
+                                                self.log_dir_edit.text() or "")
+        if path:
+            self.log_dir_edit.setText(path)
 
     def _create_web_server_group(self) -> QGroupBox:
         self.web_server_group = QGroupBox(self.tr("Web 监控服务"))
@@ -379,9 +452,9 @@ class SettingsTab(QWidget):
         self.web_host_edit.setEnabled(checked)
         self.web_port_spin.setEnabled(checked)
 
-    def _create_debug_group(self) -> QGroupBox:
-        self.debug_group = QGroupBox(self.tr("Debug 操作日志"))
-        layout = QGridLayout(self.debug_group)
+    def _create_advanced_group(self) -> QGroupBox:
+        self.advanced_group = QGroupBox(self.tr("高级设置"))
+        layout = QGridLayout(self.advanced_group)
 
         self.debug_mode_check = SVGCheckBox(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
         self.debug_mode_check.setChecked(False)
@@ -392,15 +465,24 @@ class SettingsTab(QWidget):
             tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"
                ))
 
-        self.debug_hint_label = QLabel(
+        self.password_check = SVGCheckBox(self.tr("启用密码管控 (所有保存操作需输入密码)"))
+        self.password_check.setChecked(False)
+        layout.addWidget(self.password_check, 1, 0, 1, 2)
+        self._register_hint(
+            self.password_check,
+            self.
+            tr("启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。"
+               ))
+
+        self.advanced_hint_label = QLabel(
             self.tr(
                 "💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。"))
-        self.debug_hint_label.setStyleSheet(
+        self.advanced_hint_label.setStyleSheet(
             "color: #9b59b6; font-size: 11px; padding: 4px 0;")
-        self.debug_hint_label.setWordWrap(True)
-        layout.addWidget(self.debug_hint_label, 1, 0, 1, 2)
+        self.advanced_hint_label.setWordWrap(True)
+        layout.addWidget(self.advanced_hint_label, 2, 0, 1, 2)
 
-        return self.debug_group
+        return self.advanced_group
 
     def _navigate_to(self, index: int):
         groups = [
@@ -410,7 +492,7 @@ class SettingsTab(QWidget):
             self.schedule_group,
             self.task_mgmt_group,
             self.web_server_group,
-            self.debug_group,
+            self.advanced_group,
         ]
         if 0 <= index < len(groups):
             group = groups[index]
@@ -488,8 +570,25 @@ class SettingsTab(QWidget):
         self.debug_mode_check.setChecked(
             getattr(self.settings, 'debug_mode', False))
 
+        self.auto_startup_check.setChecked(
+            getattr(self.settings, 'auto_startup', False))
+
+        self.log_dir_edit.setText(
+            getattr(self.settings, 'log_save_dir', '') or '')
+
+        self.password_check.setChecked(
+            _is_valid_password_token(get_registry_password_token()))
+
     def _save_settings(self):
         """保存设置"""
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("保存全局设置需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         theme_map = {
             0: ThemeMode.SYSTEM,
             1: ThemeMode.LIGHT,
@@ -528,6 +627,13 @@ class SettingsTab(QWidget):
 
         self.settings.debug_mode = self.debug_mode_check.isChecked()
 
+        self.settings.auto_startup = self.auto_startup_check.isChecked()
+        self.settings.log_save_dir = self.log_dir_edit.text().strip()
+
+        from ...utils.startup_manager import set_registry_password_token
+        set_registry_password_token(_generate_password_token() if self.
+                                    password_check.isChecked() else "")
+
         try:
             from ...utils.user_operation_logger import operation_logger
             from ...utils.logger import update_root_logging_level
@@ -542,6 +648,13 @@ class SettingsTab(QWidget):
                           f,
                           ensure_ascii=False,
                           indent=2)
+
+            # ---- 开机自启注册表同步 ----
+            try:
+                from ...utils.startup_manager import set_auto_startup
+                set_auto_startup(self.settings.auto_startup)
+            except Exception:
+                pass
 
             operation_logger.log_setting("debug_mode",
                                          new=str(self.settings.debug_mode))
@@ -689,11 +802,20 @@ class SettingsTab(QWidget):
         self.web_info_label.setText(
             self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
 
-        self.debug_group.setTitle(self.tr("Debug 操作日志"))
+        self.advanced_group.setTitle(self.tr("高级设置"))
         self.debug_mode_check.setText(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
-        self.debug_hint_label.setText(
+        self.password_check.setText(self.tr("启用密码管控 (所有保存操作需输入密码)"))
+        self.advanced_hint_label.setText(
             self.tr(
                 "💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。"))
+
+        self.startup_group.setTitle(self.tr("启动设置"))
+        self.minimize_to_tray_check.setText(self.tr("关闭按钮最小化到系统托盘"))
+        self.auto_startup_check.setText(self.tr("开机自动启动软件"))
+
+        self.task_mgmt_group.setTitle(self.tr("任务管理"))
+        self.log_dir_label.setText(self.tr("日志保存目录:"))
+        self.log_dir_edit.setPlaceholderText(self.tr("默认（软件同目录 Logs/）"))
 
         self.hint_label.setText(DEFAULT_HINT)
 

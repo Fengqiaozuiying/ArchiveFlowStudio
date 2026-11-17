@@ -376,6 +376,8 @@ class SidebarWidget(QWidget):
              loader.icons_dir / "sidebar" / "settings_task.svg"),
             (loader.get_sidebar_settings_icon("web", 20), self.tr("Web 监控"),
              "web", loader.icons_dir / "sidebar" / "settings_web.svg"),
+            (loader.get_sidebar_settings_icon("adv", 20), self.tr("高级设置"),
+             "advanced", loader.icons_dir / "sidebar" / "settings_adv.svg"),
         ]
         for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)

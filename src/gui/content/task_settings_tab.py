@@ -992,6 +992,14 @@ class TaskSettingsTab(QWidget):
         if self._validating:
             return
 
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("保存任务设置需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         errors = self._validate_settings()
         if errors:
             self._show_errors(errors)
@@ -1432,6 +1440,14 @@ class TaskSettingsTab(QWidget):
         return True
 
     def _save_machine_template(self):
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("保存机器模板需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         name = self.machine_name_edit.text().strip()
         if not name:
             self.machine_name_edit.setStyleSheet("border: 1px solid #e74c3c;")

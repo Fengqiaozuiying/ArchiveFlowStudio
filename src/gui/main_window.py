@@ -555,6 +555,7 @@ class MainWindow(QMainWindow):
                     "schedule": 3,
                     "taskmanager": 4,
                     "web": 5,
+                    "advanced": 6,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):

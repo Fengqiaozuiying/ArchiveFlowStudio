@@ -100,9 +100,27 @@ def get_locales_dir() -> Path:
 
 def get_logs_dir() -> Path:
     """获取日志根目录 (Logs/)"""
-    logs_dir = get_project_root() / "Logs"
+    custom_dir = _read_log_save_dir_from_settings()
+    if custom_dir:
+        logs_dir = Path(custom_dir)
+    else:
+        logs_dir = get_project_root() / "Logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
     return logs_dir
+
+
+def _read_log_save_dir_from_settings() -> str:
+    """从 settings.json 读取自定义日志目录（为空表示默认）。"""
+    try:
+        import json
+        settings_path = get_config_path("settings.json")
+        if settings_path.exists():
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+            val = (data.get('log_save_dir') or '').strip()
+            return val
+    except Exception:
+        pass
+    return ""
 
 
 def get_app_log_file() -> Path:

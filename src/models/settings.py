@@ -116,6 +116,12 @@ class GlobalSettings:
     # Debug / 性能追踪
     debug_mode: bool = False  # 开启后记录程序操作及耗时至 Debug 日志
 
+    # 开机自启
+    auto_startup: bool = False  # 开机自动启动
+
+    # 自定义日志保存目录（空 = 默认 Logs/ 目录）
+    log_save_dir: str = ""
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -146,6 +152,8 @@ class GlobalSettings:
             'web_server_host': self.web_server_host,
             'web_server_port': self.web_server_port,
             'debug_mode': self.debug_mode,
+            'auto_startup': self.auto_startup,
+            'log_save_dir': self.log_save_dir,
         }
 
     @classmethod
@@ -184,7 +192,9 @@ class GlobalSettings:
                    web_server_enabled=data.get('web_server_enabled', False),
                    web_server_host=data.get('web_server_host', '0.0.0.0'),
                    web_server_port=data.get('web_server_port', 8765),
-                   debug_mode=data.get('debug_mode', False))
+                   debug_mode=data.get('debug_mode', False),
+                   auto_startup=data.get('auto_startup', False),
+                   log_save_dir=data.get('log_save_dir', ''))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""

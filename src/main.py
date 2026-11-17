@@ -13,6 +13,9 @@ import argparse
 import time
 import traceback
 import json
+import signal
+import faulthandler
+import atexit
 from pathlib import Path
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,6 +55,92 @@ def _set_app_icon(app):
             app.setProperty("appIconPath", str(ico_path))
     except Exception:
         pass
+
+
+_crash_faulthandler_file = None
+
+
+def _install_fault_handlers():
+    """
+    安装崩溃诊断设施 —— 确保不管程序怎么死，日志里都能留下线索。
+
+    覆盖场景:
+    1. C 层崩溃 (segfault / PySide6 非法内存访问) → faulthandler 写入独立 crash 文件
+    2. Python 未捕获异常 → sys.excepthook 写入 App 日志
+    3. 任务管理器 / taskkill / Ctrl+C → signal handler 写入 App 日志
+    4. 正常退出 → atexit 写入 App 日志
+    """
+    global _crash_faulthandler_file
+
+    import logging
+    from src.utils.path_utils import get_logs_dir
+
+    logger = logging.getLogger()
+
+    crash_file_path = get_logs_dir() / f'crash_{os.getpid()}.log'
+    try:
+        _crash_faulthandler_file = open(str(crash_file_path),
+                                        'a',
+                                        encoding='utf-8')
+        faulthandler.enable(file=_crash_faulthandler_file, all_threads=True)
+        logger.info("[System] 诊断设施已安装 — faulthandler→%s", crash_file_path.name)
+    except Exception as _e:
+        logger.warning("[System] faulthandler 安装失败: %s", _e)
+
+    _original_excepthook = sys.excepthook
+
+    def _excepthook(exc_type, exc_value, exc_tb):
+        logger.error(
+            "[System] ❌ 未捕获异常 — %s: %s\n%s", exc_type.__name__, exc_value,
+            ''.join(traceback.format_exception(exc_type, exc_value, exc_tb)))
+        try:
+            for h in logger.handlers:
+                h.flush()
+        except Exception:
+            pass
+        if _original_excepthook is not None:
+            _original_excepthook(exc_type, exc_value, exc_tb)
+
+    sys.excepthook = _excepthook
+
+    def _sigterm_handler(signum, frame):
+        logger.warning(
+            "[System] ⚠️ 收到终止信号 (signum=%s) — 可能被任务管理器/taskkill 强制结束", signum)
+        try:
+            for h in logger.handlers:
+                h.flush()
+        except Exception:
+            pass
+        sys.exit(128 + signum)
+
+    def _sigint_handler(signum, frame):
+        logger.warning("[System] ⚠️ 收到 SIGINT (Ctrl+C, signum=%s)", signum)
+        try:
+            for h in logger.handlers:
+                h.flush()
+        except Exception:
+            pass
+        sys.exit(128 + signum)
+
+    try:
+        signal.signal(signal.SIGTERM, _sigterm_handler)
+    except Exception as _e:
+        logger.debug("SIGTERM 注册失败: %s", _e)
+
+    try:
+        signal.signal(signal.SIGINT, _sigint_handler)
+    except Exception as _e:
+        logger.debug("SIGINT 注册失败: %s", _e)
+
+    def _atexit_handler():
+        try:
+            logger.info("[System] 程序正常退出 — PID=%s", os.getpid())
+            for h in logger.handlers:
+                h.flush()
+        except Exception:
+            pass
+
+    atexit.register(_atexit_handler)
 
 
 def _load_saved_task_config(task_name: str):
@@ -101,6 +190,7 @@ def run_command_line_mode(task_name: str):
 
     from src.utils.logger import configure_logging
     configure_logging(debug=False)
+    _install_fault_handlers()
 
     try:
         from src.core.archive_manager import LogArchiveManager
@@ -136,6 +226,7 @@ def run_gui_mode():
     from src.utils.user_operation_logger import operation_logger
     import logging
     configure_logging(debug=False)
+    _install_fault_handlers()
 
     logging.getLogger().info("[System] ════软件启动 | PID=%s════", os.getpid())
 

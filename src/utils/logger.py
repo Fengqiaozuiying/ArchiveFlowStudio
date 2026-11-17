@@ -110,10 +110,10 @@ def configure_logging(debug: bool = False):
 
     root_logger.handlers.clear()
 
-    file_handler = RotatingFileHandler(log_file,
-                                       maxBytes=LOG_MAX_BYTES,
-                                       backupCount=LOG_BACKUP_COUNT,
-                                       encoding='utf-8')
+    file_handler = _FlushRotatingFileHandler(log_file,
+                                             maxBytes=LOG_MAX_BYTES,
+                                             backupCount=LOG_BACKUP_COUNT,
+                                             encoding='utf-8')
     file_handler.setLevel(logging.DEBUG if debug else logging.INFO)
     file_handler.setFormatter(_AppLogFormatter())
 
@@ -150,10 +150,10 @@ def create_task_log_handler(task_name: str,
     """
     log_file = get_task_log_file(task_name)
 
-    handler = RotatingFileHandler(log_file,
-                                  maxBytes=LOG_MAX_BYTES,
-                                  backupCount=LOG_BACKUP_COUNT,
-                                  encoding='utf-8')
+    handler = _FlushRotatingFileHandler(log_file,
+                                        maxBytes=LOG_MAX_BYTES,
+                                        backupCount=LOG_BACKUP_COUNT,
+                                        encoding='utf-8')
     handler.setLevel(logging.DEBUG if debug else logging.INFO)
     handler.setFormatter(_TaskLogFormatter())
 
@@ -197,6 +197,19 @@ def timed(func: Callable) -> Callable:
             raise
 
     return wrapper
+
+
+class _FlushRotatingFileHandler(RotatingFileHandler):
+    """
+    每次写入后强制 flush —— 防止进程被强杀 / C 层崩溃时丢失最后几行日志。
+    """
+
+    def emit(self, record):
+        super().emit(record)
+        try:
+            self.flush()
+        except Exception:
+            pass
 
 
 class LoggerContext:

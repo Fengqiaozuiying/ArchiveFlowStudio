@@ -410,6 +410,14 @@ class ModuleEditPage(_ModulePageBase):
 
     # ---- 保存 ----
     def _save_edit(self):
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("保存模块设置需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         new_order = self._collect_right_order()
         old_order = self._registry.get_loaded_module_names()
 
@@ -508,6 +516,14 @@ class ModuleEditPage(_ModulePageBase):
 
     # ---- 安装 / 卸载 ----
     def _on_install_module(self):
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("安装模块需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         archive, _ = QFileDialog.getOpenFileName(
             self, self.tr("选择模块安装包"), "",
             self.tr("模块安装包 (*.ygtpkg);;所有文件 (*)"))
@@ -526,6 +542,14 @@ class ModuleEditPage(_ModulePageBase):
             QMessageBox.critical(self, self.tr("安装失败"), msg)
 
     def _on_uninstall_module(self):
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("卸载模块需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         item = self._left_list.currentItem()
         if item is None:
             return
@@ -654,6 +678,14 @@ class ModuleDefaultsPage(_ModulePageBase):
         self._form_layout.addStretch()
 
     def _save_defaults(self):
+        # ---- 密码管控验证 ----
+        try:
+            from ...gui.dialogs.password_dialog import check_password_if_needed
+            if not check_password_if_needed(self, self.tr("保存模块默认配置需要身份验证。")):
+                return
+        except Exception:
+            pass
+
         if not getattr(self, "_controls", None):
             return
 

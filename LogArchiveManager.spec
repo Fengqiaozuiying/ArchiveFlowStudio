@@ -26,7 +26,7 @@ skip_files = {'.gitkeep', '__init__.py'}
 datas = []
 if resources_dir.exists():
     for item in resources_dir.iterdir():
-        if item.name in skip_dirs or item.name.startswith('.'):
+        if item.name in skip_dirs or item.name in skip_files or item.name.startswith('.'):
             continue
         datas.append((str(item), f'resources/{item.name}'))
 if styles_dir.exists():
