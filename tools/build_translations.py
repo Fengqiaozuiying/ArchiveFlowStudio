@@ -71,30 +71,16 @@ EN_TRANSLATIONS = {
     "Completed",
     "失败":
     "Failed",
-    "已中断":
-    "Interrupted",
-    "已暂停":
-    "Paused",
     "任务 '%1': %2":
     "Task '%1': %2",
     "确认退出":
     "Confirm Exit",
     "还有 %1 个任务正在运行，\n关闭窗口不会停止这些任务。\n\n确定要退出吗？":
     "%1 task(s) are still running.\nClosing the window will not stop them.\n\nAre you sure you want to exit?",
-    "循环任务":
-    "Loop task",
-    "单次任务":
-    "One-time task",
-    "%1已开始":
-    "%1 started",
     "任务 '%1' 配置无效或无法启动":
     "Task '%1' is misconfigured or cannot start",
     "确认停止":
     "Confirm Stop",
-    "确定要停止任务 '%1' 吗？":
-    "Are you sure you want to stop task '%1'?",
-    "正在停止任务":
-    "Stopping task...",
     "任务当前无法停止":
     "Task cannot be stopped right now",
     "保存设置":
@@ -119,14 +105,8 @@ EN_TRANSLATIONS = {
     "English (en_us)",
     "全局定时设置":
     "Global Schedule Settings",
-    "启用全局定时":
-    "Enable global schedule",
-    "定时时间 (秒):":
-    "Schedule interval (seconds):",
     "提示":
     "Hint",
-    "选择左侧项目查看详细说明":
-    "Select an item on the left to see details",
     "成功":
     "Success",
     "设置已保存":
@@ -147,26 +127,10 @@ EN_TRANSLATIONS = {
     "📋 General",
     "🎯 开始":
     "🎯 Start",
-    "🍵 处理":
-    "🍵 Process",
     "🏁 结束":
     "🏁 End",
-    "💡 提示: 点击左侧列表快速定位设置项":
-    "💡 Tip: Click items on the left to quickly navigate settings",
-    "📋 通用 / General":
-    "📋 通用 / General",
-    "名称 / Name:":
-    "Name:",
     "当前机器名称 (将显示在 info 界面)":
     "Current machine name (shown on info page)",
-    "模式 / Mode:":
-    "Mode:",
-    "单次 (Once)":
-    "Once",
-    "循环 (Scheduled)":
-    "Scheduled",
-    "循环时间 / Schedule:":
-    "Schedule interval:",
     "使用全局设置":
     "Use global settings",
     "(秒)":
@@ -177,12 +141,8 @@ EN_TRANSLATIONS = {
     "Debug mode",
     "启用详细的调试日志":
     "Enable detailed debug logging",
-    "单处理文件夹最大数量:":
-    "Max folders per run:",
     "不限制":
     "Unlimited",
-    "🎯 开始 / Start":
-    "🎯 Start",
     "源文件夹路径 *:":
     "Source folder path *:",
     "选择需要处理的源文件夹":
@@ -193,18 +153,10 @@ EN_TRANSLATIONS = {
     "File index depth:",
     "(递归扫描子目录的最大层数)":
     "(Max depth for recursive subdirectory scan)",
-    "⚙️ 处理 / Process":
-    "⚙️ Process",
     "以下为当前已注册的处理模块，每个模块可独立启用并配置。":
     "Registered process modules below. Each can be enabled and configured independently.",
-    "📦 %1 / %2":
-    "📦 %1 / %2",
     "启用模块":
     "Enable module",
-    "\u3000➤ %1":
-    "　➤ %1",
-    "🏁 结束 / End":
-    "🏁 End",
     "清理空文件夹":
     "Clean up empty folders",
     "完成所有任务后清理空的文件夹":
@@ -301,8 +253,6 @@ EN_TRANSLATIONS = {
     "End: empty folder cleanup and log saving",
     "💡 %1":
     "💡 %1",
-    "欢迎":
-    "Welcome",
     "总览":
     "Overview",
     "帮助":
@@ -333,10 +283,6 @@ EN_TRANSLATIONS = {
     "New",
     "删除":
     "Delete",
-    "单次":
-    "Once",
-    "循环":
-    "Loop",
     "停止":
     "Stop",
     "详细信息:":
@@ -365,36 +311,12 @@ EN_TRANSLATIONS = {
     "Confirm Delete",
     "任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4":
     "Tasks: %1 | Active: %2 -- Pending: %3 | Running: %4",
-    "任务: %1 | 活动: %2":
-    "Task: %1 | Active: %2",
-    "🔗 外部接口: 运行中":
-    "🔗 API: Running",
-    "🔗 外部接口: 已停止":
-    "🔗 API: Stopped",
     "状态: 就绪":
     "Status: Ready",
     "耗时: 00:00:00":
     "Duration: 00:00:00",
-    "▶ 开始":
-    "▶ Start",
-    "⏹ 停止":
-    "⏹ Stop",
-    "未知":
-    "Unknown",
     "状态: %1":
     "Status: %1",
-    "⏳ 等待中...":
-    "⏳ Waiting...",
-    "Ⅱ 暂停":
-    "Ⅱ Pause",
-    "▶ 继续":
-    "▶ Resume",
-    "✅ 已完成":
-    "✅ Completed",
-    "❌ 失败":
-    "❌ Failed",
-    "⏹ 已停止":
-    "⏹ Stopped",
     "耗时: --:--:--":
     "Duration: --:--:--",
     "耗时: %1":
@@ -409,16 +331,8 @@ EN_TRANSLATIONS = {
     "Text Files (*.txt);;All Files (*.*)",
     "日志已保存到: %1":
     "Log saved to: %1",
-    "📁 文件列表":
-    "📁 File List",
-    "📋 运行日志":
-    "📋 Run Log",
-    "⚙️ 任务设置":
-    "⚙️ Task Settings",
     "全部":
     "All",
-    "处理中":
-    "Processing",
     "筛选:":
     "Filter:",
     "总计: 0 | 已完成: 0 | 失败: 0 | 跳过: 0":
@@ -429,44 +343,12 @@ EN_TRANSLATIONS = {
     "Folder Name",
     "修改时间":
     "Modified",
-    "CC状态":
-    "CC Status",
-    "压缩状态":
-    "Archive Status",
-    "压缩中":
-    "Archiving",
-    "已处理":
-    "Processed",
-    "跳过":
-    "Skipped",
-    "✓ 已完成":
-    "✓ Done",
-    "✓ 完成":
-    "✓ Done",
-    "✗ 错误":
-    "✗ Error",
     "总计: %1 | 已完成: %2 | 失败: %3 | 跳过: %4":
     "Total: %1 | Done: %2 | Failed: %3 | Skipped: %4",
-    "✗":
-    "✗",
-    '暂无任务\n\n请点击侧边栏顶部的\u201c+\u201d按钮添加任务':
-    'No tasks yet.\n\nClick the "+" button at the top of the sidebar to add a task',
     "已加载模块":
     "Loaded Modules",
-    "拖拽模块卡片调整任务设置顺序。":
-    "Drag module cards to reorder task settings.",
-    "保存模块顺序":
-    "Save Module Order",
-    "设置：%1":
-    "Settings: %1",
     "默认设置":
     "Default Settings",
-    "保存默认设置":
-    "Save Default Settings",
-    "模块顺序已保存":
-    "Module order saved",
-    "模块默认设置已保存":
-    "Module default settings saved",
     "最小化":
     "Minimize",
     "最大化":
@@ -475,34 +357,18 @@ EN_TRANSLATIONS = {
     "Close",
     "还原":
     "Restore",
-    "版本 %1 - 作者: %2":
-    "Version %1 - Author: %2",
-    "任务将在当前文件夹完成后暂停":
-    "Pausing after current folder finishes",
     "任务继续执行":
     "Task resumed",
     "任务启动中...":
     "Task starting...",
     "任务 [%1] 开始执行":
     "Task [%1] started",
-    "[LogSave]  启用额外日志保存 -> %1":
-    "[LogSave] Additional log save enabled -> %1",
-    "找到 %1 个文件夹":
-    "Found %1 folder(s)",
-    "任务被中断":
-    "Task interrupted",
-    "任务被用户中断":
-    "Task interrupted by user",
     "任务完成":
     "Task completed",
     "任务 [%1] 执行完成":
     "Task [%1] completed",
     "任务执行失败: %1":
     "Task failed: %1",
-    "错误: %1":
-    "Error: %1",
-    "[LogSave] 无法创建额外日志目录 %1: %2":
-    "[LogSave] Cannot create log directory %1: %2",
     "任务 '%1' 已进入循环倒计时":
     "Task '%1' entered loop countdown",
     "任务 '%1' 无法启动循环":
@@ -527,8 +393,6 @@ EN_TRANSLATIONS = {
     "Force stop task '%1'?\nCurrent module will be aborted immediately.",
     "正在停止任务...":
     "Stopping task...",
-    '此时间作为全局默认值，每个任务可在自身设置中勾选"使用全局设置"来引用此处':
-    "This is the global default. Each task can reference it by checking 'Use global settings'.",
     "全局定时时间 (秒):":
     "Global schedule (seconds):",
     "任务管理":
@@ -539,8 +403,6 @@ EN_TRANSLATIONS = {
     "0 = unlimited",
     "运行日志最大行数:":
     "Max log lines:",
-    "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。运行日志超过最大行数时自动删除最早的内容":
-    "Auto-clean oldest completed tasks beyond this limit; folder list per task is also trimmed at each run start. Oldest log entries are auto-deleted when exceeding max lines.",
     "循环运行中":
     "Running in loop",
     "循环运行":
@@ -559,14 +421,6 @@ EN_TRANSLATIONS = {
     " (-)",
     "本次不执行":
     "Skip this run",
-    "▶ 立即执行":
-    "▶ Run Now",
-    "⏳ 启动中...":
-    "⏳ Starting...",
-    "Ⅱ 取消暂停":
-    "Ⅱ Cancel Pause",
-    "⏹ 停止中...":
-    "⏹ Stopping...",
     "已请求暂停, 当前模块完成后生效":
     "Pause requested, effective after current module finishes",
     "已取消暂停, 继续运行":
@@ -619,18 +473,10 @@ EN_TRANSLATIONS = {
     "Move Group Down",
     "创建新组":
     "Create New Group",
-    "▶ 再次运行":
-    "▶ Run Again",
-    "▶ 重试":
-    "▶ Retry",
     "名称:":
     "Name:",
-    "模式:":
-    "Mode:",
     "循环时间:":
     "Loop interval:",
-    "无限制":
-    "Unlimited",
     "⚙️ 处理":
     "⚙️ Process",
     "📦 %1":
@@ -691,8 +537,6 @@ EN_TRANSLATIONS = {
     "Module settings saved. The new config will take effect the next time you open task settings.",
     "选择模块安装包":
     "Select Module Package",
-    "模块包 (*.zip *.module);;所有文件 (*)":
-    "Module Package (*.zip *.module);;All Files (*)",
     "安装成功":
     "Installation successful",
     "安装失败":
@@ -847,10 +691,6 @@ EN_TRANSLATIONS = {
     "Save all current task settings. The task will run with the new config after saving.",
     "当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。":
     "Name of the current machine. Shown on the info page and in logs to distinguish sources in multi-machine deployments.",
-    "单次最多处理文件夹数:":
-    "Max folders per run:",
-    "限制每次运行最多能处理完成的文件夹数量（所有模块都执行成功且全部完成才计数）。0 表示不限制。":
-    "Limits how many folders can be completed per run (counted only when all modules succeed and finish). 0 means unlimited.",
     "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。":
     "Interval between loop runs (in seconds). Range: 60 ~ 86400 seconds. Check \"Use global settings\" to reference the global settings page value.",
     "勾选后将使用全局设置页中配置的循环时间，本任务自己的循环时间设置将被忽略。":
@@ -867,20 +707,10 @@ EN_TRANSLATIONS = {
     "Maximum depth for recursive subdirectory scanning. 1 = scan only the source folder itself, 2 = include first-level subfolders, and so on. Range: 1 ~ 10.",
     "勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。":
     "When checked, this module will execute during task runs. Uncheck to skip this module.",
-    "以下模块必须成功执行:":
-    "Previous modules must succeed:",
-    "勾选的前置模块若执行失败，则跳过当前模块。":
-    "If a checked prerequisite module fails, the current module is skipped.",
     "若 %1 执行失败则跳过本模块":
     "Skip this module if %1 fails",
-    "以下模块必须全部完成:":
-    "Previous modules must all complete:",
-    "勾选的前置模块若存在文件未全部处理，则跳过当前模块。":
-    "If a checked prerequisite module has files not fully processed, the current module is skipped.",
     "若 %1 未全部完成则跳过本模块":
     "Skip this module if %1 is not fully complete",
-    "如果失败则:":
-    "On failure:",
     "继续下一个模块":
     "Continue to next module",
     "跳过该文件剩余模块":
@@ -911,14 +741,8 @@ EN_TRANSLATIONS = {
     "Tasks_Start",
     "Zip_TimeCheck":
     "Zip_TimeCheck",
-    "FH_CheckFail":
-    "FH_CheckFail",
-    "FH_CheckError":
-    "FH_CheckError",
     "ArchiveManager.LogA_ConflictErr":
     "ArchiveManager.LogA_ConflictErr",
-    "AR_Stop":
-    "AR_Stop",
     "Task_Interrupt":
     "Task_Interrupt",
     "Task_Disabled":
@@ -935,24 +759,6 @@ EN_TRANSLATIONS = {
     "AllDone",
     "Zero":
     "Zero",
-    "CC_Disabled_Time":
-    "CC_Disabled_Time",
-    "CC_Config_Disabled":
-    "CC_Config_Disabled",
-    "CC_Config_Empty":
-    "CC_Config_Empty",
-    "CC_Config_Loaded":
-    "CC_Config_Loaded",
-    "CC_Done":
-    "CC_Done",
-    "CC_Skip":
-    "CC_Skip",
-    "CC_NotAllDone":
-    "CC_NotAllDone",
-    "CC_AllDone":
-    "CC_AllDone",
-    "CC_Zero":
-    "CC_Zero",
     "TarExist":
     "TarExist",
     "Action_Error":
@@ -1085,12 +891,6 @@ EN_TRANSLATIONS = {
     "Module Install Package (*.ygtpkg);;All Files (*)",
     "请先完成当前任务设置":
     "Please finish the current task setup first",
-    "▸ 模块执行前置条件":
-    "▸ Module Prerequisites",
-    "配置当前模块对前置模块的依赖条件，任一不满足则跳过执行。":
-    "Configure dependency conditions for prerequisite modules. Execution will be skipped if any condition is not met.",
-    "模块名":
-    "Module Name",
     "必须成功完成":
     "Must Complete Successfully",
     "必须全部完成":
@@ -1099,8 +899,6 @@ EN_TRANSLATIONS = {
     "Freshness Check on Completion",
     "若 %1 完成后有新文件变更则跳过本模块":
     "Skip this module if new files have changed after %1 completes",
-    "Debug 操作日志":
-    "Debug Operation Log",
     "启用 Debug 模式 (记录用户操作到日志)":
     "Enable Debug mode (log user operations to file)",
     "开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。":
@@ -1123,8 +921,6 @@ EN_TRANSLATIONS = {
     "Max runtime per run (seconds):",
     "限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。":
     "Max duration per run in seconds. Safe exit when limit reached. 0 = unlimited.",
-    "%1":
-    "%1",
     "结束":
     "End",
     "Stop":
@@ -1139,6 +935,56 @@ EN_TRANSLATIONS = {
     "Startup Failed",
     "无法创建单实例锁 (错误码: %1)。\n如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。":
     "Cannot create single-instance lock (error code: %1).\nIf no instance is actually running, try deleting the residual lock file or restart your computer.",
+    "保存模块默认配置需要身份验证。":
+    "Authentication required to save module default config.",
+    "保存模块设置需要身份验证。":
+    "Authentication required to save module settings.",
+    "安装模块需要身份验证。":
+    "Authentication required to install module.",
+    "卸载模块需要身份验证。":
+    "Authentication required to uninstall module.",
+    "身份验证":
+    "Authentication",
+    "🔒 密码管控已启用":
+    "🔒 Password protection enabled",
+    "启用密码管控，密码请询问管理员。":
+    "Password protection is enabled. Ask your administrator for the password.",
+    "请输入密码":
+    "Enter password",
+    "确认":
+    "OK",
+    "密码错误":
+    "Wrong password",
+    "密码不正确，请重新输入。":
+    "Incorrect password, please try again.",
+    "开机自动启动软件":
+    "Auto-start software on boot",
+    "勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。":
+    "When enabled, this software will auto-start at Windows boot (minimized to background). Takes effect after saving. No admin privileges needed.",
+    "高级设置":
+    "Advanced",
+    "日志保存目录:":
+    "Log save directory:",
+    "指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。":
+    "Specifies where all runtime logs are saved (global + per-task). Leave empty to use the Logs/ folder next to the app. Takes effect immediately.",
+    "默认（软件同目录 Logs/）":
+    "Default (Logs/ next to app)",
+    "选择日志保存目录":
+    "Select Log Save Directory",
+    "启用密码管控 (所有保存操作需输入密码)":
+    "Enable password protection (password required for all save operations)",
+    "启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。":
+    "When enabled, an admin password is required for all write operations (global settings save, task save, module install/uninstall, etc.).\n\nAsk your administrator for the password. Takes effect immediately after saving.",
+    "保存全局设置需要身份验证。":
+    "Authentication required to save global settings.",
+    "如果失败则：":
+    "On failure:",
+    "模块执行前置条件是以下模块 ->":
+    "Module prerequisites:",
+    "保存任务设置需要身份验证。":
+    "Authentication required to save task settings.",
+    "保存机器模板需要身份验证。":
+    "Authentication required to save machine template.",
 }
 
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}

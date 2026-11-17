@@ -10,12 +10,13 @@ from typing import Any, List, Optional
 
 from PySide6.QtCore import QObject, QEvent, Signal, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-                               QSpinBox, QComboBox, QPushButton, QTabWidget,
-                               QLabel, QFormLayout, QFileDialog)
+                               QSpinBox, QDoubleSpinBox, QComboBox,
+                               QPushButton, QTabWidget, QLabel, QFormLayout,
+                               QFileDialog)
 
 from ...core.core_Modules import SettingDefinition
 from ..theme import get_nested_colors
-from .spinbox import NoWheelSpinBox, NoWheelComboBox
+from .spinbox import NoWheelSpinBox, NoWheelDoubleSpinBox, NoWheelComboBox
 from .checkbox import SVGCheckBox
 
 
@@ -263,14 +264,25 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
         sub.apply_theme()
         return sub
 
-    if vt == "boolean":
+    if vt in ("boolean", "bool"):
         w = SVGCheckBox()
         w.setChecked(bool(value if value is not None else setting.default))
         return w
-    if vt == "integer":
+    if vt in ("integer", "int"):
         w = NoWheelSpinBox()
         w.setRange(-1000000, 1000000)
         w.setValue(int(value if value is not None else setting.default or 0))
+        return w
+    if vt in ("float", "number"):
+        w = NoWheelDoubleSpinBox()
+        w.setRange(-1000000.0, 1000000.0)
+        w.setDecimals(2)
+        w.setSingleStep(0.01)
+        raw_val = value if value is not None else setting.default
+        try:
+            w.setValue(float(raw_val) if raw_val is not None else 0.0)
+        except (TypeError, ValueError):
+            w.setValue(0.0)
         return w
     if vt == "choice":
         w = NoWheelComboBox()
@@ -317,6 +329,8 @@ def read_control(w) -> Any:
     if isinstance(w, SVGCheckBox):
         return w.isChecked()
     if isinstance(w, QSpinBox):
+        return w.value()
+    if isinstance(w, QDoubleSpinBox):
         return w.value()
     if isinstance(w, QComboBox):
         return w.currentText()

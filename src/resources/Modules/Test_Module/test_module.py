@@ -396,52 +396,22 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 MODULE = ModuleDefinition(
     name="Test_Module",
     display_name="测试模块 (Template)",
-    description=("模块开发模板, 演示三通道输出 + 四阶段骨架: "
-                 "[阶段1] 检测中 tick (无进度); "
-                 "[阶段2] 递归扫描大小; "
-                 "[阶段3] 处理中进度条 (线性推进, 时间用完刚好 100%); "
-                 "[阶段4] 收尾 + 模拟错误。"
-                 "新开发者可复制本文件作为起点。"),
+    description="模块开发模板, 演示三通道输出 + 四阶段骨架: "
+    "[阶段1] 检测中 tick (无进度); "
+    "[阶段2] 递归扫描大小; "
+    "[阶段3] 处理中进度条 (线性推进, 时间用完刚好 100%); "
+    "[阶段4] 收尾 + 模拟错误。"
+    "新开发者可复制本文件作为起点。",
     settings=[
-        SettingDefinition(
-            "scan_duration_seconds",
-            "阶段1 检测时长 (秒)",
-            "number",
-            5,
-            description=("阶段1 '检测中' tick 动画的持续时长。"
-                         "默认 5 秒, 期间不发进度条, 文件名随机刷新。"),
-        ),
-        SettingDefinition(
-            "process_duration_seconds",
-            "阶段3 处理时长 (秒)",
-            "number",
-            10,
-            description=("阶段3 '处理中' 的持续时长。"
-                         "进度条会随时间线性推进, 时间到达时精确显示 100%。"),
-        ),
+        SettingDefinition("sep_general", "通用设置", "separator", None),
         SettingDefinition(
             "tick_interval",
-            "tick 推送间隔 (秒)",
+            "推送间隔 (秒)",
             "number",
             0.15,
-            description=("两次 tick() 调用之间的最小间隔。"
-                         "底层动画线程固定 0.15s 刷新, 此值主要控制模块主动发消息的频率。"),
-        ),
-        SettingDefinition(
-            "scan_max_children",
-            "扫描条目上限",
-            "integer",
-            20,
-            description=("阶段2 扫描时, 最多统计并展示多少个子路径 (目录 + 文件)。"
-                         "避免超大目录下产生过多日志。取值范围 1 ~ 200。"),
-        ),
-        SettingDefinition(
-            "simulate_error_count",
-            "模拟错误数量",
-            "integer",
-            0,
-            description=("阶段4 收尾时, 随机产生多少条 error 级别日志。"
-                         "设为 0 表示不产生错误。用于测试 GUI 错误计数链路。"),
+            description="两次 tick() 调用之间的最小间隔。"
+            "底层动画线程固定 0.15s 刷新, 此值主要控制模块主动发消息的频率。",
+            grid=(2, 1),
         ),
         SettingDefinition(
             "force_result",
@@ -449,9 +419,47 @@ MODULE = ModuleDefinition(
             "choice",
             "success",
             choices=["success", "failure"],
-            description=("强制指定模块的最终执行状态。"
-                         "failure 会在收尾时额外记一条 FAIL 的 store_log, "
-                         "便于测试上层模块的依赖跳过逻辑。"),
+            description="强制指定模块的最终执行状态。"
+            "failure 会在收尾时额外记一条 FAIL 的 store_log, "
+            "便于测试上层模块的依赖跳过逻辑。",
+            grid=(2, 2),
+        ),
+        SettingDefinition("sep_phase", "阶段设置", "separator", None),
+        SettingDefinition(
+            "scan_duration_seconds",
+            "P1检测时长 (秒)",
+            "number",
+            5,
+            description="阶段1 '检测中' tick 动画的持续时长。"
+            "默认 5 秒, 期间不发进度条, 文件名随机刷新。",
+            grid=(4, 1),
+        ),
+        SettingDefinition(
+            "scan_max_children",
+            "P2扫描条目上限",
+            "integer",
+            20,
+            description="阶段2 扫描时, 最多统计并展示多少个子路径 (目录 + 文件)。"
+            "避免超大目录下产生过多日志。取值范围 1 ~ 200。",
+            grid=(4, 2),
+        ),
+        SettingDefinition(
+            "process_duration_seconds",
+            "P3处理时长 (秒)",
+            "number",
+            10,
+            description="阶段3 '处理中' 的持续时长。"
+            "进度条会随时间线性推进, 时间到达时精确显示 100%。",
+            grid=(4, 3),
+        ),
+        SettingDefinition(
+            "simulate_error_count",
+            "模拟错误数量",
+            "integer",
+            0,
+            description="阶段4 收尾时, 随机产生多少条 error 级别日志。"
+            "设为 0 表示不产生错误。用于测试 GUI 错误计数链路。",
+            grid=(4, 4),
         ),
     ],
     execute=execute,

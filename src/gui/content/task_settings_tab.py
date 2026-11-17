@@ -5,11 +5,13 @@
 
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QLabel, QLineEdit,
-    QSpinBox, QComboBox, QPushButton, QGroupBox, QGridLayout, QListWidget,
-    QListWidgetItem, QFileDialog, QMessageBox, QFrame, QFormLayout, QTabWidget,
-    QSizePolicy, QTableWidget, QTableWidgetItem, QHeaderView)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
+                               QLabel, QLineEdit, QSpinBox, QDoubleSpinBox,
+                               QComboBox, QPushButton, QGroupBox, QGridLayout,
+                               QListWidget, QListWidgetItem, QFileDialog,
+                               QMessageBox, QFrame, QFormLayout, QTabWidget,
+                               QSizePolicy, QTableWidget, QTableWidgetItem,
+                               QHeaderView)
 from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent, QSize
 from PySide6.QtGui import QIcon
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
@@ -68,6 +70,7 @@ class TaskSettingsTab(QWidget):
         self.module_on_failure = {}
         self._module_disable_widgets = {}
         self._module_table_rows = {}
+        self._module_tables = {}
         self._validating = False
         self._modules_built = False
         self._hint_map = {}
@@ -641,6 +644,8 @@ class TaskSettingsTab(QWidget):
                         (pm.name, name_item, [cb_succ, cb_comp, cb_fresh]))
 
                 table.resizeRowsToContents()
+                table.setProperty("_module_enabled", "true")
+                self._module_tables[module.name] = table
                 layout.addWidget(table)
                 disable_widgets.append(table)
 
@@ -653,6 +658,15 @@ class TaskSettingsTab(QWidget):
 
             controls = {}
             grouped_rows = group_settings_into_rows(module.settings)
+            max_cols = 1
+            for row_settings in grouped_rows:
+                if len(row_settings) > 1:
+                    max_cols = max(max_cols,
+                                   max(tc for _, tc, _, _ in row_settings))
+            BASE_LABEL = 95
+            LABEL_W = max(55, BASE_LABEL - (max_cols - 1) * 12)
+            INNER_SPACING = max(6, 10 - (max_cols - 1))
+            CONTROL_MIN_BASE = 80
             for row_settings in grouped_rows:
                 if len(row_settings) == 1:
                     setting, _, _, _ = row_settings[0]
@@ -667,15 +681,16 @@ class TaskSettingsTab(QWidget):
                     row_widget = QWidget()
                     inner = QHBoxLayout(row_widget)
                     inner.setContentsMargins(0, 0, 0, 0)
-                    inner.setSpacing(15)
+                    inner.setSpacing(INNER_SPACING)
                     lbl = QLabel(setting.label + " :")
-                    lbl.setFixedWidth(100)
+                    lbl.setFixedWidth(LABEL_W)
                     lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     hint_text = setting.description or setting.label
                     self._register_hint(lbl, hint_text)
                     disable_widgets.append(lbl)
                     control = create_control(setting, level=2)
-                    if isinstance(control, (QSpinBox, QComboBox)):
+                    if isinstance(control,
+                                  (QSpinBox, QDoubleSpinBox, QComboBox)):
                         control.setFocusPolicy(Qt.StrongFocus)
                     self._register_hint(control, hint_text)
                     disable_widgets.append(control)
@@ -695,7 +710,8 @@ class TaskSettingsTab(QWidget):
                     col_map = {}
                     for setting, tc, ci, sp in row_settings:
                         col_map[ci - 1] = (setting, tc, ci, sp)
-                    uniform_min_col_w = 100 + 15 + 60
+                    control_min = max(30, CONTROL_MIN_BASE - total_cols * 10)
+                    col_min_width = LABEL_W + INNER_SPACING + control_min
                     for c in range(total_cols):
                         entry = col_map.get(c)
                         if isinstance(entry, tuple):
@@ -703,15 +719,17 @@ class TaskSettingsTab(QWidget):
                             col_widget = QWidget()
                             inner = QHBoxLayout(col_widget)
                             inner.setContentsMargins(0, 0, 0, 0)
-                            inner.setSpacing(15)
+                            inner.setSpacing(INNER_SPACING)
                             lbl = QLabel(setting.label + " :")
-                            lbl.setFixedWidth(100)
+                            lbl.setFixedWidth(LABEL_W)
                             lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                             hint_text = setting.description or setting.label
                             self._register_hint(lbl, hint_text)
                             disable_widgets.append(lbl)
                             control = create_control(setting, level=2)
-                            if isinstance(control, (QSpinBox, QComboBox)):
+                            if isinstance(
+                                    control,
+                                (QSpinBox, QDoubleSpinBox, QComboBox)):
                                 control.setFocusPolicy(Qt.StrongFocus)
                             self._register_hint(control, hint_text)
                             disable_widgets.append(control)
@@ -729,7 +747,7 @@ class TaskSettingsTab(QWidget):
                                              QSizePolicy.Preferred)
                             row_layout.addWidget(ph, 0, c)
                     for c in range(total_cols):
-                        row_layout.setColumnMinimumWidth(c, uniform_min_col_w)
+                        row_layout.setColumnMinimumWidth(c, col_min_width)
                         row_layout.setColumnStretch(c, 1)
                     layout.addWidget(row_widget)
 
@@ -743,16 +761,18 @@ class TaskSettingsTab(QWidget):
             self.module_groups.append(group)
             self.nav_list.addItem(self.tr(module.display_name))
 
-            enabled.toggled.connect(lambda checked, wlist=disable_widgets: self
-                                    ._apply_enabled_to_widgets(checked, wlist))
+            enabled.toggled.connect(
+                lambda checked, mname=module.name, wlist=disable_widgets: self.
+                _apply_module_enabled(mname, checked, wlist))
 
             for pm_name, name_item, cbs in (table_row_cbs
                                             if prev_modules else []):
                 pm_cb = self.module_enabled.get(pm_name)
                 if pm_cb is not None:
                     pm_cb.toggled.connect(
-                        lambda checked, ni=name_item, row_cbs=cbs: self.
-                        _apply_row_enabled(checked, ni, row_cbs))
+                        lambda checked, ni=name_item, row_cbs=cbs, mname=
+                        module.name: self._apply_row_enabled(
+                            checked, ni, row_cbs, mname))
 
         process_layout = self.process_group.layout()
         for g in self.module_groups:
@@ -760,27 +780,44 @@ class TaskSettingsTab(QWidget):
 
         self._refresh_module_dep_states()
 
-    @staticmethod
-    def _apply_enabled_to_widgets(enabled: bool, widgets: list):
+    def _apply_module_enabled(self, module_name: str, enabled: bool,
+                              widgets: list):
+        table = self._module_tables.get(module_name)
         for w in widgets:
+            if w is table:
+                continue
             w.setEnabled(enabled)
+        if table is not None:
+            table.setProperty("_module_enabled",
+                              "true" if enabled else "false")
+            table.style().unpolish(table)
+            table.style().polish(table)
+            header = table.horizontalHeader()
+            header.style().unpolish(header)
+            header.style().polish(header)
+            table.update()
+            header.update()
+        self._refresh_rows_for_module(module_name)
 
-    def _apply_row_enabled(self, enabled: bool, name_item: QTableWidgetItem,
-                           cbs: list):
+    def _apply_row_enabled(self, pm_enabled: bool, name_item: QTableWidgetItem,
+                           cbs: list, module_name: str):
+        module_enabled = self.module_enabled[module_name].isChecked()
+        effective = pm_enabled and module_enabled
         for cb in cbs:
-            cb.setEnabled(enabled)
+            cb.setEnabled(effective)
         font = name_item.font()
-        font.setStrikeOut(not enabled)
+        font.setStrikeOut(not pm_enabled)
         name_item.setFont(font)
-        from PySide6.QtGui import QColor
-        name_item.setForeground(
-            QColor("#d0d0d0") if enabled else QColor("#7a7a7a"))
+
+    def _refresh_rows_for_module(self, module_name: str):
+        rows = self._module_table_rows.get(module_name, [])
+        for pm_name, name_item, cbs in rows:
+            pm_enabled = self.module_enabled[pm_name].isChecked()
+            self._apply_row_enabled(pm_enabled, name_item, cbs, module_name)
 
     def _refresh_module_dep_states(self):
-        for module_name, rows in self._module_table_rows.items():
-            for pm_name, name_item, cbs in rows:
-                enabled = self.module_enabled[pm_name].isChecked()
-                self._apply_row_enabled(enabled, name_item, cbs)
+        for module_name in self._module_table_rows:
+            self._refresh_rows_for_module(module_name)
 
     # ---- 递归加载 / 收集 ----
     def _set_control_value(self, control, value):
@@ -810,6 +847,11 @@ class TaskSettingsTab(QWidget):
             control.setChecked(bool(value))
         elif isinstance(control, QSpinBox):
             control.setValue(int(value or 0))
+        elif isinstance(control, QDoubleSpinBox):
+            try:
+                control.setValue(float(value))
+            except (TypeError, ValueError):
+                control.setValue(0.0)
         elif isinstance(control, QComboBox):
             if value is not None:
                 control.setCurrentText(str(value))
@@ -1483,7 +1525,10 @@ class TaskSettingsTab(QWidget):
             return True
         if value_type in ("integer", "int"):
             return isinstance(value, int) and not isinstance(value, bool)
-        if value_type in ("string", "path", "choice"):
+        if value_type in ("float", "number"):
+            return isinstance(value,
+                              (int, float)) and not isinstance(value, bool)
+        if value_type in ("string", "path", "choice", "file", "folder"):
             return isinstance(value, str)
         if value_type in ("boolean", "bool"):
             return isinstance(value, bool)

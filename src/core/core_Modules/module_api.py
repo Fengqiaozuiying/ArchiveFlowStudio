@@ -110,7 +110,18 @@ class ModuleDefinition:
 
 
 _GRID_ALLOWED_TYPES = {
-    "integer", "choice", "string", "boolean", "float", "list", "path"
+    "integer",
+    "choice",
+    "string",
+    "boolean",
+    "float",
+    "number",
+    "list",
+    "path",
+    "file",
+    "folder",
+    "int",
+    "bool",
 }
 
 

@@ -579,6 +579,19 @@ QTableWidget#precondition_table {
 
 QTableWidget#precondition_table::item {
     padding: 4px 6px;
+    color: #cccccc;
+}
+
+QTableWidget#precondition_table QHeaderView::section {
+    color: #cccccc;
+}
+
+QTableWidget#precondition_table[_module_enabled="false"] QHeaderView::section {
+    color: #666666;
+}
+
+QTableWidget#precondition_table[_module_enabled="false"]::item {
+    color: #666666;
 }
 
 /* ========== 设置面板 - 导航列表 ========== */

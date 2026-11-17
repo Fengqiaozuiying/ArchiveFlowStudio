@@ -193,7 +193,7 @@ class HelpTab(QWidget):
     <li>{self.tr('点击左侧导航栏的 <b>「任务」</b> 图标')}</li>
     <li>{self.tr('在侧边栏顶部点击蓝色的 <b>「＋」</b> 按钮')}</li>
     <li>{self.tr('任务创建后会自动进入设置页，给任务起一个名字（例如"服务器日志清理"）')}</li>
-    <li>{self.tr('在 <b>「扫描目录」</b> 中选择需要处理的根目录')}</li>
+    <li>{self.tr('在 <b>「源文件夹」</b> 中选择需要处理的根目录')}</li>
     <li>{self.tr('勾选需要启用的模块（文件清理 / 归档压缩 / 图片处理等）')}</li>
     <li>{self.tr('点击右下角的 <b>「保存」</b> 按钮完成创建')}</li>
 </ol>
@@ -206,6 +206,11 @@ class HelpTab(QWidget):
     <li><b>{self.tr('循环运行')}</b> — {self.tr('点击任务右侧的 ⟳ 按钮，任务进入循环倒计时，每隔指定时间自动运行一次')}</li>
 </ul>
 
+<div style="background:{ob}; border-left:4px solid {obd}; padding:12px 16px; margin:14px 0; border-radius:4px;">
+    <b>{self.tr('💡 小提示')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('你可以在任务侧边栏的右键菜单中进行批量操作，例如对整个组的所有任务同时启动循环或停止。')}</p>
+</div>
+
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('二、界面结构')}
 </h2>
@@ -216,10 +221,10 @@ class HelpTab(QWidget):
 <p>{self.tr('最左侧一列是<b>总导航栏</b>，包含四个入口：')}</p>
 <table style="border-collapse:collapse; width:100%; margin:10px 0;">
 <tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('图标')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('功能')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('说明')}</th></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">🏠</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('主页')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('包含欢迎 / 总览 / 帮助三个子页面')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">📋</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('管理所有任务，创建/运行/停止/删除')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">🧩</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('模块')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('查看和调试所有可用模块')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">⚙️</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('设置')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('全局主题/语言/定时/启动页等配置')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">🏠</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('主页')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('包含欢迎 / 总览 / 统计 / 帮助四个子页面')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">📋</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('管理所有任务，创建/运行/停止/分组/删除')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">🧩</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('模块')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('查看、安装和管理所有模块')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">⚙️</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('设置')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('全局主题/语言/定时/启动页/高级配置')}</td></tr>
 </table>
 
 <h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
@@ -227,17 +232,17 @@ class HelpTab(QWidget):
 </h3>
 <p>{self.tr('左侧导航栏右侧是<b>侧边栏</b>，内容随总导航的选择而变化：')}</p>
 <ul style="padding-left:22px;">
-    <li>{self.tr('主页模式下显示「欢迎 / 总览 / 帮助」三个菜单项')}</li>
+    <li>{self.tr('主页模式下显示「欢迎 / 总览 / 统计 / 帮助」菜单项')}</li>
     <li>{self.tr('任务模式下显示任务树（分组 + 任务列表）')}</li>
-    <li>{self.tr('设置模式下显示「主题 / 语言 / 定时」快捷入口')}</li>
-    <li>{self.tr('模块模式下显示所有已注册模块')}</li>
+    <li>{self.tr('设置模式下显示「主题 / 语言 / 定时 / 任务管理 / 性能 / 高级设置」快捷入口')}</li>
+    <li>{self.tr('模块模式下显示「已加载」和「编辑模块」两个页签')}</li>
 </ul>
 <p>{self.tr('再次点击当前选中的导航图标可以<b>折叠</b>侧边栏。')}</p>
 
 <h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
-    {self.tr('2.3 主内容区')}
+    {self.tr('2.3 主内容区与悬浮窗')}
 </h3>
-<p>{self.tr('最右侧是<b>主内容区</b>，显示当前所选的页面内容。')}</p>
+<p>{self.tr('最右侧是<b>主内容区</b>，显示当前所选的页面内容。此外还有一个独立的<b>悬浮窗口</b>，可通过系统托盘或快捷键打开，实时显示任务进度、系统性能曲线、硬盘容量等信息。')}</p>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('三、任务详解')}
@@ -252,6 +257,7 @@ class HelpTab(QWidget):
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('倒计时中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#3498db;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('循环模式下等待下一次触发')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('运行中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#27ae60;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务正在执行模块流水线')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('已暂停')}</td><td style="border:1px solid {tbr}; padding:8px; color:#3498db;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务等待恢复')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('队列等待中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#f39c12;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('因并行任务数限制，排队等待前序任务完成')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('已完成')}</td><td style="border:1px solid {tbr}; padding:8px; color:#27ae60;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('本次执行正常结束')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('失败')}</td><td style="border:1px solid {tbr}; padding:8px; color:#e74c3c;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('执行过程中遇到错误')}</td></tr>
 </table>
@@ -262,9 +268,46 @@ class HelpTab(QWidget):
 <ul style="padding-left:22px;">
     <li><b>{self.tr('📊 总览')}</b> — {self.tr('显示任务的运行状态、进度、当前处理文件')}</li>
     <li><b>{self.tr('📁 文件列表')}</b> — {self.tr('显示最近一次运行处理的所有文件夹及其状态')}</li>
-    <li><b>{self.tr('⚙️ 设置')}</b> — {self.tr('配置扫描目录、模块参数、定时周期等')}</li>
+    <li><b>{self.tr('⚙️ 设置')}</b> — {self.tr('配置扫描目录、模块参数、定时周期、高级设置等')}</li>
     <li><b>{self.tr('📜 运行日志')}</b> — {self.tr('实时显示任务的标准输出日志')}</li>
 </ul>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('3.3 任务设置详解')}
+</h3>
+<p>{self.tr('每个任务的设置分为 <b>通用</b>、<b>开始</b>、<b>处理</b>、<b>结束</b> 四个分组，左侧列表可以快速跳转。')}</p>
+
+<p><b>{self.tr('通用 —— 名称、模式与高级设置')}</b></p>
+<ul style="padding-left:22px;">
+    <li>{self.tr('模式：选择「单次」或「循环」，循环模式下需指定间隔时间')}</li>
+    <li>{self.tr('单次最多处理文件夹数：0 表示不限制，达到上限后停止本次运行')}</li>
+    <li>{self.tr('单次运行时间上限：0 表示不限制，超过后安全退出')}</li>
+    <li>{self.tr('调试模式：开启后输出更详细的运行日志')}</li>
+</ul>
+
+<p><b>{self.tr('开始 —— 源文件夹与索引深度')}</b></p>
+<ul style="padding-left:22px;">
+    <li>{self.tr('源文件夹：所有处理的根目录')}</li>
+    <li>{self.tr('文件索引深度：递归扫描子目录的层数，范围 1 ~ 10')}</li>
+</ul>
+
+<p><b>{self.tr('处理 —— 模块流水线')}</b></p>
+<ul style="padding-left:22px;">
+    <li>{self.tr('勾选需要启用的模块，拖拽调整执行顺序')}</li>
+    <li>{self.tr('点击模块卡片展开详细配置，每个模块可独立设置')}</li>
+    <li>{self.tr('模块执行前置条件：可配置当前模块对前置模块的依赖关系')}</li>
+</ul>
+
+<p><b>{self.tr('结束 —— 清理与日志')}</b></p>
+<ul style="padding-left:22px;">
+    <li>{self.tr('清理空文件夹：所有模块完成后自动清理遗留的空目录')}</li>
+    <li>{self.tr('保存日志到文件：每次运行的完整日志可保存到指定路径')}</li>
+</ul>
+
+<div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:14px 0; border-radius:4px;">
+    <b>{self.tr('💡 关于模块前置条件')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('每个模块可以配置「模块执行前置条件」—— 勾选的前置模块若失败或未全部完成，当前模块将被自动跳过。这在需要多阶段处理的场景下非常有用，例如：先归档成功后再清理源文件。')}</p>
+</div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('四、内置模块')}
@@ -272,38 +315,105 @@ class HelpTab(QWidget):
 <p>{self.tr('软件内置以下核心模块，可以在任务设置中按需启用/禁用：')}</p>
 <table style="border-collapse:collapse; width:100%; margin:10px 0;">
 <tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('模块')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('功能')}</th></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('file_CDC')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按时间阈值清理文件：复制(C)、移动(O)、删除(D)、压缩前清理(C)')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('archive')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('将文件夹压缩归档，支持 7z/zip/tar 等格式，可配置压缩等级和密码')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('image_compressor')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片批量压缩，支持 JPG/PNG 等格式，可调节质量')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('image_converter')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片格式批量转换（如 PNG → JPG）')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件处理')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按规则清理文件：复制 / 移动 / 删除，支持多种匹配条件')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件归档')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('将文件夹压缩归档，支持 7z/zip/tar 等格式，可配置压缩等级和密码')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片压缩')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片批量压缩，支持 BMP/JPG/PNG/TIFF/WebP 等格式，可调节质量')}</td></tr>
 </table>
+<p>{self.tr('你也可以从外部安装更多模块：进入「🧩 模块」→「编辑模块」→「📦 安装模块」，选择 .ygtpkg 格式的模块包即可。')}</p>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
-    {self.tr('五、实用小贴士')}
+    {self.tr('五、全局设置详解')}
+</h2>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('5.1 启动设置')}
+</h3>
+<ul style="padding-left:22px;">
+    <li>{self.tr('启动页：决定软件打开时默认显示哪个页面')}</li>
+    <li>{self.tr('关闭按钮最小化到系统托盘：关闭窗口后软件在后台继续运行')}</li>
+    <li>{self.tr('开机自动启动软件：Windows 启动时自动以最小化方式运行')}</li>
+</ul>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('5.2 任务管理')}
+</h3>
+<ul style="padding-left:22px;">
+    <li>{self.tr('同时运行的任务数量：默认 1（单任务串行），可设为更高值实现并行')}</li>
+    <li>{self.tr('文件列表留存上限：超过上限时自动清理最早的已完成任务记录')}</li>
+    <li>{self.tr('运行日志最大行数：防止日志文件无限增长，超出后自动删除最早内容')}</li>
+    <li>{self.tr('日志保存目录：全局日志的统一保存位置，留空使用默认 Logs/ 目录')}</li>
+</ul>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('5.3 高级设置')}
+</h3>
+<ul style="padding-left:22px;">
+    <li>{self.tr('启用密码管控：开启后所有保存操作（全局设置、任务配置、模块管理等）都需要密码验证')}</li>
+    <li>{self.tr('Debug 操作日志：记录你的关键操作到主日志文件，用于排查问题')}</li>
+</ul>
+
+<h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
+    {self.tr('六、Web 监控服务')}
+</h2>
+<p>{self.tr('启用 Web 监控服务后，同局域网内的其他设备（手机、平板、其他电脑）可以通过浏览器实时查看当前电脑的运行状态。')}</p>
+
+<div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('📋 开启步骤')}</b>
+    <ol style="padding-left:18px; margin:6px 0 0 0;">
+        <li>{self.tr('进入「⚙️ 设置」→「Web 监控服务」')}</li>
+        <li>{self.tr('勾选「启用 Web 监控服务」')}</li>
+        <li>{self.tr('设置监听地址（推荐 0.0.0.0）和端口（默认 8765）')}</li>
+        <li>{self.tr('保存设置后<b>重启软件</b>生效')}</li>
+        <li>{self.tr('其他设备浏览器访问 http://你的IP:端口 即可查看')}</li>
+    </ol>
+</div>
+
+<div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('⚠️ 注意事项')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('启用后请确保 Windows 防火墙允许该端口的入站连接。如果只想本机访问，可将监听地址设为 127.0.0.1。')}</p>
+</div>
+
+<h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
+    {self.tr('七、实用小贴士')}
 </h2>
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('💡 任务分组')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('在任务侧边栏可以创建多个组（如"日志服务器A"、"日志服务器B"），将任务归类管理。双击组可以折叠/展开。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('在任务侧边栏可以创建多个组（如"日志服务器A"、"日志服务器B"），将任务归类管理。双击组可以折叠/展开。右键组可进行全组批量操作。')}</p>
 </div>
 
 <div style="background:{ob}; border-left:4px solid {obd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('💡 全局定时设置')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('在全局设置中配置"全局定时时间"，然后在任务设置中勾选"使用全局定时"即可快速复用。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('在全局设置中配置"全局定时时间"，然后在任务设置中勾选"使用全局设置"即可快速复用，适合多任务统一调度。')}</p>
+</div>
+
+<div style="background:{ob}; border-left:4px solid {obd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('💡 机器模板')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('配置好一个任务后，可以将所有设置保存为"机器模板"，在其他任务中一键载入复用。适合多台相同配置的机器快速部署。')}</p>
 </div>
 
 <div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('💡 暂停机制')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('暂停请求会在<b>当前模块完成后</b>才真正暂停，不会中断正在执行的模块。可以点击"取消暂停"继续执行。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('暂停请求会在<b>当前模块完成后</b>才真正暂停，不会中断正在执行的模块。可以点击「取消暂停」继续执行，或等待暂停后再操作。')}</p>
 </div>
 
 <div style="background:{db}; border-left:4px solid {dbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('⚠️ 停止任务')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('停止任务是强制操作，会立即终止当前执行的模块。请谨慎使用！')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('停止任务是强制操作，会立即终止当前执行的模块。请谨慎使用！如需优雅停止，请先暂停再等待当前模块完成。')}</p>
+</div>
+
+<div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('💡 日志保存目录自定义')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('在「⚙️ 设置」→「任务管理」中可以自定义全局日志保存目录。所有任务的运行日志都会自动保存到该目录下。留空则使用默认的 Logs/ 目录。')}</p>
+</div>
+
+<div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('💡 密码管控')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('管理员可开启密码管控，开启后所有涉及数据写入的操作（设置保存、任务配置、模块安装卸载等）都需要密码验证，防止误操作或未授权修改。')}</p>
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
-    {self.tr('六、常见问题')}
+    {self.tr('八、常见问题')}
 </h2>
 
 <h3 style="font-size:14px; color:{h3}; margin-top:14px;">
@@ -314,17 +424,32 @@ class HelpTab(QWidget):
 <h3 style="font-size:14px; color:{h3}; margin-top:14px;">
     Q: {self.tr('循环运行的任务如何停止？')}
 </h3>
-<p>A: {self.tr('点击任务的 ■ 停止按钮，或者在侧边栏右键菜单选择"停止"。倒计时中的任务停止后会回到就绪状态。')}</p>
+<p>A: {self.tr('点击任务的 ■ 停止按钮，或者在侧边栏右键菜单选择「停止」。倒计时中的任务停止后会回到就绪状态。')}</p>
 
 <h3 style="font-size:14px; color:{h3}; margin-top:14px;">
     Q: {self.tr('关闭软件后，循环任务还会继续运行吗？')}
 </h3>
-<p>A: {self.tr('不会。关闭软件会停止所有正在运行的任务进程。下次打开软件需要手动重新启动循环。')}</p>
+<p>A: {self.tr('不会。关闭软件会停止所有正在运行的任务进程。下次打开软件需要手动重新启动循环。如果希望开机自动运行，请在全局设置中开启「开机自动启动软件」。')}</p>
 
 <h3 style="font-size:14px; color:{h3}; margin-top:14px;">
     Q: {self.tr('日志文件保存在哪里？')}
 </h3>
-<p>A: {self.tr('运行日志默认保存在软件安装目录下的 <code>logs/</code> 文件夹中，可在任务设置里配置日志保存路径。')}</p>
+<p>A: {self.tr('运行日志默认保存在软件同目录下的 <code>Logs/</code> 文件夹中，可在「⚙️ 设置」→「任务管理」中自定义全局日志目录，也可在每个任务的「结束」分组中单独指定保存路径。')}</p>
+
+<h3 style="font-size:14px; color:{h3}; margin-top:14px;">
+    Q: {self.tr('如何同时运行多个任务？')}
+</h3>
+<p>A: {self.tr('在「⚙️ 设置」→「任务管理」中调整「同时运行的任务数量」。默认是 1（单任务串行执行），设置更大的值即可实现并行。超过并行上限的任务会进入队列等待。')}</p>
+
+<h3 style="font-size:14px; color:{h3}; margin-top:14px;">
+    Q: {self.tr('密码管控开启后密码忘了怎么办？')}
+</h3>
+<p>A: {self.tr('密码管控通过注册表启用。如果你是管理员，请联系部署此软件的上级获取密码。如果需要紧急恢复，可以在注册表中删除 <code>HKCU\\\\Software\\\\Yingest\\\\AutoArchiveManager\\\\Security\\\\PasswordToken</code> 项。')}</p>
+
+<h3 style="font-size:14px; color:{h3}; margin-top:14px;">
+    Q: {self.tr('悬浮窗口有什么用？')}
+</h3>
+<p>A: {self.tr('悬浮窗口独立于主窗口，始终置顶显示，让你在进行其他工作时也能随时查看任务进度、CPU/内存/网络实时曲线、硬盘容量等关键信息。可通过系统托盘随时开关。')}</p>
 
 <hr style="border:none; border-top:1px solid {hr}; margin:30px 0;">
 <p style="color:{footer}; font-size:12px; text-align:center;">
