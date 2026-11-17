@@ -8,7 +8,8 @@ import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
-                               QLineEdit, QSlider, QApplication)
+                               QLineEdit, QSlider, QApplication,
+                               QRadioButton, QButtonGroup)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
 
@@ -167,6 +168,42 @@ class StickySettingsView(QWidget):
         self._disk_status = QLabel()
         self._disk_status.setStyleSheet("font-size: 10px;")
         layout.addWidget(self._disk_status)
+
+        layout.addWidget(self._build_section_title(self.tr("硬盘显示模式")))
+
+        mode_desc = QLabel(self.tr("选择性能面板中硬盘指标的显示方式"))
+        mode_desc.setStyleSheet("font-size: 10px; color: #888;")
+        layout.addWidget(mode_desc)
+
+        self._disk_mode_btns = {}
+        self._disk_mode_group = QButtonGroup(self)
+
+        mode_row = QHBoxLayout()
+        mode_row.setSpacing(6)
+        mode_row.setContentsMargins(0, 0, 0, 0)
+
+        self._disk_mode_btns['capacity'] = QRadioButton(self.tr("容量"))
+        self._disk_mode_btns['speed'] = QRadioButton(self.tr("读写速度"))
+        self._disk_mode_btns['busy'] = QRadioButton(self.tr("运行占用"))
+
+        for key in ('capacity', 'speed', 'busy'):
+            btn = self._disk_mode_btns[key]
+            btn.setObjectName("disk_mode_opt")
+            self._disk_mode_group.addButton(btn)
+            mode_row.addWidget(btn)
+            btn.toggled.connect(lambda checked, k=key: self._on_disk_mode_changed(k) if checked else None)
+
+        mode_row.addStretch()
+        layout.addLayout(mode_row)
+
+        mode_hint = QLabel(self.tr("容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%"))
+        mode_hint.setStyleSheet("font-size: 9px; color: #666; padding-left: 2px;")
+        mode_hint.setWordWrap(True)
+        layout.addWidget(mode_hint)
+
+        current_mode = self._gs.sticky_disk_mode or "capacity"
+        if current_mode in self._disk_mode_btns:
+            self._disk_mode_btns[current_mode].setChecked(True)
 
         net_label = QLabel(self.tr("网卡(多选)"))
         net_label.setStyleSheet("font-size: 11px;")
@@ -356,6 +393,11 @@ class StickySettingsView(QWidget):
         self._save_settings()
         self.settings_changed.emit()
 
+    def _on_disk_mode_changed(self, mode: str):
+        self._gs.sticky_disk_mode = mode
+        self._save_settings()
+        self.settings_changed.emit()
+
     def _on_mini_opacity_changed(self, value: int):
         self.opacity_value.setText(f"{value}%")
         self._gs.sticky_mini_opacity = value / 100.0
@@ -416,6 +458,22 @@ class StickySettingsView(QWidget):
                 color: {checked_fg};
                 border: 1px solid {checked_bg};
             }}
+            QRadioButton#disk_mode_opt {{
+                color: {normal_fg};
+                font-size: 11px;
+                spacing: 4px;
+            }}
+            QRadioButton#disk_mode_opt::indicator {{
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                border: 1px solid {border};
+                background-color: {normal_bg};
+            }}
+            QRadioButton#disk_mode_opt::indicator:checked {{
+                border: 1px solid {checked_bg};
+                background-color: {checked_bg};
+            }}
             QLabel#net_ip {{
                 color: {sub_fg};
             }}
@@ -437,6 +495,7 @@ class StickySettingsView(QWidget):
             data['sticky_completed_linger'] = self._gs.sticky_completed_linger
             data['sticky_title'] = self._gs.sticky_title
             data['sticky_mini_opacity'] = self._gs.sticky_mini_opacity
+            data['sticky_disk_mode'] = self._gs.sticky_disk_mode
 
             os.makedirs(os.path.dirname(str(settings_path)), exist_ok=True)
             with open(settings_path, 'w', encoding='utf-8') as f:

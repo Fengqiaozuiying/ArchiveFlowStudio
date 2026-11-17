@@ -317,6 +317,7 @@ class StickyWindow(QWidget):
         self._perf_monitor.set_net_interfaces(self._gs.sticky_net_interfaces)
         self._tasks_view.set_linger_seconds(self._gs.sticky_completed_linger)
         self._drives_view.apply_settings()
+        self._perf_view.set_disk_mode(self._gs.sticky_disk_mode or "capacity")
         self._title_label.setText(self._gs.sticky_title or self.tr("系统仪表盘"))
 
     def _position_near_main(self, main_geom=None):

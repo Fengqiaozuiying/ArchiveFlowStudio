@@ -16,7 +16,9 @@
   "last_page": "help",
   "minimize_to_tray": true,
   "sticky_disk_paths": [
-    "C:"
+    "D:",
+    "C:",
+    "E:"
   ],
   "sticky_net_interfaces": [
     "以太网"
@@ -33,5 +35,6 @@
   "auto_startup": false,
   "log_save_dir": "",
   "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
-  "_window_maximized": false
+  "_window_maximized": false,
+  "sticky_disk_mode": "speed"
 }

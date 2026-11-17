@@ -16,14 +16,20 @@ from .perf_monitor import PerfMonitor, HISTORY_LEN
 METRIC_CPU = "cpu"
 METRIC_MEM = "memory"
 METRIC_DISK = "disk"
+METRIC_DISK_BUSY = "disk_busy"
 METRIC_NET = "net"
 
 METRIC_ORDER = [METRIC_CPU, METRIC_MEM, METRIC_DISK, METRIC_NET]
 
+DISK_MODE_CAPACITY = "capacity"
+DISK_MODE_SPEED = "speed"
+DISK_MODE_BUSY = "busy"
+
 METRIC_TITLE = {
     METRIC_CPU: "CPU 使用率",
     METRIC_MEM: "内存 使用率",
-    METRIC_DISK: "硬盘 占用率",
+    METRIC_DISK: "硬盘",
+    METRIC_DISK_BUSY: "硬盘 忙碌",
     METRIC_NET: "网速 实时",
 }
 
@@ -52,6 +58,7 @@ class PerformanceView(QWidget):
         self._monitor = perf_monitor
         self._is_dark = True
         self._big_metric = METRIC_CPU
+        self._disk_mode = DISK_MODE_CAPACITY
 
         self._setup_ui()
         self._monitor.data_updated.connect(self._on_data_updated)
@@ -107,8 +114,33 @@ class PerformanceView(QWidget):
             primary = data.get('memory', 0.0)
             return datasets, primary
 
+        actual_metric = metric
         if metric == METRIC_DISK:
-            disk_mbps = data.get('disk_mbps', 0.0)
+            mode = getattr(self, '_disk_mode', DISK_MODE_CAPACITY)
+
+            if mode == DISK_MODE_BUSY:
+                busy_hist = data.get('disk_busy_history', [])
+                busy_pct = data.get('disk_busy_pct', 0.0)
+                datasets = [{
+                    'label': '磁盘忙碌',
+                    'color': DISK_COLORS[0],
+                    'history': busy_hist,
+                    'show_curve': True,
+                }]
+                return datasets, busy_pct
+
+            if mode == DISK_MODE_SPEED:
+                disk_mbps = data.get('disk_mbps', 0.0)
+                mbps_hist = data.get('disk_mbps_history', [])
+                datasets = [{
+                    'label': '读写 MB/s',
+                    'color': DISK_COLORS[0],
+                    'history': mbps_hist,
+                    'show_curve': True,
+                }]
+                return datasets, disk_mbps
+
+            # DISK_MODE_CAPACITY (default)
             disk_paths_current = data.get('disk_paths_current', {})
             disk_paths_data = data.get('disk_paths_data', {})
 
@@ -131,15 +163,14 @@ class PerformanceView(QWidget):
                 primary = sum(
                     disk_paths_current.values()) / len(disk_paths_current)
             else:
-                mbps_hist = data.get('disk_mbps_history', [])
-                h = mbps_hist or data.get('disk_history', [])
+                h = data.get('disk_history', [])
                 datasets = [{
                     'label': 'C:',
                     'color': DISK_COLORS[0],
                     'history': h,
                     'show_curve': True,
                 }]
-                primary = disk_mbps or data.get('disk_usage', 0.0)
+                primary = data.get('disk_usage', 0.0)
             return datasets, primary
 
         if metric == METRIC_NET:
@@ -219,6 +250,18 @@ class PerformanceView(QWidget):
         for c in self.small_charts.values():
             c.set_theme(self._is_dark)
 
+    def set_disk_mode(self, mode: str):
+        self._disk_mode = mode if mode in (DISK_MODE_CAPACITY, DISK_MODE_SPEED, DISK_MODE_BUSY) else DISK_MODE_CAPACITY
+        for c in self.small_charts.values():
+            if isinstance(c, MetricChart):
+                c.set_disk_mode(self._disk_mode)
+        self.big_chart.set_disk_mode(self._disk_mode)
+
+    def get_disk_metric(self) -> str:
+        if self._disk_mode == DISK_MODE_BUSY:
+            return METRIC_DISK_BUSY
+        return METRIC_DISK
+
 
 class MetricChart(QWidget):
     """单个指标曲线图 - 支持多条数据集"""
@@ -232,6 +275,7 @@ class MetricChart(QWidget):
         self._is_dark = True
         self._datasets = []
         self._primary_value = 0.0
+        self._disk_mode = DISK_MODE_CAPACITY
 
         self.setObjectName("metric_chart")
         self.setCursor(Qt.PointingHandCursor)
@@ -249,6 +293,17 @@ class MetricChart(QWidget):
     def set_theme(self, is_dark: bool):
         self._is_dark = is_dark
         self.update()
+
+    def set_disk_mode(self, mode: str):
+        self._disk_mode = mode if mode in (DISK_MODE_CAPACITY, DISK_MODE_SPEED, DISK_MODE_BUSY) else DISK_MODE_CAPACITY
+        self.update()
+
+    def _is_percent_metric(self) -> bool:
+        if self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK_BUSY):
+            return True
+        if self._metric == METRIC_DISK:
+            return self._disk_mode in (DISK_MODE_CAPACITY, DISK_MODE_BUSY)
+        return False
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -300,6 +355,13 @@ class MetricChart(QWidget):
 
     def _draw_title(self, painter, text_color, dim_color, margin, title_h):
         title = METRIC_TITLE.get(self._metric, self._metric)
+        if self._metric == METRIC_DISK:
+            if self._disk_mode == DISK_MODE_CAPACITY:
+                title = "硬盘 容量"
+            elif self._disk_mode == DISK_MODE_SPEED:
+                title = "硬盘 读写速度"
+            elif self._disk_mode == DISK_MODE_BUSY:
+                title = "硬盘 忙碌"
         value_text = self._format_value(self._metric, self._primary_value)
 
         if self._is_big:
@@ -391,7 +453,10 @@ class MetricChart(QWidget):
         painter.setPen(dim_color)
         for i in range(5):
             val = unit_max * (4 - i) / 4
-            if self._metric in (METRIC_CPU, METRIC_MEM):
+            is_pct = self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK_BUSY)
+            if not is_pct and self._metric == METRIC_DISK:
+                is_pct = self._disk_mode in (DISK_MODE_CAPACITY, DISK_MODE_BUSY)
+            if is_pct:
                 label = f"{val:.0f}"
             else:
                 if val >= 1000:
@@ -418,7 +483,9 @@ class MetricChart(QWidget):
             painter.drawText(int(x) - lbl_w // 2, bottom + fm.height(), lbl)
 
     def _resolve_unit_max(self) -> float:
-        if self._metric in (METRIC_CPU, METRIC_MEM):
+        if self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK_BUSY):
+            return 100
+        if self._metric == METRIC_DISK and self._disk_mode in (DISK_MODE_CAPACITY, DISK_MODE_BUSY):
             return 100
 
         all_vals = []
@@ -494,7 +561,10 @@ class MetricChart(QWidget):
                 x = curve_start_x + (right - curve_start_x) * i / (n - 1)
             else:
                 x = right
-            if self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK):
+            is_pct_metric = self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK_BUSY)
+            if not is_pct_metric and self._metric == METRIC_DISK:
+                is_pct_metric = self._disk_mode in (DISK_MODE_CAPACITY, DISK_MODE_BUSY)
+            if is_pct_metric:
                 val = min(max(v, 0), unit_max)
             else:
                 val = v

@@ -104,6 +104,7 @@ class GlobalSettings:
     sticky_completed_linger: int = 60  # 任务完成/终止后在悬浮窗保留秒数
     sticky_title: str = "系统仪表盘"  # 悬浮窗标题
     sticky_mini_opacity: float = 1.0  # mini模式离开时透明度 (0.2~1.0)
+    sticky_disk_mode: str = "capacity"  # 硬盘显示模式: capacity(容量), speed(读写速度), busy(运行占用)
 
     # 侧边栏设置
     sidebar_show_logo: bool = True  # 侧边栏是否显示 GIF logo
@@ -147,6 +148,7 @@ class GlobalSettings:
             'sticky_completed_linger': self.sticky_completed_linger,
             'sticky_title': self.sticky_title,
             'sticky_mini_opacity': self.sticky_mini_opacity,
+            'sticky_disk_mode': self.sticky_disk_mode,
             'sidebar_show_logo': self.sidebar_show_logo,
             'web_server_enabled': self.web_server_enabled,
             'web_server_host': self.web_server_host,
@@ -188,6 +190,7 @@ class GlobalSettings:
                                                     60),
                    sticky_title=data.get('sticky_title', '系统仪表盘'),
                    sticky_mini_opacity=data.get('sticky_mini_opacity', 1.0),
+                   sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
                    sidebar_show_logo=data.get('sidebar_show_logo', True),
                    web_server_enabled=data.get('web_server_enabled', False),
                    web_server_host=data.get('web_server_host', '0.0.0.0'),

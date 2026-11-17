@@ -24,6 +24,7 @@ class PerfMonitor(QObject):
         self._mem_history = deque(maxlen=HISTORY_LEN)
         self._disk_history = deque(maxlen=HISTORY_LEN)
         self._disk_mbps_history = deque(maxlen=HISTORY_LEN)
+        self._disk_busy_history = deque(maxlen=HISTORY_LEN)
         self._net_upload_history = deque(maxlen=HISTORY_LEN)
         self._net_download_history = deque(maxlen=HISTORY_LEN)
 
@@ -32,6 +33,8 @@ class PerfMonitor(QObject):
 
         self._prev_net_io = psutil.net_io_counters()
         self._prev_disk_io = psutil.disk_io_counters()
+        self._prev_disk_read_time = 0
+        self._prev_disk_write_time = 0
         self._prev_pernic = None
         self._prev_time = time.time()
 
@@ -62,6 +65,8 @@ class PerfMonitor(QObject):
     def start(self):
         self._prev_net_io = psutil.net_io_counters()
         self._prev_disk_io = psutil.disk_io_counters()
+        self._prev_disk_read_time = self._prev_disk_io.read_time if self._prev_disk_io else 0
+        self._prev_disk_write_time = self._prev_disk_io.write_time if self._prev_disk_io else 0
         self._prev_time = time.time()
         self._timer.start()
 
@@ -167,14 +172,28 @@ class PerfMonitor(QObject):
             net_download = 0.0
             cur_net = self._prev_net_io
 
+        cur_disk_io = psutil.disk_io_counters()
+        disk_busy_pct = 0.0
+        try:
+            if cur_disk_io and self._prev_disk_io:
+                read_delta = cur_disk_io.read_time - self._prev_disk_read_time
+                write_delta = cur_disk_io.write_time - self._prev_disk_write_time
+                busy_ms = read_delta + write_delta
+                disk_busy_pct = min(busy_ms / (interval * 1000) * 100, 100.0)
+            self._prev_disk_read_time = cur_disk_io.read_time if cur_disk_io else 0
+            self._prev_disk_write_time = cur_disk_io.write_time if cur_disk_io else 0
+        except Exception:
+            disk_busy_pct = 0.0
+
         self._prev_net_io = cur_net
-        self._prev_disk_io = psutil.disk_io_counters()
+        self._prev_disk_io = cur_disk_io
         self._prev_time = now
 
         self._cpu_history.append(cpu)
         self._mem_history.append(mem)
         self._disk_history.append(disk_usage if disk_usage >= 0 else 0)
         self._disk_mbps_history.append(disk_mbps)
+        self._disk_busy_history.append(disk_busy_pct)
         self._net_upload_history.append(net_upload)
         self._net_download_history.append(net_download)
 
@@ -207,6 +226,10 @@ class PerfMonitor(QObject):
             list(self._net_upload_history),
             'net_down_history':
             list(self._net_download_history),
+            'disk_busy_pct':
+            disk_busy_pct,
+            'disk_busy_history':
+            list(self._disk_busy_history),
             'disk_paths_data':
             disk_paths_data,
             'disk_paths_current':
