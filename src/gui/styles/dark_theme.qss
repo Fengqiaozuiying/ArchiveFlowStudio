@@ -101,9 +101,19 @@ QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
     border-color: #007acc;
 }
 
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {
+    color: #666666;
+    background-color: #252526;
+    border-color: #2d2d2d;
+}
+
 /* ========== 标签 ========== */
 QLabel {
     color: #cccccc;
+}
+
+QLabel:disabled {
+    color: #666666;
 }
 
 QLabel[color="gray"] {
@@ -121,6 +131,16 @@ QComboBox {
 
 QComboBox:hover {
     border-color: #007acc;
+}
+
+QComboBox:disabled {
+    color: #666666;
+    background-color: #252526;
+    border-color: #2d2d2d;
+}
+
+QComboBox:disabled::drop-down {
+    border-left-color: #2d2d2d;
 }
 
 QComboBox::drop-down {
@@ -208,6 +228,20 @@ QCheckBox::indicator:checked {
     image: url("@check_mark@");
 }
 
+QCheckBox:disabled {
+    color: #666666;
+}
+
+QCheckBox:disabled::indicator:unchecked {
+    border-color: #2d2d2d;
+    background-color: #252526;
+}
+
+QCheckBox:disabled::indicator:checked {
+    border-color: #2d5a7a;
+    background-color: #2d5a7a;
+}
+
 /* ========== 分组框 ========== */
 QGroupBox {
     border: 1px solid #3c3c3c;
@@ -274,6 +308,7 @@ QHeaderView::section {
     padding: 4px 8px;
     border: none;
     border-right: 1px solid #3c3c3c;
+    font-weight: bold;
 }
 
 /* ========== 列表视图 ========== */
@@ -331,6 +366,12 @@ QSpinBox {
 
 QSpinBox:focus {
     border-color: #007acc;
+}
+
+QSpinBox:disabled {
+    color: #666666;
+    background-color: #252526;
+    border-color: #2d2d2d;
 }
 
 QSpinBox::up-button, QSpinBox::down-button {
@@ -450,6 +491,20 @@ QGroupBox#sub_card QSpinBox:focus {
     border-color: #007acc;
 }
 
+QGroupBox#section_group QLineEdit:disabled,
+QGroupBox#section_group QComboBox:disabled,
+QGroupBox#section_group QSpinBox:disabled,
+QGroupBox#module_group QLineEdit:disabled,
+QGroupBox#module_group QComboBox:disabled,
+QGroupBox#module_group QSpinBox:disabled,
+QGroupBox#sub_card QLineEdit:disabled,
+QGroupBox#sub_card QComboBox:disabled,
+QGroupBox#sub_card QSpinBox:disabled {
+    color: #666666;
+    background-color: #1a1a1a;
+    border-color: #2d2d2d;
+}
+
 /* ========== 设置面板 - 分组框内标签 ========== */
 QGroupBox#section_group QLabel,
 QGroupBox#module_group QLabel,
@@ -458,12 +513,24 @@ QGroupBox#sub_card QLabel {
     background-color: transparent;
 }
 
+QGroupBox#section_group QLabel:disabled,
+QGroupBox#module_group QLabel:disabled,
+QGroupBox#sub_card QLabel:disabled {
+    color: #666666;
+}
+
 /* ========== 设置面板 - 分组框内 SVGCheckBox ========== */
 QGroupBox#section_group SVGCheckBox,
 QGroupBox#module_group SVGCheckBox,
 QGroupBox#sub_card SVGCheckBox {
     color: #cccccc;
     background-color: transparent;
+}
+
+QGroupBox#section_group SVGCheckBox:disabled,
+QGroupBox#module_group SVGCheckBox:disabled,
+QGroupBox#sub_card SVGCheckBox:disabled {
+    color: #666666;
 }
 
 /* ========== 设置面板 - 分组框内按钮 ========== */

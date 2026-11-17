@@ -7,13 +7,13 @@
 import json
 
 from PySide6.QtCore import Qt, QEvent
-from PySide6.QtWidgets import (QFileDialog, QFormLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QListWidget,
+from PySide6.QtWidgets import (QFileDialog, QFormLayout, QFrame, QGridLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton,
                                QScrollArea, QSplitter, QVBoxLayout, QWidget)
 from ..widgets import create_control, read_control
 
-from ...core.core_Modules import ModuleRegistry, SettingDefinition
+from ...core.core_Modules import ModuleRegistry, SettingDefinition, group_settings_into_rows
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 
@@ -661,16 +661,70 @@ class ModuleDefaultsPage(_ModulePageBase):
             except Exception:
                 saved_settings = {}
 
-            for setting in mod.settings:
-                value = saved_settings.get(setting.key, setting.default)
-                ctrl = create_control(setting, value)
-                form.addRow(QLabel(setting.label), ctrl)
-                controls[setting.key] = ctrl
-                if setting.description:
-                    hint = QLabel(setting.description)
-                    hint.setStyleSheet("color: #777; font-size: 11px;")
-                    hint.setWordWrap(True)
-                    form.addRow("", hint)
+            grouped_rows = group_settings_into_rows(mod.settings)
+            for row_settings in grouped_rows:
+                if len(row_settings) == 1:
+                    setting, _, _, _ = row_settings[0]
+                    if setting.value_type == "separator":
+                        sep_lbl = QLabel(f"☼ {setting.label}：")
+                        sep_lbl.setStyleSheet(
+                            "font-weight: bold; font-size: 13px; "
+                            "padding: 6px 0 2px 0;")
+                        form.addRow("", sep_lbl)
+                        continue
+                    value = saved_settings.get(setting.key, setting.default)
+                    ctrl = create_control(setting, value)
+                    form.addRow(QLabel(setting.label), ctrl)
+                    controls[setting.key] = ctrl
+                    if setting.description:
+                        hint = QLabel(setting.description)
+                        hint.setStyleSheet("color: #777; font-size: 11px;")
+                        hint.setWordWrap(True)
+                        form.addRow("", hint)
+                else:
+                    row_widget = QWidget()
+                    row_layout = QGridLayout(row_widget)
+                    row_layout.setContentsMargins(0, 0, 0, 0)
+                    row_layout.setHorizontalSpacing(15)
+                    row_layout.setVerticalSpacing(0)
+                    total_cols = max(tc for _, tc, _, _ in row_settings)
+                    col_map = {}
+                    for setting, tc, ci, sp in row_settings:
+                        col_map[ci - 1] = (setting, tc, ci, sp)
+                    uniform_min_col_w = 100 + 15 + 60
+                    for c in range(total_cols):
+                        entry = col_map.get(c)
+                        if isinstance(entry, tuple):
+                            setting, tc, ci, sp = entry
+                            col_widget = QWidget()
+                            col_layout = QFormLayout(col_widget)
+                            col_layout.setContentsMargins(0, 0, 0, 0)
+                            col_layout.setHorizontalSpacing(15)
+                            col_layout.setVerticalSpacing(4)
+                            value = saved_settings.get(setting.key,
+                                                       setting.default)
+                            ctrl = create_control(setting, value)
+                            lbl = QLabel(setting.label)
+                            lbl.setFixedWidth(100)
+                            lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                            col_layout.addRow(lbl, ctrl)
+                            controls[setting.key] = ctrl
+                            if setting.description:
+                                hint = QLabel(setting.description)
+                                hint.setStyleSheet(
+                                    "color: #777; font-size: 11px;")
+                                hint.setWordWrap(True)
+                                col_layout.addRow("", hint)
+                            row_layout.addWidget(col_widget, 0, c, 1, sp)
+                            for gap in range(1, sp):
+                                col_map[ci - 1 + gap] = "FILLED"
+                        elif c not in col_map:
+                            ph = QWidget()
+                            row_layout.addWidget(ph, 0, c)
+                    for c in range(total_cols):
+                        row_layout.setColumnMinimumWidth(c, uniform_min_col_w)
+                        row_layout.setColumnStretch(c, 1)
+                    form.addRow("", row_widget)
 
             self._form_layout.addWidget(group)
             self._controls[mod.name] = controls

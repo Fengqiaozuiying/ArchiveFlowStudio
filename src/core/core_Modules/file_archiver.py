@@ -158,7 +158,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                 ))
 
     ts_fmt = values.get("name_timestamp_format")
-    if ts_fmt is not None and ts_fmt != "":
+    if ts_fmt:
         try:
             time.strftime(str(ts_fmt), time.localtime())
         except Exception:
@@ -306,6 +306,7 @@ MODULE = ModuleDefinition(
     description=
     "按时间阈值将源文件夹压缩为 7z/zip 归档文件，输出到指定目标目录。支持三种压缩引擎：自动选择、系统 7-Zip、自带库。",
     settings=[
+        SettingDefinition("sep_compress", "基本配置", "separator", None),
         SettingDefinition(
             "target_directory",
             "目标文件夹",
@@ -315,17 +316,20 @@ MODULE = ModuleDefinition(
             path_mode="directory"),
         SettingDefinition(
             "save_depth",
-            "保存文件索引深度",
+            "保存深度",
             "integer",
             1,
             description=
-            "从源路径根目录开始，保留多少层目录结构到目标路径中。1 表示仅保留第一层，数值越大保留的层级越多。范围 0 ~ 10。"),
+            "从源路径根目录开始，保留多少层目录结构到目标路径中。1 表示仅保留第一层，数值越大保留的层级越多。范围 0 ~ 10。",
+            grid=(2, 1)),
         SettingDefinition(
             "time_threshold",
-            "文件存在时长阈值(S)",
+            "时长阈值(S)",
             "integer",
             100,
-            description="源文件夹最后一次修改至今需经过的最少秒数，到达此时间后才会触发压缩。范围 >= 0。"),
+            description="源文件夹最后一次修改至今需经过的最少秒数，到达此时间后才会触发压缩。范围 >= 0。",
+            grid=(2, 2)),
+        SettingDefinition("sep_compress", "压缩参数", "separator", None),
         SettingDefinition(
             "compression_format",
             "压缩格式",
@@ -333,8 +337,8 @@ MODULE = ModuleDefinition(
             "7z",
             choices=["7z", "zip", "tar", "gzip"],
             description=
-            "7z = 高压缩率，生成 .7z 文件 (推荐); zip = 通用格式，Windows/Mac/Linux 均可直接打开; tar = 仅打包不压缩; gzip = Linux 常用压缩格式。"
-        ),
+            "7z = 高压缩率，生成 .7z 文件 (推荐); zip = 通用格式，Windows/Mac/Linux 均可直接打开; tar = 仅打包不压缩; gzip = Linux 常用压缩格式。",
+            grid=(3, 1)),
         SettingDefinition(
             "compression_level",
             "压缩等级",
@@ -342,24 +346,25 @@ MODULE = ModuleDefinition(
             "normal",
             choices=["store", "fastest", "fast", "normal", "maximum", "ultra"],
             description=
-            "store = 仅打包不压缩 (最快但体积最大); fastest = 最快压缩速度, 压缩率最低; fast = 较快; normal = 正常 (推荐, 速度与压缩率平衡); maximum = 压缩率更高, 速度较慢; ultra = 极限压缩率, 速度最慢。"
-        ),
+            "store = 仅打包不压缩 (最快但体积最大); fastest = 最快压缩速度, 压缩率最低; fast = 较快; normal = 正常 (推荐, 速度与压缩率平衡); maximum = 压缩率更高, 速度较慢; ultra = 极限压缩率, 速度最慢。",
+            grid=(3, 2)),
         SettingDefinition(
             "compression_threads",
-            "压缩线程数",
+            "压缩线程",
             "integer",
             0,
             description=
-            "7-Zip 压缩时使用的 CPU 线程数。0 表示让 7-Zip 自动检测 CPU 核心数; 手动填写可限制线程数量 (如 2 = 使用 2 线程)。范围 0 ~ 64。"
-        ),
+            "7-Zip 压缩时使用的 CPU 线程数。0 表示让 7-Zip 自动检测 CPU 核心数; 手动填写可限制线程数量 (如 2 = 使用 2 线程)。范围 0 ~ 64。",
+            grid=(3, 3)),
         SettingDefinition(
             "extra_arguments",
-            "自定义额外参数",
+            "自定义参数",
             "string",
             "",
             description=
             "可选。直接传递给 7-Zip 的额外命令行参数。多个参数用空格分隔, 如: -m0=LZMA2 -mfb=128。高级用户使用, 留空则忽略。\n参考文档: https://documentation.help/7-Zip-18.0/add1.html"
         ),
+        SettingDefinition("sep_engine", "引擎配置", "separator", None),
         SettingDefinition(
             "compression_engine",
             "压缩引擎",
@@ -367,8 +372,8 @@ MODULE = ModuleDefinition(
             "auto",
             choices=["auto", "system_7z", "bundled"],
             description=
-            "auto = 优先查找系统安装的 7-Zip，找不到则使用程序自带库；system_7z = 强制使用系统 7-Zip（需已安装）；bundled = 强制使用程序自带压缩库。"
-        ),
+            "auto = 优先查找系统安装的 7-Zip，找不到则使用程序自带库；system_7z = 强制使用系统 7-Zip（需已安装）；bundled = 强制使用程序自带压缩库。",
+            grid=(3, 1)),
         SettingDefinition(
             "seven_zip_path",
             "7z.exe 路径",
@@ -376,31 +381,23 @@ MODULE = ModuleDefinition(
             "",
             description=
             "手动指定 7z.exe 的完整路径。仅在压缩引擎设为 system_7z 时生效，留空则自动搜索常见安装目录和系统 PATH。",
+            grid=(3, 2, 2),
             path_mode="file"),
+        SettingDefinition("sep_naming", "文件命名", "separator", None),
         SettingDefinition("name_separator",
-                          "路径组件连接符号",
+                          "路径连接符",
                           "string",
                           "_",
-                          description="压缩包名称中各路径层级之间的连接字符，默认使用下划线 _。"),
-        SettingDefinition(
-            "name_include_timestamp",
-            "名称包含时间戳",
-            "boolean",
-            True,
-            description="是否在压缩包文件名中附加当前时间戳，用于区分不同时间的归档。勾选后文件名格式为：路径名-时间戳.7z。"),
+                          description="压缩包名称中各路径层级之间的连接字符，默认使用下划线 _。",
+                          grid=(2, 1)),
         SettingDefinition(
             "name_timestamp_format",
             "时间戳格式",
             "string",
-            "%y%m%d%H%M%S",
-            description=
-            "压缩包名称中时间戳的 strftime 格式字符串。例如 %y%m%d%H%M%S 会生成如 261103143025 的时间戳。"
-        ),
-        SettingDefinition("name_timestamp_separator",
-                          "名称与时间戳连接符号",
-                          "string",
-                          "-",
-                          description="压缩包路径名与时间戳之间的分隔符，默认为短横线 -。"),
+            "-%y%m%d%H%M%S",
+            description="压缩包文件名末尾追加的时间戳 strftime 格式，留空则不附加时间戳。"
+            "连接符请直接写在格式开头，例如 -%y%m%d%H%M%S 会生成 xxx-261117143025.7z。",
+            grid=(2, 2)),
     ],
     execute=execute,
     order=30,
@@ -558,19 +555,17 @@ class FileArchiver:
         return fname if fname else path_str.strip()
 
     def create_zip_name(self):
-        include_ts = bool(self.settings.get("name_include_timestamp", True))
         ts_fmt = str(
-            self.settings.get("name_timestamp_format", "%y%m%d%H%M%S")
-            or "%y%m%d%H%M%S")
-        ts_sep = str(self.settings.get("name_timestamp_separator", "-") or "-")
+            self.settings.get("name_timestamp_format", "-%y%m%d%H%M%S")
+            or "").strip()
 
         base_name = self.new_name
-        if include_ts:
+        if ts_fmt:
             try:
                 ts_str = time.strftime(ts_fmt, time.localtime())
             except Exception:
-                ts_str = time.strftime("%y%m%d%H%M%S", time.localtime())
-            new_name = f"{base_name}{ts_sep}{ts_str}"
+                ts_str = time.strftime("-%y%m%d%H%M%S", time.localtime())
+            new_name = f"{base_name}{ts_str}"
         else:
             new_name = base_name
 

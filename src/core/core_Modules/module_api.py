@@ -41,6 +41,7 @@ class SettingDefinition:
     item_label: str = ""
     add_label: str = "+ 添加"
     path_mode: str = "directory"
+    grid: Optional[Tuple[int, int]] = None
 
 
 @dataclass
@@ -106,6 +107,70 @@ class ModuleDefinition:
                     )
                 errors.append(item)
         return errors
+
+
+_GRID_ALLOWED_TYPES = {
+    "integer", "choice", "string", "boolean", "float", "list", "path"
+}
+
+
+def group_settings_into_rows(
+    settings: List["SettingDefinition"],
+) -> List[List[Tuple["SettingDefinition", int, int, int]]]:
+    """将 settings 按 grid 属性分组为行，返回行列表。
+
+    每行是 [(setting, total_cols, col_index, span), ...]。
+    grid 元组格式: (total_cols, col_index) 或 (total_cols, col_index, span)，
+    span 默认为 1，表示该项跨越多少列。
+    不在 grid 布局中的设置项（无 grid 或类型不支持）独占一行。
+    """
+    rows: List[List[Tuple["SettingDefinition", int, int, int]]] = []
+    current_row: List[Tuple["SettingDefinition", int, int, int]] = []
+    last_end_col = 0
+
+    for setting in settings:
+        grid = setting.grid
+        vt = setting.value_type
+
+        if grid is None or vt not in _GRID_ALLOWED_TYPES:
+            if current_row:
+                rows.append(current_row)
+                current_row = []
+                last_end_col = 0
+            rows.append([(setting, 1, 1, 1)])
+            continue
+
+        if len(grid) == 2:
+            total_cols, col_index = grid
+            span = 1
+        elif len(grid) == 3:
+            total_cols, col_index, span = grid
+        else:
+            total_cols, col_index, span = 0, 0, 0
+
+        if not (1 <= total_cols <= 4) or not (1 <= col_index <= total_cols) \
+                or not (1 <= span <= total_cols) \
+                or (col_index + span - 1) > total_cols:
+            if current_row:
+                rows.append(current_row)
+                current_row = []
+                last_end_col = 0
+            rows.append([(setting, 1, 1, 1)])
+            continue
+
+        if col_index == 1 or col_index <= last_end_col:
+            if current_row:
+                rows.append(current_row)
+            current_row = [(setting, total_cols, col_index, span)]
+            last_end_col = col_index + span - 1
+        else:
+            current_row.append((setting, total_cols, col_index, span))
+            last_end_col = col_index + span - 1
+
+    if current_row:
+        rows.append(current_row)
+
+    return rows
 
 
 def _get_resources_root() -> Path:
@@ -465,6 +530,7 @@ class ModuleRegistry:
                         item_label=setting.item_label,
                         add_label=setting.add_label,
                         path_mode=setting.path_mode,
+                        grid=setting.grid,
                     )
 
     def save_default_settings(self, module_name: str,

@@ -5,6 +5,7 @@ from .module_api import (
     ModuleRegistry,
     SettingDefinition,
     ValidationError,
+    group_settings_into_rows,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "ModuleRegistry",
     "SettingDefinition",
     "ValidationError",
+    "group_settings_into_rows",
 ]

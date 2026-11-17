@@ -40,6 +40,7 @@ from ...core.core_Modules import (
     ModuleRegistry,
     SettingDefinition,
     ValidationError,
+    group_settings_into_rows,
 )
 from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
 from ..theme import get_theme_manager
@@ -233,17 +234,20 @@ class TaskSettingsTab(QWidget):
             }
         """)
         hint_layout = QVBoxLayout(self.hint_group)
-        hint_layout.setContentsMargins(13, 14, 8, 8)
+        hint_layout.setContentsMargins(13, 0, 8, 2)
+        hint_layout.setSpacing(0)
 
         self.hint_label = QLabel(self.tr("将鼠标悬停在设置项或按钮上方以获取提示"))
         self.hint_label.setStyleSheet("""
             QLabel {
                 color: #7f8c8d;
                 font-size: 12px;
-                padding: 2px;
+                padding: 0px 2px;
             }
         """)
         self.hint_label.setWordWrap(True)
+        self.hint_label.setFixedHeight(36)
+        self.hint_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         hint_layout.addWidget(self.hint_label)
 
         bar_layout.addWidget(self.hint_group, 1)
@@ -538,18 +542,37 @@ class TaskSettingsTab(QWidget):
         for idx, module in enumerate(modules):
             group = QGroupBox(self.tr("📦 %1", module.display_name))
             group.setObjectName("module_group")
-            layout = QGridLayout(group)
-            layout.setHorizontalSpacing(15)
-            layout.setVerticalSpacing(6)
-            row = 0
+            layout = QVBoxLayout(group)
+            layout.setSpacing(6)
             disable_widgets = []
+
+            header_row = QWidget()
+            header_inner = QHBoxLayout(header_row)
+            header_inner.setContentsMargins(0, 0, 0, 0)
+            header_inner.setSpacing(15)
 
             enabled = SVGCheckBox(self.tr("启用模块"))
             enabled.setChecked(True)
             self._register_hint(enabled,
                                 self.tr("勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。"))
-            layout.addWidget(enabled, row, 0, 1, 2)
-            row += 1
+            header_inner.addWidget(enabled)
+
+            header_inner.addStretch()
+
+            fail_lbl = QLabel(self.tr("如果失败则："))
+            fail_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            disable_widgets.append(fail_lbl)
+            fail_combo = NoWheelComboBox()
+            fail_combo.addItems([
+                self.tr("继续下一个模块"),
+                self.tr("跳过该文件剩余模块"),
+            ])
+            self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
+            header_inner.addWidget(fail_lbl)
+            header_inner.addWidget(fail_combo)
+            layout.addWidget(header_row)
+            disable_widgets.append(fail_combo)
+            self.module_on_failure[module.name] = fail_combo
 
             prev_modules = modules[:idx]
             dep_success_map = {}
@@ -558,18 +581,10 @@ class TaskSettingsTab(QWidget):
             table_row_cbs = []
 
             if prev_modules:
-                precond_title = QLabel(self.tr("▸ 模块执行前置条件"))
-                precond_title.setProperty("class", "dep_title")
-                layout.addWidget(precond_title, row, 0, 1, 2)
-                self._register_hint(precond_title,
-                                    self.tr("配置当前模块对前置模块的依赖条件，任一不满足则跳过执行。"))
-                disable_widgets.append(precond_title)
-                row += 1
-
                 table = QTableWidget(len(prev_modules), 4)
                 table.setObjectName("precondition_table")
                 table.setHorizontalHeaderLabels([
-                    self.tr("模块名"),
+                    self.tr("模块执行前置条件是以下模块 ->"),
                     self.tr("必须成功完成"),
                     self.tr("必须全部完成"),
                     self.tr("完成新鲜度检查"),
@@ -626,57 +641,97 @@ class TaskSettingsTab(QWidget):
                         (pm.name, name_item, [cb_succ, cb_comp, cb_fresh]))
 
                 table.resizeRowsToContents()
-                layout.addWidget(table, row, 0, 1, 2)
+                layout.addWidget(table)
                 disable_widgets.append(table)
-                row += 1
 
             precondition_sep = QFrame()
             precondition_sep.setFrameShape(QFrame.HLine)
             precondition_sep.setFrameShadow(QFrame.Sunken)
             precondition_sep.setObjectName("module_separator")
-            layout.addWidget(precondition_sep, row, 0, 1, 2)
+            layout.addWidget(precondition_sep)
             disable_widgets.append(precondition_sep)
-            row += 1
 
             controls = {}
-            for setting in module.settings:
-                lbl = QLabel(setting.label)
-                layout.addWidget(lbl, row, 0)
-                hint_text = setting.description or setting.label
-                self._register_hint(lbl, hint_text)
-                disable_widgets.append(lbl)
-                control = create_control(setting, level=2)
-                if isinstance(control, (QSpinBox, QComboBox)):
-                    control.setFocusPolicy(Qt.StrongFocus)
-                layout.addWidget(control, row, 1)
-                self._register_hint(control, hint_text)
-                disable_widgets.append(control)
-                controls[setting.key] = control
-                self._register_nested_hints(setting, control)
-                row += 1
-
-            if controls:
-                main_sep = QFrame()
-                main_sep.setFrameShape(QFrame.HLine)
-                main_sep.setFrameShadow(QFrame.Sunken)
-                main_sep.setObjectName("module_separator")
-                layout.addWidget(main_sep, row, 0, 1, 2)
-                disable_widgets.append(main_sep)
-                row += 1
-
-            fail_lbl = QLabel(self.tr("如果失败则:"))
-            layout.addWidget(fail_lbl, row, 0)
-            disable_widgets.append(fail_lbl)
-            fail_combo = NoWheelComboBox()
-            fail_combo.addItems([
-                self.tr("继续下一个模块"),
-                self.tr("跳过该文件剩余模块"),
-            ])
-            self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
-            layout.addWidget(fail_combo, row, 1)
-            disable_widgets.append(fail_combo)
-            self.module_on_failure[module.name] = fail_combo
-            row += 1
+            grouped_rows = group_settings_into_rows(module.settings)
+            for row_settings in grouped_rows:
+                if len(row_settings) == 1:
+                    setting, _, _, _ = row_settings[0]
+                    if setting.value_type == "separator":
+                        sep_lbl = QLabel(f"☼ {setting.label}")
+                        sep_lbl.setStyleSheet(
+                            "font-weight: bold; font-size: 13px; "
+                            "padding: 6px 0 2px 0;")
+                        layout.addWidget(sep_lbl)
+                        disable_widgets.append(sep_lbl)
+                        continue
+                    row_widget = QWidget()
+                    inner = QHBoxLayout(row_widget)
+                    inner.setContentsMargins(0, 0, 0, 0)
+                    inner.setSpacing(15)
+                    lbl = QLabel(setting.label + " :")
+                    lbl.setFixedWidth(100)
+                    lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    hint_text = setting.description or setting.label
+                    self._register_hint(lbl, hint_text)
+                    disable_widgets.append(lbl)
+                    control = create_control(setting, level=2)
+                    if isinstance(control, (QSpinBox, QComboBox)):
+                        control.setFocusPolicy(Qt.StrongFocus)
+                    self._register_hint(control, hint_text)
+                    disable_widgets.append(control)
+                    controls[setting.key] = control
+                    self._register_nested_hints(setting, control)
+                    inner.addWidget(lbl)
+                    inner.addWidget(control, 1)
+                    layout.addWidget(row_widget)
+                    disable_widgets.append(row_widget)
+                else:
+                    row_widget = QWidget()
+                    row_layout = QGridLayout(row_widget)
+                    row_layout.setContentsMargins(0, 0, 0, 0)
+                    row_layout.setHorizontalSpacing(15)
+                    row_layout.setVerticalSpacing(0)
+                    total_cols = max(tc for _, tc, _, _ in row_settings)
+                    col_map = {}
+                    for setting, tc, ci, sp in row_settings:
+                        col_map[ci - 1] = (setting, tc, ci, sp)
+                    uniform_min_col_w = 100 + 15 + 60
+                    for c in range(total_cols):
+                        entry = col_map.get(c)
+                        if isinstance(entry, tuple):
+                            setting, tc, ci, sp = entry
+                            col_widget = QWidget()
+                            inner = QHBoxLayout(col_widget)
+                            inner.setContentsMargins(0, 0, 0, 0)
+                            inner.setSpacing(15)
+                            lbl = QLabel(setting.label + " :")
+                            lbl.setFixedWidth(100)
+                            lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                            hint_text = setting.description or setting.label
+                            self._register_hint(lbl, hint_text)
+                            disable_widgets.append(lbl)
+                            control = create_control(setting, level=2)
+                            if isinstance(control, (QSpinBox, QComboBox)):
+                                control.setFocusPolicy(Qt.StrongFocus)
+                            self._register_hint(control, hint_text)
+                            disable_widgets.append(control)
+                            controls[setting.key] = control
+                            self._register_nested_hints(setting, control)
+                            inner.addWidget(lbl)
+                            inner.addWidget(control, 1)
+                            row_layout.addWidget(col_widget, 0, c, 1, sp)
+                            disable_widgets.append(col_widget)
+                            for gap in range(1, sp):
+                                col_map[ci - 1 + gap] = "FILLED"
+                        elif c not in col_map:
+                            ph = QWidget()
+                            ph.setSizePolicy(QSizePolicy.Expanding,
+                                             QSizePolicy.Preferred)
+                            row_layout.addWidget(ph, 0, c)
+                    for c in range(total_cols):
+                        row_layout.setColumnMinimumWidth(c, uniform_min_col_w)
+                        row_layout.setColumnStretch(c, 1)
+                    layout.addWidget(row_widget)
 
             self.module_controls[module.name] = controls
             self.module_enabled[module.name] = enabled
@@ -715,7 +770,6 @@ class TaskSettingsTab(QWidget):
         for cb in cbs:
             cb.setEnabled(enabled)
         font = name_item.font()
-        font.setBold(enabled)
         font.setStrikeOut(not enabled)
         name_item.setFont(font)
         from PySide6.QtGui import QColor

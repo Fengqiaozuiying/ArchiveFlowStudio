@@ -65,28 +65,24 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                     message="全局时长阈值必须是整数",
                 ))
 
-    tasks_obj = values.get("tasks") or {}
-    if not isinstance(tasks_obj, dict):
-        return errors
-
-    mark_depth = tasks_obj.get("markDepth")
+    mark_depth = values.get("markDepth")
     if mark_depth is not None and mark_depth != "":
         try:
             d = int(mark_depth)
             if d < 0 or d > 10:
                 errors.append(
                     ValidationError(
-                        key="tasks.markDepth",
+                        key="markDepth",
                         message="标记文件位置深度应在 0 ~ 10 之间",
                     ))
         except (ValueError, TypeError):
             errors.append(
                 ValidationError(
-                    key="tasks.markDepth",
+                    key="markDepth",
                     message="标记文件位置深度必须是整数",
                 ))
 
-    task_lists = tasks_obj.get("task_lists", [])
+    task_lists = values.get("task_lists", [])
     if not isinstance(task_lists, list):
         return errors
 
@@ -94,7 +90,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     for idx, task in enumerate(task_lists):
         if not isinstance(task, dict):
             continue
-        scope = f"tasks.task_lists[{idx}]"
+        scope = f"task_lists[{idx}]"
 
         name = str(task.get("name", "") or "").strip()
         if name.startswith("-"):
@@ -160,7 +156,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     if min_depth is not None and min_depth <= mark_depth:
         errors.append(
             ValidationError(
-                key="tasks.markDepth",
+                key="markDepth",
                 message=f"标记文件位置深度 {mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
             ))
 
@@ -183,9 +179,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(folder.m_time))}",
             level='debug')
 
-    tasks_def = settings.get("tasks") or {"task_lists": [], "markDepth": 0}
-    raw_tasks = tasks_def.get("task_lists", [])
-    mark_depth = int(tasks_def.get("markDepth", 0))
+    raw_tasks = settings.get("task_lists", [])
+    mark_depth = int(settings.get("markDepth", 0))
 
     if ctx.debug:
         ctx.log(
@@ -254,80 +249,68 @@ MODULE = ModuleDefinition(
     description="按匹配规则处理文件或文件夹，支持复制、删除、剪切等操作，通过正则匹配定位目标文件。",
     settings=[
         SettingDefinition(
-            "tasks",
-            "任务配置",
-            "object",
-            default={
-                "task_lists": [],
-                "markDepth": 0
-            },
-            description="配置文件处理任务列表和标记文件深度。包含任务列表和标记文件位置深度两个子项。",
-            schema=[
-                SettingDefinition(
-                    "markDepth",
-                    "标记文件位置深度",
-                    "integer",
-                    0,
-                    description=
-                    "标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。"),
-                SettingDefinition(
-                    "task_lists",
-                    "任务列表",
-                    "list",
-                    default=[],
-                    item_label="任务",
-                    add_label="+ 添加 处理任务",
-                    description="定义文件处理规则列表，每个任务可按正则匹配文件并执行复制/删除/剪切操作。",
-                    schema=[
-                        SettingDefinition(
-                            "name",
-                            "任务名称",
-                            "string",
-                            "",
-                            description=
-                            "任务名称，用于标记文件追踪执行进度。以 '-' 开头可禁用该任务，不会被加载执行。"),
-                        SettingDefinition(
-                            "action",
-                            "执行操作",
-                            "choice",
-                            "copy",
-                            choices=["copy", "delete", "cut"],
-                            description=
-                            "对匹配文件执行的操作类型。copy = 复制到目标目录，delete = 直接删除文件，cut = 剪切（复制后删除源文件）。"
-                        ),
-                        SettingDefinition(
-                            "remaining",
-                            "文件时长阈值(S)",
-                            "integer",
-                            0,
-                            description=
-                            "文件最后一次修改至今需经过的最少秒数。0 表示使用全局 time_threshold 的值。设为正数则以此任务自己的阈值为准。"
-                        ),
-                        SettingDefinition(
-                            "matchs",
-                            "正则匹配数组",
-                            "list",
-                            default=[],
-                            description=
-                            "按目录层级渐进的正则表达式列表。每一层对应源目录下的一级子目录。留空则匹配该层所有文件/文件夹。"
-                        ),
-                        SettingDefinition(
-                            "targetDir",
-                            "目标目录路径",
-                            "path",
-                            "",
-                            description=
-                            "复制或剪切操作的目标文件夹路径。仅当 action 为 copy 或 cut 时生效。留空则操作将无法执行。",
-                            path_mode="directory"),
-                    ]),
-            ]),
-        SettingDefinition(
             "time_threshold",
             "全局时长阈值(S)",
             "integer",
             10,
-            description="文件最后一次修改至今需经过的最少秒数，作为所有任务的默认时长阈值。仅当任务自身的文件时长阈值为 0 时生效。"
-        ),
+            description=
+            "文件最后一次修改至今需经过的最少秒数，作为所有任务的默认时长阈值。仅当任务自身的文件时长阈值为 0 时生效。",
+            grid=(2, 1)),
+        SettingDefinition(
+            "markDepth",
+            "标记文件位置深度",
+            "integer",
+            0,
+            description="标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。",
+            grid=(2, 2)),
+        SettingDefinition(
+            "task_lists",
+            "任务配置列表",
+            "list",
+            default=[],
+            item_label="任务",
+            add_label="+ 添加 处理任务",
+            description="定义文件处理规则列表，每个任务可按正则匹配文件并执行复制/删除/剪切操作。",
+            schema=[
+                SettingDefinition(
+                    "name",
+                    "任务名称",
+                    "string",
+                    "",
+                    description="任务名称，用于标记文件追踪执行进度。以 '-' 开头可禁用该任务，不会被加载执行。"),
+                SettingDefinition(
+                    "action",
+                    "执行操作",
+                    "choice",
+                    "copy",
+                    choices=["copy", "delete", "cut"],
+                    description=
+                    "对匹配文件执行的操作类型。copy = 复制到目标目录，delete = 直接删除文件，cut = 剪切（复制后删除源文件）。"
+                ),
+                SettingDefinition(
+                    "remaining",
+                    "文件时长阈值(S)",
+                    "integer",
+                    0,
+                    description=
+                    "文件最后一次修改至今需经过的最少秒数。0 表示使用全局 time_threshold 的值。设为正数则以此任务自己的阈值为准。"
+                ),
+                SettingDefinition(
+                    "matchs",
+                    "正则匹配数组",
+                    "list",
+                    default=[],
+                    description=
+                    "按目录层级渐进的正则表达式列表。每一层对应源目录下的一级子目录。留空则匹配该层所有文件/文件夹。"),
+                SettingDefinition(
+                    "targetDir",
+                    "目标目录路径",
+                    "path",
+                    "",
+                    description=
+                    "复制或剪切操作的目标文件夹路径。仅当 action 为 copy 或 cut 时生效。留空则操作将无法执行。",
+                    path_mode="directory"),
+            ]),
     ],
     execute=execute,
     order=10,
