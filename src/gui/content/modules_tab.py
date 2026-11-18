@@ -16,6 +16,7 @@ from ..widgets import create_control, read_control
 from ...core.core_Modules import ModuleRegistry, SettingDefinition, group_settings_into_rows
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
+from ...utils.translator import tr as translate
 
 
 # =====================================================================
@@ -515,6 +516,30 @@ class ModuleEditPage(_ModulePageBase):
                 self.task_controller.save_task(task_id)
 
     # ---- 安装 / 卸载 ----
+    def _translate_install_message(self, message: str) -> str:
+        failure_prefix = "安装失败: "
+        if message.startswith(failure_prefix):
+            detail = self._translate_install_detail(
+                message[len(failure_prefix):])
+            return translate("ModuleEditPage", "安装失败: %1", detail)
+        return self._translate_install_detail(message)
+
+    def _translate_install_detail(self, detail: str) -> str:
+        dynamic_messages = (
+            ("不安全的压缩包路径: ", "不安全的压缩包路径: %1"),
+            ("压缩包包含符号链接: ", "压缩包包含符号链接: %1"),
+            ("压缩包路径超出目标目录: ", "压缩包路径超出目标目录: %1"),
+            ("模块导入失败: ", "模块导入失败: %1"),
+            ("依赖安装目录无效: ", "依赖安装目录无效: %1"),
+            ("wheel 路径无效: ", "wheel 路径无效: %1"),
+            ("wheel 安装路径无效: ", "wheel 安装路径无效: %1"),
+        )
+        for prefix, template in dynamic_messages:
+            if detail.startswith(prefix):
+                return translate("ModuleEditPage", template,
+                                 detail[len(prefix):])
+        return translate("ModuleEditPage", detail)
+
     def _on_install_module(self):
         # ---- 密码管控验证 ----
         try:
@@ -530,16 +555,52 @@ class ModuleEditPage(_ModulePageBase):
         if not archive:
             return
 
-        ok, msg, mod_name = self._registry.install_module(archive)
+        reply = QMessageBox.warning(
+            self,
+            self.tr("信任插件代码"),
+            self.tr(
+                "该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。\n\n请仅安装来自可信来源的模块。是否继续？"
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        ok, msg, mod_name = self._registry.install_module(
+            archive, trusted=True)
         if ok:
-            QMessageBox.information(self, self.tr("安装成功"), msg)
+            if mod_name:
+                display_name = self._registry.get(mod_name).display_name
+                dependency_stats = msg.rsplit("已安装依赖：", 1)[-1]
+                installed_count, separator, skipped_text = (
+                    dependency_stats.partition(" 个，跳过："))
+                skipped_suffix = " 个。"
+                skipped_count = (
+                    skipped_text[:-len(skipped_suffix)]
+                    if skipped_text.endswith(skipped_suffix) else "")
+                if (separator and installed_count.isdigit()
+                        and skipped_count.isdigit()):
+                    success_message = translate(
+                        "ModuleEditPage",
+                        "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。",
+                        display_name, installed_count, skipped_count)
+                else:
+                    success_message = translate(
+                        "ModuleEditPage",
+                        "模块 %1 安装成功。", display_name)
+            else:
+                success_message = translate("ModuleEditPage", "安装成功。")
+            QMessageBox.information(self, self.tr("安装成功"),
+                                    success_message)
             ModuleRegistry.invalidate_cache()
             self._registry.discover()
             self.refresh_all()
             if hasattr(self, "_on_modules_changed"):
                 self._on_modules_changed()
         else:
-            QMessageBox.critical(self, self.tr("安装失败"), msg)
+            QMessageBox.critical(self, self.tr("安装失败"),
+                                 self._translate_install_message(msg))
 
     def _on_uninstall_module(self):
         # ---- 密码管控验证 ----

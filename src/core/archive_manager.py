@@ -23,6 +23,21 @@ from .core_Modules import ModuleRegistry
 from ..utils.animate import animate
 
 
+def _set_windows_console_title(title: str, logger: logging.Logger) -> None:
+    import ctypes
+
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        set_console_title = kernel32.SetConsoleTitleW
+        set_console_title.argtypes = [ctypes.c_wchar_p]
+        set_console_title.restype = ctypes.c_int
+        if not set_console_title(title):
+            logger.warning("设置控制台标题失败，Windows 错误码: %s",
+                           ctypes.get_last_error())
+    except OSError as exc:
+        logger.warning("设置控制台标题失败: %s", exc)
+
+
 class ArchiveInterruptedError(Exception):
     """模块执行过程中被强制中断时抛出"""
 
@@ -416,8 +431,8 @@ class LogArchiveManager:
 
         # 控制台标题
         title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
-        if sys.platform == 'win32':
-            os.system(f"title {title}")
+        if sys.platform == 'win32' and self.module_context.backend == 'cli':
+            _set_windows_console_title(title, self.logger)
 
         # 锁文件
         self.lockTXT = os.path.join(task_config.directory,

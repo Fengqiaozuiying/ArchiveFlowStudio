@@ -90,7 +90,7 @@ class TaskSettingsTab(QWidget):
         if event.type() == QEvent.Enter:
             hint = self._hint_map.get(obj)
             if hint:
-                self.hint_label.setText(hint)
+                self.hint_label.setText(hint() if callable(hint) else hint)
             return False
         if event.type() == QEvent.Leave:
             self.hint_label.setText(self.tr("将鼠标悬停在设置项或按钮上方以获取提示"))
@@ -356,7 +356,7 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(self.machine_name_label, 0, 0)
         self._register_hint(
             self.machine_name_label,
-            self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
+            lambda: self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
         self.machine_name_edit = QLineEdit()
         self.machine_name_edit.setPlaceholderText(
@@ -364,12 +364,12 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(self.machine_name_edit, 0, 1, 1, 3)
         self._register_hint(
             self.machine_name_edit,
-            self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
+            lambda: self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
         self.max_runtime_label = QLabel(self.tr("单次运行时间上限(秒):"))
         layout.addWidget(self.max_runtime_label, 1, 0)
         self._register_hint(self.max_runtime_label,
-                            self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
+                            lambda: self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
 
         self.max_runtime_spin = NoWheelSpinBox()
         self.max_runtime_spin.setRange(0, 86400)
@@ -377,13 +377,13 @@ class TaskSettingsTab(QWidget):
         self.max_runtime_spin.setValue(0)
         layout.addWidget(self.max_runtime_spin, 1, 1)
         self._register_hint(self.max_runtime_spin,
-                            self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
+                            lambda: self.tr("限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。"))
 
         self.schedule_label = QLabel(self.tr("循环时间:"))
         layout.addWidget(self.schedule_label, 2, 0)
         self._register_hint(
             self.schedule_label,
-            self.tr(
+            lambda: self.tr(
                 "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。"))
 
         self.schedule_spin = NoWheelSpinBox()
@@ -392,7 +392,7 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(self.schedule_spin, 2, 1)
         self._register_hint(
             self.schedule_spin,
-            self.tr(
+            lambda: self.tr(
                 "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。"))
 
         self.schedule_check = SVGCheckBox(self.tr("使用全局设置"))
@@ -400,20 +400,22 @@ class TaskSettingsTab(QWidget):
             self._on_use_global_schedule_toggled)
         layout.addWidget(self.schedule_check, 2, 2)
         self._register_hint(self.schedule_check,
-                            self.tr("勾选后将使用全局设置页中配置的循环时间，本任务自己的循环时间设置将被忽略。"))
+                            lambda: self.tr("勾选后将使用全局设置页中配置的循环时间，本任务自己的循环时间设置将被忽略。"))
 
         self.schedule_unit_label = QLabel(self.tr("(秒)"))
         layout.addWidget(self.schedule_unit_label, 2, 3)
 
         self.adv_label = QLabel(self.tr("高级设置:"))
         layout.addWidget(self.adv_label, 3, 0)
-        self._register_hint(self.adv_label, self.tr("调试模式可输出更详细的运行日志，方便排查问题。"))
+        self._register_hint(
+            self.adv_label,
+            lambda: self.tr("调试模式可输出更详细的运行日志，方便排查问题。"))
 
         adv_layout = QHBoxLayout()
         self.debug_check = SVGCheckBox(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
         self._register_hint(self.debug_check,
-                            self.tr("启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。"))
+                            lambda: self.tr("启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。"))
         adv_layout.addWidget(self.debug_check)
         adv_layout.addStretch()
         layout.addLayout(adv_layout, 3, 1, 1, 3)
@@ -434,14 +436,14 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(self.source_dir_label, 0, 0)
         self._register_hint(
             self.source_dir_label,
-            self.tr("任务需要处理的根文件夹路径。程序会从该路径开始递归扫描子目录，所有发现的文件和子文件夹将作为模块的输入。"))
+            lambda: self.tr("任务需要处理的根文件夹路径。程序会从该路径开始递归扫描子目录，所有发现的文件和子文件夹将作为模块的输入。"))
 
         self.source_dir_edit = QLineEdit()
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         layout.addWidget(self.source_dir_edit, 0, 1, 1, 2)
         self._register_hint(
             self.source_dir_edit,
-            self.tr("任务需要处理的根文件夹路径。程序会从该路径开始递归扫描子目录，所有发现的文件和子文件夹将作为模块的输入。"))
+            lambda: self.tr("任务需要处理的根文件夹路径。程序会从该路径开始递归扫描子目录，所有发现的文件和子文件夹将作为模块的输入。"))
 
         self.browse_source_btn = QPushButton(self.tr("浏览..."))
         self.browse_source_btn.setFixedWidth(72)
@@ -449,13 +451,13 @@ class TaskSettingsTab(QWidget):
             lambda: self._browse_directory(self.source_dir_edit))
         layout.addWidget(self.browse_source_btn, 0, 3)
         self._register_hint(self.browse_source_btn,
-                            self.tr("打开文件夹选择对话框，快速定位源文件夹路径。"))
+                            lambda: self.tr("打开文件夹选择对话框，快速定位源文件夹路径。"))
 
         self.list_depth_label = QLabel(self.tr("文件索引深度:"))
         layout.addWidget(self.list_depth_label, 1, 0)
         self._register_hint(
             self.list_depth_label,
-            self.tr("递归扫描子目录的最大层数。1 表示只扫描源文件夹本身，2 表示包括一级子文件夹，以此类推。范围 1 ~ 10。"))
+            lambda: self.tr("递归扫描子目录的最大层数。1 表示只扫描源文件夹本身，2 表示包括一级子文件夹，以此类推。范围 1 ~ 10。"))
 
         self.list_depth_spin = NoWheelSpinBox()
         self.list_depth_spin.setRange(1, 10)
@@ -463,7 +465,7 @@ class TaskSettingsTab(QWidget):
         layout.addWidget(self.list_depth_spin, 1, 1)
         self._register_hint(
             self.list_depth_spin,
-            self.tr("递归扫描子目录的最大层数。1 表示只扫描源文件夹本身，2 表示包括一级子文件夹，以此类推。范围 1 ~ 10。"))
+            lambda: self.tr("递归扫描子目录的最大层数。1 表示只扫描源文件夹本身，2 表示包括一级子文件夹，以此类推。范围 1 ~ 10。"))
 
         self.list_depth_hint_label = QLabel(self.tr("(递归扫描子目录的最大层数)"))
         layout.addWidget(self.list_depth_hint_label, 1, 2, 1, 2)
@@ -476,12 +478,13 @@ class TaskSettingsTab(QWidget):
     def _create_process_group(self) -> QGroupBox:
         group = QGroupBox(self.tr("⚙️ 处理"))
         group.setObjectName("section_group")
-        hint = QLabel(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
-        hint.setProperty("class", "hint_text")
-        hint.setWordWrap(True)
+        self.process_hint_label = QLabel(
+            self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
+        self.process_hint_label.setProperty("class", "hint_text")
+        self.process_hint_label.setWordWrap(True)
         layout = QVBoxLayout(group)
         layout.setSpacing(17)
-        layout.addWidget(hint)
+        layout.addWidget(self.process_hint_label)
         return group
 
     def _register_nested_hints(self, setting_def, control_widget):
@@ -570,7 +573,8 @@ class TaskSettingsTab(QWidget):
                 self.tr("继续下一个模块"),
                 self.tr("跳过该文件剩余模块"),
             ])
-            self._register_hint(fail_combo, self.tr("当前模块执行失败时的处理策略。"))
+            self._register_hint(fail_combo,
+                                self.tr("当前模块执行失败时的处理策略。"))
             header_inner.addWidget(fail_lbl)
             header_inner.addWidget(fail_combo)
             layout.addWidget(header_row)
@@ -621,22 +625,25 @@ class TaskSettingsTab(QWidget):
                     cb_succ = SVGCheckBox()
                     cb_succ.setProperty("class", "dep_cb")
                     self._register_hint(
-                        cb_succ, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
+                        cb_succ, self.tr("若 %1 执行失败则跳过本模块",
+                                         pm.display_name))
                     table.setCellWidget(i, 1, _center_widget(cb_succ))
                     dep_success_map[pm.name] = cb_succ
 
                     cb_comp = SVGCheckBox()
                     cb_comp.setProperty("class", "dep_cb")
                     self._register_hint(
-                        cb_comp, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
+                        cb_comp, self.tr("若 %1 未全部完成则跳过本模块",
+                                         pm.display_name))
                     table.setCellWidget(i, 2, _center_widget(cb_comp))
                     dep_completion_map[pm.name] = cb_comp
 
                     cb_fresh = SVGCheckBox()
                     cb_fresh.setProperty("class", "dep_cb")
                     self._register_hint(
-                        cb_fresh,
-                        self.tr("若 %1 完成后有新文件变更则跳过本模块", pm.display_name))
+                        cb_fresh, self.tr(
+                            "若 %1 完成后有新文件变更则跳过本模块",
+                            pm.display_name))
                     table.setCellWidget(i, 3, _center_widget(cb_fresh))
                     dep_freshness_map[pm.name] = cb_fresh
 
@@ -671,7 +678,7 @@ class TaskSettingsTab(QWidget):
                 if len(row_settings) == 1:
                     setting, _, _, _ = row_settings[0]
                     if setting.value_type == "separator":
-                        sep_lbl = QLabel(f"☼ {setting.label}")
+                        sep_lbl = QLabel(f"𐓏 {setting.label}")
                         sep_lbl.setStyleSheet(
                             "font-weight: bold; font-size: 13px; "
                             "padding: 6px 0 2px 0;")
@@ -731,6 +738,10 @@ class TaskSettingsTab(QWidget):
                                     control,
                                 (QSpinBox, QDoubleSpinBox, QComboBox)):
                                 control.setFocusPolicy(Qt.StrongFocus)
+                                control.setMinimumWidth(control_min)
+                                control.setSizePolicy(
+                                    QSizePolicy.Ignored,
+                                    control.sizePolicy().verticalPolicy())
                             self._register_hint(control, hint_text)
                             disable_widgets.append(control)
                             controls[setting.key] = control
@@ -945,7 +956,7 @@ class TaskSettingsTab(QWidget):
         self.cleanup_check.toggled.connect(self._update_cleanup_state)
         self._register_hint(
             self.cleanup_check,
-            self.tr("所有模块执行完毕后，自动清理扫描过程中产生的空文件夹。常用于文件归档后清理遗留空目录。"))
+            lambda: self.tr("所有模块执行完毕后，自动清理扫描过程中产生的空文件夹。常用于文件归档后清理遗留空目录。"))
         layout.addWidget(self.cleanup_check)
 
         self.cleanup_box = QGroupBox(self.tr("清理空文件夹设置"))
@@ -958,7 +969,7 @@ class TaskSettingsTab(QWidget):
         cleanup_layout.addWidget(self.cleanup_depth_label, 0, 0)
         self._register_hint(
             self.cleanup_depth_label,
-            self.tr("清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。"))
+            lambda: self.tr("清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。"))
 
         self.cleanup_depth_spin = NoWheelSpinBox()
         self.cleanup_depth_spin.setRange(1, 10)
@@ -966,13 +977,13 @@ class TaskSettingsTab(QWidget):
         cleanup_layout.addWidget(self.cleanup_depth_spin, 0, 1)
         self._register_hint(
             self.cleanup_depth_spin,
-            self.tr("清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。"))
+            lambda: self.tr("清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。"))
 
         self.cleanup_blacklist_label = QLabel(self.tr("文件夹黑名单 (跳过):"))
         cleanup_layout.addWidget(self.cleanup_blacklist_label, 1, 0)
         self._register_hint(
             self.cleanup_blacklist_label,
-            self.tr("包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。"))
+            lambda: self.tr("包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。"))
 
         self.cleanup_blacklist_edit = QLineEdit()
         self.cleanup_blacklist_edit.setPlaceholderText(
@@ -980,7 +991,7 @@ class TaskSettingsTab(QWidget):
         cleanup_layout.addWidget(self.cleanup_blacklist_edit, 1, 1)
         self._register_hint(
             self.cleanup_blacklist_edit,
-            self.tr("包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。"))
+            lambda: self.tr("包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。"))
 
         layout.addWidget(self.cleanup_box)
 
@@ -989,7 +1000,7 @@ class TaskSettingsTab(QWidget):
         self.log_save_check.toggled.connect(self._update_log_save_state)
         self._register_hint(
             self.log_save_check,
-            self.tr("勾选后每次运行的完整日志将保存到文件，方便事后排查问题。日志文件名会自动带时间戳。"))
+            lambda: self.tr("勾选后每次运行的完整日志将保存到文件，方便事后排查问题。日志文件名会自动带时间戳。"))
         layout.addWidget(self.log_save_check)
 
         self.log_box = QGroupBox(self.tr("日志保存设置"))
@@ -1001,7 +1012,7 @@ class TaskSettingsTab(QWidget):
         self.log_save_path_label = QLabel(self.tr("保存路径:"))
         log_layout.addWidget(self.log_save_path_label, 0, 0)
         self._register_hint(self.log_save_path_label,
-                            self.tr("日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。"))
+                            lambda: self.tr("日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。"))
 
         self.log_save_path_edit = QLineEdit()
         self.log_save_path_edit.setPlaceholderText(
@@ -1009,7 +1020,7 @@ class TaskSettingsTab(QWidget):
         self.log_save_path_edit.setEnabled(False)
         log_layout.addWidget(self.log_save_path_edit, 0, 1)
         self._register_hint(self.log_save_path_edit,
-                            self.tr("日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。"))
+                            lambda: self.tr("日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。"))
 
         self.log_browse_btn = QPushButton(self.tr("浏览..."))
         self.log_browse_btn.setFixedWidth(72)
@@ -1018,7 +1029,7 @@ class TaskSettingsTab(QWidget):
         self.log_browse_btn.setEnabled(False)
         log_layout.addWidget(self.log_browse_btn, 0, 2)
         self._register_hint(self.log_browse_btn,
-                            self.tr("打开文件夹选择对话框，自定义日志保存位置。"))
+                            lambda: self.tr("打开文件夹选择对话框，自定义日志保存位置。"))
 
         layout.addWidget(self.log_box)
 
@@ -1681,19 +1692,29 @@ class TaskSettingsTab(QWidget):
         self.hint_label.setText(self.tr("将鼠标悬停在设置项或按钮上方以获取提示"))
 
         self.general_group.setTitle(self.tr("通用"))
+        self.machine_name_label.setText(self.tr("名称:"))
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
+        self.schedule_label.setText(self.tr("循环时间:"))
         self.schedule_check.setText(self.tr("使用全局设置"))
+        self.schedule_unit_label.setText(self.tr("(秒)"))
+        self.adv_label.setText(self.tr("高级设置:"))
         self.debug_check.setText(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
         self.max_runtime_label.setText(self.tr("单次运行时间上限(秒):"))
         self.max_runtime_spin.setSpecialValueText(self.tr("不限制"))
 
         self.start_group.setTitle(self.tr("开始"))
+        self.source_dir_label.setText(self.tr("源文件夹路径 *:"))
         self.source_dir_edit.setPlaceholderText(self.tr("选择需要处理的源文件夹"))
         self.browse_source_btn.setText(self.tr("浏览..."))
+        self.list_depth_label.setText(self.tr("文件索引深度:"))
+        self.list_depth_hint_label.setText(
+            self.tr("(递归扫描子目录的最大层数)"))
 
         self.process_group.setTitle(self.tr("处理"))
+        self.process_hint_label.setText(
+            self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
 
         for i, module in enumerate(ModuleRegistry().discover()):
             if i < len(self.module_groups):
@@ -1711,11 +1732,14 @@ class TaskSettingsTab(QWidget):
         self.cleanup_check.setText(self.tr("清理空文件夹"))
         self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_box.setTitle(self.tr("清理空文件夹设置"))
+        self.cleanup_depth_label.setText(self.tr("清理深度:"))
+        self.cleanup_blacklist_label.setText(self.tr("文件夹黑名单 (跳过):"))
         self.cleanup_blacklist_edit.setPlaceholderText(
             self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
         self.log_save_check.setText(self.tr("保存日志到文件"))
         self.log_save_check.setToolTip(self.tr("勾选后任务日志将保存到指定路径"))
         self.log_box.setTitle(self.tr("日志保存设置"))
+        self.log_save_path_label.setText(self.tr("保存路径:"))
         self.log_save_path_edit.setPlaceholderText(
             self.tr("留空使用默认路径 (全局log路径\\任务名\\)"))
         self.log_browse_btn.setText(self.tr("浏览..."))

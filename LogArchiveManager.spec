@@ -51,7 +51,6 @@ a = Analysis(
         'PIL',
         'psutil',
         'flask',
-        'flask_cors',
     ],
     hookspath=[],
     hooksconfig={},

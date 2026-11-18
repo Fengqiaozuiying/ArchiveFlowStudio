@@ -111,7 +111,7 @@ class GlobalSettings:
 
     # Web 监控服务
     web_server_enabled: bool = False  # 是否启动 Web 监控服务
-    web_server_host: str = "0.0.0.0"  # 监听地址 (0.0.0.0 允许局域网)
+    web_server_host: str = "127.0.0.1"  # 默认仅允许本机访问
     web_server_port: int = 8765  # 监听端口
 
     # Debug / 性能追踪
@@ -193,7 +193,7 @@ class GlobalSettings:
                    sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
                    sidebar_show_logo=data.get('sidebar_show_logo', True),
                    web_server_enabled=data.get('web_server_enabled', False),
-                   web_server_host=data.get('web_server_host', '0.0.0.0'),
+                   web_server_host=data.get('web_server_host', '127.0.0.1'),
                    web_server_port=data.get('web_server_port', 8765),
                    debug_mode=data.get('debug_mode', False),
                    auto_startup=data.get('auto_startup', False),

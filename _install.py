@@ -12,7 +12,12 @@ for pkg in [
         r"dist\test_module.ygtpkg",
         r"dist\image_compressor.ygtpkg",
 ]:
-    ok, msg, name = r.install_module(pkg)
+    if input(
+            f"{pkg} contains executable Python code. Only continue if trusted. Install? [y/N] "
+    ).strip().lower() not in ("y", "yes"):
+        continue
+
+    ok, msg, name = r.install_module(pkg, trusted=True)
     print(f"{'✅' if ok else '❌'} {pkg.split(chr(92))[-1]}")
     print(f"   {msg}")
     print()

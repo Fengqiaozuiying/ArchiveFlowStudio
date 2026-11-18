@@ -4,6 +4,7 @@
 """
 
 import json
+from typing import Callable
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QComboBox, QGroupBox, QGridLayout,
@@ -52,15 +53,15 @@ class SettingsTab(QWidget):
         get_theme_manager().theme_changed.connect(self._on_app_theme_changed)
         self._update_save_btn_style()
 
-    def _register_hint(self, widget, text: str):
-        self._hint_map[widget] = text
+    def _register_hint(self, widget, get_text: Callable[[], str]):
+        self._hint_map[widget] = get_text
         widget.installEventFilter(self)
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Enter:
-            hint = self._hint_map.get(obj)
-            if hint:
-                self.hint_label.setText(hint)
+            get_text = self._hint_map.get(obj)
+            if get_text:
+                self.hint_label.setText(get_text())
             return False
         if event.type() == QEvent.Leave:
             self.hint_label.setText(self.tr("将鼠标悬停在设置项上方以获取提示"))
@@ -190,8 +191,9 @@ class SettingsTab(QWidget):
 
         self.theme_label = QLabel(self.tr("主题模式:"))
         layout.addWidget(self.theme_label, 0, 0)
-        self._register_hint(self.theme_label,
-                            self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
+        self._register_hint(
+            self.theme_label,
+            lambda: self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
         self.theme_combo = QComboBox()
         self.theme_combo.addItems([
@@ -201,15 +203,16 @@ class SettingsTab(QWidget):
         ])
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
         layout.addWidget(self.theme_combo, 0, 1)
-        self._register_hint(self.theme_combo,
-                            self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
+        self._register_hint(
+            self.theme_combo,
+            lambda: self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
         self.sidebar_logo_check = SVGCheckBox(self.tr("侧边栏显示 GIF Logo"))
         self.sidebar_logo_check.setChecked(True)
         layout.addWidget(self.sidebar_logo_check, 1, 0, 1, 2)
         self._register_hint(
             self.sidebar_logo_check,
-            self.tr("勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
+            lambda: self.tr("勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
 
         return self.theme_group
 
@@ -221,7 +224,7 @@ class SettingsTab(QWidget):
         layout.addWidget(self.startup_label, 0, 0)
         self._register_hint(
             self.startup_label,
-            self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
+            lambda: self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
 
         self.startup_combo = QComboBox()
         self.startup_combo.addItems([
@@ -237,20 +240,20 @@ class SettingsTab(QWidget):
         layout.addWidget(self.startup_combo, 0, 1)
         self._register_hint(
             self.startup_combo,
-            self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
+            lambda: self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
 
         self.minimize_to_tray_check = SVGCheckBox(self.tr("关闭按钮最小化到系统托盘"))
         layout.addWidget(self.minimize_to_tray_check, 1, 0, 1, 2)
         self._register_hint(
             self.minimize_to_tray_check,
-            self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。"))
+            lambda: self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。"))
 
         self.auto_startup_check = SVGCheckBox(self.tr("开机自动启动软件"))
         self.auto_startup_check.setChecked(False)
         layout.addWidget(self.auto_startup_check, 2, 0, 1, 2)
         self._register_hint(
             self.auto_startup_check,
-            self.tr("勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。"))
+            lambda: self.tr("勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。"))
 
         return self.startup_group
 
@@ -260,7 +263,9 @@ class SettingsTab(QWidget):
 
         self.lang_label = QLabel(self.tr("界面语言:"))
         layout.addWidget(self.lang_label, 0, 0)
-        self._register_hint(self.lang_label, self.tr("切换界面显示语言。保存后将立即生效。"))
+        self._register_hint(
+            self.lang_label,
+            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
 
         self.lang_combo = QComboBox()
         self.lang_combo.addItems([
@@ -268,7 +273,9 @@ class SettingsTab(QWidget):
             self.tr("English (en_us)"),
         ])
         layout.addWidget(self.lang_combo, 0, 1)
-        self._register_hint(self.lang_combo, self.tr("切换界面显示语言。保存后将立即生效。"))
+        self._register_hint(
+            self.lang_combo,
+            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
 
         return self.lang_group
 
@@ -280,7 +287,7 @@ class SettingsTab(QWidget):
         layout.addWidget(self.schedule_label, 0, 0)
         self._register_hint(
             self.schedule_label,
-            self.tr(
+            lambda: self.tr(
                 "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。"))
 
         self.schedule_spin = NoWheelSpinBox()
@@ -288,7 +295,7 @@ class SettingsTab(QWidget):
         layout.addWidget(self.schedule_spin, 0, 1)
         self._register_hint(
             self.schedule_spin,
-            self.tr(
+            lambda: self.tr(
                 "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。"))
 
         return self.schedule_group
@@ -301,7 +308,7 @@ class SettingsTab(QWidget):
         layout.addWidget(self.max_parallel_label, 0, 0)
         self._register_hint(
             self.max_parallel_label,
-            self.tr(
+            lambda: self.tr(
                 "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
 
         self.max_parallel_spin = NoWheelSpinBox()
@@ -309,14 +316,15 @@ class SettingsTab(QWidget):
         layout.addWidget(self.max_parallel_spin, 0, 1)
         self._register_hint(
             self.max_parallel_spin,
-            self.tr(
+            lambda: self.tr(
                 "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
 
         self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
         layout.addWidget(self.max_completed_label, 1, 0)
         self._register_hint(
             self.max_completed_label,
-            self.tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
+            lambda: self.tr(
+                "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
 
         self.max_completed_spin = NoWheelSpinBox()
         self.max_completed_spin.setRange(0, 9999)
@@ -324,13 +332,15 @@ class SettingsTab(QWidget):
         layout.addWidget(self.max_completed_spin, 1, 1)
         self._register_hint(
             self.max_completed_spin,
-            self.tr("超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
+            lambda: self.tr(
+                "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
 
         self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
         layout.addWidget(self.max_log_lines_label, 2, 0)
         self._register_hint(
             self.max_log_lines_label,
-            self.tr("运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
+            lambda: self.tr(
+                "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
         self.max_log_lines_spin = NoWheelSpinBox()
         self.max_log_lines_spin.setRange(50, 50000)
@@ -338,15 +348,15 @@ class SettingsTab(QWidget):
         layout.addWidget(self.max_log_lines_spin, 2, 1)
         self._register_hint(
             self.max_log_lines_spin,
-            self.tr("运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
+            lambda: self.tr(
+                "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
         self.log_dir_label = QLabel(self.tr("日志保存目录:"))
         layout.addWidget(self.log_dir_label, 3, 0)
         self._register_hint(
             self.log_dir_label,
-            self.
-            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
-               ))
+            lambda: self.tr(
+                "指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"))
 
         log_dir_row = QHBoxLayout()
         self.log_dir_edit = QLineEdit()
@@ -379,9 +389,8 @@ class SettingsTab(QWidget):
         layout.addWidget(log_wrap, 3, 1)
         self._register_hint(
             self.log_dir_edit,
-            self.
-            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
-               ))
+            lambda: self.tr(
+                "指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"))
 
         return self.task_mgmt_group
 
@@ -402,32 +411,26 @@ class SettingsTab(QWidget):
         layout.addWidget(self.web_enabled_check, 0, 0, 1, 2)
         self._register_hint(
             self.web_enabled_check,
-            self.
-            tr("启用后将在后台启动一个轻量级 Web 服务，同局域网内的其他设备 (手机/平板/其他电脑) 可通过浏览器实时查看当前电脑的悬浮窗口数据，包括任务进度、CPU/内存/网络曲线、硬盘容量等。\n\n保存设置后需重启软件生效。"
-               ))
+            lambda: self.tr("启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。"))
 
         self.web_host_label = QLabel(self.tr("监听地址:"))
         layout.addWidget(self.web_host_label, 1, 0)
         self._register_hint(
             self.web_host_label,
-            self.
-            tr("0.0.0.0 = 允许局域网内所有设备访问 (推荐)\n127.0.0.1 = 仅本机浏览器可访问 (更安全)\n\n保存设置后需重启软件生效。"
-               ))
+            lambda: self.tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"))
 
-        self.web_host_edit = QLineEdit("0.0.0.0")
+        self.web_host_edit = QLineEdit("127.0.0.1")
         self.web_host_edit.setFixedWidth(180)
         layout.addWidget(self.web_host_edit, 1, 1)
         self._register_hint(
             self.web_host_edit,
-            self.
-            tr("0.0.0.0 = 允许局域网内所有设备访问 (推荐)\n127.0.0.1 = 仅本机浏览器可访问 (更安全)\n\n保存设置后需重启软件生效。"
-               ))
+            lambda: self.tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"))
 
         self.web_port_label = QLabel(self.tr("监听端口:"))
         layout.addWidget(self.web_port_label, 2, 0)
         self._register_hint(
             self.web_port_label,
-            self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+            lambda: self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
 
         from ..widgets.spinbox import NoWheelSpinBox
         self.web_port_spin = NoWheelSpinBox()
@@ -437,10 +440,10 @@ class SettingsTab(QWidget):
         layout.addWidget(self.web_port_spin, 2, 1)
         self._register_hint(
             self.web_port_spin,
-            self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+            lambda: self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
 
         self.web_info_label = QLabel(
-            self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
+            self.tr("💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
         self.web_info_label.setStyleSheet(
             "color: #e67e22; font-size: 11px; padding: 4px 0;")
         self.web_info_label.setWordWrap(True)
@@ -461,18 +464,14 @@ class SettingsTab(QWidget):
         layout.addWidget(self.debug_mode_check, 0, 0, 1, 2)
         self._register_hint(
             self.debug_mode_check,
-            self.
-            tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"
-               ))
+            lambda: self.tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"))
 
         self.password_check = SVGCheckBox(self.tr("启用密码管控 (所有保存操作需输入密码)"))
         self.password_check.setChecked(False)
         layout.addWidget(self.password_check, 1, 0, 1, 2)
         self._register_hint(
             self.password_check,
-            self.
-            tr("启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。"
-               ))
+            lambda: self.tr("启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。"))
 
         self.advanced_hint_label = QLabel(
             self.tr(
@@ -562,7 +561,7 @@ class SettingsTab(QWidget):
         self.web_enabled_check.setChecked(
             getattr(self.settings, 'web_server_enabled', False))
         self.web_host_edit.setText(
-            getattr(self.settings, 'web_server_host', '0.0.0.0'))
+            getattr(self.settings, 'web_server_host', '127.0.0.1'))
         self.web_port_spin.setValue(
             getattr(self.settings, 'web_server_port', 8765))
         self._on_web_enabled_toggled(self.web_enabled_check.isChecked())
@@ -622,7 +621,7 @@ class SettingsTab(QWidget):
 
         self.settings.web_server_enabled = self.web_enabled_check.isChecked()
         self.settings.web_server_host = self.web_host_edit.text().strip(
-        ) or "0.0.0.0"
+        ) or "127.0.0.1"
         self.settings.web_server_port = self.web_port_spin.value()
 
         self.settings.debug_mode = self.debug_mode_check.isChecked()
@@ -768,6 +767,7 @@ class SettingsTab(QWidget):
         self.theme_combo.setItemText(0, self.tr("跟随系统"))
         self.theme_combo.setItemText(1, self.tr("浅色 (Light)"))
         self.theme_combo.setItemText(2, self.tr("深色 (Dark)"))
+        self.sidebar_logo_check.setText(self.tr("侧边栏显示 GIF Logo"))
 
         self.startup_group.setTitle(self.tr("启动设置"))
         self.startup_label.setText(self.tr("打开软件时进入:"))
@@ -791,6 +791,7 @@ class SettingsTab(QWidget):
         self.schedule_spin.setSpecialValueText("")
 
         self.task_mgmt_group.setTitle(self.tr("任务管理"))
+        self.max_parallel_label.setText(self.tr("同时运行的任务数量:"))
         self.max_completed_label.setText(self.tr("文件列表留存上限:"))
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
@@ -800,7 +801,7 @@ class SettingsTab(QWidget):
         self.web_host_label.setText(self.tr("监听地址:"))
         self.web_port_label.setText(self.tr("监听端口:"))
         self.web_info_label.setText(
-            self.tr("💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。"))
+            self.tr("💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
 
         self.advanced_group.setTitle(self.tr("高级设置"))
         self.debug_mode_check.setText(self.tr("启用 Debug 模式 (记录用户操作到日志)"))

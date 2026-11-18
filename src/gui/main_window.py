@@ -1082,7 +1082,7 @@ class MainWindow(QMainWindow):
                 return
 
             from ..web_server.server import WebMonitorServer
-            host = getattr(gs, 'web_server_host', '0.0.0.0')
+            host = getattr(gs, 'web_server_host', '127.0.0.1')
             port = getattr(gs, 'web_server_port', 8765)
 
             self._web_server = WebMonitorServer(

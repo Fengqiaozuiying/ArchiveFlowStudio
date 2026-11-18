@@ -320,6 +320,7 @@ class HelpTab(QWidget):
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片压缩')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片批量压缩，支持 BMP/JPG/PNG/TIFF/WebP 等格式，可调节质量')}</td></tr>
 </table>
 <p>{self.tr('你也可以从外部安装更多模块：进入「🧩 模块」→「编辑模块」→「📦 安装模块」，选择 .ygtpkg 格式的模块包即可。')}</p>
+<p>{self.tr('模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。')}</p>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('五、全局设置详解')}
@@ -355,14 +356,14 @@ class HelpTab(QWidget):
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('六、Web 监控服务')}
 </h2>
-<p>{self.tr('启用 Web 监控服务后，同局域网内的其他设备（手机、平板、其他电脑）可以通过浏览器实时查看当前电脑的运行状态。')}</p>
+<p>{self.tr('Web 服务默认仅允许本机访问。将监听地址设置为 0.0.0.0 后，同局域网内的其他设备可以通过浏览器查看当前电脑的运行状态。')}</p>
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('📋 开启步骤')}</b>
     <ol style="padding-left:18px; margin:6px 0 0 0;">
         <li>{self.tr('进入「⚙️ 设置」→「Web 监控服务」')}</li>
         <li>{self.tr('勾选「启用 Web 监控服务」')}</li>
-        <li>{self.tr('设置监听地址（推荐 0.0.0.0）和端口（默认 8765）')}</li>
+        <li>{self.tr('默认监听地址为 127.0.0.1（仅本机）；如需局域网访问，可设为 0.0.0.0。服务没有身份验证，请仅在可信网络使用。')}</li>
         <li>{self.tr('保存设置后<b>重启软件</b>生效')}</li>
         <li>{self.tr('其他设备浏览器访问 http://你的IP:端口 即可查看')}</li>
     </ol>
@@ -370,7 +371,7 @@ class HelpTab(QWidget):
 
 <div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('⚠️ 注意事项')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('启用后请确保 Windows 防火墙允许该端口的入站连接。如果只想本机访问，可将监听地址设为 127.0.0.1。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('服务没有身份验证。除非确认网络可信并接受监控数据对局域网可见，否则请保持监听地址为 127.0.0.1；不要在公共或不可信网络使用 0.0.0.0。')}</p>
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">

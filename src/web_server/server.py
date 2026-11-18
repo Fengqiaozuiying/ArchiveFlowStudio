@@ -21,12 +21,6 @@ try:
 except ImportError:
     HAS_FLASK = False
 
-try:
-    from flask_cors import CORS
-    HAS_CORS = True
-except ImportError:
-    HAS_CORS = False
-
 import psutil
 
 
@@ -65,11 +59,10 @@ class WebMonitorServer:
                  task_controller=None,
                  sticky_window=None,
                  global_settings=None,
-                 host="0.0.0.0",
+                 host="127.0.0.1",
                  port=8765):
         if not HAS_FLASK:
-            raise ImportError(
-                "Flask is required. Please run: pip install flask flask-cors")
+            raise ImportError("Flask is required. Please run: pip install flask")
 
         self._task_controller = task_controller
         self._sticky_window = sticky_window
@@ -99,8 +92,6 @@ class WebMonitorServer:
         self._app = Flask(__name__,
                           template_folder=_TEMPLATES_DIR,
                           static_folder=None)
-        if HAS_CORS:
-            CORS(self._app)
         self._install_conn_hooks()
         self._register_routes()
 

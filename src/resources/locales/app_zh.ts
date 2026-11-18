@@ -438,6 +438,20 @@
     </message>
     <message>
         <location filename="../../gui/content/modules_tab.py" line="535" />
+        <source>信任插件代码</source>
+        <translation>信任插件代码</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="537" />
+        <source>该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。&#10;&#10;请仅安装来自可信来源的模块。是否继续？</source>
+        <translation>该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。&#10;&#10;请仅安装来自可信来源的模块。是否继续？</translation>
+    </message>
+    <message>
+        <source>模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。</source>
+        <translation>模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="535" />
         <source>安装成功</source>
         <translation>安装成功</translation>
     </message>
@@ -445,6 +459,130 @@
         <location filename="../../gui/content/modules_tab.py" line="542" />
         <source>安装失败</source>
         <translation>安装失败</translation>
+    </message>
+    <message>
+        <source>模块包包含可执行代码；安装前请确认其来源可信。</source>
+        <translation>模块包包含可执行代码；安装前请确认其来源可信。</translation>
+    </message>
+    <message>
+        <source>安装文件不存在。</source>
+        <translation>安装文件不存在。</translation>
+    </message>
+    <message>
+        <source>仅支持 .ygtpkg 格式的安装包。</source>
+        <translation>仅支持 .ygtpkg 格式的安装包。</translation>
+    </message>
+    <message>
+        <source>模块安装目录无效。</source>
+        <translation>模块安装目录无效。</translation>
+    </message>
+    <message>
+        <source>模块注册表路径无效。</source>
+        <translation>模块注册表路径无效。</translation>
+    </message>
+    <message>
+        <source>临时安装路径无效。</source>
+        <translation>临时安装路径无效。</translation>
+    </message>
+    <message>
+        <source>安装包文件已损坏或无效。</source>
+        <translation>安装包文件已损坏或无效。</translation>
+    </message>
+    <message>
+        <source>安装包中的 manifest 路径无效。</source>
+        <translation>安装包中的 manifest 路径无效。</translation>
+    </message>
+    <message>
+        <source>安装包缺少 manifest.json。</source>
+        <translation>安装包缺少 manifest.json。</translation>
+    </message>
+    <message>
+        <source>manifest.json 无效。</source>
+        <translation>manifest.json 无效。</translation>
+    </message>
+    <message>
+        <source>manifest.json 必须包含有效的 module 对象。</source>
+        <translation>manifest.json 必须包含有效的 module 对象。</translation>
+    </message>
+    <message>
+        <source>manifest.json 中的 module.name 无效。</source>
+        <translation>manifest.json 中的 module.name 无效。</translation>
+    </message>
+    <message>
+        <source>manifest.json 中的 entry_dir 无效。</source>
+        <translation>manifest.json 中的 entry_dir 无效。</translation>
+    </message>
+    <message>
+        <source>manifest.json 中的 entry_dir 必须与 module.name 一致。</source>
+        <translation>manifest.json 中的 entry_dir 必须与 module.name 一致。</translation>
+    </message>
+    <message>
+        <source>安装包中未找到有效的模块源码。</source>
+        <translation>安装包中未找到有效的模块源码。</translation>
+    </message>
+    <message>
+        <source>模块缺少 __init__.py 或 main.py。</source>
+        <translation>模块缺少 __init__.py 或 main.py。</translation>
+    </message>
+    <message>
+        <source>模块安装目标路径无效。</source>
+        <translation>模块安装目标路径无效。</translation>
+    </message>
+    <message>
+        <source>模块备份路径无效。</source>
+        <translation>模块备份路径无效。</translation>
+    </message>
+    <message>
+        <source>无法加载模块入口。</source>
+        <translation>无法加载模块入口。</translation>
+    </message>
+    <message>
+        <source>模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。</source>
+        <translation>模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。</translation>
+    </message>
+    <message>
+        <source>安装失败: %1</source>
+        <translation>安装失败: %1</translation>
+    </message>
+    <message>
+        <source>不安全的压缩包路径: %1</source>
+        <translation>不安全的压缩包路径: %1</translation>
+    </message>
+    <message>
+        <source>压缩包包含符号链接: %1</source>
+        <translation>压缩包包含符号链接: %1</translation>
+    </message>
+    <message>
+        <source>压缩包路径超出目标目录: %1</source>
+        <translation>压缩包路径超出目标目录: %1</translation>
+    </message>
+    <message>
+        <source>依赖安装目录无效: %1</source>
+        <translation>依赖安装目录无效: %1</translation>
+    </message>
+    <message>
+        <source>wheel 路径无效: %1</source>
+        <translation>wheel 路径无效: %1</translation>
+    </message>
+    <message>
+        <source>wheel 安装路径无效: %1</source>
+        <translation>wheel 安装路径无效: %1</translation>
+    </message>
+    <message>
+        <source>模块导入失败: %1</source>
+        <translation>模块导入失败: %1</translation>
+    </message>
+    <message>
+        <source>模块 %1 安装成功。</source>
+        <translation>模块 %1 安装成功。</translation>
+    </message>
+    <message>
+        <source>模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。</source>
+        <translation>模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。</translation>
+    </message>
+    <message>
+        <source>安装成功。</source>
+        <translation>安装成功。</translation>
     </message>
     <message>
         <location filename="../../gui/content/modules_tab.py" line="548" />
@@ -802,8 +940,8 @@
     <message>
         <location filename="../../gui/content/settings_tab.py" line="263" />
         <location filename="../../gui/content/settings_tab.py" line="271" />
-        <source>切换界面显示语言。保存后将立即生效。</source>
-        <translation>切换界面显示语言。保存后将立即生效。</translation>
+        <source>选择界面语言后，点击保存设置以应用。</source>
+        <translation>选择界面语言后，点击保存设置以应用。</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="267" />
@@ -934,10 +1072,10 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="406" />
-        <source>启用后将在后台启动一个轻量级 Web 服务，同局域网内的其他设备 (手机/平板/其他电脑) 可通过浏览器实时查看当前电脑的悬浮窗口数据，包括任务进度、CPU/内存/网络曲线、硬盘容量等。
+        <source>启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。
 
 保存设置后需重启软件生效。</source>
-        <translation>启用后将在后台启动一个轻量级 Web 服务，同局域网内的其他设备 (手机/平板/其他电脑) 可通过浏览器实时查看当前电脑的悬浮窗口数据，包括任务进度、CPU/内存/网络曲线、硬盘容量等。
+        <translation>启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。
 
 保存设置后需重启软件生效。</translation>
     </message>
@@ -950,12 +1088,12 @@
     <message>
         <location filename="../../gui/content/settings_tab.py" line="414" />
         <location filename="../../gui/content/settings_tab.py" line="423" />
-        <source>0.0.0.0 = 允许局域网内所有设备访问 (推荐)
-127.0.0.1 = 仅本机浏览器可访问 (更安全)
+        <source>127.0.0.1 = 仅本机访问 (默认)
+0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)
 
 保存设置后需重启软件生效。</source>
-        <translation>0.0.0.0 = 允许局域网内所有设备访问 (推荐)
-127.0.0.1 = 仅本机浏览器可访问 (更安全)
+        <translation>127.0.0.1 = 仅本机访问 (默认)
+0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)
 
 保存设置后需重启软件生效。</translation>
     </message>
@@ -978,8 +1116,8 @@
     <message>
         <location filename="../../gui/content/settings_tab.py" line="443" />
         <location filename="../../gui/content/settings_tab.py" line="803" />
-        <source>💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。</source>
-        <translation>💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。</translation>
+        <source>💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。</source>
+        <translation>💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="459" />

@@ -64,6 +64,7 @@ class StickyWindow(QWidget):
         self._setup_style()
         self._connect_signals()
 
+        self._perf_view.set_disk_mode(self._gs.sticky_disk_mode or "capacity")
         self._perf_monitor.start()
 
         theme_mgr = get_theme_manager()
@@ -332,7 +333,7 @@ class StickyWindow(QWidget):
                 if x < avail.left():
                     x = main_geom.right() + gap
                 if x + self.width() > avail.right():
-                    x = avail.right() - self.width() - 4
+                    x = avail.left() + 20
         else:
             from PySide6.QtGui import QGuiApplication
             screen = QGuiApplication.primaryScreen()
@@ -340,7 +341,7 @@ class StickyWindow(QWidget):
                 return
             avail = screen.availableGeometry()
             margin = 20
-            x = avail.right() - self.width() - margin
+            x = avail.left() + margin
             y = avail.bottom() - self.height() - margin - 40
         self.move(x, y)
 
@@ -645,7 +646,8 @@ class StickyWindow(QWidget):
         QTimer.singleShot(0, self._position_logo)
 
     def showEvent(self, event):
-        self._perf_monitor.start()
+        if not self._perf_monitor._timer.isActive():
+            self._perf_monitor.start()
         super().showEvent(event)
         QTimer.singleShot(0, self._position_logo)
 

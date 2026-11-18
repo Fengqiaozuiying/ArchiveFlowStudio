@@ -47,7 +47,8 @@ def _apply_container_style(widget: QWidget, level: int):
         }}
         QWidget#array_editor_container QLineEdit,
         QWidget#array_editor_container QComboBox,
-        QWidget#array_editor_container QSpinBox {{
+        QWidget#array_editor_container QSpinBox,
+        QWidget#array_editor_container QDoubleSpinBox {{
             background-color: {colors['bg']};
             border: 1px solid {colors['border']};
             border-radius: 4px;
@@ -56,7 +57,8 @@ def _apply_container_style(widget: QWidget, level: int):
         }}
         QWidget#array_editor_container QLineEdit:focus,
         QWidget#array_editor_container QComboBox:focus,
-        QWidget#array_editor_container QSpinBox:focus {{
+        QWidget#array_editor_container QSpinBox:focus,
+        QWidget#array_editor_container QDoubleSpinBox:focus {{
             border-color: #007acc;
         }}
         QWidget#array_editor_container QPushButton {{

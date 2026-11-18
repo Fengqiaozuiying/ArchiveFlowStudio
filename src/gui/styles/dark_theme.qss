@@ -356,7 +356,7 @@ QMenu::item:selected {
 }
 
 /* ========== 微调框 ========== */
-QSpinBox {
+QSpinBox, QDoubleSpinBox {
     background-color: #1e1e1e;
     border: 1px solid #3c3c3c;
     border-radius: 4px;
@@ -364,48 +364,51 @@ QSpinBox {
     padding: 4px 8px;
 }
 
-QSpinBox:focus {
+QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: #007acc;
 }
 
-QSpinBox:disabled {
+QSpinBox:disabled, QDoubleSpinBox:disabled {
     color: #666666;
     background-color: #252526;
     border-color: #2d2d2d;
 }
 
-QSpinBox::up-button, QSpinBox::down-button {
+QSpinBox::up-button, QSpinBox::down-button,
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
     width: 18px;
     height: 15px;
     border-left: 1px solid #3c3c3c;
     background-color: #2d2d2d;
 }
 
-QSpinBox::up-button:hover, QSpinBox::down-button:hover {
+QSpinBox::up-button:hover, QSpinBox::down-button:hover,
+QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {
     background-color: #3c3c3c;
 }
 
-QSpinBox::up-button:pressed, QSpinBox::down-button:pressed {
+QSpinBox::up-button:pressed, QSpinBox::down-button:pressed,
+QDoubleSpinBox::up-button:pressed, QDoubleSpinBox::down-button:pressed {
     background-color: #4c4c4c;
 }
 
-QSpinBox::up-button {
+QSpinBox::up-button, QDoubleSpinBox::up-button {
     subcontrol-origin: border;
     subcontrol-position: top right;
     border-top-right-radius: 3px;
 }
 
-QSpinBox::down-button {
+QSpinBox::down-button, QDoubleSpinBox::down-button {
     subcontrol-origin: border;
     subcontrol-position: bottom right;
     border-bottom-right-radius: 3px;
 }
 
-QSpinBox::up-arrow {
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
     image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
 }
 
-QSpinBox::down-arrow {
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
     image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
 }
 
@@ -468,12 +471,15 @@ QGroupBox#sub_card::title {
 QGroupBox#section_group QLineEdit,
 QGroupBox#section_group QComboBox,
 QGroupBox#section_group QSpinBox,
+QGroupBox#section_group QDoubleSpinBox,
 QGroupBox#module_group QLineEdit,
 QGroupBox#module_group QComboBox,
 QGroupBox#module_group QSpinBox,
+QGroupBox#module_group QDoubleSpinBox,
 QGroupBox#sub_card QLineEdit,
 QGroupBox#sub_card QComboBox,
-QGroupBox#sub_card QSpinBox {
+QGroupBox#sub_card QSpinBox,
+QGroupBox#sub_card QDoubleSpinBox {
     background-color: #2a2a2a;
     border: 1px solid #3c3c3c;
     color: #cccccc;
@@ -482,24 +488,30 @@ QGroupBox#sub_card QSpinBox {
 QGroupBox#section_group QLineEdit:focus,
 QGroupBox#section_group QComboBox:focus,
 QGroupBox#section_group QSpinBox:focus,
+QGroupBox#section_group QDoubleSpinBox:focus,
 QGroupBox#module_group QLineEdit:focus,
 QGroupBox#module_group QComboBox:focus,
 QGroupBox#module_group QSpinBox:focus,
+QGroupBox#module_group QDoubleSpinBox:focus,
 QGroupBox#sub_card QLineEdit:focus,
 QGroupBox#sub_card QComboBox:focus,
-QGroupBox#sub_card QSpinBox:focus {
+QGroupBox#sub_card QSpinBox:focus,
+QGroupBox#sub_card QDoubleSpinBox:focus {
     border-color: #007acc;
 }
 
 QGroupBox#section_group QLineEdit:disabled,
 QGroupBox#section_group QComboBox:disabled,
 QGroupBox#section_group QSpinBox:disabled,
+QGroupBox#section_group QDoubleSpinBox:disabled,
 QGroupBox#module_group QLineEdit:disabled,
 QGroupBox#module_group QComboBox:disabled,
 QGroupBox#module_group QSpinBox:disabled,
+QGroupBox#module_group QDoubleSpinBox:disabled,
 QGroupBox#sub_card QLineEdit:disabled,
 QGroupBox#sub_card QComboBox:disabled,
-QGroupBox#sub_card QSpinBox:disabled {
+QGroupBox#sub_card QSpinBox:disabled,
+QGroupBox#sub_card QDoubleSpinBox:disabled {
     color: #666666;
     background-color: #1a1a1a;
     border-color: #2d2d2d;

@@ -537,10 +537,78 @@ EN_TRANSLATIONS = {
     "Module settings saved. The new config will take effect the next time you open task settings.",
     "选择模块安装包":
     "Select Module Package",
+    "信任插件代码":
+    "Trust Plugin Code",
+    "该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。\n\n请仅安装来自可信来源的模块。是否继续？":
+    "This module package contains executable code. It runs in this process during installation checks and later with your current-user permissions, with access to local files, the network, and app data.\n\nInstall modules only from sources you trust. Continue?",
+    "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。":
+    "Module packages contain executable code and run in the application process with your current-user permissions. The app does not sandbox plugins. Install modules only from sources you trust.",
     "安装成功":
     "Installation successful",
     "安装失败":
     "Installation failed",
+    "模块包包含可执行代码；安装前请确认其来源可信。":
+    "This package contains executable code. Confirm that its source is trustworthy before installing.",
+    "安装文件不存在。":
+    "Installation file does not exist.",
+    "仅支持 .ygtpkg 格式的安装包。":
+    "Only .ygtpkg packages are supported.",
+    "模块安装目录无效。":
+    "Invalid module installation directory.",
+    "模块注册表路径无效。":
+    "Invalid module registry path.",
+    "临时安装路径无效。":
+    "Invalid temporary installation path.",
+    "安装包文件已损坏或无效。":
+    "The package file is corrupted or invalid.",
+    "安装包中的 manifest 路径无效。":
+    "Invalid manifest path in package.",
+    "安装包缺少 manifest.json。":
+    "The package is missing manifest.json.",
+    "manifest.json 无效。":
+    "manifest.json is invalid.",
+    "manifest.json 必须包含有效的 module 对象。":
+    "manifest.json must contain a valid module object.",
+    "manifest.json 中的 module.name 无效。":
+    "manifest.json contains an invalid module.name.",
+    "manifest.json 中的 entry_dir 无效。":
+    "manifest.json contains an invalid entry_dir.",
+    "manifest.json 中的 entry_dir 必须与 module.name 一致。":
+    "manifest.json entry_dir must match module.name.",
+    "安装包中未找到有效的模块源码。":
+    "The package does not contain valid module source.",
+    "模块缺少 __init__.py 或 main.py。":
+    "The module is missing __init__.py or main.py.",
+    "模块安装目标路径无效。":
+    "Invalid module installation target path.",
+    "模块备份路径无效。":
+    "Invalid module backup path.",
+    "无法加载模块入口。":
+    "Unable to load module entry point.",
+    "模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。":
+    "The module must define a valid MODULE whose name matches manifest.module.name.",
+    "安装失败: %1":
+    "Installation failed: %1",
+    "不安全的压缩包路径: %1":
+    "Unsafe archive path: %1",
+    "压缩包包含符号链接: %1":
+    "Archive contains a symbolic link: %1",
+    "压缩包路径超出目标目录: %1":
+    "Archive path escapes the destination: %1",
+    "依赖安装目录无效: %1":
+    "Invalid dependency installation directory: %1",
+    "wheel 路径无效: %1":
+    "Invalid wheel path: %1",
+    "wheel 安装路径无效: %1":
+    "Invalid wheel installation path: %1",
+    "模块导入失败: %1":
+    "Module import failed: %1",
+    "模块 %1 安装成功。":
+    "Module %1 installed successfully.",
+    "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。":
+    "Module %1 installed successfully. Dependencies installed: %2; skipped: %3.",
+    "安装成功。":
+    "Installation successful.",
     "内置模块无法卸载。":
     "Built-in modules cannot be uninstalled.",
     "该模块当前已加载，请先移除以卸载。":
@@ -605,8 +673,8 @@ EN_TRANSLATIONS = {
     "Minimize to system tray on close",
     "勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。":
     "When enabled, clicking the window close button only hides the window; the app continues running in the tray. Right-click the tray icon to open the main window or fully exit.",
-    "切换界面显示语言。保存后将立即生效。":
-    "Switch the interface language. Takes effect immediately after saving.",
+    "选择界面语言后，点击保存设置以应用。":
+    "Choose an interface language, then click Save Settings to apply it.",
     "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。":
     "Automatically deletes the oldest entries when the log exceeds max lines to prevent unbounded growth. Range: 50 ~ 50000 lines.",
     "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。":
@@ -795,18 +863,18 @@ EN_TRANSLATIONS = {
     "Web Monitor Service",
     "启用 Web 监控服务 (局域网实时查看悬浮窗口)":
     "Enable Web Monitor Service (view floating window in real-time over LAN)",
-    "启用后将在后台启动一个轻量级 Web 服务，同局域网内的其他设备 (手机/平板/其他电脑) 可通过浏览器实时查看当前电脑的悬浮窗口数据，包括任务进度、CPU/内存/网络曲线、硬盘容量等。\n\n保存设置后需重启软件生效。":
-    "When enabled, a lightweight web service will start in the background. Other devices on the same LAN (phone/tablet/other PC) can view this computer's floating window data in real-time via a browser, including task progress, CPU/memory/network charts, disk capacity, etc.\n\nA restart is required after saving settings.",
+    "启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。":
+    "When enabled, a lightweight web service starts in the background and is local-only by default. Setting the listen address to 0.0.0.0 permits LAN access without authentication; use this only on a trusted network.\n\nA restart is required after saving settings.",
     "监听地址:":
     "Listen address:",
-    "0.0.0.0 = 允许局域网内所有设备访问 (推荐)\n127.0.0.1 = 仅本机浏览器可访问 (更安全)\n\n保存设置后需重启软件生效。":
-    "0.0.0.0 = allow all LAN devices (recommended)\n127.0.0.1 = local browser only (safer)\n\nA restart is required after saving settings.",
+    "127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。":
+    "127.0.0.1 = local access only (default)\n0.0.0.0 = allow LAN access (no authentication; trusted networks only)\n\nA restart is required after saving settings.",
     "监听端口:":
     "Listen port:",
     "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。":
     "Default: 8765. After changing, access URL becomes http://your-IP:new-port.\n\nA restart is required after saving settings.",
-    "💡 提示：启用后请确保 Windows 防火墙允许该端口入站连接，否则局域网其他设备无法访问。":
-    "💡 Tip: After enabling, make sure Windows Firewall allows inbound connections on this port, otherwise other LAN devices cannot access it.",
+    "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。":
+    "💡 Security: The service has no authentication. It is local-only by default; changing the address to 0.0.0.0 permits LAN access. Use only on a trusted network.",
     "Web 监控":
     "Web Monitor",
     "🌐 Web 监控: 已停止":

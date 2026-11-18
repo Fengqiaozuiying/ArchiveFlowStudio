@@ -31,6 +31,7 @@ MODULE_TRANSLATIONS = {
     "OSError": "无法获取文件状态 %s: %s",
     "Action_Error": "执行 [%s] %s操作失败: %s",
     "Lookup_Error": "遍历目录时出错 %s: %s",
+    "Symlink_Skip": "跳过符号链接或越界路径: %s",
     "Update_Mark_File_Failed": "更新标记文件失败",
     "Write_Mark_File_Failed": "写入标记文件失败: %s",
     "Skip": "跳过 %d 个文件",
@@ -250,7 +251,7 @@ MODULE = ModuleDefinition(
     settings=[
         SettingDefinition(
             "time_threshold",
-            "全局时长阈值(S)",
+            "全局时阈(S)",
             "integer",
             10,
             description=
@@ -258,7 +259,7 @@ MODULE = ModuleDefinition(
             grid=(2, 1)),
         SettingDefinition(
             "markDepth",
-            "标记文件位置深度",
+            "标记位深",
             "integer",
             0,
             description="标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。",
@@ -330,7 +331,8 @@ class FileHandler:
 
     def __init__(self, path: str, relative_path: List[str],
                  ctx: ModuleContext):
-        self.path = path
+        self.path = os.path.realpath(path)
+        self._root_path = os.path.normcase(self.path)
         self.relative = relative_path
         self.ctx = ctx
         self.ccd = 0
@@ -341,6 +343,28 @@ class FileHandler:
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
+
+    @staticmethod
+    def _is_symlink_or_junction(path: str) -> bool:
+        if os.path.islink(path):
+            return True
+        isjunction = getattr(os.path, 'isjunction', None)
+        return bool(isjunction and isjunction(path))
+
+    def _is_within_root(self, path: str) -> bool:
+        try:
+            resolved_path = os.path.normcase(os.path.realpath(path))
+            return os.path.commonpath(
+                (self._root_path, resolved_path)) == self._root_path
+        except (OSError, ValueError):
+            return False
+
+    def _log_skipped_link(self, path: str):
+        self.ctx.log(self.ctx.tr('Symlink_Skip') % path, level='warning')
+
+    def _is_safe_source_path(self, path: str) -> bool:
+        return (self._is_within_root(path)
+                and not self._is_symlink_or_junction(path))
 
     # ------------------------------------------------------------------
     # mark file 检查 / 更新
@@ -354,6 +378,9 @@ class FileHandler:
         self.markDir = path
 
         for file in Path(path).iterdir():
+            if not self._is_safe_source_path(str(file)):
+                self._log_skipped_link(str(file))
+                continue
             if file.is_file():
                 m = self.MARK_PATTERN.match(file.name)
                 if m:
@@ -371,6 +398,9 @@ class FileHandler:
 
         if pending and self.mark_path:
             try:
+                if not self._is_safe_source_path(self.mark_path):
+                    self._log_skipped_link(self.mark_path)
+                    return pending
                 with open(self.mark_path, 'r', encoding='utf-8') as f:
                     content = f.read().strip()
                 if content:
@@ -397,16 +427,30 @@ class FileHandler:
 
     def _update_mark_file(self) -> bool:
         try:
+            if (not self._is_within_root(self.markDir)
+                    or self._is_symlink_or_junction(self.markDir)):
+                raise OSError(f"Invalid mark directory: {self.markDir}")
+            if self.mark_path and (
+                    not self._is_within_root(self.mark_path)
+                    or self._is_symlink_or_junction(self.mark_path)):
+                raise OSError(f"Invalid mark path: {self.mark_path}")
+
             if self.mark_path and os.path.exists(self.mark_path):
                 if self.done:
                     tmp = os.path.join(self.markDir,
                                        f'{self.MARK_PREFIX}_Saving.mark')
+                    if (not self._is_within_root(tmp)
+                            or self._is_symlink_or_junction(tmp)):
+                        raise OSError(f"Invalid temporary mark path: {tmp}")
                     os.rename(self.mark_path, tmp)
                     mtime = int(os.path.getmtime(self.markDir))
                     done_str = '-'.join(self.done)
                     new_path = os.path.join(
                         self.markDir,
                         f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
+                    if (not self._is_within_root(new_path)
+                            or self._is_symlink_or_junction(new_path)):
+                        raise OSError(f"Invalid mark path: {new_path}")
                     os.rename(tmp, new_path)
                     self.mark_path = new_path
             else:
@@ -420,6 +464,9 @@ class FileHandler:
                     self.mark_path = os.path.join(self.markDir,
                                                   f'{self.MARK_PREFIX}.mark')
 
+            if (not self._is_within_root(self.mark_path)
+                    or self._is_symlink_or_junction(self.mark_path)):
+                raise OSError(f"Invalid mark path: {self.mark_path}")
             os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
             with open(self.mark_path, 'w', encoding='utf-8') as f:
                 json.dump({
@@ -442,12 +489,19 @@ class FileHandler:
         action = task[1]
 
         try:
+            if not self._is_safe_source_path(path):
+                self._log_skipped_link(path)
+                return False
+
             if action in ['copy']:
                 if os.path.isfile(path):
                     os.makedirs(os.path.dirname(target_path), exist_ok=True)
                     shutil.copyfile(path, target_path)
                 else:
-                    shutil.copytree(path, target_path, dirs_exist_ok=True)
+                    shutil.copytree(path,
+                                    target_path,
+                                    dirs_exist_ok=True,
+                                    ignore=self._ignore_links)
                 self._record_log(action="COPY", msg=f"{path} -> {target_path}")
                 return True
 
@@ -465,7 +519,10 @@ class FileHandler:
                     shutil.copyfile(path, target_path)
                     os.remove(path)
                 else:
-                    shutil.copytree(path, target_path, dirs_exist_ok=True)
+                    shutil.copytree(path,
+                                    target_path,
+                                    dirs_exist_ok=True,
+                                    ignore=self._ignore_links)
                     shutil.rmtree(path)
                 self._record_log(action="[CUT]", msg=f"{path}-> {target_path}")
                 return True
@@ -475,6 +532,15 @@ class FileHandler:
                          level='error')
             return False
         return False
+
+    def _ignore_links(self, directory: str, names: List[str]) -> List[str]:
+        ignored = []
+        for name in names:
+            path = os.path.join(directory, name)
+            if not self._is_safe_source_path(path):
+                self._log_skipped_link(path)
+                ignored.append(name)
+        return ignored
 
     # ------------------------------------------------------------------
     # 任务匹配：对单路径匹配所有任务，分流叶子匹配和深层任务
@@ -507,6 +573,13 @@ class FileHandler:
     def _apply_match(self, file_abph: str, file_name: str, re_ph: List[str],
                      task: Tuple, current_time: int):
         name, action, timing, match_str, targetDir = task
+
+        if not self._is_safe_source_path(file_abph):
+            self._log_skipped_link(file_abph)
+            self.skd += 1
+            self.all_ccd[name] = False
+            self._tick_log('[SKIP]', file_name)
+            return
 
         try:
             file_time = int(os.stat(file_abph).st_mtime)
@@ -556,6 +629,10 @@ class FileHandler:
         current_time = int(time.time())
         ab_ph = os.path.join(self.path, *re_ph)
 
+        if re_ph and not self._is_safe_source_path(ab_ph):
+            self._log_skipped_link(ab_ph)
+            return
+
         if not os.path.exists(ab_ph):
             self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
             return
@@ -571,6 +648,10 @@ class FileHandler:
         try:
             for file_name in os.listdir(ab_ph):
                 file_abph = os.path.join(ab_ph, file_name)
+
+                if not self._is_safe_source_path(file_abph):
+                    self._log_skipped_link(file_abph)
+                    continue
 
                 leaf_matches, deeper_tasks = self._match_tasks(
                     file_name, tasks)

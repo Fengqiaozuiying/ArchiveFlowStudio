@@ -49,6 +49,7 @@
     "File_Handler.OSError": "无法获取文件状态 %s: %s",
     "File_Handler.Action_Error": "执行 [%s] %s操作失败: %s",
     "File_Handler.Lookup_Error": "遍历目录时出错 %s: %s",
+    "File_Handler.Symlink_Skip": "跳过符号链接或越界路径: %s",
     "File_Handler.Update_Mark_File_Failed": "更新标记文件失败",
     "File_Handler.Write_Mark_File_Failed": "写入标记文件失败: %s",
     "File_Handler.NotAllDone": "部分文件未处理完成",

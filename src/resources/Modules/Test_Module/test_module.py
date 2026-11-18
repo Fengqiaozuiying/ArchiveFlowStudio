@@ -406,7 +406,7 @@ MODULE = ModuleDefinition(
         SettingDefinition("sep_general", "通用设置", "separator", None),
         SettingDefinition(
             "tick_interval",
-            "推送间隔 (秒)",
+            "推送间隔(S)",
             "number",
             0.15,
             description="两次 tick() 调用之间的最小间隔。"
@@ -415,7 +415,7 @@ MODULE = ModuleDefinition(
         ),
         SettingDefinition(
             "force_result",
-            "强制最终结果",
+            "强制结果",
             "choice",
             "success",
             choices=["success", "failure"],
@@ -427,12 +427,12 @@ MODULE = ModuleDefinition(
         SettingDefinition("sep_phase", "阶段设置", "separator", None),
         SettingDefinition(
             "scan_duration_seconds",
-            "P1检测时长 (秒)",
+            "P1检测时长(S)",
             "number",
             5,
             description="阶段1 '检测中' tick 动画的持续时长。"
             "默认 5 秒, 期间不发进度条, 文件名随机刷新。",
-            grid=(4, 1),
+            grid=(2, 1),
         ),
         SettingDefinition(
             "scan_max_children",
@@ -441,16 +441,16 @@ MODULE = ModuleDefinition(
             20,
             description="阶段2 扫描时, 最多统计并展示多少个子路径 (目录 + 文件)。"
             "避免超大目录下产生过多日志。取值范围 1 ~ 200。",
-            grid=(4, 2),
+            grid=(2, 2),
         ),
         SettingDefinition(
             "process_duration_seconds",
-            "P3处理时长 (秒)",
+            "P3处理时长(S)",
             "number",
             10,
             description="阶段3 '处理中' 的持续时长。"
             "进度条会随时间线性推进, 时间到达时精确显示 100%。",
-            grid=(4, 3),
+            grid=(2, 1),
         ),
         SettingDefinition(
             "simulate_error_count",
@@ -459,7 +459,7 @@ MODULE = ModuleDefinition(
             0,
             description="阶段4 收尾时, 随机产生多少条 error 级别日志。"
             "设为 0 表示不产生错误。用于测试 GUI 错误计数链路。",
-            grid=(4, 4),
+            grid=(2, 2),
         ),
     ],
     execute=execute,

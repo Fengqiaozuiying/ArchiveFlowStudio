@@ -93,6 +93,7 @@ class StickySettingsView(QWidget):
         self._disk_btns = []
         self._net_btns = []
         self._drive_btns = []
+        self._section_separators = []
 
         self._sanitize_config()
         self._setup_ui()
@@ -155,6 +156,21 @@ class StickySettingsView(QWidget):
         title_row.addWidget(self.title_input, 1)
         layout.addLayout(title_row)
 
+        layout.addWidget(self._build_separator())
+        layout.addWidget(self._build_section_title(self.tr("任务面板")))
+
+        linger_row = QHBoxLayout()
+        linger_label = QLabel(self.tr("完成/终止任务保留时间"))
+        self.linger_spin = QSpinBox()
+        self.linger_spin.setRange(5, 600)
+        self.linger_spin.setSuffix(self.tr(" 秒"))
+        self.linger_spin.setValue(self._gs.sticky_completed_linger or 60)
+        self.linger_spin.valueChanged.connect(self._on_linger_changed)
+        linger_row.addWidget(linger_label, 1)
+        linger_row.addWidget(self.linger_spin)
+        layout.addLayout(linger_row)
+
+        layout.addWidget(self._build_separator())
         layout.addWidget(self._build_section_title(self.tr("性能监控")))
 
         disk_label = QLabel(self.tr("硬盘(多选)"))
@@ -169,10 +185,8 @@ class StickySettingsView(QWidget):
         self._disk_status.setStyleSheet("font-size: 10px;")
         layout.addWidget(self._disk_status)
 
-        layout.addWidget(self._build_section_title(self.tr("硬盘显示模式")))
-
         mode_desc = QLabel(self.tr("选择性能面板中硬盘指标的显示方式"))
-        mode_desc.setStyleSheet("font-size: 10px; color: #888;")
+        mode_desc.setStyleSheet("font-size: 10px;")
         layout.addWidget(mode_desc)
 
         self._disk_mode_btns = {}
@@ -191,13 +205,16 @@ class StickySettingsView(QWidget):
             btn.setObjectName("disk_mode_opt")
             self._disk_mode_group.addButton(btn)
             mode_row.addWidget(btn)
-            btn.toggled.connect(lambda checked, k=key: self._on_disk_mode_changed(k) if checked else None)
+            btn.toggled.connect(
+                lambda checked, k=key: self._on_disk_mode_changed(k)
+                if checked else None)
 
         mode_row.addStretch()
         layout.addLayout(mode_row)
 
-        mode_hint = QLabel(self.tr("容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%"))
-        mode_hint.setStyleSheet("font-size: 9px; color: #666; padding-left: 2px;")
+        mode_hint = QLabel(
+            self.tr("容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%"))
+        mode_hint.setStyleSheet("font-size: 9px; padding-left: 2px;")
         mode_hint.setWordWrap(True)
         layout.addWidget(mode_hint)
 
@@ -219,7 +236,8 @@ class StickySettingsView(QWidget):
                               self._select_net,
                               show_sub=True)
 
-        layout.addWidget(self._build_section_title(self.tr("硬盘监控")))
+        layout.addWidget(self._build_separator())
+        layout.addWidget(self._build_section_title(self.tr("硬盘容量")))
 
         drive_label = QLabel(self.tr("显示哪些硬盘"))
         drive_label.setStyleSheet("font-size: 11px;")
@@ -229,19 +247,7 @@ class StickySettingsView(QWidget):
         self._add_button_grid(layout, drives, 3, self._drive_btns, "drive_opt",
                               DRIVE_BTN_W, self._select_drive)
 
-        layout.addWidget(self._build_section_title(self.tr("任务面板")))
-
-        linger_row = QHBoxLayout()
-        linger_label = QLabel(self.tr("完成/终止任务保留时间"))
-        self.linger_spin = QSpinBox()
-        self.linger_spin.setRange(5, 600)
-        self.linger_spin.setSuffix(self.tr(" 秒"))
-        self.linger_spin.setValue(self._gs.sticky_completed_linger or 60)
-        self.linger_spin.valueChanged.connect(self._on_linger_changed)
-        linger_row.addWidget(linger_label, 1)
-        linger_row.addWidget(self.linger_spin)
-        layout.addLayout(linger_row)
-
+        layout.addWidget(self._build_separator())
         layout.addWidget(self._build_section_title(self.tr("迷你模式")))
 
         opacity_row = QHBoxLayout()
@@ -330,10 +336,21 @@ class StickySettingsView(QWidget):
             parent_layout.addLayout(row)
 
     def _build_section_title(self, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setStyleSheet(
-            "font-weight: bold; font-size: 11px; padding-top: 4px;")
+        label = QLabel(f"𐓏 {text}")
+        font = label.font()
+        font.setBold(True)
+        font.setPointSizeF(max(font.pointSizeF(), 11))
+        label.setFont(font)
+        label.setContentsMargins(0, 6, 0, 2)
         return label
+
+    def _build_separator(self) -> QFrame:
+        separator = QFrame()
+        separator.setFrameShape(QFrame.HLine)
+        separator.setFixedHeight(1)
+        separator.setObjectName("sticky_settings_separator")
+        self._section_separators.append(separator)
+        return separator
 
     def _select_disk(self, mount: str):
         paths = list(self._gs.sticky_disk_paths)
@@ -432,6 +449,7 @@ class StickySettingsView(QWidget):
             checked_fg = "#ffffff"
             border = "#3c3c3c"
             sub_fg = "#888888"
+            separator = "#454545"
         else:
             normal_bg = "#f0f0f0"
             normal_fg = "#333333"
@@ -440,8 +458,14 @@ class StickySettingsView(QWidget):
             checked_fg = "#ffffff"
             border = "#d0d0d0"
             sub_fg = "#999999"
+            separator = "#d6d6d6"
 
         style = f"""
+            QFrame#sticky_settings_separator {{
+                border: none;
+                background-color: {separator};
+                max-height: 1px;
+            }}
             QPushButton#disk_opt, QPushButton#net_opt, QPushButton#drive_opt {{
                 background-color: {normal_bg};
                 color: {normal_fg};
