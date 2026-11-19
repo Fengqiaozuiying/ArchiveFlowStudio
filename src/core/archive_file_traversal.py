@@ -1,0 +1,157 @@
+# src/core/archive_file_traversal.py
+"""归档任务的文件夹扫描与空目录清理。"""
+
+import os
+import shutil
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from ..models.task import TaskConfig
+
+
+class LogFolderDir:
+    """日志文件夹及其模块处理状态。"""
+
+    def __init__(self, directory: Path, relative_path: List[str]):
+        self.new_name = '_'.join(relative_path)
+        self.directory = directory
+        self.relative_path = relative_path
+        self.orig_path = os.path.join(directory, *relative_path)
+        self.m_time = os.stat(self.orig_path).st_mtime
+        self.module_status: Dict[str, Dict[str, Any]] = {}
+
+    def set_module_status(self,
+                          module_name: str,
+                          *,
+                          success: bool = True,
+                          completion: float = 100.0,
+                          all_done: bool = True,
+                          skipped_due_to_time: bool = False,
+                          error_message: str = ""):
+        """记录某个模块对本文件夹的处理结果。"""
+        self.module_status[module_name] = {
+            "success": bool(success),
+            "completion": float(completion),
+            "all_done": bool(all_done),
+            "skipped_due_to_time": bool(skipped_due_to_time),
+            "error_message": error_message,
+            "completed_at": time.time() if (success and all_done) else None,
+        }
+
+    def get_module_status(self, module_name: str) -> Dict[str, Any]:
+        """获取某模块的状态。未设置默认返回成功、100%、全部完成。"""
+        return self.module_status.get(
+            module_name, {
+                "success": True,
+                "completion": 100.0,
+                "all_done": True,
+                "skipped_due_to_time": False,
+                "error_message": "",
+                "completed_at": None,
+            })
+
+    def module_success(self, module_name: str) -> bool:
+        return self.get_module_status(module_name)["success"]
+
+    def module_completion(self, module_name: str) -> float:
+        return self.get_module_status(module_name)["completion"]
+
+    def module_all_done(self, module_name: str) -> bool:
+        return self.get_module_status(module_name)["all_done"]
+
+    def module_completed_at(self, module_name: str) -> Optional[float]:
+        return self.get_module_status(module_name).get("completed_at")
+
+
+class ArchiveFileTraversal:
+    """负责枚举待处理文件夹及清理空目录。"""
+
+    def __init__(self, task_config: TaskConfig, check_started: Callable[[],
+                                                                        None],
+                 is_interrupted: Callable[[], bool], log_info: Callable[[str],
+                                                                        None]):
+        self._directory = Path(task_config.directory)
+        self._list_depth = task_config.list_depth
+        self._cleanup_depth = task_config.cleanup_depth
+        self._check_started = check_started
+        self._is_interrupted = is_interrupted
+        self._log_info = log_info
+
+    def get_all_folders(self,
+                        working_dir: str = "",
+                        rel_path: Optional[List[str]] = None,
+                        depth: int = 1) -> List[LogFolderDir]:
+        if rel_path is None:
+            rel_path = []
+        if depth > self._list_depth:
+            return []
+
+        base_dir = working_dir if depth > 1 else str(self._directory)
+        folders = sorted(os.listdir(base_dir))
+        folder_list = []
+
+        for folder in folders:
+            re_path_add = rel_path + [folder]
+            root_add_folder = os.path.join(base_dir, folder)
+            if os.path.isfile(root_add_folder):
+                continue
+            if depth < self._list_depth:
+                folder_list.extend(
+                    self.get_all_folders(root_add_folder, re_path_add,
+                                         depth + 1))
+            else:
+                folder_list.append(LogFolderDir(self._directory, re_path_add))
+
+        return folder_list
+
+    def remove_empty(self,
+                     working_dir: str = "",
+                     rel_path: Optional[List[str]] = None,
+                     depth: int = 1,
+                     cleanup_depth: Optional[int] = None,
+                     blacklist: Optional[List[str]] = None):
+        self._check_started()
+        if rel_path is None:
+            rel_path = []
+        if blacklist is None:
+            blacklist = []
+        if cleanup_depth is None:
+            cleanup_depth = self._cleanup_depth
+
+        if depth > self._list_depth:
+            return
+
+        base_dir = working_dir if depth > 1 else str(self._directory)
+        try:
+            folders = sorted(os.listdir(base_dir))
+        except OSError:
+            return
+
+        for folder in folders:
+            if self._is_interrupted():
+                return
+            if folder in blacklist:
+                continue
+
+            re_path_add = rel_path + [folder]
+            root_add_folder = os.path.join(base_dir, folder)
+            if os.path.isfile(root_add_folder):
+                continue
+
+            if depth <= self._list_depth:
+                self.remove_empty(root_add_folder, re_path_add, depth + 1,
+                                  cleanup_depth, blacklist)
+                full_path = os.path.join(str(self._directory), *re_path_add)
+
+                if depth > cleanup_depth and os.path.exists(full_path) \
+                        and not os.listdir(full_path):
+                    retry_count = 0
+                    while retry_count < 3:
+                        try:
+                            shutil.rmtree(full_path)
+                            self._log_info(f"[Remove] {full_path}")
+                            break
+                        except Exception:
+                            retry_count += 1
+                            time.sleep(1)

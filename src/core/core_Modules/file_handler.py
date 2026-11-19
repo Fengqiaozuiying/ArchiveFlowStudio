@@ -17,7 +17,9 @@ from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
-from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
+from ..archive_file_traversal import LogFolderDir
+from ..archive_manager import LogArchiveManager
+from ..module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
     "Start": "开始处理文件..",
@@ -430,9 +432,9 @@ class FileHandler:
             if (not self._is_within_root(self.markDir)
                     or self._is_symlink_or_junction(self.markDir)):
                 raise OSError(f"Invalid mark directory: {self.markDir}")
-            if self.mark_path and (
-                    not self._is_within_root(self.mark_path)
-                    or self._is_symlink_or_junction(self.mark_path)):
+            if self.mark_path and (not self._is_within_root(self.mark_path)
+                                   or self._is_symlink_or_junction(
+                                       self.mark_path)):
                 raise OSError(f"Invalid mark path: {self.mark_path}")
 
             if self.mark_path and os.path.exists(self.mark_path):

@@ -1,3 +1,4 @@
+# src/controllers/task_template_manager.py
 """机器模板的读取、缓存和保存。"""
 
 import json
@@ -50,8 +51,10 @@ class TaskTemplateManager:
 
         registry = ModuleRegistry()
         registry.discover()
-        versions = {module.name: module.version
-                    for module in registry.modules()}
+        versions = {
+            module.name: module.version
+            for module in registry.modules()
+        }
 
         serialized_modules = {}
         for module_name, module_values in (config.modules or {}).items():

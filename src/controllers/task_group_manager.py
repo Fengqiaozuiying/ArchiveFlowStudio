@@ -1,3 +1,4 @@
+# src/controllers/task_group_manager.py
 """任务分组管理与持久化。"""
 
 import json
@@ -87,8 +88,8 @@ class TaskGroupManager(QObject):
                         self._path.with_suffix(self._path.suffix + ".bak"))
                 except Exception:
                     pass
-            fd, tmp_path = tempfile.mkstemp(
-                dir=os.path.dirname(self._path), suffix=".tmp")
+            fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(self._path),
+                                            suffix=".tmp")
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as file:
                     json.dump(data, file, ensure_ascii=False, indent=2)
@@ -105,7 +106,9 @@ class TaskGroupManager(QObject):
     def resolve_group_id(self, group_id: Optional[str]) -> str:
         return group_id if group_id in self.groups else DEFAULT_GROUP_ID
 
-    def add_task(self, task_id: str, group_id: Optional[str],
+    def add_task(self,
+                 task_id: str,
+                 group_id: Optional[str],
                  persist: bool = True) -> str:
         group_id = self.resolve_group_id(group_id)
         group = self.groups[group_id]
@@ -133,9 +136,8 @@ class TaskGroupManager(QObject):
                 and self.tasks[task_id].config.group_id == group_id
             ]
             extra_tasks = [
-                task_id for task_id, task in self.tasks.items()
-                if task.config.group_id == group_id
-                and task_id not in valid_tasks
+                task_id for task_id, task in self.tasks.items() if
+                task.config.group_id == group_id and task_id not in valid_tasks
             ]
             group.task_order = valid_tasks + extra_tasks
 
@@ -187,9 +189,8 @@ class TaskGroupManager(QObject):
         del self.groups[group_id]
         self.save()
         self.groups_changed.emit()
-        operation_logger.log(
-            f"删除分组 — id={group_id}, name={group_name}, "
-            f"迁移任务数={task_count}")
+        operation_logger.log(f"删除分组 — id={group_id}, name={group_name}, "
+                             f"迁移任务数={task_count}")
         return True
 
     def toggle_group_collapsed(self, group_id: str) -> bool:
@@ -252,5 +253,6 @@ class TaskGroupManager(QObject):
         group = self.groups.get(group_id)
         if group is None:
             return []
-        return [task_id for task_id in group.task_order
-                if task_id in self.tasks]
+        return [
+            task_id for task_id in group.task_order if task_id in self.tasks
+        ]

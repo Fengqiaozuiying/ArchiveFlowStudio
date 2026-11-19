@@ -1,3 +1,4 @@
+# src/controllers/task_lifecycle_coordinator.py
 """任务启动、控制及运行状态迁移。"""
 
 import json
@@ -26,6 +27,7 @@ class TaskLifecycleCoordinator(QObject):
 
     task_status_changed = Signal(str, TaskStatus)
     tasks_finished = Signal()
+    countdown_tick = Signal(str, int)
 
     _runner_status_update = Signal(str, object, str)
 
@@ -49,10 +51,10 @@ class TaskLifecycleCoordinator(QObject):
         self._validate_task_config = validate_task_config
         self._loop_state_path = loop_state_path
 
-        self._runner_status_update.connect(
-            self._on_status_change, Qt.ConnectionType.QueuedConnection)
-        self._scheduler.countdown_finished.connect(
-            self._on_countdown_finished)
+        self._runner_status_update.connect(self._on_status_change,
+                                           Qt.ConnectionType.QueuedConnection)
+        self._scheduler.countdown_tick.connect(self._on_countdown_tick)
+        self._scheduler.countdown_finished.connect(self._on_countdown_finished)
 
     def start_task_once(self, task_id: str) -> bool:
         task = self.tasks.get(task_id)
@@ -120,8 +122,8 @@ class TaskLifecycleCoordinator(QObject):
         if was_queued:
             self._scheduler.remove_queued(task_id)
 
-        active_count = sum(
-            1 for item in self.tasks.values() if item.status.is_active())
+        active_count = sum(1 for item in self.tasks.values()
+                           if item.status.is_active())
         settings = self._get_global_settings()
         max_parallel = max(
             1, int(getattr(settings, "max_parallel_tasks", 1) or 1))
@@ -153,8 +155,7 @@ class TaskLifecycleCoordinator(QObject):
         task.loop_enabled = loop_mode
 
         settings = self._get_global_settings()
-        limit = max(
-            0, int(getattr(settings, "max_completed_tasks", 10) or 10))
+        limit = max(0, int(getattr(settings, "max_completed_tasks", 10) or 10))
         if limit > 0 and len(task.folders) > limit:
             task.folders = task.folders[-limit:]
 
@@ -185,8 +186,8 @@ class TaskLifecycleCoordinator(QObject):
         if task_id is None:
             return
 
-        active_count = sum(
-            1 for task in self.tasks.values() if task.status.is_active())
+        active_count = sum(1 for task in self.tasks.values()
+                           if task.status.is_active())
         settings = self._get_global_settings()
         max_parallel = max(
             1, int(getattr(settings, "max_parallel_tasks", 1) or 1))
@@ -218,8 +219,7 @@ class TaskLifecycleCoordinator(QObject):
                 return True
 
             if task.status in (TaskStatus.RUNNING, TaskStatus.PENDING,
-                               TaskStatus.PAUSING,
-                               TaskStatus.WAITING_RESUME):
+                               TaskStatus.PAUSING, TaskStatus.WAITING_RESUME):
                 task.status = TaskStatus.STOPPING
                 self.task_status_changed.emit(task_id, TaskStatus.STOPPING)
             elif task.status == TaskStatus.COUNTDOWN:
@@ -277,17 +277,18 @@ class TaskLifecycleCoordinator(QObject):
         operation_logger.log_task(task_id, "取消暂停")
         return True
 
-    def load_loop_state(self) -> Dict[str, bool]:
+    def load_loop_state(self) -> Dict[str, object]:
         try:
             with self._loop_state_path.open("r", encoding="utf-8") as file:
                 data = json.load(file)
-                return {key: bool(value) for key, value in data.items()}
+                return data if isinstance(data, dict) else {}
         except Exception:
             return {}
 
     def schedule_restored_loop(self, task_id: str):
         self._scheduler.schedule_once(
-            task_id, 1000,
+            task_id,
+            1000,
             lambda task_id=task_id: self._start_restored_loop(task_id))
 
     def _start_restored_loop(self, task_id: str):
@@ -305,6 +306,15 @@ class TaskLifecycleCoordinator(QObject):
         if task and task.loop_enabled \
                 and task.status == TaskStatus.COUNTDOWN:
             self._trigger_run(task_id, loop_mode=True)
+
+    def _on_countdown_tick(self, task_id: str, remaining: int):
+        task = self.tasks.get(task_id)
+        if not task or not task.loop_enabled \
+                or task.status != TaskStatus.COUNTDOWN:
+            self._scheduler.stop_countdown(task_id)
+            return
+        task.countdown_remaining = remaining
+        self.countdown_tick.emit(task_id, remaining)
 
     def _on_status_change(self, task_id: str, status: TaskStatus,
                           message: str):
@@ -390,8 +400,8 @@ class TaskLifecycleCoordinator(QObject):
                 pass
 
         wait_count = 0
-        while wait_count < 50 and any(
-                task.status.is_active() for task in self.tasks.values()):
+        while wait_count < 50 and any(task.status.is_active()
+                                      for task in self.tasks.values()):
             time.sleep(0.1)
             wait_count += 1
 

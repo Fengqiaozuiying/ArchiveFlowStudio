@@ -15,8 +15,6 @@
 """
 
 import threading
-import os
-import json
 from typing import Dict, Optional, List
 
 from PySide6.QtCore import QObject, Signal
@@ -25,17 +23,17 @@ from ..models.task import TaskInfo, TaskConfig
 from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup
-from ..utils.path_utils import get_config_path
 from ..utils.user_operation_logger import operation_logger
+from .task_configuration_manager import TaskConfigurationManager
 from .task_scheduler import TaskScheduler
 from .task_store import TaskStore
 from .task_group_manager import TaskGroupManager
 from .task_lifecycle_coordinator import TaskLifecycleCoordinator
 from .task_maintenance_manager import TaskMaintenanceManager
+from .task_query_manager import TaskQueryManager
 from .task_run_reporter import TaskRunReporter
 from .task_template_manager import TaskTemplateManager
 from .task_runner import TaskRunner
-from ..core.core_Modules import ModuleRegistry
 
 
 class TaskController(QObject):
@@ -52,6 +50,7 @@ class TaskController(QObject):
     task_settings_updated = Signal(str)
     task_module_progress = Signal(str, int,
                                   int)  # task_id, modules_done, modules_total
+    statistics_updated = Signal()
 
     # 倒计时每秒 tick 信号 — 让 UI 更新剩余秒数
     countdown_tick = Signal(str, int)  # task_id, remaining_seconds
@@ -67,7 +66,9 @@ class TaskController(QObject):
         self.config_path = config_path
         self.tasks: Dict[str, TaskInfo] = {}
         self.runners: Dict[str, TaskRunner] = {}
+        self._query_manager = TaskQueryManager(self.tasks)
         self._task_store = TaskStore()
+        self._configuration_manager = TaskConfigurationManager()
         self._run_reporter = TaskRunReporter(self.tasks, self)
         self._run_reporter.task_log_received.connect(
             self.task_log_received.emit)
@@ -79,12 +80,12 @@ class TaskController(QObject):
             self.task_progress_updated.emit)
         self._run_reporter.task_module_progress.connect(
             self.task_module_progress.emit)
+        self._run_reporter.statistics_updated.connect(
+            self.statistics_updated.emit)
         self._scheduler = TaskScheduler(self)
-        self._scheduler.countdown_tick.connect(self._on_countdown_tick)
         self._lock = threading.Lock()
         self._template_manager = TaskTemplateManager()
         self._is_cleaning = False
-        self._global_settings: Optional[GlobalSettings] = None
 
         self._group_manager = TaskGroupManager(self.tasks,
                                                self.save_task,
@@ -100,17 +101,20 @@ class TaskController(QObject):
             scheduler=self._scheduler,
             task_store=self._task_store,
             run_reporter=self._run_reporter,
-            get_global_settings=self.get_global_settings,
-            validate_task_config=self._validate_task_config,
+            get_global_settings=self._configuration_manager.get_global_settings,
+            validate_task_config=(
+                self._configuration_manager.validate_task_config),
             parent=self,
         )
+        self._lifecycle.countdown_tick.connect(self.countdown_tick.emit)
         self._lifecycle.task_status_changed.connect(
             self.task_status_changed.emit)
         self._maintenance = TaskMaintenanceManager(
             tasks=self.tasks,
             task_store=self._task_store,
             group_manager=self._group_manager,
-            get_global_settings=self.get_global_settings,
+            get_global_settings=(
+                self._configuration_manager.get_global_settings),
             load_loop_state=self._lifecycle.load_loop_state,
             schedule_restored_loop=self._lifecycle.schedule_restored_loop,
             save_loop_state=self._lifecycle.save_loop_state,
@@ -123,7 +127,7 @@ class TaskController(QObject):
             self.task_status_changed.emit)
         self._lifecycle.tasks_finished.connect(
             self._maintenance.cleanup_old_completed_tasks)
-        self._load_global_settings()
+        self._configuration_manager.load_global_settings()
         self._load_groups()
         self._maintenance.load_saved_tasks()
         self._rebuild_group_task_orders()
@@ -213,58 +217,35 @@ class TaskController(QObject):
         return True
 
     def rename_task(self, task_id: str, new_name: str) -> bool:
-        if task_id not in self.tasks:
-            return False
-        task = self.tasks[task_id]
-        old_name = task.config.task_name
-        if old_name == new_name:
-            return False
-        task.config.task_name = new_name
-        self.save_task(task_id)
-        self._maintenance.delete_task_file(old_name)
-        return True
+        return self._maintenance.rename_task(task_id, new_name)
 
     # ==================================================================
     # 任务查询
     # ==================================================================
 
     def get_task(self, task_id: str) -> Optional[TaskInfo]:
-        return self.tasks.get(task_id)
+        return self._query_manager.get_task(task_id)
 
     def get_all_tasks(self) -> Dict[str, TaskInfo]:
-        return self.tasks.copy()
+        return self._query_manager.get_all_tasks()
 
     def get_active_tasks(self) -> Dict[str, TaskInfo]:
-        return {
-            tid: task
-            for tid, task in self.tasks.items() if task.status.is_active()
-        }
+        return self._query_manager.get_active_tasks()
 
     def get_completed_tasks(self) -> Dict[str, TaskInfo]:
-        return {
-            tid: task
-            for tid, task in self.tasks.items() if task.status.is_finished()
-        }
+        return self._query_manager.get_completed_tasks()
 
     def get_countdown_tasks(self) -> Dict[str, TaskInfo]:
-        return {
-            tid: task
-            for tid, task in self.tasks.items()
-            if task.status == TaskStatus.COUNTDOWN
-        }
+        return self._query_manager.get_countdown_tasks()
 
     def get_running_tasks(self) -> Dict[str, TaskInfo]:
-        return {
-            tid: task
-            for tid, task in self.tasks.items()
-            if task.status == TaskStatus.RUNNING
-        }
+        return self._query_manager.get_running_tasks()
 
     def get_task_count(self) -> int:
-        return len(self.tasks)
+        return self._query_manager.get_task_count()
 
     def get_active_count(self) -> int:
-        return len(self.get_active_tasks())
+        return self._query_manager.get_active_count()
 
     # ==================================================================
     # 持久化
@@ -272,19 +253,6 @@ class TaskController(QObject):
 
     def save_task(self, task_id: str) -> bool:
         return self._maintenance.save_task(task_id)
-
-    # ==================================================================
-    # 倒计时调度
-    # ==================================================================
-
-    def _on_countdown_tick(self, task_id: str, remaining: int):
-        task = self.tasks.get(task_id)
-        if not task or not task.loop_enabled \
-                or task.status != TaskStatus.COUNTDOWN:
-            self._scheduler.stop_countdown(task_id)
-            return
-        task.countdown_remaining = remaining
-        self.countdown_tick.emit(task_id, remaining)
 
     # ==================================================================
     # 机器模板
@@ -313,41 +281,8 @@ class TaskController(QObject):
     # 全局设置
     # ==================================================================
 
-    def _load_global_settings(self):
-        try:
-            from ..models.settings import GlobalSettings
-            settings_path = get_config_path("settings.json")
-            if settings_path.exists():
-                with open(settings_path, 'r', encoding='utf-8') as f:
-                    self._global_settings = GlobalSettings.from_dict(
-                        json.load(f))
-            else:
-                self._global_settings = GlobalSettings()
-        except Exception:
-            self._global_settings = GlobalSettings()
-
     def get_global_settings(self) -> GlobalSettings:
-        self._load_global_settings()
-        return self._global_settings or GlobalSettings()
-
-    # ==================================================================
-    # 验证 / 清理
-    # ==================================================================
-
-    def _validate_task_config(self, config: TaskConfig) -> bool:
-        if not config.task_name or not config.directory:
-            return False
-        if not os.path.exists(config.directory):
-            return False
-        registry = ModuleRegistry()
-        registry.discover()
-        for module in registry.modules(config.module_order or None):
-            if not config.is_module_enabled(module.name):
-                continue
-            values = config.module_settings(module.name)
-            if module.validate(values):
-                return False
-        return True
+        return self._configuration_manager.get_global_settings()
 
     # ==================================================================
     # 组管理
@@ -394,23 +329,7 @@ class TaskController(QObject):
         return self._group_manager.get_task_order(group_id)
 
     def clone_task(self, task_id: str) -> Optional[str]:
-        task = self.tasks.get(task_id)
-        if not task:
-            return None
-        import copy
-        new_config = copy.deepcopy(task.config)
-        new_config.task_name = self._next_duplicate_name(task.config.task_name)
-        tid = self.add_task(new_config, group_id=task.config.group_id)
-        if tid:
-            self.save_task(tid)
-        return tid
-
-    def _next_duplicate_name(self, original: str) -> str:
-        existing = {t.config.task_name for t in self.tasks.values()}
-        index = 1
-        while f"{original} ({index})" in existing:
-            index += 1
-        return f"{original} ({index})"
+        return self._maintenance.clone_task(task_id)
 
     def cleanup(self):
         if self._is_cleaning:

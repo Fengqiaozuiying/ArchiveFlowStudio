@@ -17,7 +17,9 @@ from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
 from src.core.core_Modules.module_api import ModuleDefinition, SettingDefinition, ValidationError
-from src.core.archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
+from src.core.archive_file_traversal import LogFolderDir
+from src.core.archive_manager import LogArchiveManager
+from src.core.module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
     "Start": "开始压缩图片..",

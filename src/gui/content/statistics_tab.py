@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
 
 from ...controllers.task_controller import TaskController
 from ...core.core_Modules import ModuleRegistry
-from ...models.statistics import ModuleStatistics, StatisticsManager
+from ...models.module_statistics import ModuleStatistics
+from ...models.statistics import StatisticsManager
 from ...models.settings import ThemeMode
 from ..theme import get_theme_manager
 
@@ -175,6 +176,7 @@ class StatisticsTab(QWidget):
         self._update_buttons()
 
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
+        self._task_controller.statistics_updated.connect(self.refresh)
 
     def _get_installed_module_names(self) -> set:
         self._registry.discover()

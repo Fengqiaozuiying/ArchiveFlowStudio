@@ -14,6 +14,45 @@ from src.models.task import TaskConfig, TaskInfo
 
 class TaskLifecycleCoordinatorTests(unittest.TestCase):
 
+    def test_countdown_ticks_update_task_and_stop_stale_countdowns(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(
+                task_id="loop",
+                config=TaskConfig(task_id="loop", task_name="loop"),
+                status=TaskStatus.COUNTDOWN,
+            )
+            task.loop_enabled = True
+            tasks = {"loop": task}
+            scheduler = TaskScheduler()
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners={},
+                scheduler=scheduler,
+                task_store=TaskStore(Path(temp_dir) / "tasks"),
+                run_reporter=TaskRunReporter(tasks),
+                get_global_settings=GlobalSettings,
+                validate_task_config=lambda config: bool(config.task_name),
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+            ticks = []
+            lifecycle.countdown_tick.connect(
+                lambda task_id, remaining: ticks.append((task_id, remaining)))
+
+            try:
+                scheduler.countdown_tick.emit("loop", 12)
+                self.assertEqual(task.countdown_remaining, 12)
+                self.assertEqual(ticks, [("loop", 12)])
+
+                task.loop_enabled = False
+                with patch.object(scheduler, "stop_countdown") as stop_countdown:
+                    scheduler.countdown_tick.emit("loop", 11)
+
+                self.assertEqual(task.countdown_remaining, 12)
+                self.assertEqual(ticks, [("loop", 12)])
+                stop_countdown.assert_called_once_with("loop")
+            finally:
+                lifecycle.cleanup()
+
     def test_queued_task_starts_after_active_task_finishes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             tasks = {

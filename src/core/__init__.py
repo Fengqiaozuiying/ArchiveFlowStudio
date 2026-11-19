@@ -10,17 +10,18 @@
 - ModuleDefinition / ModuleRegistry / SettingDefinition: 模块 API
 """
 
-from .archive_manager import LogArchiveManager, LogFolderDir, ModuleContext
+from .archive_manager import LogArchiveManager
+from .archive_file_traversal import LogFolderDir
 from .core_Modules import ModuleDefinition, ModuleRegistry, SettingDefinition
 from .core_Modules.file_handler import FileHandler
 from .core_Modules.file_archiver import FileArchiver
+from .module_context import ModuleContext
 
 __all__ = [
     "LogArchiveManager",
     "LogFolderDir",
     "ModuleContext",
     "FileHandler",
-    "ArchiveTask",
     "ModuleDefinition",
     "ModuleRegistry",
     "SettingDefinition",

@@ -1,13 +1,21 @@
 import os
 import threading
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 from src.controllers.task_run_reporter import TaskRunReporter
+from src.gui.content.statistics_tab import StatisticsTab
 from src.models.task import TaskConfig, TaskInfo
+
+
+class _StatisticsUpdateSource(QObject):
+    statistics_updated = Signal()
 
 
 class TaskRunReporterTests(unittest.TestCase):
@@ -47,6 +55,63 @@ class TaskRunReporterTests(unittest.TestCase):
         self.assertEqual(task.folders[0].index, 5)
         self.assertEqual(added_folders[0][1]["index"], 5)
         self.assertEqual(signal_thread_ids, [threading.get_ident()])
+
+    def test_stats_update_emits_refresh_signal_after_queued_write(self):
+        reporter = TaskRunReporter({})
+        update_thread_ids = []
+        reporter.statistics_updated.connect(
+            lambda: update_thread_ids.append(threading.get_ident()))
+        module_stats = [{
+            "module_name": "compress",
+            "display_name": "Compressor",
+            "success_count": 1,
+        }]
+
+        with patch(
+                "src.controllers.task_run_reporter.StatisticsManager"
+        ) as manager_class:
+            worker = threading.Thread(
+                target=lambda: reporter._runner_stats.emit("task",
+                                                           module_stats))
+            worker.start()
+            worker.join()
+
+            manager_class.return_value.record_run.assert_not_called()
+            self.assertEqual(update_thread_ids, [])
+
+            self.app.processEvents()
+
+            manager_class.return_value.record_run.assert_called_once_with(
+                module_name="compress",
+                display_name="Compressor",
+                success_count=1,
+                failed_count=0,
+                skipped_count=0,
+                aborted_count=0,
+            )
+
+        self.assertEqual(update_thread_ids, [threading.get_ident()])
+
+    def test_statistics_tab_refreshes_on_controller_update_signal(self):
+        source = _StatisticsUpdateSource()
+        theme_manager = SimpleNamespace(theme_changed=Mock())
+        with patch("src.gui.content.statistics_tab.ModuleRegistry"), patch(
+                "src.gui.content.statistics_tab.get_theme_manager",
+                return_value=theme_manager), patch.object(
+                    StatisticsTab,
+                    "_get_installed_module_names",
+                    return_value=set()), patch.object(
+                        StatisticsTab, "_setup_ui"), patch.object(
+                            StatisticsTab, "_load_data"), patch.object(
+                                StatisticsTab, "_update_buttons"):
+            tab = StatisticsTab(source)
+
+        with patch.object(tab, "_load_data") as load_data, patch.object(
+                tab, "_update_buttons") as update_buttons:
+            source.statistics_updated.emit()
+
+            load_data.assert_called_once_with()
+            update_buttons.assert_called_once_with()
 
 
 if __name__ == "__main__":

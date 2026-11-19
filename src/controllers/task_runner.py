@@ -16,8 +16,9 @@ from PySide6.QtCore import QCoreApplication
 
 from ..models.task import TaskConfig
 from ..models.enums import TaskStatus
-from ..core.archive_manager import LogArchiveManager, ModuleContext
-from ..core.control import ControlEvent
+from ..core.archive_manager import LogArchiveManager
+from ..core.control_event import ControlEvent
+from ..core.module_context import ModuleContext
 
 
 def _tr_ph(text: str, *args) -> str:

@@ -1,0 +1,84 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from src.controllers.task_configuration_manager import TaskConfigurationManager
+from src.models.settings import GlobalSettings
+from src.models.task import TaskConfig
+
+
+class TaskConfigurationManagerTests(unittest.TestCase):
+
+    def test_global_settings_are_reloaded_from_config_file(self):
+        manager = TaskConfigurationManager()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "settings.json"
+            with patch(
+                    "src.controllers.task_configuration_manager.get_config_path",
+                    return_value=path):
+                path.write_text(json.dumps({"max_completed_tasks": 3}),
+                                encoding="utf-8")
+                self.assertEqual(
+                    manager.get_global_settings().max_completed_tasks, 3)
+
+                path.write_text(json.dumps({"max_completed_tasks": 7}),
+                                encoding="utf-8")
+                self.assertEqual(
+                    manager.get_global_settings().max_completed_tasks, 7)
+
+    def test_invalid_global_settings_log_warning_and_use_defaults(self):
+        manager = TaskConfigurationManager()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "settings.json"
+            path.write_text("{invalid", encoding="utf-8")
+            with patch(
+                    "src.controllers.task_configuration_manager.get_config_path",
+                    return_value=path):
+                with self.assertLogs(
+                        "src.controllers.task_configuration_manager",
+                        level="WARNING"):
+                    settings = manager.get_global_settings()
+
+            self.assertEqual(settings, GlobalSettings())
+
+    def test_task_validation_checks_path_and_enabled_modules(self):
+        manager = TaskConfigurationManager()
+        module = Mock()
+        module.name = "compress"
+        module.validate.return_value = False
+        registry = Mock()
+        registry.modules.return_value = [module]
+        with tempfile.TemporaryDirectory() as temp_dir, patch(
+                "src.controllers.task_configuration_manager.ModuleRegistry",
+                return_value=registry):
+            config = TaskConfig(
+                task_name="Daily logs",
+                directory=temp_dir,
+                module_order=["compress"],
+                modules={"compress": {
+                    "enabled": True,
+                    "quality": 5
+                }},
+            )
+
+            self.assertTrue(manager.validate_task_config(config))
+            registry.discover.assert_called_once_with()
+            registry.modules.assert_called_once_with(["compress"])
+            module.validate.assert_called_once_with({"enabled": True,
+                                                     "quality": 5})
+
+            module.validate.reset_mock()
+            module.validate.return_value = True
+            self.assertFalse(manager.validate_task_config(config))
+            module.validate.assert_called_once()
+
+            invalid_config = TaskConfig(task_name="Daily logs",
+                                        directory=str(
+                                            Path(temp_dir) / "missing"))
+            self.assertFalse(manager.validate_task_config(invalid_config))
+
+
+if __name__ == "__main__":
+    unittest.main()

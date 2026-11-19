@@ -1,9 +1,12 @@
 import logging
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from src.core.archive_manager import (LogArchiveManager, ModuleContext,
+from src.core.archive_manager import (LogArchiveManager,
                                       _set_windows_console_title)
+from src.core.module_context import ModuleContext
 from src.models.task import TaskConfig
 
 
@@ -52,6 +55,31 @@ class SetWindowsConsoleTitleTests(unittest.TestCase):
                     "Archive", logging.getLogger(__name__))
 
         self.assertIn("Windows 错误码: 5", logs.output[0])
+
+    def test_context_manager_owns_lock_for_processing_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "one" / "two" / "three").mkdir(parents=True)
+            config = TaskConfig(task_name="Task",
+                                directory=temp_dir,
+                                list_depth=3)
+            manager = LogArchiveManager(
+                config,
+                module_context=ModuleContext(logging.getLogger(__name__),
+                                             backend="gui"))
+            competing_manager = LogArchiveManager(
+                config,
+                module_context=ModuleContext(logging.getLogger(__name__),
+                                             backend="gui"))
+            lock_path = Path(manager.lockTXT)
+
+            with manager:
+                self.assertTrue(manager.started)
+                self.assertTrue(lock_path.exists())
+                with competing_manager:
+                    self.assertFalse(competing_manager.started)
+
+            self.assertFalse(lock_path.exists())
 
 
 if __name__ == "__main__":

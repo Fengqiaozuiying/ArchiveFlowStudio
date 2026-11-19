@@ -1,0 +1,57 @@
+# src/controllers/task_configuration_manager.py
+"""全局设置加载和任务配置验证。"""
+
+import json
+import logging
+import os
+from typing import Optional
+
+from ..core.core_Modules import ModuleRegistry
+from ..models.settings import GlobalSettings
+from ..models.task import TaskConfig
+from ..utils.path_utils import get_config_path
+
+_logger = logging.getLogger(__name__)
+
+
+class TaskConfigurationManager:
+    """管理全局设置快照，并验证任务配置及其启用模块。"""
+
+    def __init__(self):
+        self._global_settings: Optional[GlobalSettings] = None
+
+    def load_global_settings(self) -> None:
+        try:
+            settings_path = get_config_path("settings.json")
+            if settings_path.exists():
+                with open(settings_path, 'r', encoding='utf-8') as file:
+                    data = json.load(file)
+                if not isinstance(data, dict):
+                    raise TypeError("settings.json 根节点必须为对象")
+                self._global_settings = GlobalSettings.from_dict(data)
+            else:
+                self._global_settings = GlobalSettings()
+        except (OSError, TypeError, ValueError) as exc:
+            _logger.warning("全局设置加载失败，使用默认值: %s", exc)
+            self._global_settings = GlobalSettings()
+
+    def get_global_settings(self) -> GlobalSettings:
+        self.load_global_settings()
+        return self._global_settings or GlobalSettings()
+
+    @staticmethod
+    def validate_task_config(config: TaskConfig) -> bool:
+        if not config.task_name or not config.directory:
+            return False
+        if not os.path.exists(config.directory):
+            return False
+
+        registry = ModuleRegistry()
+        registry.discover()
+        for module in registry.modules(config.module_order or None):
+            if not config.is_module_enabled(module.name):
+                continue
+            values = config.module_settings(module.name)
+            if module.validate(values):
+                return False
+        return True

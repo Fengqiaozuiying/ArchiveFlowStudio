@@ -5,13 +5,16 @@
 
 ---
 
-## 一、致命问题 (Critical) — 必须优先修复
+## 审查一
 
-### C1. `main.py` — `is_gui_mode()` 逻辑完全冗余
+### 一、致命问题 (Critical) — 必须优先修复
+
+#### ✅C1. `main.py` — `is_gui_mode()` 逻辑完全冗余
 
 - **位置**: `src/main.py:313-319`
 - **问题**: 无论什么参数只要 `len(sys.argv) > 1` 就返回 `False`，导致 `-h/--help` 的 if 判断成了死分支。方法名暗示"判断是否 GUI 模式"，但本质逻辑就是"有命令行参数则非 GUI"。
 - **代码**:
+
   ```python
   def is_gui_mode() -> bool:
       if len(sys.argv) > 1:
@@ -21,7 +24,9 @@
           return False  # ← 有参数就非 GUI
       return True
   ```
+
 - **修复**: 简化为
+
   ```python
   def is_gui_mode() -> bool:
       return len(sys.argv) <= 1
@@ -29,7 +34,7 @@
 
 ---
 
-### C2. `archive_manager.py` — 锁文件竞争条件
+#### ✅C2. `archive_manager.py` — 锁文件竞争条件
 
 - **位置**: `src/core/archive_manager.py:430-449`
 - **问题**: 在 `__enter__` 中先 `os.path.exists()` 检查锁文件，再尝试 `open()` 创建。两个进程可能同时检测到锁文件不存在，然后同时进入。这是经典的 TOCTOU (Time-of-Check to Time-of-Use) 竞态。
@@ -37,7 +42,7 @@
 
 ---
 
-### C3. `file_archiver.py` — 7-Zip 子进程阻塞期间无法响应停止请求
+#### ✅C3. `file_archiver.py` — 7-Zip 子进程阻塞期间无法响应停止请求
 
 - **位置**: `src/core/core_Modules/file_archiver.py:713` (`subprocess.Popen` 启动 7z)
 - **问题**: 7-Zip 压缩过程可能持续数分钟甚至更久。当前实现通过 `subprocess.Popen` 启动后在 stdout 读取循环中解析进度，但整个压缩过程中**没有检查任何 stop_event / interrupt 标志**。用户点击"停止"后必须等到当前文件夹的压缩完成才能响应，长压缩场景下体验极差。
@@ -50,19 +55,21 @@
 - **位置**: `src/core/core_Modules/module_api.py:556-558`
 - **问题**: 备份目录移走后立刻删除，备份毫无意义。原本设计意图应该是：移走旧模块 → 安装新模块 → 验证成功 → 删备份（失败则回滚）。现在变成了：移走旧模块 → 立刻删备份 → 安装新模块。
 - **代码**:
+
   ```python
   backup = self._install_dir / f"{target_name}.bak_{uuid.uuid4().hex[:6]}"
   shutil.move(str(existing_dir), str(backup))      # 移走旧模块到备份
   shutil.rmtree(str(backup), ignore_errors=True)    # ← 立刻删了！
   shutil.copytree(str(module_src), str(existing_dir))  # 然后才装新模块
   ```
+
 - **修复**: 删除第二行 `shutil.rmtree`，改为在 `copytree` 成功之后再清理备份目录；`copytree` 失败时应恢复备份。
 
 ---
 
-## 二、严重问题 (High) — 尽快修复
+### 二、严重问题 (High) — 尽快修复
 
-### H1. `task_runner.py` — `stop()` 同时设置暂停标志造成状态冲突
+#### ✅H1. `task_runner.py` — `stop()` 同时设置暂停标志造成状态冲突
 
 - **位置**: `src/controllers/task_runner.py:68-78`
 - **问题**: `stop()` 方法中同时调用了 `self._pause_flag.set()`。暂停标志在 `_on_folder_module_status` 回调中被用来判断"当前模块完成后进入暂停等待"，条件是 `self._pause_flag.is_set() and not self._stop_event.is_set()`。虽然目前这个 `and not stop_event` 保护了不进入暂停等待，但设置 pause_flag 是**多余且误导**的，会给维护者带来困惑。
@@ -75,11 +82,14 @@
 - **位置**: `src/core/core_Modules/file_archiver.py:973-974`
 - **问题**: 当 `parent_prefix` 非空时只检查 `startswith(parent_prefix + sep)`，没有验证是否真的等于预期的 `new_name`。如果文件夹名碰巧以 `parent_prefix + sep` 开头但不是预期名，会错误进入"分支 A：已经重命名"的逻辑。
 - **代码**:
+
   ```python
   is_renamed = (self_name.startswith(parent_prefix + sep)
                 if parent_prefix else self_name == self.new_name)
   ```
+
 - **修复**: 应该始终做精确匹配
+
   ```python
   is_renamed = (parent_prefix + sep + self_name) == parent_prefix + sep + self.new_name
   # 更简洁: is_renamed = self_name == self.new_name
@@ -87,11 +97,12 @@
 
 ---
 
-### H3. `task_controller.py` — COMPLETED 状态进度修正逻辑语义错误
+#### ✅H3. `task_controller.py` — COMPLETED 状态进度修正逻辑语义错误
 
 - **位置**: `src/controllers/task_controller.py:843-847`
 - **问题**: 任务完成时用 `max(total, done)` 来修正进度，看似"让进度条走到 100%"，但掩盖了一个根本问题：**总模块数的估算可能不准**（比如 `_estimate_total_modules` 没考虑文件夹数量，或者中途模块启用状态变化）。在非 COMPLETED 的终态（FAILED / INTERRUPTED）则没有这个修正，导致终态进度行为不一致。
 - **代码**:
+
   ```python
   if status == TaskStatus.COMPLETED:
       task.current_run_total_modules = max(
@@ -99,11 +110,12 @@
           task.current_run_modules_done)
       task.current_run_modules_done = task.current_run_total_modules
   ```
+
 - **修复**: 估算逻辑要更精确（考虑 folder_len × enabled_modules 数量）；或者在 COMPLETED 终态直接显示 100% 而不是修正数据本身。
 
 ---
 
-### H4. `task_controller.py` — 暂停/停止状态机分散维护
+#### ✅H4. `task_controller.py` — 暂停/停止状态机分散维护
 
 - **位置**: `task_runner.py` + `task_controller.py` + `task.py`
 - **问题**: 暂停/停止状态散落在三处维护：
@@ -115,7 +127,7 @@
 
 ---
 
-### H5. `module_api.py` — 全局缓存无线程安全保护
+#### ✅H5. `module_api.py` — 全局缓存无线程安全保护
 
 - **位置**: `src/core/core_Modules/module_api.py:139, 183-194`
 - **问题**: `ModuleRegistry._global_cache` 和 `_global_loaded` 是类级变量（全局共享），`discover()` 中的读写和 `invalidate_cache()` 的清空之间没有锁保护。如果 GUI 线程（模块安装/卸载）和命令行线程（任务执行）同时访问，可能读到半写状态的缓存。
@@ -131,9 +143,9 @@
 
 ---
 
-## 三、死代码 (Dead Code) — 可直接移除
+### 三、死代码 (Dead Code) — 可直接移除
 
-### D1. `enums.py` — `FolderStatus` 和 `ArchiveStatus` 未被任何地方使用
+#### ✅D1. `enums.py` — `FolderStatus` 和 `ArchiveStatus` 未被任何地方使用
 
 - **位置**: `src/models/enums.py:130-176`
 - **证据**: 全项目 grep 只在 enums.py 自身和 `__init__.py` 导出处出现，没有业务逻辑引用。
@@ -141,7 +153,7 @@
 
 ---
 
-### D2. `task_runner.py` — `_create_save_file_handler()` 从未被调用
+#### ✅D2. `task_runner.py` — `_create_save_file_handler()` 从未被调用
 
 - **位置**: `src/controllers/task_runner.py:409-441`
 - **问题**: 定义了一个为指定 `save_path` 创建额外日志 handler 的方法，但 `TaskRunner.run()` 中实际使用的是 `create_task_log_handler()`，从未调用这个方法。
@@ -149,7 +161,7 @@
 
 ---
 
-### D3. `task.py` — `TaskInfo.to_dict()` 从未被外部调用
+#### ✅D3. `task.py` — `TaskInfo.to_dict()` 从未被外部调用
 
 - **位置**: `src/models/task.py:330-346`
 - **证据**: grep `TaskInfo.*to_dict` 只有定义处。内部 `f.to_dict()` 调用的是 `FolderInfo.to_dict()`，`self.stats.to_dict()` 是 `FolderStats.to_dict()`。
@@ -157,31 +169,34 @@
 
 ---
 
-### D4. `archive_manager.py` — 注释掉的代码块
+#### ✅D4. `archive_manager.py` — 注释掉的代码块
 
 - **位置**: `src/core/archive_manager.py:573-576`
 - **代码**:
+
   ```python
   # save_depth = int(archive_mod.get("save_depth", 1))
   # arc_dir_str = archive_mod.get("target_directory")
   # arc_directory = Path(arc_dir_str) if arc_dir_str else None
   ```
+
 - **建议**: 删除。这些变量是曾经设计残留，现在由 `file_archiver.py` 内部从 settings 读取。
 
 ---
 
-## 四、架构优化建议 (Optimizations)
+### 四、架构优化建议 (Optimizations)
 
-### O1. 统一 stop/pause 控制流
+#### ✅O1. 统一 stop/pause 控制流
 
 当前 `TaskRunner` 和 `LogArchiveManager` 都各自维护一套 stop/pause 事件，`ModuleContext` 又有独立的动画停止事件。建议：
+
 - 把停止/暂停信号统一下沉到一个 `ControlEvent` 对象
 - 各模块通过 `manager.control.stop_requested` / `manager.control.pause_requested` 来查询
 - 避免 `stop()` 中要手动操作 `lam.interrupted = True`、`lam.stop_event = ...` 等多处赋值
 
 ---
 
-### O2. `file_handler.py` 的 `_cc_lookup` 职责过重
+#### ✅O2. `file_handler.py` 的 `_cc_lookup` 职责过重
 
 - **位置**: `src/core/core_Modules/file_handler.py:500+`
 - **问题**: 一个递归函数同时负责路径遍历、正则匹配、任务更新、标记文件写入、异常处理。超过 80 行且内部有 6 层嵌套。
@@ -192,42 +207,44 @@
 
 ---
 
-### O3. `file_handler.py` 时间戳键可能覆盖历史记录
+#### ✅O3. `file_handler.py` 时间戳键可能覆盖历史记录
 
 - **问题**: 代码中使用时间戳作为字典键（`{timestamp_str: file_path}` 模式），同一天内同一文件的多次处理记录会互相覆盖，导致历史追溯丢失。
 - **修复**: 使用复合键 `(timestamp, filepath)` 或改用 list 存储。
 
 ---
 
-### O4. `task_controller.py` 硬编码配置文件路径
+#### ✅O4. `task_controller.py` 硬编码配置文件路径
 
 - **位置**: `src/controllers/task_controller.py:38-43`
+
   ```python
   def _loop_state_path() -> str:
       return str(get_config_path("tasks").parent / "tasks" / "_loop_state.json")
   def _groups_path() -> str:
       return str(get_config_path("tasks").parent / "tasks" / "_groups.json")
   ```
+
 - **问题**: "tasks" 目录名硬编码，且 `get_config_path("tasks").parent / "tasks"` 看起来路径拼装冗余，可能产生意外路径。
 - **修复**: 统一在 `path_utils.py` 中提供常量或函数。
 
 ---
 
-### O5. `ModuleRegistry.discover()` 全局缓存与实例状态分离不彻底
+#### ✅O5. `ModuleRegistry.discover()` 全局缓存与实例状态分离不彻底
 
 - **问题**: `discover()` 从全局缓存恢复时只拷贝了 `_modules` 和 `_loaded_order`，但没有拷贝其他可能的实例状态（比如 `_loaded_modules`、已调用的 discover 次数等）。如果有人在实例上调用了 `invalidate_cache()` 但忘了重建，缓存不一致的风险依然存在。
 - **建议**: 彻底把 `ModuleRegistry` 做成无状态的工厂类，或做成单例。
 
 ---
 
-### O6. 缺少任务取消/超时的整体策略
+#### ✅O6. 缺少任务取消/超时的整体策略
 
 - **现状**: 暂停和停止是合作式的，各模块自行检查中断标志。但如果某个第三方模块忘了检查，整个任务就"死"了——GUI 显示 STOPPING 但线程永远不退出。
 - **建议**: 在 `TaskRunner.stop()` 中引入**硬超时兜底**：发出合作式停止请求后，若 N 秒后线程仍未结束，打 Error 日志并调用 `thread.join(timeout)`，超时则强制 kill（虽然 Python 无法 kill 线程，但至少要标记状态为 INTERRUPTED 并释放资源）。
 
 ---
 
-### O7. `main.py` 启动流程中模块发现了两次
+#### ✅O7. `main.py` 启动流程中模块发现了两次
 
 - **位置**: `run_gui_mode()` L265 和 `archive_manager.run()` L761
 - **问题**: GUI 启动时 `ModuleRegistry().discover()` 做了一次模块发现，任务运行时 `LogArchiveManager.run()` 内部又 `ModuleRegistry().discover()` 一次。虽然有全局缓存保护不产生实际开销，但设计上重复。
@@ -235,10 +252,10 @@
 
 ---
 
-## 五、优先级修复路线图
+### 五、优先级修复路线图
 
 | 阶段 | 问题编号 | 说明 |
-|------|----------|------|
+| ------ | ---------- | ------ |
 | **P0 立即** | C2, C4 | 锁文件竞态可能导致多实例同时处理同一目录；备份后删备份是逻辑硬伤 |
 | **P1 本周** | C1, C3, H1 | GUI 判断逻辑要清晰；7-Zip 长任务停止响应；stop 方法清理 |
 | **P2 下个迭代** | H2, H3, H5, H6 | is_renamed Bug、进度修正语义、缓存线程安全 |
@@ -247,7 +264,7 @@
 
 ---
 
-## 六、项目亮点（值得保留的设计）
+### 六、项目亮点（值得保留的设计）
 
 1. **合作式暂停/停止**: 避免硬中断导致资源泄漏，设计理念正确
 2. **插件化模块系统**: `ModuleDefinition` + `ModuleRegistry` + `settings` dataclass，扩展新模块零侵入
@@ -256,3 +273,96 @@
 5. **结构化日志 + 进度动画**: tick 线程 0.15s 恒定帧率渲染，避免高频调用阻塞主线程
 6. **并行任务队列调度**: max_parallel_tasks 控制并发，队列 + 执行槽位模型清晰
 7. **7-Zip 返回码深入解析**: 不仅解析标准码，还识别 Windows SEH 异常码并给出提示，运维体验好
+
+## 审查二
+
+- **总体结论**
+
+  项目已经有清晰的功能分区：GUI、任务控制、归档核心、数据模型和可插拔模块相互区分；`TaskConfig`、状态枚举、模块注册机制以及合作式暂停/停止，也为后续扩展打下了基础。
+
+  目前最大的风险不在目录结构，而在**安全边界、并发状态归属和任务规模增长后的成本**。建议优先处理以下问题。
+
+### 1. 优先级最高
+
+#### ✅C1. **高危：Windows 命令行注入**  
+
+   `archive_manager.py:418` 将任务名和目录拼入字符串，再通过 `os.system()` 执行。任务配置中的 `&` 等 shell 元字符可能改变命令含义。  
+   **建议：**删除这项控制台标题功能，或改用不经过 shell 的 Windows API；不要把配置值插入 shell 命令。
+
+#### ✅C2. **高危：Web 看板默认配置可能暴露在局域网**  
+
+  `settings.json:27` 开启了 Web 服务，并监听 `0.0.0.0`；`server.py:103` 启用了全域 CORS，接口没有认证。任务名、任务错误信息、磁盘及性能数据可通过 API 获取。虽然模型默认关闭服务，但仓库中的配置文件会覆盖默认值。  
+   **建议：**默认关闭服务并绑定 `127.0.0.1`；若要支持局域网访问，应增加认证和访问控制，并限制 CORS 来源。
+
+#### ✅C3. **高风险：文件处理可能沿符号链接越出源目录**  
+
+  `file_handler.py:582` 用 `os.path.isdir()` 判断目录并递归；该判断会跟随目录符号链接。匹配到链接目标内的文件后，`file_handler.py:454` 等操作可能删除或移动配置源目录以外的文件。  
+   **建议：**默认不跟随链接；执行破坏性操作前解析真实路径，并确认仍位于配置的源目录内。
+
+#### ✅C4. **插件包是进程内可执行代码，且安装路径需校验**  
+
+  `module_api.py:672` 会在安装时执行模块代码，启动时也会导入用户模块；这是插件机制的设计特性，但目前没有明显的签名或隔离边界。此外，清单中的 `entry_dir_name` 被用于路径拼接和安装目标，见 `module_api.py:605`、`module_api.py:637`。  
+   **建议：**明确只允许安装可信来源的包；对清单路径做规范化和目录边界校验，限制压缩包大小与解压文件数。
+
+### 2. 架构与质量改进
+
+### ✅O1 **并发状态由工作线程直接修改。**
+
+`task_controller.py:231` 创建后台任务线程，但回调直接修改共享的 `TaskInfo`，如 `task_controller.py:790`、`task_controller.py:847`。这会让 GUI 线程读取模型时与后台写入并发。建议通过 Qt queued signals 将状态更新统一投递到控制器所属线程，或明确加锁并限制共享访问。
+
+### O2 **启动成本随任务数增长。**
+
+`main.py:351` 启动时预热所有任务页；每个日志页又连接全局日志信号，见 `task_logs_tab.py:75`。任务多时，启动耗时、界面对象数量和日志信号分发成本都会增长。建议只创建当前打开的任务页，并按任务路由日志。
+
+### ✅O3 **核心类职责过重。**
+
+`TaskController` 同时负责任务生命周期、队列、调度、分组和持久化；`LogArchiveManager` 同时负责遍历、模块编排、锁、清理和进度。建议渐进拆分，避免一次性大重构。
+
+**TaskController 已完成的拆分：**
+
+- `TaskScheduler`：FIFO 队列、延迟启动和循环倒计时；Qt 定时器在所属线程执行。
+- `TaskStore`：任务配置读写、删除及文件名处理；CLI 加载也复用该组件。
+- `TaskGroupManager`：分组加载、持久化、任务归组和排序。
+- `TaskRunReporter`：Runner 日志、进度、文件夹变更、tick 与统计回调，通过 Qt queued signals 处理。
+- `TaskLifecycleCoordinator`：启动、暂停/继续/停止、队列状态迁移、循环倒计时（含 tick）和生命周期清理。
+- `TaskTemplateManager`：机器模板读写、缓存和模块版本序列化。
+- `TaskMaintenanceManager`：任务注册、恢复、克隆/重命名、配置保存/删除及完成任务清理。
+- `TaskConfigurationManager`：全局设置加载和包含启用模块参数校验的任务配置验证。
+- `TaskQueryManager`：按运行状态筛选任务、读取任务集合及统计任务数量。
+
+`TaskController` 保留既有 GUI 信号和公开 API，作为门面协调各组件；任务查询、设置、校验、倒计时回调及克隆/重命名均委托给专用组件。删除任务和更新运行中任务配置仍由门面串联调度、运行器、持久化和分组等组件，这些属于跨组件用例编排，不再为其增加只转发调用的协调类。组件单元测试及控制器集成测试覆盖设置加载与任务校验、查询筛选、倒计时、队列、状态线程、模板、任务新增/恢复/删除/克隆/重命名和完成任务清理。
+
+**LogArchiveManager 拆分进展：**
+
+- `ArchiveFileTraversal` 接管按配置深度枚举待处理目录和清理空目录；`LogArchiveManager` 直接调用该组件，并提供中断检查、启动校验和日志回调。`LogFolderDir` 已移至遍历模块，核心模块和内置模块从新位置导入。该步骤保持原有遍历/清理策略，不包含符号链接策略变更。
+- `ArchiveDirectoryLock` 接管原子锁文件创建、PID 存活检查、过期锁清理和释放；`LogArchiveManager` 在上下文生命周期中直接调用锁组件，锁文件句柄继续由管理器用于处理状态记录。
+- `ModuleDependencyResolver` 接管模块执行前的成功、完整性和文件新鲜度依赖判断；`LogArchiveManager.run()` 直接调用解析器，不再持有这项策略。
+- `ArchiveFolderExecutor` 接管单个文件夹内按序执行模块、依赖跳过、失败策略、中断/暂停处理及对应的状态和进度回报；跨文件夹遍历与总体运行仍由 `LogArchiveManager` 协调。`ArchiveInterruptedError` 与捕获该异常的执行器共置，确保中断异常类型一致。
+- `ModuleContext` 从 `archive_manager.py` 移至 `module_context.py`，独立管理模块的日志、翻译、状态和动画 tick；控制器、内置模块和示例插件统一从新模块导入。
+
+**拆分结论：**`LogArchiveManager` 保留跨文件夹运行编排、运行级进度/状态、日志桥接、锁生命周期和清理编排；这些逻辑共同依赖同一轮运行状态，继续拆分会增加转发层而没有清晰的新职责边界。`TaskController` 保留跨组件用例协调和公开 API 门面。核心类职责拆分到此完成，后续仅在出现独立变化原因或新行为需求时再新增组件。
+
+`StatisticsManager` 的 JSON 读写、备份恢复和原子替换由 `StatisticsStore` 接管；单条统计数据模型 `ModuleStatistics` 独立于管理器，管理器保留单例内存数据及统计查询、更新操作。任务统计写入后经 `TaskRunReporter` 和 `TaskController` 的信号通知 `StatisticsTab` 即时刷新，避免必须重新进入页面。
+
+### O4 **任务配置缺少可靠的版本化保存。**
+
+`task_controller.py:472` 直接覆盖写 JSON；写入中断可能留下损坏文件，而加载失败会跳过任务。建议统一使用临时文件加原子替换，并为配置加 `schema_version` 和迁移逻辑。
+
+### O5 **测试目前不适合作为稳定自动化门禁。**
+
+`test_real_app.py:14` 在导入时启动 GUI 事件循环；`test.py` 的文件名也不符合 pytest 默认发现模式。建议拆分纯单元测试
+与显式 GUI 集成测试，并建立可重复的测试入口。
+
+### O6 **文档和当前实现不一致。**
+
+`README.md` 中列出的目录、模块和配置方式与现有代码有明显差异，会增加贡献和排错成本；建议先更新架构图和启动/配置说明。
+
+## 3. 建议处理顺序
+
+1. 修复命令注入，关闭不安全的 Web 默认配置。
+2. 限制文件操作范围，明确符号链接策略。
+3. 加固插件包的信任与路径校验。
+4. 将任务状态更新收敛到单一线程，并改为按需创建任务页。
+5. 完善配置迁移、自动化测试和架构文档。
+
+本次是基于当前仓库代码的静态审查，没有修改文件或运行测试；工作区原本已有暂存改动，我没有改动或撤销它们。

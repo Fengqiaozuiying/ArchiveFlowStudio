@@ -1,3 +1,4 @@
+# src/controllers/task_scheduler.py
 """并行任务队列与循环倒计时调度。"""
 
 import threading

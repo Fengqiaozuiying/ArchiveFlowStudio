@@ -1,4 +1,4 @@
-# src/core/control.py
+# src/core/control_event.py
 """
 统一的停止/暂停控制事件对象。
 

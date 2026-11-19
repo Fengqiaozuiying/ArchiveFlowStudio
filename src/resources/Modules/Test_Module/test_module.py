@@ -40,7 +40,7 @@
      - settings                — 本模块当前的参数值 (已从 JSON 读取)
      - ctx                     — 统一接口对象 (见下文)
 
-  3. ModuleContext 四通道 (archive_manager.py 定义):
+  3. ModuleContext 四通道 (module_context.py 定义):
 
         ctx.log(msg, level='info')         # 正式日志 → 文件 + GUI 日志 Tab
         ctx.store_log(action, msg, result, level)   # 结构化存储 → 只进文件
@@ -90,8 +90,9 @@ from typing import Any, Dict, List
 from src.core.core_Modules.module_api import (ModuleDefinition,
                                               SettingDefinition,
                                               ValidationError)
-from src.core.archive_manager import (LogFolderDir, LogArchiveManager,
-                                      ModuleContext)
+from src.core.archive_file_traversal import LogFolderDir
+from src.core.archive_manager import LogArchiveManager
+from src.core.module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
     "display_name": "测试模块 (Template)",

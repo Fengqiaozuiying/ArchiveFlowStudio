@@ -1,3 +1,4 @@
+# src/controllers/task_run_reporter.py
 """接收任务运行回调并更新运行时任务数据。"""
 
 from typing import Dict, Any, List, Optional
@@ -18,6 +19,7 @@ class TaskRunReporter(QObject):
     folder_updated = Signal(str, dict)
     task_progress_updated = Signal(str, int, int)
     task_module_progress = Signal(str, int, int)
+    statistics_updated = Signal()
 
     _runner_log_message = Signal(str, str)
     _runner_folder_update = Signal(str, object)
@@ -31,18 +33,18 @@ class TaskRunReporter(QObject):
                  parent: Optional[QObject] = None):
         super().__init__(parent)
         self.tasks = tasks
-        self._runner_log_message.connect(
-            self._on_log_received, Qt.ConnectionType.QueuedConnection)
-        self._runner_folder_update.connect(
-            self._on_folder_info, Qt.ConnectionType.QueuedConnection)
+        self._runner_log_message.connect(self._on_log_received,
+                                         Qt.ConnectionType.QueuedConnection)
+        self._runner_folder_update.connect(self._on_folder_info,
+                                           Qt.ConnectionType.QueuedConnection)
         self._runner_progress_update.connect(
             self._on_progress_update, Qt.ConnectionType.QueuedConnection)
         self._runner_module_progress.connect(
             self._on_module_progress, Qt.ConnectionType.QueuedConnection)
-        self._runner_tick_message.connect(
-            self._on_tick_message, Qt.ConnectionType.QueuedConnection)
-        self._runner_stats.connect(
-            self._on_task_stats, Qt.ConnectionType.QueuedConnection)
+        self._runner_tick_message.connect(self._on_tick_message,
+                                          Qt.ConnectionType.QueuedConnection)
+        self._runner_stats.connect(self._on_task_stats,
+                                   Qt.ConnectionType.QueuedConnection)
 
     def _on_log_received(self, task_id: str, message: str):
         if task_id in self.tasks:
@@ -88,8 +90,9 @@ class TaskRunReporter(QObject):
 
     def _apply_module_update(self, task: TaskInfo, folder_index: int,
                              module_update: dict):
-        folder = next((item for item in task.folders
-                       if item.index == folder_index), None)
+        folder = next(
+            (item for item in task.folders if item.index == folder_index),
+            None)
         if folder is None:
             return
 
@@ -98,8 +101,8 @@ class TaskRunReporter(QObject):
         error_message = module_update.get("error_message", "")
 
         if action == "start":
-            folder.set_module_running(
-                module_name, module_update.get("display_name", ""))
+            folder.set_module_running(module_name,
+                                      module_update.get("display_name", ""))
         elif action == "done":
             folder.set_module_completed(module_name)
         elif action == "fail":
@@ -123,12 +126,16 @@ class TaskRunReporter(QObject):
             task.total_folders = total
         self.task_progress_updated.emit(task_id, current, total)
 
-    def _on_tick_message(self, task_id: str, msg_type: str, text: str,
+    def _on_tick_message(self,
+                         task_id: str,
+                         msg_type: str,
+                         text: str,
                          color: str = ""):
         self.task_tick_message.emit(task_id, msg_type, text, color or "")
 
     def _on_task_stats(self, task_id: str, module_stats: List[Dict[str, Any]]):
         stats_mgr = StatisticsManager()
+        updated = False
         for entry in module_stats:
             if not isinstance(entry, dict):
                 continue
@@ -140,3 +147,6 @@ class TaskRunReporter(QObject):
                 skipped_count=entry.get("skipped_count", 0),
                 aborted_count=entry.get("aborted_count", 0),
             )
+            updated = True
+        if updated:
+            self.statistics_updated.emit()

@@ -15,7 +15,9 @@ from typing import Callable, List, Optional
 from threading import Event
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
-from ..archive_manager import LogFolderDir, LogArchiveManager, ModuleContext
+from ..archive_file_traversal import LogFolderDir
+from ..archive_manager import LogArchiveManager
+from ..module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
     "display_name": "压缩文件",

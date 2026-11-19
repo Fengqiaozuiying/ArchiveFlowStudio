@@ -1,3 +1,4 @@
+# src/controllers/task_store.py
 """任务配置文件的读取、保存和删除。"""
 
 import json
@@ -40,8 +41,7 @@ class TaskStore:
             f"{self.safe_task_filename(task_name)}.json")
         if not task_path.exists():
             available = [path.stem for path in self._tasks_dir.glob("*.json")]
-            raise FileNotFoundError(
-                f"任务 '{task_name}' 不存在。可用任务: {available}")
+            raise FileNotFoundError(f"任务 '{task_name}' 不存在。可用任务: {available}")
 
         data = json.loads(task_path.read_text(encoding="utf-8"))
         return TaskConfig.from_dict(data)
