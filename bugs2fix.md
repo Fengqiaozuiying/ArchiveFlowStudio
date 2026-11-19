@@ -344,9 +344,9 @@
 
 `StatisticsManager` 的 JSON 读写、备份恢复和原子替换由 `StatisticsStore` 接管；单条统计数据模型 `ModuleStatistics` 独立于管理器，管理器保留单例内存数据及统计查询、更新操作。任务统计写入后经 `TaskRunReporter` 和 `TaskController` 的信号通知 `StatisticsTab` 即时刷新，避免必须重新进入页面。
 
-### O4 **任务配置缺少可靠的版本化保存。**
+### ✅O4 **任务配置缺少可靠的版本化保存。**
 
-`task_controller.py:472` 直接覆盖写 JSON；写入中断可能留下损坏文件，而加载失败会跳过任务。建议统一使用临时文件加原子替换，并为配置加 `schema_version` 和迁移逻辑。
+任务配置由 `TaskStore` 在同目录临时文件中完成 JSON 序列化、flush/fsync 后使用 `os.replace` 原子替换；失败时保留旧文件并清理临时文件。`TaskConfig` 写入 `schema_version=1`，无版本的旧配置按 v0 迁移；不支持的未来版本会被拒绝，批量加载跳过时记录具体文件和原因。对应的存储测试覆盖旧配置迁移、未来版本拒绝和替换失败保护。
 
 ### O5 **测试目前不适合作为稳定自动化门禁。**
 

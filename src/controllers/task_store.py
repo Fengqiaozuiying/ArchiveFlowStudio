@@ -2,12 +2,17 @@
 """任务配置文件的读取、保存和删除。"""
 
 import json
+import logging
+import os
+import tempfile
 from pathlib import Path
 from typing import List, Optional
 
 from ..models.task import TaskConfig
 from ..utils.path_utils import get_tasks_dir
 from ..utils.user_operation_logger import operation_logger
+
+_logger = logging.getLogger(__name__)
 
 
 class TaskStore:
@@ -27,7 +32,10 @@ class TaskStore:
             try:
                 config = TaskConfig.from_dict(
                     json.loads(task_path.read_text(encoding="utf-8")))
-            except (OSError, TypeError, ValueError, KeyError):
+                if not isinstance(config.task_name, str):
+                    raise TypeError("任务名称必须是字符串")
+            except (OSError, TypeError, ValueError, KeyError) as exc:
+                _logger.warning("跳过无效任务配置 %s: %s", task_path, exc)
                 continue
             if config.task_name and not config.task_name.startswith("_"):
                 configs.append(config)
@@ -50,20 +58,43 @@ class TaskStore:
         if not config.task_name:
             return False
 
-        self._tasks_dir.mkdir(parents=True, exist_ok=True)
         task_path = self._tasks_dir / (
             f"{self.safe_task_filename(config.task_name)}.json")
+        temp_path = None
         try:
-            task_path.write_text(json.dumps(config.to_dict(),
-                                            ensure_ascii=False,
-                                            indent=2),
-                                 encoding="utf-8")
+            self._tasks_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=self._tasks_dir,
+                    prefix=f".{task_path.name}.",
+                    suffix=".tmp",
+                    delete=False) as temp_file:
+                temp_path = Path(temp_file.name)
+                json.dump(config.to_dict(),
+                          temp_file,
+                          ensure_ascii=False,
+                          indent=2)
+                temp_file.flush()
+                os.fsync(temp_file.fileno())
+            os.replace(temp_path, task_path)
+            temp_path = None
             operation_logger.log_task(task_id, "保存任务",
                                       f"name={config.task_name}")
             return True
         except (OSError, TypeError, ValueError) as e:
             operation_logger.log_task(task_id, "保存任务失败", str(e))
+            _logger.error("保存任务配置失败 %s: %s", task_path, e)
             return False
+        finally:
+            if temp_path is not None:
+                try:
+                    temp_path.unlink()
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_error:
+                    _logger.warning("清理临时任务配置失败 %s: %s",
+                                    temp_path, cleanup_error)
 
     def delete_config(self, task_name: str):
         task_path = self._tasks_dir / f"{self.safe_task_filename(task_name)}.json"

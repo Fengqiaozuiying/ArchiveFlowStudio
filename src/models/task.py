@@ -7,7 +7,7 @@ TaskConfig 是 LogArchiveManager 接受的唯一运行时配置对象。
 """
 
 from dataclasses import dataclass, field, replace
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Any, Tuple, ClassVar
 from datetime import datetime
 import copy
 
@@ -55,7 +55,11 @@ class TaskConfig:
         开始     directory / list_depth
         模块     modules / module_order  （各模块自行解析）
         结束     cleanup_* / log_save_*
+
+    JSON 序列化包含 schema_version；不带版本的旧配置按版本 0 迁移。
     """
+
+    CURRENT_SCHEMA_VERSION: ClassVar[int] = 1
 
     # ========== 通用 ==========
     task_name: str = "General"
@@ -125,6 +129,7 @@ class TaskConfig:
 
     def to_dict(self) -> dict:
         return {
+            'schema_version': self.CURRENT_SCHEMA_VERSION,
             'task_id': self.task_id,
             'task_name': self.task_name,
             'schedule_time': self.schedule_time,
@@ -147,6 +152,7 @@ class TaskConfig:
 
     @classmethod
     def from_dict(cls, data: dict) -> 'TaskConfig':
+        data = cls._migrate_schema(data)
         modules = data.get('modules', {}) or {}
         module_order = data.get('module_order', []) or []
 
@@ -170,6 +176,30 @@ class TaskConfig:
             group_id=data.get('group_id', 'default'),
             last_run_end_time=data.get('last_run_end_time'),
         )
+
+    @classmethod
+    def _migrate_schema(cls, data: dict) -> dict:
+        if not isinstance(data, dict):
+            raise TypeError("任务配置必须是 JSON 对象")
+
+        data = dict(data)
+        version = data.get('schema_version', 0)
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise ValueError(f"无效的任务配置版本: {version!r}")
+        if version < 0:
+            raise ValueError(f"无效的任务配置版本: {version}")
+        if version > cls.CURRENT_SCHEMA_VERSION:
+            raise ValueError(
+                f"任务配置版本 {version} 高于当前支持版本 "
+                f"{cls.CURRENT_SCHEMA_VERSION}")
+
+        while version < cls.CURRENT_SCHEMA_VERSION:
+            if version == 0:
+                data['schema_version'] = 1
+                version = 1
+            else:
+                raise ValueError(f"没有从任务配置版本 {version} 迁移的规则")
+        return data
 
     def clone(self) -> 'TaskConfig':
         """深拷贝，用于记录运行时配置快照"""
