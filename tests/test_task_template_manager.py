@@ -1,0 +1,71 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from src.controllers.task_template_manager import TaskTemplateManager
+from src.models.task import TaskConfig
+
+
+class TaskTemplateManagerTests(unittest.TestCase):
+
+    def test_loads_templates_and_caches_machine_list(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "machines.json"
+            templates = {
+                "templates": {
+                    "Office": {
+                        "machine": "Office",
+                    },
+                },
+            }
+            path.write_text(json.dumps(templates), encoding="utf-8")
+            manager = TaskTemplateManager(path)
+
+            self.assertEqual(manager.get_machine_template("Office"),
+                             {"machine": "Office"})
+            self.assertEqual(manager.get_machine_names(), ["Office"])
+
+            path.write_text(json.dumps({"templates": {}}), encoding="utf-8")
+            self.assertEqual(manager.get_machine_names(), ["Office"])
+
+    def test_save_serializes_module_versions_and_invalidates_caches(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "machines.json"
+            manager = TaskTemplateManager(path)
+            config = TaskConfig(
+                directory="C:\\Logs",
+                list_depth=4,
+                modules={"clean": {"enabled": True}},
+                module_order=["clean"],
+            )
+            registry = SimpleNamespace(
+                discover=lambda: None,
+                modules=lambda: [SimpleNamespace(name="clean", version="2.1")],
+            )
+
+            self.assertEqual(manager.get_machines(), [])
+            with patch(
+                    "src.controllers.task_template_manager.ModuleRegistry",
+                    return_value=registry):
+                self.assertEqual(
+                    manager.save_machine_template(" Office ", config), "ok")
+
+            self.assertEqual(manager.get_machine_names(), ["Office"])
+            self.assertEqual(
+                manager.get_machine_template("Office")["modules"]["clean"]
+                ["_version"], "2.1")
+            self.assertEqual(manager.save_machine_template("Office", config),
+                             "exists")
+            self.assertEqual(manager.save_machine_template("", config),
+                             "invalid")
+
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["templates"]["Office"]["start"]["list_depth"],
+                             4)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,7 +27,7 @@ if SRC_PATH not in sys.path:
     sys.path.insert(0, SRC_PATH)
 
 from src.utils.path_utils import MACHINES_CONFIG_PATH
-from src.utils.path_utils import get_resources_dir, get_config_path, get_tasks_dir
+from src.utils.path_utils import get_resources_dir, get_config_path
 
 APP_USER_MODEL_ID = "Yingest.AutoArchiveManager.GUI"
 
@@ -147,22 +147,9 @@ def _load_saved_task_config(task_name: str):
     """
     根据任务名称加载已保存的 TaskConfig 和机器列表。
     """
-    from src.models.task import TaskConfig
+    from src.controllers.task_store import TaskStore
 
-    task_dir = get_tasks_dir()
-    if not task_dir.exists():
-        raise FileNotFoundError(f"任务目录不存在: {task_dir}")
-
-    from src.controllers.task_controller import TaskController
-    safe_name = TaskController._safe_task_filename(task_name)
-    task_path = task_dir / f"{safe_name}.json"
-
-    if not task_path.exists():
-        available = [p.stem for p in task_dir.glob("*.json")]
-        raise FileNotFoundError(f"任务 '{task_name}' 不存在。可用任务: {available}")
-
-    data = json.loads(task_path.read_text(encoding="utf-8"))
-    task_config = TaskConfig.from_dict(data)
+    task_config = TaskStore().load_config(task_name)
 
     machines_path = get_config_path("machines.json")
     machines = []
