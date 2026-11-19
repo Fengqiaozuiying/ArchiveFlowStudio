@@ -1,172 +1,96 @@
-# # LogArchiveManager
+# Auto Archive Manager
 
-By Yingest
+Auto Archive Manager 按配置遍历日志目录，并通过模块流水线处理文件夹中的文件；支持任务管理、循环调度、运行日志和可选的本地 Web 监控。
 
-## 介绍
-
-对于多层级的有文件夹规律的日志文件，清理其中指定位置指定名称格式的文件并且压缩指定深度的文件夹以达到易存储及易查找的目的 . --By Yingest
-
-## 软件架构
-
-该软件基于 7z2409-extra zip 工具，使用 python 遍历所有文件，清理指定文件，并将在特定层级压缩为 7z 文件。
-
-文件目录架构如下：
+## 架构
 
 ```text
-AutoArchiveManager/
-├── main.py                          # 根目录入口
-├── requirements.txt
-│
-├── src/
-│   ├── __init__.py
-│   ├── main.py                      # 主入口
-│   │
-│   ├── core/                        # 核心模块 (保持不变)
-│   │   ├── __init__.py
-│   │   ├── archive_manager.py
-│   │   ├── archive_task.py
-│   │   ├── cc_tasks.py
-│   │   ├── config_loader.py
-│   │   └── image_converter.py
-│   │
-│   ├── models/                      # 数据模型
-│   │   ├── __init__.py
-│   │   ├── task.py                  # 任务数据模型 (扩展)
-│   │   ├── folder.py
-│   │   ├── enums.py
-│   │   └── settings.py              # 全局设置模型 (新增)
-│   │
-│   ├── controllers/                 # 控制器
-│   │   ├── __init__.py
-│   │   ├── task_controller.py       # 任务控制器 (重构)
-│   │   ├── task_runner.py
-│   │   └── settings_controller.py   # 设置控制器 (新增)
-│   │
-│   ├── gui/                         # GUI界面 (完全重构)
-│   │   ├── __init__.py
-│   │   ├── main_window.py           # 主窗口
-│   │   ├── title_bar.py             # 标题栏 (新增)
-│   │   ├── status_bar.py            # 状态栏 (新增)
-│   │   ├── theme.py                 # 主题 (新增)
-│   │   │
-│   │   ├── sidebar/                 # 侧边栏
-│   │   │   ├── __init__.py
-│   │   │   ├── sidebar_widget.py    # 侧边栏主组件
-│   │   │   ├── task_list_item.py    # 任务列表项
-│   │   │   └── add_task_item.py     # 添加任务项
-│   │   │
-│   │   ├── content/                 # 内容区域
-│   │   │   ├── __init__.py
-│   │   │   ├── content_widget.py    # 内容主组件
-│   │   │   ├── welcome_tab.py       # 欢迎页
-│   │   │   ├── settings_tab.py      # 全局设置页
-│   │   │   └── task_view.py         # 任务详情视图
-│   │   │
-│   │   ├── task_view/               # 任务详情子组件
-│   │   │   ├── __init__.py
-│   │   │   ├── task_info_panel.py   # 任务信息面板
-│   │   │   ├── task_files_tab.py    # 文件列表Tab
-│   │   │   ├── task_logs_tab.py     # 日志Tab
-│   │   │   └── task_settings_tab.py # 任务设置Tab
-│   │   │
-│   │   ├── dialogs/                 # 对话框
-│   │   │   ├── __init__.py
-│   │   │   └── message_dialog.py
-│   │   │
-│   │   ├── widgets/                 # 通用组件
-│   │   │   ├── __init__.py
-│   │   │   ├── icon_button.py
-│   │   │   ├── collapsible_panel.py
-│   │   │   └── settings_group.py
-│   │   │
-│   │   ├── styles/                  # 样式
-│   │   │   ├── __init__.py
-│   │   │   ├── light_theme.qss      # 浅色主题
-│   │   │   └── dark_theme.qss       # 深色主题
-│   │   │
-│   │   └── theme.py                 # 主题管理 (新增)
-│   │
-│   ├── utils/
-│   │   ├── __init__.py
-│   │   ├── constants.py
-│   │   ├── logger.py
-│   │   ├── localization.py
-│   │   ├── animate.py
-│   │   ├── helpers.py
-│   │   ├── path_utils.py
-│   │   └── validators.py
-│   │
-│   └── resources/              # 资源目录
-│       ├── configs/            # 配置文件
-│       │   ├── machines.yaml
-│       │   └── tasks.yaml
-│       ├── icons/              # 图标
-│       └── locales/            # 语言文件
-│
-├── tests/
-└── .venv/
+src/main.py
+├── GUI 模式
+│   └── MainWindow
+│       └── TaskController                 # GUI 信号与用例协调门面
+│           ├── TaskScheduler / TaskLifecycleCoordinator
+│           ├── TaskMaintenanceManager / TaskStore / TaskGroupManager
+│           ├── TaskRunReporter / TaskTemplateManager
+│           └── TaskRunner                 # 后台执行任务
+├── 命令行模式
+│   └── TaskStore → LogArchiveManager
+│       ├── ArchiveFileTraversal           # 目录遍历与空目录清理
+│       ├── ArchiveDirectoryLock           # 目录处理锁
+│       ├── ModuleDependencyResolver       # 模块依赖判断
+│       └── ArchiveFolderExecutor          # 单目录内的模块执行
+└── ModuleRegistry / ModuleContext         # 模块发现及模块运行上下文
+
+src/
+├── controllers/       # 任务生命周期、存储、调度及 GUI 协调
+├── core/              # 归档运行时、模块 API 与执行组件
+│   └── core_Modules/  # 内置模块
+├── gui/               # 主窗口、导航、页面、对话框和通用控件
+├── models/            # 任务、分组、设置、文件夹及统计数据模型
+├── resources/
+│   ├── configs/       # 全局设置、机器模板、任务和模块配置
+│   ├── Modules/       # 已安装的扩展模块
+│   ├── icons/
+│   └── locales/
+├── utils/             # 路径、日志、翻译等通用工具
+└── web_server/        # 可选的本地监控服务
+
+tests/                 # 非 GUI 单元测试
+tests/gui_integration/ # 需要 Qt 的集成测试
+tools/                 # 测试入口、打包/翻译工具及 GUI 手动演示
 ```
 
-## 安装使用说明
+GUI 运行时由 `TaskController` 协调专用任务组件；实际归档由 `TaskRunner` 在后台执行。命令行模式直接从任务存储加载配置并运行 `LogArchiveManager`。归档管理器使用遍历、锁、依赖解析和单文件夹执行组件完成处理。
 
-1. 克隆文件。
-2. 根据需要更换语言，增加或删除 在LogFileAutoCleanZip/simple_localization/localization
-3. 在machine.yaml文件内修改时间等默认参数
-4. 手动运行程序并手动输入参数， 或者用 CMD 命令行使用 argv 直接调用。
-    格式为：`LAM_Launcher.py -n<name> -m<machine> -d <directory> -tc<clean_t> -z<zip_t> -w<wait_t> -q<zipQTY> -z<zipSwitch> -l<language> -c -h`
+## 安装和启动
 
-### 需求模块
+需要 Python 和项目依赖。Windows PowerShell 示例：
 
-```text
-numpy           2.2.4
-opencv-python   4.11.0.86
-pathspec        0.12.1
-pillow          11.1.0
-PyYAML          6.0.2
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-## 参与贡献
+在仓库根目录启动 GUI：
 
-1. Fork 本仓库
-2. 新建 Feat_xxx 分支
-3. 提交代码
-4. 新建 Pull Request
+```powershell
+python src\main.py
+```
 
-## 更新日志
+命令行模式执行已保存的任务：
 
-V1. 为 AA 机器数据压缩指定数据的提供简单解决方案。
-V2. 将文件检索整合为一个CLASS, 可以通过输入参数来适配不同的文件层级
-V3. 重构整个 python 文件树并应用简单本地化功能（<https://pypi.org/project/simple-localization/> by myselfleo）。 感谢 Myselfleo 的贡献。
-V3.1 优化语言设置位置，增加加锁txt提示当前进度，为后台运行提供提示
-V3.2
-    1.用一个主启动文件代替手动/自动运行的方式，可以用快捷方式加参数后缀的方式调用，或者使用参数加CMD命令行进行调用，python.exe "CleanZip_Launcher.py"  machinetype root_dir,clean-t,zip-t,zip-qty,auto:wait=0/mannual:wait>0
-    2.增加手动运行时手动选择机器类型以及log文件夹
-    3.增加机器分支，Gen6.5 EOL 及 AA handling
-V3.3
-    1. 使用“With Open”来运行7za.exe文件，并控制7za.exe文件的输出。以不包含过多换行符的方式显示输出；
-    2. 在压缩时添加一些带有定时器的动画效果；
-    3. 使用Mars工具优化代码结构。添加一些错误处理代码，以便更好地理解代码。
-V3.4
-    1. 添加检查抄送任务是否已完成的功能，如果未完成，将跳过该文件夹的归档任务
-    2. 更改 yaml 文件的设置结构，以适应多个CC任务的处理逻辑：在不同文件夹中完成不同的任务，而不是先完成所有文件夹的任务，这将导致同级别的标记问题。
-    3. 更改日志显示
-    4. 添加将日志保存到不同文件夹的选择，以便进行并行处理而不会导致日志错乱。
-    5. 添加归档消息的计数信息方便知道当前的进度
-V3.5
-    1. 增加将.bin转换为 .Jepg 文件的模块 任务名称为 "cv".
-    2. 更改标记方式以适应多任务要求，增加检查任务名称是否复杂的功能
-    3. 更改 machine.yaml 格式，为每个任务添加定时；
-        -如果设置 -tc>0，这意味着所有任务设置中的时间将改为 tc 设置。
-        -如果 tc=0 则为默认设置，将保持CC任务原来的定时设置、
-    4. 如果所有任务都已完成，任务名称将记录在文件夹内的标记文件中，历史记录也将记录在标记文件中。
-    5. 将cc函数名称从 copyclean 改为 CCTasks。
-    6. 将 7-zip 版本从 2201 升级到 2409。
+```powershell
+python src\main.py --help
+python src\main.py --name "任务名称"
+```
 
-## 特技
+任务名称必须对应 GUI 中已保存的任务。命令行模式不打开主窗口。
 
-1. 使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2. Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3. 你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4. [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5. Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6. Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+## 配置与资源
+
+开发环境默认从 `src/resources/` 读取资源；打包环境由统一路径解析器依次检查可执行文件旁的 `resources/`、`_internal/resources/` 和 `src/resources/`。
+
+- `src/resources/configs/settings.json`：全局设置，包括语言、主题、并发数和 Web 监控选项。Web 监控默认关闭，默认监听地址为 `127.0.0.1`。
+- `src/resources/configs/machines.json`：机器模板，由模板管理界面维护。
+- `src/resources/configs/tasks/*.json`：已保存任务；任务配置包含 `schema_version`，无版本号的旧配置会按旧版格式读取并在保存时升级。
+- `src/resources/configs/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。
+- `src/resources/configs/modules/`：模块默认设置、模块顺序和统计数据。
+- `src/core/core_Modules/`：随程序提供的内置模块；`src/resources/Modules/`：安装的扩展模块。
+
+通常应通过应用界面修改配置，不建议手动编辑正在使用的任务或运行状态文件。
+
+## 测试
+
+在仓库根目录运行：
+
+```powershell
+python tools\run_tests.py
+python tools\run_gui_tests.py
+```
+
+第一个入口运行非 GUI 单元测试；第二个入口默认在 offscreen Qt 平台运行 GUI 集成测试。GUI 手动演示位于 `tools/gui_demos/`，不会在测试发现时启动。
+
+## 依赖
+
+运行依赖列于 [`requirements.txt`](requirements.txt)。

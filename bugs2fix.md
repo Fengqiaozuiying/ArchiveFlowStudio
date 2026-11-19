@@ -310,7 +310,7 @@
 
 `task_controller.py:231` 创建后台任务线程，但回调直接修改共享的 `TaskInfo`，如 `task_controller.py:790`、`task_controller.py:847`。这会让 GUI 线程读取模型时与后台写入并发。建议通过 Qt queued signals 将状态更新统一投递到控制器所属线程，或明确加锁并限制共享访问。
 
-### O2 **启动成本随任务数增长。**
+### O2 **启动成本随任务数增长。** -- 待优化，因为该软件打开之后一直运行，启动成本影响不大
 
 `main.py:351` 启动时预热所有任务页；每个日志页又连接全局日志信号，见 `task_logs_tab.py:75`。任务多时，启动耗时、界面对象数量和日志信号分发成本都会增长。建议只创建当前打开的任务页，并按任务路由日志。
 
@@ -352,6 +352,6 @@
 
 纯单元测试保留在 `tests/` 并由 `python tools/run_tests.py` 统一发现和执行；依赖 `QApplication` 的测试移至 `tests/gui_integration/`，通过 `python tools/run_gui_tests.py` 在 offscreen Qt 平台显式运行。`pytest.ini` 限定默认发现范围为 `tests/` 下的 `test_*.py`，GUI 集成测试使用 `gui_test_*.py`，不会被默认单元测试收集。原 `test_real_app.py`、`test_langchange.py` 和 `test_translate.py` 的手动演示移至 `tools/gui_demos/`，且仅在直接运行时创建 GUI。当前仓库没有根目录 `test.py`。
 
-### O6 **文档和当前实现不一致。**
+### ✅O6 **文档和当前实现不一致。**
 
-`README.md` 中列出的目录、模块和配置方式与现有代码有明显差异，会增加贡献和排错成本；建议先更新架构图和启动/配置说明。
+`README.md` 和 `README.en.md` 已按当前源码更新架构图、入口和启动命令、全局/任务/模块配置位置、模块目录及测试入口；移除旧 YAML 配置、旧 launcher 和已不存在目录的说明。
