@@ -87,6 +87,55 @@ class ModuleInstallSecurityTests(unittest.TestCase):
         self.assertFalse((self.resources / "Modules" /
                           "demo_plugin").exists())
 
+    def test_install_rejects_oversized_package(self):
+        archive = self._write_package({
+            "manifest.json": self._manifest(),
+            "module/demo_plugin/__init__.py": "MODULE = None",
+        })
+
+        with patch.object(
+                self.registry,
+                "MAX_MODULE_PACKAGE_BYTES",
+                1):
+            result = self.registry.install_module(
+                str(archive), trusted=True)
+
+        self.assertFalse(result[0])
+        self.assertIn("大小超过限制", result[1])
+
+    def test_install_rejects_too_many_members(self):
+        archive = self._write_package({
+            "manifest.json": self._manifest(),
+            "module/demo_plugin/__init__.py": "MODULE = None",
+            "extra.txt": "extra",
+        })
+
+        with patch.object(
+                ModuleRegistry,
+                "MAX_MODULE_MEMBER_COUNT",
+                1):
+            result = self.registry.install_module(
+                str(archive), trusted=True)
+
+        self.assertFalse(result[0])
+        self.assertIn("文件数量超过限制", result[1])
+
+    def test_install_rejects_excessive_extracted_size(self):
+        archive = self._write_package({
+            "manifest.json": self._manifest(),
+            "module/demo_plugin/__init__.py": "MODULE = None",
+        })
+
+        with patch.object(
+                ModuleRegistry,
+                "MAX_MODULE_EXTRACTED_BYTES",
+                1):
+            result = self.registry.install_module(
+                str(archive), trusted=True)
+
+        self.assertFalse(result[0])
+        self.assertIn("解压后大小超过限制", result[1])
+
     def test_trusted_package_installs_inside_module_directory(self):
         source = (
             "from src.core.core_Modules.module_api import ModuleDefinition\n"

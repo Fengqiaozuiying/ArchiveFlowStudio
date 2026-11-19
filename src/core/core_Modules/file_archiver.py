@@ -767,6 +767,17 @@ class FileArchiver:
                             return -99
                         continue
 
+                    if self.control and self.control.stop_requested:
+                        self.interrupted = True
+                        self.ctx.log("压缩任务被中断")
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            proc.kill()
+                            proc.wait()
+                        return -99
+
                     if line is None:
                         break
 

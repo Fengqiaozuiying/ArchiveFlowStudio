@@ -217,6 +217,10 @@ def _get_builtin_modules_path() -> Path:
 class ModuleRegistry:
     """发现并管理模块（内置 + 用户安装），维护已加载模块的顺序。"""
 
+    MAX_MODULE_PACKAGE_BYTES = 100 * 1024 * 1024
+    MAX_MODULE_MEMBER_COUNT = 2_000
+    MAX_MODULE_EXTRACTED_BYTES = 512 * 1024 * 1024
+
     _global_cache: Optional[Dict[str, ModuleDefinition]] = None
     _global_loaded: Optional[List[str]] = None
     _cache_lock = threading.RLock()
@@ -261,10 +265,9 @@ class ModuleRegistry:
 
     @staticmethod
     def _is_safe_path_component(value: str) -> bool:
-        return (isinstance(value, str)
-                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value)
-                is not None and value not in {".", ".."}
-                and not value.endswith("."))
+        return (isinstance(value, str) and re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*", value) is not None
+                and value not in {".", ".."} and not value.endswith("."))
 
     @staticmethod
     def _is_path_within(base: Path, path: Path) -> bool:
@@ -321,14 +324,22 @@ class ModuleRegistry:
     @classmethod
     def _safe_extractall(cls, archive: zipfile.ZipFile, destination: Path):
         destination = destination.resolve()
+        infos = archive.infolist()
+        if len(infos) > cls.MAX_MODULE_MEMBER_COUNT:
+            raise ValueError(f"安装包文件数量超过限制 ({cls.MAX_MODULE_MEMBER_COUNT})")
+        extracted_bytes = sum(info.file_size for info in infos
+                              if not stat.S_ISLNK(info.external_attr >> 16))
+        if extracted_bytes > cls.MAX_MODULE_EXTRACTED_BYTES:
+            raise ValueError(
+                "安装包解压后大小超过限制 "
+                f"({cls.MAX_MODULE_EXTRACTED_BYTES // (1024 * 1024)} MB)")
         for info in archive.infolist():
             name = info.filename
             windows_name = PureWindowsPath(name)
             relative_name = PurePosixPath(name.replace("\\", "/"))
             if (not name or "\x00" in name or windows_name.is_absolute()
                     or windows_name.drive or relative_name.is_absolute()
-                    or not relative_name.parts
-                    or ".." in relative_name.parts
+                    or not relative_name.parts or ".." in relative_name.parts
                     or any(":" in part for part in relative_name.parts)):
                 raise ValueError(f"不安全的压缩包路径: {name!r}")
 
@@ -687,9 +698,7 @@ class ModuleRegistry:
             trusted: bool = False) -> tuple[bool, str, Optional[str]]:
         """安装已由用户明确确认信任的 .ygtpkg 模块包。"""
         if not trusted:
-            return (False,
-                    "模块包包含可执行代码；安装前请确认其来源可信。",
-                    None)
+            return (False, "模块包包含可执行代码；安装前请确认其来源可信。", None)
 
         archive = Path(archive_path)
         if not archive.is_file():
@@ -697,6 +706,14 @@ class ModuleRegistry:
 
         if archive.suffix.lower() != ".ygtpkg":
             return False, "仅支持 .ygtpkg 格式的安装包。", None
+        try:
+            archive_size = archive.stat().st_size
+        except OSError:
+            return False, "无法读取安装包大小。", None
+        if archive_size > self.MAX_MODULE_PACKAGE_BYTES:
+            return (False, "安装包大小超过限制 "
+                    f"({self.MAX_MODULE_PACKAGE_BYTES // (1024 * 1024)} MB)。",
+                    None)
 
         install_dir = self._install_dir
         temp_extract = install_dir / f"_install_tmp_{uuid.uuid4().hex}"
@@ -755,8 +772,7 @@ class ModuleRegistry:
                     entry_dir_name):
                 return fail("manifest.json 中的 entry_dir 无效。")
             if entry_dir_name and entry_dir_name != module_name:
-                return fail(
-                    "manifest.json 中的 entry_dir 必须与 module.name 一致。")
+                return fail("manifest.json 中的 entry_dir 必须与 module.name 一致。")
             target_name = entry_dir_name or module_name
 
             module_root = temp_extract / "module"
@@ -807,8 +823,8 @@ class ModuleRegistry:
                 shutil.copytree(str(module_src), str(existing_dir))
                 created_target = True
             except Exception:
-                if existing_dir.exists() and not self._is_symlink_or_junction(
-                        existing_dir):
+                if existing_dir.exists(
+                ) and not self._is_symlink_or_junction(existing_dir):
                     if existing_dir.is_dir():
                         shutil.rmtree(str(existing_dir), ignore_errors=True)
                     else:
@@ -851,8 +867,7 @@ class ModuleRegistry:
                     or definition.name != module_name):
                 sys.modules.pop(mod_name, None)
                 raise ValueError(
-                    "模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。"
-                )
+                    "模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。")
 
             meta = {}
             if (not self._is_path_within(install_dir, self._user_meta_path)
@@ -868,15 +883,22 @@ class ModuleRegistry:
                 meta = {}
 
             meta[target_name] = {
-                "module_name": definition.name,
-                "trusted": True,
-                "author": module_meta.get("author", "")
+                "module_name":
+                definition.name,
+                "trusted":
+                True,
+                "author":
+                module_meta.get("author", "")
                 or getattr(definition, "author", "") or "",
-                "install_time": datetime.now().isoformat(timespec="seconds"),
-                "version": getattr(
-                    definition, "version", module_meta.get("version", "1.0")),
-                "dependencies": manifest.get("dependencies", []),
-                "installed_libs": installed_libs,
+                "install_time":
+                datetime.now().isoformat(timespec="seconds"),
+                "version":
+                getattr(definition, "version",
+                        module_meta.get("version", "1.0")),
+                "dependencies":
+                manifest.get("dependencies", []),
+                "installed_libs":
+                installed_libs,
             }
             self._user_meta_path.parent.mkdir(parents=True, exist_ok=True)
             self._user_meta_path.write_text(
@@ -1027,8 +1049,8 @@ class ModuleRegistry:
         for item in wheel_dest.iterdir():
             if (self._is_path_within(wheel_dest, item)
                     and not self._is_symlink_or_junction(item)
-                    and item.is_dir() and not item.name.endswith(
-                        ".dist-info") and not item.name.endswith(".data")):
+                    and item.is_dir() and not item.name.endswith(".dist-info")
+                    and not item.name.endswith(".data")):
                 pkg_dirs.append(str(item))
 
         for pd in pkg_dirs:
@@ -1075,8 +1097,8 @@ class ModuleRegistry:
                     or self._contains_symlink_or_escape(entry)):
                 continue
             entry_meta = meta.get(entry.name, {})
-            recorded_name = entry_meta.get(
-                "module_name") if isinstance(entry_meta, dict) else None
+            recorded_name = entry_meta.get("module_name") if isinstance(
+                entry_meta, dict) else None
             if (recorded_name == module_name
                     or (not recorded_name and entry.name == module_name)):
                 dir_name = entry.name

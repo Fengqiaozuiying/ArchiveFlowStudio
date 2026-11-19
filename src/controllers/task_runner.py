@@ -69,24 +69,31 @@ class TaskRunner:
     def stop(self, timeout: float = 30.0):
         """请求强制停止，带超时兜底。
 
-        先发合作式停止信号，然后等待最多 timeout 秒让线程自行退出。
+        先发合作式停止信号，然后由后台监督线程等待最多 timeout 秒。
         如果超时仍未退出（说明某个模块忘了检查中断标志），
         打 Error 日志、强制标记 _running=False，外部 TaskController 会将状态置为 INTERRUPTED。
-        线程本身仍是 daemon 线程，进程退出时会被清理。
+        本方法不会阻塞 GUI 或调用线程。
         """
         self._stop_called = True
         self._control.request_stop()
 
         t = self._thread
         if t is not None and t.is_alive():
-            t.join(timeout=timeout)
-            if t.is_alive():
-                self._emit_log(QCoreApplication.translate(
-                    "TaskRunner",
-                    "警告: 合作式停止超时 (%1s), 线程仍未退出. 状态已强制标记, 线程将在后台被清理.").replace(
-                        "%1", f"{timeout:.0f}"),
-                               level='ERROR')
-                self._running = False
+            def watch_stop():
+                t.join(timeout=timeout)
+                if t.is_alive():
+                    self._emit_log(QCoreApplication.translate(
+                        "TaskRunner",
+                        "警告: 合作式停止超时 (%1s), 线程仍未退出. 状态已强制标记, 线程将在后台被清理."
+                    ).replace("%1", f"{timeout:.0f}"),
+                                   level='ERROR')
+                    self._running = False
+
+            threading.Thread(
+                target=watch_stop,
+                name=f"TaskStopWatch-{self.task_id}",
+                daemon=True,
+            ).start()
 
     def request_pause(self):
         """发出暂停请求 (当前模块完成后生效)"""
@@ -95,7 +102,8 @@ class TaskRunner:
         if self._control.pause_requested:
             return True
         self._control.request_pause()
-        self.status_callback(
+        self._call_callback(
+            self.status_callback,
             self.task_id, TaskStatus.PAUSING,
             QCoreApplication.translate("TaskRunner", "已请求暂停, 当前模块完成后生效"))
         return True
@@ -107,7 +115,8 @@ class TaskRunner:
         if not self._control.pause_requested:
             return True
         self._control.cancel_pause()
-        self.status_callback(
+        self._call_callback(
+            self.status_callback,
             self.task_id, TaskStatus.RUNNING,
             QCoreApplication.translate("TaskRunner", "已取消暂停, 继续运行"))
         return True
@@ -115,7 +124,8 @@ class TaskRunner:
     def resume(self):
         """从 WAITING_RESUME 状态继续"""
         self._control.resume()
-        self.status_callback(
+        self._call_callback(
+            self.status_callback,
             self.task_id, TaskStatus.RUNNING,
             QCoreApplication.translate("TaskRunner", "任务继续执行"))
         return True
@@ -140,7 +150,8 @@ class TaskRunner:
         self._modules_total = self._estimate_total_modules()
 
         try:
-            self.status_callback(
+            self._call_callback(
+                self.status_callback,
                 self.task_id, TaskStatus.RUNNING,
                 QCoreApplication.translate("TaskRunner", "任务启动中..."))
             self._emit_log("=" * 60)
@@ -199,15 +210,18 @@ class TaskRunner:
                             time.strftime('%Y-%m-%d %H:%M:%S',
                                           time.localtime(folder.m_time))
                         }
-                        self.folder_callback(self.task_id, folder_info)
+                        self._call_callback(
+                            self.folder_callback, self.task_id, folder_info)
 
-                    self.progress_callback(self.task_id, 0, len(folders))
+                    self._call_callback(
+                        self.progress_callback, self.task_id, 0, len(folders))
 
                     module_count = self._estimate_total_modules()
                     if module_count > 0:
                         self._modules_total = module_count * len(folders)
                     if self._modules_total > 0:
-                        self.module_callback(
+                        self._call_callback(
+                            self.module_callback,
                             self.task_id, {
                                 'modules_done': 0,
                                 'modules_total': self._modules_total
@@ -226,7 +240,8 @@ class TaskRunner:
                 self._finish_interrupted()
             else:
                 self._emit_stats()
-                self.status_callback(
+                self._call_callback(
+                    self.status_callback,
                     self.task_id, TaskStatus.COMPLETED,
                     QCoreApplication.translate("TaskRunner", "任务完成"))
                 self._emit_log("=" * 60)
@@ -244,7 +259,9 @@ class TaskRunner:
             self._emit_log(error_msg, level='ERROR')
             self._emit_log(traceback.format_exc(), level='ERROR')
             self._emit_stats()
-            self.status_callback(self.task_id, TaskStatus.FAILED, error_msg)
+            self._call_callback(
+                self.status_callback,
+                self.task_id, TaskStatus.FAILED, error_msg)
         finally:
             for h in list(self._lam.logger.handlers) if self._lam else []:
                 try:
@@ -263,9 +280,11 @@ class TaskRunner:
         self._modules_done = float(current)
         if total > 0:
             self._modules_total = int(total)
-        self.progress_callback(self.task_id, current, total)
+        self._call_callback(
+            self.progress_callback, self.task_id, current, total)
         if total > 0:
-            self.module_callback(
+            self._call_callback(
+                self.module_callback,
                 self.task_id, {
                     'modules_done': self._modules_done,
                     'modules_total': self._modules_total
@@ -277,7 +296,8 @@ class TaskRunner:
         from datetime import datetime
 
         if action == "folder_done":
-            self.module_callback(
+            self._call_callback(
+                self.module_callback,
                 self.task_id, {
                     'folders_done': extra.get('folders_done', 0),
                     'folders_total': extra.get('folders_total', 0),
@@ -314,7 +334,8 @@ class TaskRunner:
                 entry["aborted_count"] = entry.get("aborted_count", 0) + 1
 
             if self._control.pause_requested and action == "done":
-                self.status_callback(
+                self._call_callback(
+                    self.status_callback,
                     self.task_id, TaskStatus.WAITING_RESUME,
                     QCoreApplication.translate("TaskRunner", "当前模块完成, 任务暂停"))
                 self._control.ack_paused()
@@ -331,7 +352,8 @@ class TaskRunner:
                     'timestamp': datetime.now().isoformat(),
                 }
             }
-        self.folder_callback(self.task_id, folder_info)
+        self._call_callback(
+            self.folder_callback, self.task_id, folder_info)
 
     def _get_or_create_stats_entry(self, module_name: str,
                                    display_name: str) -> dict:
@@ -356,22 +378,36 @@ class TaskRunner:
             return
         if not self._module_stats_accum:
             return
-        try:
-            self.stats_callback(
-                self.task_id,
-                list(self._module_stats_accum.values()),
-            )
-        except Exception:
-            pass
+        self._call_callback(
+            self.stats_callback,
+            self.task_id,
+            list(self._module_stats_accum.values()),
+        )
 
     # ------------------------------------------------------------------
     # 辅助
     # ------------------------------------------------------------------
 
+    def _call_callback(self, callback: Optional[Callable], *args) -> bool:
+        """安全调用外部回调；Qt 对象销毁或调用方关闭时静默忽略。"""
+        if callback is None:
+            return False
+        try:
+            callback(*args)
+            return True
+        except RuntimeError:
+            return False
+        except Exception:
+            return False
+
     def _emit_log(self, msg: str, level: str = 'INFO'):
         ts = time.strftime('%Y-%m-%d %H:%M:%S')
         lvl = level.upper()
-        self.log_callback(self.task_id, f"[{ts}] [{lvl:<4}]   {msg}")
+        self._call_callback(
+            self.log_callback,
+            self.task_id,
+            f"[{ts}] [{lvl:<4}]   {msg}",
+        )
 
     def _estimate_total_modules(self) -> int:
         cfg = self.task_config
@@ -380,7 +416,8 @@ class TaskRunner:
         return len(enabled)
 
     def _finish_interrupted(self):
-        self.status_callback(
+        self._call_callback(
+            self.status_callback,
             self.task_id, TaskStatus.INTERRUPTED,
             QCoreApplication.translate("TaskRunner", "任务被强制中止"))
         self._emit_log("=" * 60, level='WARN')
@@ -435,7 +472,8 @@ class TaskRunner:
                 if msg is None:
                     break
                 if msg:
-                    self.log_callback(self.task_id, msg)
+                    self._call_callback(
+                        self.log_callback, self.task_id, msg)
             except queue.Empty:
                 continue
             except Exception:

@@ -237,7 +237,10 @@ class TaskLifecycleCoordinator(QObject):
         runner = self.runners.get(task_id)
         if runner is not None:
             runner.stop()
-            del self.runners[task_id]
+            worker = runner._thread
+            if worker is not None and worker is not threading.current_thread():
+                worker.join(timeout=0.5)
+            self.runners.pop(task_id, None)
 
     def check_and_start_queued(self):
         self._check_and_start_queued()
