@@ -1,3 +1,5 @@
+"""GUI integration tests; run with ``python tools/run_gui_tests.py``."""
+
 import os
 import unittest
 

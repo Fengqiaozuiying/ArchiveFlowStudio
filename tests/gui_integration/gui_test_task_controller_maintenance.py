@@ -1,4 +1,6 @@
 import json
+"""GUI integration tests; run with ``python tools/run_gui_tests.py``."""
+
 import os
 import tempfile
 import unittest

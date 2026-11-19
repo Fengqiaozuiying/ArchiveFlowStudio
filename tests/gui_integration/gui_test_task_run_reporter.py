@@ -1,3 +1,5 @@
+"""GUI integration tests; run with ``python tools/run_gui_tests.py``."""
+
 import os
 import threading
 import unittest
@@ -6,7 +8,7 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 from src.controllers.task_run_reporter import TaskRunReporter
@@ -106,12 +108,17 @@ class TaskRunReporterTests(unittest.TestCase):
                                 StatisticsTab, "_update_buttons"):
             tab = StatisticsTab(source)
 
-        with patch.object(tab, "_load_data") as load_data, patch.object(
-                tab, "_update_buttons") as update_buttons:
-            source.statistics_updated.emit()
+        try:
+            with patch.object(tab, "_load_data") as load_data, patch.object(
+                    tab, "_update_buttons") as update_buttons:
+                source.statistics_updated.emit()
 
-            load_data.assert_called_once_with()
-            update_buttons.assert_called_once_with()
+                load_data.assert_called_once_with()
+                update_buttons.assert_called_once_with()
+        finally:
+            tab.close()
+            tab.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 if __name__ == "__main__":
