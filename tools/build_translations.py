@@ -673,6 +673,14 @@ EN_TRANSLATIONS = {
     "Minimize to system tray on close",
     "勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。":
     "When enabled, clicking the window close button only hides the window; the app continues running in the tray. Right-click the tray icon to open the main window or fully exit.",
+    "打开软件后最小化到系统托盘":
+    "Minimize to system tray on startup",
+    "勾选后启动软件时主窗口不会显示，直接最小化到系统托盘后台运行。托盘右键菜单或双击托盘图标可随时打开主窗口。":
+    "When enabled, the main window will not appear on startup; the app minimizes directly to the system tray. Right-click or double-click the tray icon to open the main window.",
+    "打开软件后自动打开悬浮窗口":
+    "Open floating window automatically on startup",
+    "勾选后启动软件时自动显示悬浮窗口（系统仪表盘），无需手动点击标题栏的悬浮窗按钮。":
+    "When enabled, the floating window (system dashboard) opens automatically on startup without needing to click the floating window button on the title bar.",
     "选择界面语言后，点击保存设置以应用。":
     "Choose an interface language, then click Save Settings to apply it.",
     "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。":
@@ -831,6 +839,8 @@ EN_TRANSLATIONS = {
     "TarExist",
     "Action_Error":
     "Action_Error",
+    "Symlink_Skip":
+    "Symlink_Skip",
     "InvidPath":
     "InvidPath",
     "OSError":
@@ -849,6 +859,18 @@ EN_TRANSLATIONS = {
     "No hard drive detected",
     "剩余":
     "Remaining",
+    "选择性能面板中硬盘指标的显示方式":
+    "Choose how disk metrics are displayed in the performance panel",
+    "容量":
+    "Capacity",
+    "读写速度":
+    "Read/write speed",
+    "运行占用":
+    "Disk busy time",
+    "容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%":
+    "Capacity = storage usage, speed = read/write MB/s, busy = disk active time (%)",
+    "硬盘容量":
+    "Disk capacity",
     "硬盘容量监测":
     "Disk Capacity Monitor",
     "侧边栏显示 GIF Logo":
@@ -899,8 +921,6 @@ EN_TRANSLATIONS = {
     "Disks (multi-select)",
     "网卡(多选)":
     "Network adapters (multi-select)",
-    "硬盘监控":
-    "Disk Monitor",
     "显示哪些硬盘":
     "Which disks to show",
     "任务面板":
@@ -1055,6 +1075,44 @@ EN_TRANSLATIONS = {
     "Authentication required to save machine template.",
 }
 
+MANUAL_TRANSLATION_SOURCES = {
+    "HelpTab": (
+        "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。",
+    ),
+    "ModuleEditPage": (
+        "模块包包含可执行代码；安装前请确认其来源可信。",
+        "安装文件不存在。",
+        "仅支持 .ygtpkg 格式的安装包。",
+        "模块安装目录无效。",
+        "模块注册表路径无效。",
+        "临时安装路径无效。",
+        "安装包文件已损坏或无效。",
+        "安装包中的 manifest 路径无效。",
+        "安装包缺少 manifest.json。",
+        "manifest.json 无效。",
+        "manifest.json 必须包含有效的 module 对象。",
+        "manifest.json 中的 module.name 无效。",
+        "manifest.json 中的 entry_dir 无效。",
+        "manifest.json 中的 entry_dir 必须与 module.name 一致。",
+        "安装包中未找到有效的模块源码。",
+        "模块缺少 __init__.py 或 main.py。",
+        "模块安装目标路径无效。",
+        "模块备份路径无效。",
+        "无法加载模块入口。",
+        "模块必须定义有效的 MODULE，且其名称必须与 manifest.module.name 一致。",
+        "安装失败: %1",
+        "不安全的压缩包路径: %1",
+        "压缩包包含符号链接: %1",
+        "压缩包路径超出目标目录: %1",
+        "依赖安装目录无效: %1",
+        "wheel 路径无效: %1",
+        "wheel 安装路径无效: %1",
+        "模块导入失败: %1",
+        "模块 %1 安装成功。",
+        "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。",
+    ),
+}
+
 ZH_TRANSLATIONS = {k: k for k in EN_TRANSLATIONS.keys()}
 
 
@@ -1082,6 +1140,55 @@ def run_lupdate():
     if result.returncode != 0:
         print(result.stderr)
         raise SystemExit(1)
+
+
+def ensure_manual_translation_entries(filepath: Path):
+    """Keep dynamic/f-string translations in TS catalogs across lupdate runs."""
+    tree = ET.parse(filepath)
+    root = tree.getroot()
+    contexts = {
+        context.findtext("name"): context
+        for context in root.findall("context")
+    }
+    added = 0
+
+    for context_name, sources in MANUAL_TRANSLATION_SOURCES.items():
+        context = contexts.get(context_name)
+        if context is None:
+            context = ET.SubElement(root, "context")
+            context.text = "\n    "
+            name = ET.SubElement(context, "name")
+            name.text = context_name
+            name.tail = "\n    "
+            context.tail = "\n"
+            contexts[context_name] = context
+
+        known_sources = {
+            message.findtext("source", "")
+            for message in context.findall("message")
+        }
+        for source_text in sources:
+            if source_text in known_sources:
+                continue
+            if len(context):
+                context[-1].tail = "\n    "
+            else:
+                context.text = "\n    "
+            message = ET.SubElement(context, "message")
+            message.text = "\n        "
+            source = ET.SubElement(message, "source")
+            source.text = source_text
+            source.tail = "\n        "
+            translation = ET.SubElement(
+                message, "translation", {"type": "unfinished"})
+            translation.tail = "\n    "
+            message.tail = "\n"
+            known_sources.add(source_text)
+            added += 1
+
+    if added:
+        tree.write(filepath, encoding="utf-8", xml_declaration=True)
+    print(f"    Preserved {added} manual translation(s) in {filepath.name}")
 
 
 def fill_ts(filepath: Path, translations: dict):
@@ -1152,6 +1259,8 @@ def run_lrelease():
 
 def main():
     run_lupdate()
+    ensure_manual_translation_entries(LOCALES / "app_zh.ts")
+    ensure_manual_translation_entries(LOCALES / "app_en.ts")
     check_stale_entries()
     fill_ts(LOCALES / "app_zh.ts", ZH_TRANSLATIONS)
     fill_ts(LOCALES / "app_en.ts", EN_TRANSLATIONS)

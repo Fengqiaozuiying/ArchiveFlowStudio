@@ -342,6 +342,7 @@ def run_gui_mode():
 
     profiler.info("▶ window.show() 调用")
     window.show()
+    window.apply_startup_behavior()
     profiler.info("▶ splash.close() 调用")
     splash.close()
     profiler.info("▶ 进入 app.exec() — 事件循环启动")

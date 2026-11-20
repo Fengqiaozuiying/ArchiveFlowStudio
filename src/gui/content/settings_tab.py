@@ -211,8 +211,8 @@ class SettingsTab(QWidget):
         self.sidebar_logo_check.setChecked(True)
         layout.addWidget(self.sidebar_logo_check, 1, 0, 1, 2)
         self._register_hint(
-            self.sidebar_logo_check,
-            lambda: self.tr("勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
+            self.sidebar_logo_check, lambda: self.tr(
+                "勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
 
         return self.theme_group
 
@@ -245,15 +245,29 @@ class SettingsTab(QWidget):
         self.minimize_to_tray_check = SVGCheckBox(self.tr("关闭按钮最小化到系统托盘"))
         layout.addWidget(self.minimize_to_tray_check, 1, 0, 1, 2)
         self._register_hint(
-            self.minimize_to_tray_check,
-            lambda: self.tr("勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。"))
+            self.minimize_to_tray_check, lambda: self.tr(
+                "勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。"))
+
+        self.startup_minimize_to_tray_check = SVGCheckBox(
+            self.tr("打开软件后最小化到系统托盘"))
+        layout.addWidget(self.startup_minimize_to_tray_check, 2, 0, 1, 2)
+        self._register_hint(
+            self.startup_minimize_to_tray_check, lambda: self.tr(
+                "勾选后启动软件时主窗口不会显示，直接最小化到系统托盘后台运行。托盘右键菜单或双击托盘图标可随时打开主窗口。"))
+
+        self.startup_auto_open_sticky_check = SVGCheckBox(
+            self.tr("打开软件后自动打开悬浮窗口"))
+        layout.addWidget(self.startup_auto_open_sticky_check, 3, 0, 1, 2)
+        self._register_hint(
+            self.startup_auto_open_sticky_check,
+            lambda: self.tr("勾选后启动软件时自动显示悬浮窗口（系统仪表盘），无需手动点击标题栏的悬浮窗按钮。"))
 
         self.auto_startup_check = SVGCheckBox(self.tr("开机自动启动软件"))
         self.auto_startup_check.setChecked(False)
-        layout.addWidget(self.auto_startup_check, 2, 0, 1, 2)
+        layout.addWidget(self.auto_startup_check, 4, 0, 1, 2)
         self._register_hint(
-            self.auto_startup_check,
-            lambda: self.tr("勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。"))
+            self.auto_startup_check, lambda: self.tr(
+                "勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。"))
 
         return self.startup_group
 
@@ -263,9 +277,8 @@ class SettingsTab(QWidget):
 
         self.lang_label = QLabel(self.tr("界面语言:"))
         layout.addWidget(self.lang_label, 0, 0)
-        self._register_hint(
-            self.lang_label,
-            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
+        self._register_hint(self.lang_label,
+                            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
 
         self.lang_combo = QComboBox()
         self.lang_combo.addItems([
@@ -273,9 +286,8 @@ class SettingsTab(QWidget):
             self.tr("English (en_us)"),
         ])
         layout.addWidget(self.lang_combo, 0, 1)
-        self._register_hint(
-            self.lang_combo,
-            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
+        self._register_hint(self.lang_combo,
+                            lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
 
         return self.lang_group
 
@@ -286,16 +298,14 @@ class SettingsTab(QWidget):
         self.schedule_label = QLabel(self.tr("全局定时时间 (秒):"))
         layout.addWidget(self.schedule_label, 0, 0)
         self._register_hint(
-            self.schedule_label,
-            lambda: self.tr(
+            self.schedule_label, lambda: self.tr(
                 "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。"))
 
         self.schedule_spin = NoWheelSpinBox()
         self.schedule_spin.setRange(60, 86400)
         layout.addWidget(self.schedule_spin, 0, 1)
         self._register_hint(
-            self.schedule_spin,
-            lambda: self.tr(
+            self.schedule_spin, lambda: self.tr(
                 "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。"))
 
         return self.schedule_group
@@ -307,23 +317,20 @@ class SettingsTab(QWidget):
         self.max_parallel_label = QLabel(self.tr("同时运行的任务数量:"))
         layout.addWidget(self.max_parallel_label, 0, 0)
         self._register_hint(
-            self.max_parallel_label,
-            lambda: self.tr(
+            self.max_parallel_label, lambda: self.tr(
                 "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
 
         self.max_parallel_spin = NoWheelSpinBox()
         self.max_parallel_spin.setRange(1, 32)
         layout.addWidget(self.max_parallel_spin, 0, 1)
         self._register_hint(
-            self.max_parallel_spin,
-            lambda: self.tr(
+            self.max_parallel_spin, lambda: self.tr(
                 "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
 
         self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
         layout.addWidget(self.max_completed_label, 1, 0)
         self._register_hint(
-            self.max_completed_label,
-            lambda: self.tr(
+            self.max_completed_label, lambda: self.tr(
                 "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
 
         self.max_completed_spin = NoWheelSpinBox()
@@ -331,15 +338,13 @@ class SettingsTab(QWidget):
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         layout.addWidget(self.max_completed_spin, 1, 1)
         self._register_hint(
-            self.max_completed_spin,
-            lambda: self.tr(
+            self.max_completed_spin, lambda: self.tr(
                 "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
 
         self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
         layout.addWidget(self.max_log_lines_label, 2, 0)
         self._register_hint(
-            self.max_log_lines_label,
-            lambda: self.tr(
+            self.max_log_lines_label, lambda: self.tr(
                 "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
         self.max_log_lines_spin = NoWheelSpinBox()
@@ -347,16 +352,15 @@ class SettingsTab(QWidget):
         self.max_log_lines_spin.setSingleStep(50)
         layout.addWidget(self.max_log_lines_spin, 2, 1)
         self._register_hint(
-            self.max_log_lines_spin,
-            lambda: self.tr(
+            self.max_log_lines_spin, lambda: self.tr(
                 "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
         self.log_dir_label = QLabel(self.tr("日志保存目录:"))
         layout.addWidget(self.log_dir_label, 3, 0)
         self._register_hint(
-            self.log_dir_label,
-            lambda: self.tr(
-                "指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"))
+            self.log_dir_label, lambda: self.
+            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
+               ))
 
         log_dir_row = QHBoxLayout()
         self.log_dir_edit = QLineEdit()
@@ -388,9 +392,9 @@ class SettingsTab(QWidget):
         log_wrap.setLayout(log_dir_row)
         layout.addWidget(log_wrap, 3, 1)
         self._register_hint(
-            self.log_dir_edit,
-            lambda: self.tr(
-                "指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"))
+            self.log_dir_edit, lambda: self.
+            tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
+               ))
 
         return self.task_mgmt_group
 
@@ -410,27 +414,30 @@ class SettingsTab(QWidget):
         self.web_enabled_check.toggled.connect(self._on_web_enabled_toggled)
         layout.addWidget(self.web_enabled_check, 0, 0, 1, 2)
         self._register_hint(
-            self.web_enabled_check,
-            lambda: self.tr("启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。"))
+            self.web_enabled_check, lambda: self.
+            tr("启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。"
+               ))
 
         self.web_host_label = QLabel(self.tr("监听地址:"))
         layout.addWidget(self.web_host_label, 1, 0)
         self._register_hint(
-            self.web_host_label,
-            lambda: self.tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"))
+            self.web_host_label, lambda: self.
+            tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"
+               ))
 
         self.web_host_edit = QLineEdit("127.0.0.1")
         self.web_host_edit.setFixedWidth(180)
         layout.addWidget(self.web_host_edit, 1, 1)
         self._register_hint(
-            self.web_host_edit,
-            lambda: self.tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"))
+            self.web_host_edit, lambda: self.
+            tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"
+               ))
 
         self.web_port_label = QLabel(self.tr("监听端口:"))
         layout.addWidget(self.web_port_label, 2, 0)
         self._register_hint(
-            self.web_port_label,
-            lambda: self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+            self.web_port_label, lambda: self.tr(
+                "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
 
         from ..widgets.spinbox import NoWheelSpinBox
         self.web_port_spin = NoWheelSpinBox()
@@ -439,11 +446,12 @@ class SettingsTab(QWidget):
         self.web_port_spin.setFixedWidth(120)
         layout.addWidget(self.web_port_spin, 2, 1)
         self._register_hint(
-            self.web_port_spin,
-            lambda: self.tr("默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
+            self.web_port_spin, lambda: self.tr(
+                "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
 
         self.web_info_label = QLabel(
-            self.tr("💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
+            self.tr(
+                "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
         self.web_info_label.setStyleSheet(
             "color: #e67e22; font-size: 11px; padding: 4px 0;")
         self.web_info_label.setWordWrap(True)
@@ -463,15 +471,17 @@ class SettingsTab(QWidget):
         self.debug_mode_check.setChecked(False)
         layout.addWidget(self.debug_mode_check, 0, 0, 1, 2)
         self._register_hint(
-            self.debug_mode_check,
-            lambda: self.tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"))
+            self.debug_mode_check, lambda: self.
+            tr("开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。"
+               ))
 
         self.password_check = SVGCheckBox(self.tr("启用密码管控 (所有保存操作需输入密码)"))
         self.password_check.setChecked(False)
         layout.addWidget(self.password_check, 1, 0, 1, 2)
         self._register_hint(
-            self.password_check,
-            lambda: self.tr("启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。"))
+            self.password_check, lambda: self.
+            tr("启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。\n\n密码请询问管理员。保存设置后立即生效。"
+               ))
 
         self.advanced_hint_label = QLabel(
             self.tr(
@@ -555,6 +565,12 @@ class SettingsTab(QWidget):
         self.minimize_to_tray_check.setChecked(
             getattr(self.settings, 'minimize_to_tray', False))
 
+        self.startup_minimize_to_tray_check.setChecked(
+            getattr(self.settings, 'startup_minimize_to_tray', False))
+
+        self.startup_auto_open_sticky_check.setChecked(
+            getattr(self.settings, 'startup_auto_open_sticky', False))
+
         self.sidebar_logo_check.setChecked(
             getattr(self.settings, 'sidebar_show_logo', True))
 
@@ -616,6 +632,10 @@ class SettingsTab(QWidget):
         self.settings.max_completed_tasks = self.max_completed_spin.value()
         self.settings.max_log_lines = self.max_log_lines_spin.value()
         self.settings.minimize_to_tray = self.minimize_to_tray_check.isChecked(
+        )
+        self.settings.startup_minimize_to_tray = self.startup_minimize_to_tray_check.isChecked(
+        )
+        self.settings.startup_auto_open_sticky = self.startup_auto_open_sticky_check.isChecked(
         )
         self.settings.sidebar_show_logo = self.sidebar_logo_check.isChecked()
 
@@ -801,7 +821,8 @@ class SettingsTab(QWidget):
         self.web_host_label.setText(self.tr("监听地址:"))
         self.web_port_label.setText(self.tr("监听端口:"))
         self.web_info_label.setText(
-            self.tr("💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
+            self.tr(
+                "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
 
         self.advanced_group.setTitle(self.tr("高级设置"))
         self.debug_mode_check.setText(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
@@ -812,6 +833,8 @@ class SettingsTab(QWidget):
 
         self.startup_group.setTitle(self.tr("启动设置"))
         self.minimize_to_tray_check.setText(self.tr("关闭按钮最小化到系统托盘"))
+        self.startup_minimize_to_tray_check.setText(self.tr("打开软件后最小化到系统托盘"))
+        self.startup_auto_open_sticky_check.setText(self.tr("打开软件后自动打开悬浮窗口"))
         self.auto_startup_check.setText(self.tr("开机自动启动软件"))
 
         self.task_mgmt_group.setTitle(self.tr("任务管理"))

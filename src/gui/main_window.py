@@ -1165,6 +1165,22 @@ class MainWindow(QMainWindow):
             pass
         return False
 
+    def apply_startup_behavior(self):
+        """根据启动设置处理窗口初始显示状态"""
+        try:
+            gs = self.task_controller.get_global_settings()
+        except Exception:
+            return
+
+        minimize_to_tray = getattr(gs, 'startup_minimize_to_tray', False)
+        auto_sticky = getattr(gs, 'startup_auto_open_sticky', False)
+
+        if minimize_to_tray:
+            self.hide()
+
+        if auto_sticky:
+            self._show_sticky_window()
+
     def changeEvent(self, event):
         """窗口状态变化时同步标题栏最大化按钮；语言变化时同步托盘菜单"""
         if event.type() == QEvent.WindowStateChange:

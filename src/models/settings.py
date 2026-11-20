@@ -94,6 +94,10 @@ class GlobalSettings:
     startup_page: StartupPage = StartupPage.LAST
     last_page: str = "overview"  # 上次打开的页面标识
 
+    # 启动行为
+    startup_minimize_to_tray: bool = False  # 打开后最小化到托盘
+    startup_auto_open_sticky: bool = False  # 打开后自动打开悬浮窗
+
     # 关闭行为
     minimize_to_tray: bool = False  # 关闭按钮是否最小化到托盘
 
@@ -141,6 +145,8 @@ class GlobalSettings:
             'max_parallel_tasks': self.max_parallel_tasks,
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
+            'startup_minimize_to_tray': self.startup_minimize_to_tray,
+            'startup_auto_open_sticky': self.startup_auto_open_sticky,
             'minimize_to_tray': self.minimize_to_tray,
             'sticky_disk_paths': self.sticky_disk_paths,
             'sticky_net_interfaces': self.sticky_net_interfaces,
@@ -161,43 +167,45 @@ class GlobalSettings:
     @classmethod
     def from_dict(cls, data: dict) -> 'GlobalSettings':
         """从字典创建"""
-        return cls(theme=ThemeMode(data.get('theme', 'light')),
-                   language=Language(data.get('language', 'zh_cn')),
-                   default_cc_time=data.get('default_cc_time', 10),
-                   default_zip_time=data.get('default_zip_time', 100),
-                   default_zip_qty=data.get('default_zip_qty', 50),
-                   default_zip_args=data.get('default_zip_args',
-                                             't7z-mx5-mmt2'),
-                   global_schedule_time=data.get('global_schedule_time'),
-                   enable_global_schedule=data.get('enable_global_schedule',
-                                                   False),
-                   log_level=data.get('log_level', 'info'),
-                   log_retention_days=data.get('log_retention_days', 30),
-                   max_log_lines=data.get('max_log_lines', 200),
-                   max_completed_tasks=data.get('max_completed_tasks', 10),
-                   max_parallel_tasks=data.get('max_parallel_tasks', 1),
-                   startup_page=StartupPage(data.get('startup_page', 'last')),
-                   last_page=data.get('last_page', 'overview'),
-                   minimize_to_tray=data.get('minimize_to_tray', False),
-                   sticky_disk_paths=data.get('sticky_disk_paths')
-                   or ([data['sticky_disk_path']]
-                       if data.get('sticky_disk_path') else []),
-                   sticky_net_interfaces=data.get('sticky_net_interfaces')
-                   or ([data['sticky_net_interface']]
-                       if data.get('sticky_net_interface') else []),
-                   sticky_drives_enabled=data.get('sticky_drives_enabled', []),
-                   sticky_completed_linger=data.get('sticky_completed_linger',
-                                                    60),
-                   sticky_title=data.get('sticky_title', '系统仪表盘'),
-                   sticky_mini_opacity=data.get('sticky_mini_opacity', 1.0),
-                   sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
-                   sidebar_show_logo=data.get('sidebar_show_logo', True),
-                   web_server_enabled=data.get('web_server_enabled', False),
-                   web_server_host=data.get('web_server_host', '127.0.0.1'),
-                   web_server_port=data.get('web_server_port', 8765),
-                   debug_mode=data.get('debug_mode', False),
-                   auto_startup=data.get('auto_startup', False),
-                   log_save_dir=data.get('log_save_dir', ''))
+        return cls(
+            theme=ThemeMode(data.get('theme', 'light')),
+            language=Language(data.get('language', 'zh_cn')),
+            default_cc_time=data.get('default_cc_time', 10),
+            default_zip_time=data.get('default_zip_time', 100),
+            default_zip_qty=data.get('default_zip_qty', 50),
+            default_zip_args=data.get('default_zip_args', 't7z-mx5-mmt2'),
+            global_schedule_time=data.get('global_schedule_time'),
+            enable_global_schedule=data.get('enable_global_schedule', False),
+            log_level=data.get('log_level', 'info'),
+            log_retention_days=data.get('log_retention_days', 30),
+            max_log_lines=data.get('max_log_lines', 200),
+            max_completed_tasks=data.get('max_completed_tasks', 10),
+            max_parallel_tasks=data.get('max_parallel_tasks', 1),
+            startup_page=StartupPage(data.get('startup_page', 'last')),
+            last_page=data.get('last_page', 'overview'),
+            startup_minimize_to_tray=data.get('startup_minimize_to_tray',
+                                              False),
+            startup_auto_open_sticky=data.get('startup_auto_open_sticky',
+                                              False),
+            minimize_to_tray=data.get('minimize_to_tray', False),
+            sticky_disk_paths=data.get('sticky_disk_paths')
+            or ([data['sticky_disk_path']]
+                if data.get('sticky_disk_path') else []),
+            sticky_net_interfaces=data.get('sticky_net_interfaces')
+            or ([data['sticky_net_interface']]
+                if data.get('sticky_net_interface') else []),
+            sticky_drives_enabled=data.get('sticky_drives_enabled', []),
+            sticky_completed_linger=data.get('sticky_completed_linger', 60),
+            sticky_title=data.get('sticky_title', '系统仪表盘'),
+            sticky_mini_opacity=data.get('sticky_mini_opacity', 1.0),
+            sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
+            sidebar_show_logo=data.get('sidebar_show_logo', True),
+            web_server_enabled=data.get('web_server_enabled', False),
+            web_server_host=data.get('web_server_host', '127.0.0.1'),
+            web_server_port=data.get('web_server_port', 8765),
+            debug_mode=data.get('debug_mode', False),
+            auto_startup=data.get('auto_startup', False),
+            log_save_dir=data.get('log_save_dir', ''))
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""
