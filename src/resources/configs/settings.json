@@ -21,7 +21,11 @@
     "C:"
   ],
   "sticky_net_interfaces": [],
-  "sticky_drives_enabled": [],
+  "sticky_drives_enabled": [
+    "C:",
+    "D:",
+    "E:"
+  ],
   "sticky_completed_linger": 60,
   "sticky_title": "系统仪表盘",
   "sticky_mini_opacity": 0.85,

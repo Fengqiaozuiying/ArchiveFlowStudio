@@ -8,8 +8,8 @@ import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
-                               QLineEdit, QSlider, QApplication,
-                               QRadioButton, QButtonGroup)
+                               QLineEdit, QSlider, QApplication, QRadioButton,
+                               QButtonGroup)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
 
@@ -131,6 +131,7 @@ class StickySettingsView(QWidget):
     def _setup_ui(self):
         self.setStyleSheet("background-color: transparent;")
         self._scroll = QScrollArea()
+        self._scroll.setObjectName("sticky_scroll")
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -205,15 +206,13 @@ class StickySettingsView(QWidget):
             btn.setObjectName("disk_mode_opt")
             self._disk_mode_group.addButton(btn)
             mode_row.addWidget(btn)
-            btn.toggled.connect(
-                lambda checked, k=key: self._on_disk_mode_changed(k)
-                if checked else None)
+            btn.toggled.connect(lambda checked, k=key: self.
+                                _on_disk_mode_changed(k) if checked else None)
 
         mode_row.addStretch()
         layout.addLayout(mode_row)
 
-        mode_hint = QLabel(
-            self.tr("容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%"))
+        mode_hint = QLabel(self.tr("容量=存储空间占用率, 速度=读写MB/s, 占用=磁盘忙碌时间%"))
         mode_hint.setStyleSheet("font-size: 9px; padding-left: 2px;")
         mode_hint.setWordWrap(True)
         layout.addWidget(mode_hint)

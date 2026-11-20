@@ -4,8 +4,8 @@
 """
 
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QPushButton, QSizePolicy
-from PySide6.QtCore import Qt, Signal, QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt, Signal, QSize, QTimer
+from PySide6.QtGui import QIcon, QCursor
 
 from ...utils.icon_loader import get_icon_loader
 
@@ -179,3 +179,10 @@ class StickyNavButton(QPushButton):
         self._selected = selected
         self._apply_style()
         self._load_icon()
+        QTimer.singleShot(0, self._restore_hover)
+
+    def _restore_hover(self):
+        if self.rect().contains(self.mapFromGlobal(QCursor.pos())):
+            self.setCursor(Qt.PointingHandCursor)
+            self.style().unpolish(self)
+            self.style().polish(self)

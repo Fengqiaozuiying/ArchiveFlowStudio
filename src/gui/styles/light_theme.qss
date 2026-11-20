@@ -747,3 +747,45 @@ QLabel[class="hint_text"] {
 QFrame#divider {
     color: #d0d0d0;
 }
+
+/* ========== 悬浮窗 - 滚动条 ========== */
+QScrollArea#sticky_scroll QScrollBar:vertical {
+    background-color: transparent;
+    width: 14px;
+    margin: 0;
+}
+
+QScrollArea#sticky_scroll QScrollBar::handle:vertical {
+    background-color: #c0c0c0;
+    border-radius: 4px;
+    min-height: 30px;
+    margin: 12px 2px;
+}
+
+QScrollArea#sticky_scroll QScrollBar::handle:vertical:hover {
+    background-color: #a0a0a0;
+}
+
+QScrollArea#sticky_scroll QScrollBar::add-line:vertical,
+QScrollArea#sticky_scroll QScrollBar::sub-line:vertical {
+    height: 14px;
+    background-color: #f0f0f0;
+}
+
+QScrollArea#sticky_scroll QScrollBar::add-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_down_light.svg);
+}
+
+QScrollArea#sticky_scroll QScrollBar::sub-line:vertical {
+    image: url(src/resources/icons/spinbox/arrow_up_light.svg);
+}
+
+QScrollArea#sticky_scroll QScrollBar::add-line:vertical:hover,
+QScrollArea#sticky_scroll QScrollBar::sub-line:vertical:hover {
+    background-color: #d8d8d8;
+}
+
+QScrollArea#sticky_scroll QScrollBar::add-page:vertical,
+QScrollArea#sticky_scroll QScrollBar::sub-page:vertical {
+    background: transparent;
+}
