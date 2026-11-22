@@ -106,17 +106,19 @@ class GlobalSettings:
     sticky_net_interfaces: list = field(default_factory=list)
     sticky_drives_enabled: list = field(default_factory=list)
     sticky_completed_linger: int = 60  # 任务完成/终止后在悬浮窗保留秒数
-    sticky_title: str = "系统仪表盘"  # 悬浮窗标题
     sticky_mini_opacity: float = 1.0  # mini模式离开时透明度 (0.2~1.0)
     sticky_disk_mode: str = "capacity"  # 硬盘显示模式: capacity(容量), speed(读写速度), busy(运行占用)
 
     # 侧边栏设置
     sidebar_show_logo: bool = True  # 侧边栏是否显示 GIF logo
 
-    # Web 监控服务
-    web_server_enabled: bool = False  # 是否启动 Web 监控服务
-    web_server_host: str = "127.0.0.1"  # 默认仅允许本机访问
-    web_server_port: int = 8765  # 监听端口
+    # 局域网数据共享
+    web_data_sharing_enabled: bool = False
+    web_data_sharing_port: int = 8765
+    web_data_sharing_name: str = ""
+    web_data_sharing_task_id: str = ""
+    web_data_sharing_drive: str = "sticky"
+    web_data_sharing_secret: str = ""
 
     # Debug / 性能追踪
     debug_mode: bool = False  # 开启后记录程序操作及耗时至 Debug 日志
@@ -152,13 +154,15 @@ class GlobalSettings:
             'sticky_net_interfaces': self.sticky_net_interfaces,
             'sticky_drives_enabled': self.sticky_drives_enabled,
             'sticky_completed_linger': self.sticky_completed_linger,
-            'sticky_title': self.sticky_title,
             'sticky_mini_opacity': self.sticky_mini_opacity,
             'sticky_disk_mode': self.sticky_disk_mode,
             'sidebar_show_logo': self.sidebar_show_logo,
-            'web_server_enabled': self.web_server_enabled,
-            'web_server_host': self.web_server_host,
-            'web_server_port': self.web_server_port,
+            'web_data_sharing_enabled': self.web_data_sharing_enabled,
+            'web_data_sharing_port': self.web_data_sharing_port,
+            'web_data_sharing_name': self.web_data_sharing_name,
+            'web_data_sharing_task_id': self.web_data_sharing_task_id,
+            'web_data_sharing_drive': self.web_data_sharing_drive,
+            'web_data_sharing_secret': self.web_data_sharing_secret,
             'debug_mode': self.debug_mode,
             'auto_startup': self.auto_startup,
             'log_save_dir': self.log_save_dir,
@@ -196,13 +200,19 @@ class GlobalSettings:
                 if data.get('sticky_net_interface') else []),
             sticky_drives_enabled=data.get('sticky_drives_enabled', []),
             sticky_completed_linger=data.get('sticky_completed_linger', 60),
-            sticky_title=data.get('sticky_title', '系统仪表盘'),
             sticky_mini_opacity=data.get('sticky_mini_opacity', 1.0),
             sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
             sidebar_show_logo=data.get('sidebar_show_logo', True),
-            web_server_enabled=data.get('web_server_enabled', False),
-            web_server_host=data.get('web_server_host', '127.0.0.1'),
-            web_server_port=data.get('web_server_port', 8765),
+            web_data_sharing_enabled=data.get(
+                'web_data_sharing_enabled', False),
+            web_data_sharing_port=data.get('web_data_sharing_port', 8765),
+            web_data_sharing_name=data.get('web_data_sharing_name', ''),
+            web_data_sharing_task_id=data.get(
+                'web_data_sharing_task_id', ''),
+            web_data_sharing_drive=data.get(
+                'web_data_sharing_drive', 'sticky'),
+            web_data_sharing_secret=data.get(
+                'web_data_sharing_secret', ''),
             debug_mode=data.get('debug_mode', False),
             auto_startup=data.get('auto_startup', False),
             log_save_dir=data.get('log_save_dir', ''))

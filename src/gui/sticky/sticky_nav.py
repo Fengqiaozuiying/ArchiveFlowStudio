@@ -16,11 +16,13 @@ class StickyNav(QWidget):
     perf_clicked = Signal()
     tasks_clicked = Signal()
     drives_clicked = Signal()
+    sharing_clicked = Signal()
     settings_clicked = Signal()
 
     PAGE_PERF = "performance"
     PAGE_TASKS = "tasks"
     PAGE_DRIVES = "drives"
+    PAGE_SHARING = "sharing"
     PAGE_SETTINGS = "settings"
 
     def __init__(self, parent=None):
@@ -56,6 +58,11 @@ class StickyNav(QWidget):
         self.drives_btn.clicked.connect(self._on_drives)
         layout.addWidget(self.drives_btn, alignment=Qt.AlignHCenter)
 
+        self.sharing_btn = StickyNavButton("sticky/sharing.svg",
+                                           self.tr("信息共享"))
+        self.sharing_btn.clicked.connect(self._on_sharing)
+        layout.addWidget(self.sharing_btn, alignment=Qt.AlignHCenter)
+
         layout.addStretch()
 
         self.settings_btn = StickyNavButton("sticky/settings.svg",
@@ -79,7 +86,7 @@ class StickyNav(QWidget):
         self._is_dark = (theme == ThemeMode.DARK)
         for btn in [
                 self.perf_btn, self.tasks_btn, self.drives_btn,
-                self.settings_btn
+                self.sharing_btn, self.settings_btn
         ]:
             btn.set_theme(self._is_dark)
         self._update_selection()
@@ -88,6 +95,7 @@ class StickyNav(QWidget):
         self.perf_btn.set_selected(self._current == self.PAGE_PERF)
         self.tasks_btn.set_selected(self._current == self.PAGE_TASKS)
         self.drives_btn.set_selected(self._current == self.PAGE_DRIVES)
+        self.sharing_btn.set_selected(self._current == self.PAGE_SHARING)
         self.settings_btn.set_selected(self._current == self.PAGE_SETTINGS)
 
     def _on_perf(self):
@@ -110,6 +118,11 @@ class StickyNav(QWidget):
         self._update_selection()
         self.settings_clicked.emit()
 
+    def _on_sharing(self):
+        self._current = self.PAGE_SHARING
+        self._update_selection()
+        self.sharing_clicked.emit()
+
     def current_page(self) -> str:
         return self._current
 
@@ -121,6 +134,7 @@ class StickyNav(QWidget):
         self.perf_btn.setToolTip(self.tr("性能"))
         self.tasks_btn.setToolTip(self.tr("任务"))
         self.drives_btn.setToolTip(self.tr("硬盘"))
+        self.sharing_btn.setToolTip(self.tr("信息共享"))
         self.settings_btn.setToolTip(self.tr("设置"))
 
 

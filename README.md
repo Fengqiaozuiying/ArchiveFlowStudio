@@ -1,6 +1,6 @@
 # Auto Archive Manager
 
-Auto Archive Manager 按配置遍历日志目录，并通过模块流水线处理文件夹中的文件；支持任务管理、循环调度、运行日志和可选的本地 Web 监控。
+Auto Archive Manager 按配置遍历日志目录，并通过模块流水线处理文件夹中的文件；支持任务管理、循环调度、运行日志和加密的局域网状态共享。
 
 ## 架构
 
@@ -33,7 +33,7 @@ src/
 │   ├── icons/
 │   └── locales/
 ├── utils/             # 路径、日志、翻译等通用工具
-└── web_server/        # 可选的本地监控服务
+└── network/           # 加密的局域网状态共享
 
 tests/                 # 非 GUI 单元测试
 tests/gui_integration/ # 需要 Qt 的集成测试
@@ -71,7 +71,7 @@ python src\main.py --name "任务名称"
 
 开发环境默认从 `src/resources/` 读取资源；打包环境由统一路径解析器依次检查可执行文件旁的 `resources/`、`_internal/resources/` 和 `src/resources/`。
 
-- `src/resources/configs/settings.json`：全局设置，包括语言、主题、并发数和 Web 监控选项。Web 监控默认关闭，默认监听地址为 `127.0.0.1`。
+- `src/resources/configs/settings.json`：应用设置，包括语言、主题、并发数和数据共享选项。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
 - `src/resources/configs/machines.json`：机器模板，由模板管理界面维护。
 - `src/resources/configs/tasks/*.json`：已保存任务；任务配置包含 `schema_version`，无版本号的旧配置会按旧版格式读取并在保存时升级。
 - `src/resources/configs/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。

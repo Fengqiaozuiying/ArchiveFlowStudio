@@ -873,6 +873,14 @@ EN_TRANSLATIONS = {
     "Disk capacity",
     "硬盘容量监测":
     "Disk Capacity Monitor",
+    "任务状态总览":
+    "Task Status Overview",
+    "系统实时性能":
+    "System Real-time Performance",
+    "局域数据共享":
+    "LAN Data Sharing",
+    "悬浮窗设置":
+    "Floating Window Settings",
     "侧边栏显示 GIF Logo":
     "Show GIF logo in sidebar",
     "勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。":
@@ -881,40 +889,80 @@ EN_TRANSLATIONS = {
     "Max concurrent tasks:",
     "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。":
     "Number of tasks allowed to run in parallel. New tasks beyond this limit will enter a queue and run automatically after previous ones finish. Default: 1 (serial execution).",
-    "Web 监控服务":
-    "Web Monitor Service",
-    "启用 Web 监控服务 (局域网实时查看悬浮窗口)":
-    "Enable Web Monitor Service (view floating window in real-time over LAN)",
-    "启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。":
-    "When enabled, a lightweight web service starts in the background and is local-only by default. Setting the listen address to 0.0.0.0 permits LAN access without authentication; use this only on a trusted network.\n\nA restart is required after saving settings.",
-    "监听地址:":
-    "Listen address:",
-    "127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。":
-    "127.0.0.1 = local access only (default)\n0.0.0.0 = allow LAN access (no authentication; trusted networks only)\n\nA restart is required after saving settings.",
-    "监听端口:":
-    "Listen port:",
-    "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。":
-    "Default: 8765. After changing, access URL becomes http://your-IP:new-port.\n\nA restart is required after saving settings.",
-    "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。":
-    "💡 Security: The service has no authentication. It is local-only by default; changing the address to 0.0.0.0 permits LAN access. Use only on a trusted network.",
-    "Web 监控":
-    "Web Monitor",
-    "🌐 Web 监控: 已停止":
-    "🌐 Web Monitor: Stopped",
-    "🌐 Web 监控: 运行中 · %1 连接":
-    "🌐 Web Monitor: Running · %1 connection(s)",
-    "🌐 Web 监控: 运行中":
-    "🌐 Web Monitor: Running",
+    "信息共享":
+    "Information Sharing",
+    "数据共享":
+    "Data Sharing",
+    "启用数据共享（发送本机数据）":
+    "Enable sharing (send this computer's data)",
+    "共享端口:":
+    "Sharing port:",
+    "本机名称:":
+    "Device name:",
+    "留空使用电脑名称":
+    "Leave blank to use the computer name",
+    "任务状态分享:":
+    "Share task status:",
+    "不共享":
+    "Do not share",
+    "共享的硬盘:":
+    "Shared disk:",
+    "同𐓏硬盘容量":
+    "Same as 𐓏 Disk Capacity",
+    "共享口令:":
+    "Shared password:",
+    "所有电脑必须设置相同口令（至少 12 个字符）":
+    "Use the same password on all computers (at least 12 characters)",
+    "端口和口令必须与其他电脑一致；数据加密传输。口令明文保存在本机设置文件中，请勿分享该文件。设置保存后立即生效；关闭发送后仍保持接收。":
+    "Use the same port and password on all computers. Data is encrypted in transit. The password is stored in plaintext in this computer's settings file; do not share that file. Changes apply immediately; receiving continues when sending is disabled.",
+    "共享口令至少需要 12 个字符。":
+    "The shared password must contain at least 12 characters.",
+    "共享口令长度不能超过 1024 个字符。":
+    "The shared password cannot exceed 1024 characters.",
+    "六、局域网数据共享":
+    "6. LAN Data Sharing",
+    "启用后，本机每秒通过局域网发送 CPU、内存和所选硬盘数据。关闭发送时仍会继续接收其他电脑的数据。":
+    "When enabled, this computer broadcasts CPU, memory, and selected disk data to the LAN every second. Receiving from other computers continues when sending is off.",
+    "📋 开启步骤":
+    "📋 Setup",
+    "在悬浮窗「设置」页的「数据共享」中，为所有设备设置相同端口和至少 12 个字符的共享口令。":
+    "In the floating window's Settings page under Data Sharing, set the same port and a shared password of at least 12 characters on every computer.",
+    "启用数据共享后，本机数据会发送给使用相同口令的设备；可在悬浮窗的「信息共享」页面查看。":
+    "When sharing is enabled, this computer sends telemetry to devices using the same password. View it on the floating window's Information Sharing page.",
+    "设置保存后立即生效。请确认系统防火墙允许该端口的 UDP 广播与接收。":
+    "Settings apply immediately. Ensure the system firewall permits UDP broadcasts and reception on this port.",
+    "设置文件格式无效。":
+    "The settings file format is invalid.",
+    "⚠️ 注意事项":
+    "⚠️ Note",
+    "共享口令用于加密和认证，明文保存在本机设置文件中，请勿分享该文件。":
+    "The shared password authenticates and encrypts the data. It is stored in plaintext in this computer's settings file; do not share that file.",
+    "接收监听已启动，端口 %1":
+    "Listening for shared data on port %1",
+    "监听端口 %1 已启动；请设置共享口令以接收数据":
+    "Listening on port %1; set a shared password to receive data",
+    "共享端口必须在 1024 到 65535 之间。":
+    "The sharing port must be between 1024 and 65535.",
+    "共享设置无效：%1":
+    "Invalid sharing settings: %1",
+    "无法监听共享端口 %1：%2":
+    "Could not listen on sharing port %1: %2",
+    "正在接收，端口 %1":
+    "Receiving on port %1",
+    "共享网络连接中断":
+    "The sharing network connection was interrupted",
+    "CPU":
+    "CPU",
+    "内存":
+    "Memory",
+    "无共享数据":
+    "No shared data",
+    "%1 已用 / %2 总容量":
+    "%1 used / %2 total",
     "性能":
     "Performance",
     "硬盘":
     "Disks",
-    "仪表盘":
-    "Dashboard",
-    "标题":
-    "Title",
-    "系统仪表盘":
-    "System Dashboard",
     "性能监控":
     "Performance Monitor",
     "硬盘(多选)":
@@ -1078,6 +1126,14 @@ EN_TRANSLATIONS = {
 MANUAL_TRANSLATION_SOURCES = {
     "HelpTab": (
         "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。",
+        "六、局域网数据共享",
+        "启用后，本机每秒通过局域网发送 CPU、内存和所选硬盘数据。关闭发送时仍会继续接收其他电脑的数据。",
+        "📋 开启步骤",
+        "在悬浮窗「设置」页的「数据共享」中，为所有设备设置相同端口和至少 12 个字符的共享口令。",
+        "启用数据共享后，本机数据会发送给使用相同口令的设备；可在悬浮窗的「信息共享」页面查看。",
+        "设置保存后立即生效。请确认系统防火墙允许该端口的 UDP 广播与接收。",
+        "⚠️ 注意事项",
+        "共享口令用于加密和认证，明文保存在本机设置文件中，请勿分享该文件。",
     ),
     "ModuleEditPage": (
         "模块包包含可执行代码；安装前请确认其来源可信。",

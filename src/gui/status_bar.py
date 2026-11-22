@@ -58,9 +58,6 @@ class StatusBar(QWidget):
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
         layout.addWidget(self.task_count_label)
 
-        self._web_status_label = QLabel(self.tr("🌐 Web 监控: 已停止"))
-        self._web_status_label.setStyleSheet("color: #e74c3c;")
-        layout.addWidget(self._web_status_label)
 
     # ------------------------------------------------------------------
     # Tick (动画过程) — 不进日志 Tab, 只显示在底部
@@ -144,24 +141,10 @@ class StatusBar(QWidget):
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", total, active,
                     countdown, running))
 
-    def set_web_server_status(self, running: bool, connections: int = 0):
-        """设置 Web 监控服务状态"""
-        if running:
-            if connections > 0:
-                self._web_status_label.setText(
-                    self.tr("🌐 Web 监控: 运行中 · %1 连接", connections))
-            else:
-                self._web_status_label.setText(self.tr("🌐 Web 监控: 运行中"))
-            self._web_status_label.setStyleSheet("color: #27ae60;")
-        else:
-            self._web_status_label.setText(self.tr("🌐 Web 监控: 已停止"))
-            self._web_status_label.setStyleSheet("color: #e74c3c;")
-
     def _retranslate(self):
         self.status_label.setText(self.tr("就绪"))
         self.task_count_label.setText(
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
-        self._web_status_label.setText(self.tr("🌐 Web 监控: 已停止"))
 
     def changeEvent(self, event):
         super().changeEvent(event)

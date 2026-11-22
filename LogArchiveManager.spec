@@ -18,7 +18,6 @@ if core_modules_dir.exists():
 
 resources_dir = src_dir / 'resources'
 styles_dir = src_dir / 'gui' / 'styles'
-templates_dir = src_dir / 'web_server' / 'templates'
 
 skip_dirs = {'Lib', 'Modules', '__pycache__'}
 skip_files = {'.gitkeep', '__init__.py'}
@@ -33,9 +32,6 @@ if styles_dir.exists():
     for f in styles_dir.iterdir():
         if f.is_file() and f.name not in skip_files:
             datas.append((str(f), 'src/gui/styles'))
-if templates_dir.exists():
-    datas.append((str(templates_dir), 'src/web_server/templates'))
-
 a = Analysis(
     [str(src_dir / 'main.py')],
     pathex=[str(project_root), str(src_dir)],
@@ -50,7 +46,8 @@ a = Analysis(
         'numpy',
         'PIL',
         'psutil',
-        'flask',
+        'cryptography',
+        'cryptography.fernet',
     ],
     hookspath=[],
     hooksconfig={},

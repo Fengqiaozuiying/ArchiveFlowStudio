@@ -1,6 +1,6 @@
 # src/gui/sticky/sticky_settings_view.py
 """
-悬浮窗设置面板 - 标题 / 硬盘选择(多选) / 网络接口(多选) / 完成保留时间
+悬浮窗设置面板 - 硬盘选择(多选) / 网络接口(多选) / 完成保留时间
 """
 
 import os
@@ -8,11 +8,13 @@ import json
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
-                               QLineEdit, QSlider, QApplication, QRadioButton,
-                               QButtonGroup)
+                               QSlider, QApplication, QRadioButton,
+                               QButtonGroup, QLineEdit)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFontMetrics
 
+from ..widgets.checkbox import SVGCheckBox
+from ..widgets.spinbox import NoWheelComboBox, NoWheelSpinBox
 from ...utils.path_utils import get_config_path
 
 DISK_BTN_W = 60
@@ -86,9 +88,11 @@ class StickySettingsView(QWidget):
 
     settings_changed = Signal()
 
-    def __init__(self, global_settings, parent=None):
+    def __init__(self, global_settings, parent=None, task_controller=None):
         super().__init__(parent)
         self._gs = global_settings
+        self._task_controller = task_controller
+        self._sharing_controls_ready = False
         self._is_dark = True
         self._disk_btns = []
         self._net_btns = []
@@ -145,19 +149,6 @@ class StickySettingsView(QWidget):
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(10)
 
-        layout.addWidget(self._build_section_title(self.tr("仪表盘")))
-
-        title_row = QHBoxLayout()
-        title_label = QLabel(self.tr("标题"))
-        self.title_input = QLineEdit()
-        self.title_input.setMaximumWidth(140)
-        self.title_input.setText(self._gs.sticky_title or self.tr("系统仪表盘"))
-        self.title_input.textChanged.connect(self._on_title_changed)
-        title_row.addWidget(title_label)
-        title_row.addWidget(self.title_input, 1)
-        layout.addLayout(title_row)
-
-        layout.addWidget(self._build_separator())
         layout.addWidget(self._build_section_title(self.tr("任务面板")))
 
         linger_row = QHBoxLayout()
@@ -247,6 +238,12 @@ class StickySettingsView(QWidget):
                               DRIVE_BTN_W, self._select_drive)
 
         layout.addWidget(self._build_separator())
+        self.sharing_title_label = self._build_section_title(
+            self.tr("数据共享"))
+        layout.addWidget(self.sharing_title_label)
+        self._build_sharing_settings(layout)
+
+        layout.addWidget(self._build_separator())
         layout.addWidget(self._build_section_title(self.tr("迷你模式")))
 
         opacity_row = QHBoxLayout()
@@ -275,6 +272,178 @@ class StickySettingsView(QWidget):
         self._sync_selection_state()
         self._update_disk_status()
         self._apply_btn_styles()
+
+    def _build_sharing_settings(self, layout):
+        self.sharing_enabled_check = SVGCheckBox(
+            self.tr("启用数据共享（发送本机数据）"))
+        self.sharing_enabled_check.setChecked(
+            self._gs.web_data_sharing_enabled)
+        self.sharing_enabled_check.toggled.connect(
+            self._on_sharing_enabled_toggled)
+        layout.addWidget(self.sharing_enabled_check)
+
+        port_row = QHBoxLayout()
+        self.sharing_port_label = QLabel(self.tr("共享端口:"))
+        port_row.addWidget(self.sharing_port_label)
+        self.sharing_port_spin = NoWheelSpinBox()
+        self.sharing_port_spin.setRange(1024, 65535)
+        self.sharing_port_spin.setValue(
+            self._gs.web_data_sharing_port or 8765)
+        self.sharing_port_spin.setFixedWidth(100)
+        self.sharing_port_spin.valueChanged.connect(
+            self._on_sharing_settings_changed)
+        port_row.addWidget(self.sharing_port_spin)
+        port_row.addStretch(1)
+        layout.addLayout(port_row)
+
+        name_row = QHBoxLayout()
+        self.sharing_name_label = QLabel(self.tr("本机名称:"))
+        name_row.addWidget(self.sharing_name_label)
+        self.sharing_name_edit = QLineEdit(
+            self._gs.web_data_sharing_name or "")
+        self.sharing_name_edit.setPlaceholderText(
+            self.tr("留空使用电脑名称"))
+        self.sharing_name_edit.editingFinished.connect(
+            self._on_sharing_settings_changed)
+        name_row.addWidget(self.sharing_name_edit, 1)
+        layout.addLayout(name_row)
+
+        task_status_row = QHBoxLayout()
+        self.sharing_task_label = QLabel(self.tr("任务状态分享:"))
+        task_status_row.addWidget(self.sharing_task_label)
+        self.sharing_task_combo = NoWheelComboBox()
+        self._refresh_sharing_task_options()
+        self.sharing_task_combo.currentIndexChanged.connect(
+            self._on_sharing_settings_changed)
+        task_status_row.addWidget(self.sharing_task_combo, 1)
+        layout.addLayout(task_status_row)
+
+        drive_row = QHBoxLayout()
+        self.sharing_drive_label = QLabel(self.tr("共享的硬盘:"))
+        drive_row.addWidget(self.sharing_drive_label)
+        self.sharing_drive_combo = NoWheelComboBox()
+        self.sharing_drive_combo.addItem(
+            self.tr("同𐓏硬盘容量"), "sticky")
+        for drive in scan_drives():
+            self.sharing_drive_combo.addItem(
+                drive["mount"], drive["mount"])
+        drive_index = self.sharing_drive_combo.findData(
+            self._gs.web_data_sharing_drive)
+        if drive_index < 0:
+            drive_index = 1 if self.sharing_drive_combo.count() > 1 else 0
+            self._gs.web_data_sharing_drive = (
+                self.sharing_drive_combo.itemData(drive_index) or "sticky")
+        self.sharing_drive_combo.setCurrentIndex(drive_index)
+        self.sharing_drive_combo.currentIndexChanged.connect(
+            self._on_sharing_settings_changed)
+        drive_row.addWidget(self.sharing_drive_combo, 1)
+        layout.addLayout(drive_row)
+
+        secret_row = QHBoxLayout()
+        self.sharing_secret_label = QLabel(self.tr("共享口令:"))
+        secret_row.addWidget(self.sharing_secret_label)
+        self.sharing_secret_edit = QLineEdit(
+            self._gs.web_data_sharing_secret or "")
+        self.sharing_secret_edit.setEchoMode(QLineEdit.Password)
+        self.sharing_secret_edit.setMaxLength(1024)
+        self.sharing_secret_edit.setPlaceholderText(
+            self.tr("所有电脑必须设置相同口令（至少 12 个字符）"))
+        self.sharing_secret_edit.editingFinished.connect(
+            self._on_sharing_settings_changed)
+        secret_row.addWidget(self.sharing_secret_edit, 1)
+        layout.addLayout(secret_row)
+
+        self.sharing_info_label = QLabel(
+            self.tr(
+                "端口和口令必须与其他电脑一致；数据加密传输。口令明文保存在本机设置文件中，请勿分享该文件。设置保存后立即生效；关闭发送后仍保持接收。"
+            ))
+        self.sharing_info_label.setStyleSheet(
+            "color: #e67e22; font-size: 10px; padding: 2px 0;")
+        self.sharing_info_label.setWordWrap(True)
+        layout.addWidget(self.sharing_info_label)
+
+        self.sharing_status_label = QLabel()
+        self.sharing_status_label.setWordWrap(True)
+        layout.addWidget(self.sharing_status_label)
+        self._set_sharing_controls_enabled(
+            self.sharing_enabled_check.isChecked())
+        self._sharing_controls_ready = True
+        if self._task_controller is not None:
+            self._task_controller.task_added.connect(
+                self._refresh_sharing_task_options)
+            self._task_controller.task_removed.connect(
+                self._refresh_sharing_task_options)
+            self._task_controller.task_settings_updated.connect(
+                self._refresh_sharing_task_options)
+
+    def _refresh_sharing_task_options(self, *_):
+        selected_task_id = self._gs.web_data_sharing_task_id or ""
+        self.sharing_task_combo.blockSignals(True)
+        self.sharing_task_combo.clear()
+        self.sharing_task_combo.addItem(self.tr("不共享"), "")
+        tasks = (self._task_controller.get_all_tasks()
+                 if self._task_controller is not None else {})
+        for task_id, task in tasks.items():
+            self.sharing_task_combo.addItem(task.config.task_name, task_id)
+        selected_index = self.sharing_task_combo.findData(selected_task_id)
+        if selected_index < 0:
+            self.sharing_task_combo.setCurrentIndex(0)
+            self._gs.web_data_sharing_task_id = ""
+        else:
+            self.sharing_task_combo.setCurrentIndex(selected_index)
+        self.sharing_task_combo.blockSignals(False)
+        if (self._sharing_controls_ready
+                and selected_task_id
+                and selected_index < 0):
+            self._on_sharing_settings_changed()
+
+    def _on_sharing_enabled_toggled(self, checked):
+        secret = self.sharing_secret_edit.text()
+        if checked and len(secret) < 12:
+            self.sharing_enabled_check.blockSignals(True)
+            self.sharing_enabled_check.setChecked(
+                self._gs.web_data_sharing_enabled)
+            self.sharing_enabled_check.blockSignals(False)
+            self._set_sharing_controls_enabled(
+                self.sharing_enabled_check.isChecked())
+            self.set_sharing_status(
+                self.tr("共享口令至少需要 12 个字符。"), "#e74c3c")
+            return
+        if not checked and secret and len(secret) < 12:
+            self.sharing_secret_edit.setText(
+                self._gs.web_data_sharing_secret or "")
+        self._set_sharing_controls_enabled(checked)
+        self._on_sharing_settings_changed()
+
+    def _set_sharing_controls_enabled(self, enabled):
+        self.sharing_name_edit.setEnabled(enabled)
+        self.sharing_task_combo.setEnabled(enabled)
+        self.sharing_drive_combo.setEnabled(enabled)
+
+    def _on_sharing_settings_changed(self, *_):
+        secret = self.sharing_secret_edit.text()
+        if ((self.sharing_enabled_check.isChecked() or secret)
+                and len(secret) < 12):
+            self.set_sharing_status(
+                self.tr("共享口令至少需要 12 个字符。"), "#e74c3c")
+            return
+
+        self._gs.web_data_sharing_enabled = (
+            self.sharing_enabled_check.isChecked())
+        self._gs.web_data_sharing_port = self.sharing_port_spin.value()
+        self._gs.web_data_sharing_name = self.sharing_name_edit.text().strip()
+        self._gs.web_data_sharing_task_id = (
+            self.sharing_task_combo.currentData() or "")
+        self._gs.web_data_sharing_drive = (
+            self.sharing_drive_combo.currentData() or "sticky")
+        self._gs.web_data_sharing_secret = secret
+        self._save_settings()
+        self.settings_changed.emit()
+
+    def set_sharing_status(self, message, color="#e67e22"):
+        self.sharing_status_label.setText(message)
+        self.sharing_status_label.setStyleSheet(
+            f"font-size: 10px; color: {color};")
 
     def _truncate_text(self, btn: QPushButton, full_text: str):
         fm = QFontMetrics(btn.font())
@@ -404,11 +573,6 @@ class StickySettingsView(QWidget):
         self._save_settings()
         self.settings_changed.emit()
 
-    def _on_title_changed(self, text: str):
-        self._gs.sticky_title = text or self.tr("系统仪表盘")
-        self._save_settings()
-        self.settings_changed.emit()
-
     def _on_disk_mode_changed(self, mode: str):
         self._gs.sticky_disk_mode = mode
         self._save_settings()
@@ -516,9 +680,19 @@ class StickySettingsView(QWidget):
             data['sticky_net_interfaces'] = self._gs.sticky_net_interfaces
             data['sticky_drives_enabled'] = self._gs.sticky_drives_enabled
             data['sticky_completed_linger'] = self._gs.sticky_completed_linger
-            data['sticky_title'] = self._gs.sticky_title
+            data.pop('sticky_title', None)
             data['sticky_mini_opacity'] = self._gs.sticky_mini_opacity
             data['sticky_disk_mode'] = self._gs.sticky_disk_mode
+            data['web_data_sharing_enabled'] = (
+                self._gs.web_data_sharing_enabled)
+            data['web_data_sharing_port'] = self._gs.web_data_sharing_port
+            data['web_data_sharing_name'] = self._gs.web_data_sharing_name
+            data['web_data_sharing_task_id'] = (
+                self._gs.web_data_sharing_task_id)
+            data.pop('web_data_sharing_limagito', None)
+            data['web_data_sharing_drive'] = self._gs.web_data_sharing_drive
+            data['web_data_sharing_secret'] = (
+                self._gs.web_data_sharing_secret)
 
             os.makedirs(os.path.dirname(str(settings_path)), exist_ok=True)
             with open(settings_path, 'w', encoding='utf-8') as f:
@@ -545,3 +719,26 @@ class StickySettingsView(QWidget):
                 QApplication.sendEvent(target, event)
                 return True
         return super().eventFilter(watched, event)
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.LanguageChange:
+            self.sharing_title_label.setText(self.tr("数据共享"))
+            self.sharing_enabled_check.setText(
+                self.tr("启用数据共享（发送本机数据）"))
+            self.sharing_port_label.setText(self.tr("共享端口:"))
+            self.sharing_name_label.setText(self.tr("本机名称:"))
+            self.sharing_name_edit.setPlaceholderText(
+                self.tr("留空使用电脑名称"))
+            self.sharing_task_label.setText(self.tr("任务状态分享:"))
+            self.sharing_task_combo.setItemText(0, self.tr("不共享"))
+            self.sharing_drive_label.setText(self.tr("共享的硬盘:"))
+            self.sharing_drive_combo.setItemText(
+                0, self.tr("同𐓏硬盘容量"))
+            self.sharing_secret_label.setText(self.tr("共享口令:"))
+            self.sharing_secret_edit.setPlaceholderText(
+                self.tr("所有电脑必须设置相同口令（至少 12 个字符）"))
+            self.sharing_info_label.setText(
+                self.tr(
+                    "端口和口令必须与其他电脑一致；数据加密传输。口令明文保存在本机设置文件中，请勿分享该文件。设置保存后立即生效；关闭发送后仍保持接收。"
+                ))
+        super().changeEvent(event)

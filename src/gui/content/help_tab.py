@@ -354,24 +354,22 @@ class HelpTab(QWidget):
 </ul>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
-    {self.tr('六、Web 监控服务')}
+    {self.tr('六、局域网数据共享')}
 </h2>
-<p>{self.tr('Web 服务默认仅允许本机访问。将监听地址设置为 0.0.0.0 后，同局域网内的其他设备可以通过浏览器查看当前电脑的运行状态。')}</p>
+<p>{self.tr('启用后，本机每秒通过局域网发送 CPU、内存和所选硬盘数据。关闭发送时仍会继续接收其他电脑的数据。')}</p>
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('📋 开启步骤')}</b>
     <ol style="padding-left:18px; margin:6px 0 0 0;">
-        <li>{self.tr('进入「⚙️ 设置」→「Web 监控服务」')}</li>
-        <li>{self.tr('勾选「启用 Web 监控服务」')}</li>
-        <li>{self.tr('默认监听地址为 127.0.0.1（仅本机）；如需局域网访问，可设为 0.0.0.0。服务没有身份验证，请仅在可信网络使用。')}</li>
-        <li>{self.tr('保存设置后<b>重启软件</b>生效')}</li>
-        <li>{self.tr('其他设备浏览器访问 http://你的IP:端口 即可查看')}</li>
+        <li>{self.tr('在悬浮窗「设置」页的「数据共享」中，为所有设备设置相同端口和至少 12 个字符的共享口令。')}</li>
+        <li>{self.tr('启用数据共享后，本机数据会发送给使用相同口令的设备；可在悬浮窗的「信息共享」页面查看。')}</li>
+        <li>{self.tr('设置保存后立即生效。请确认系统防火墙允许该端口的 UDP 广播与接收。')}</li>
     </ol>
 </div>
 
 <div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('⚠️ 注意事项')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('服务没有身份验证。除非确认网络可信并接受监控数据对局域网可见，否则请保持监听地址为 127.0.0.1；不要在公共或不可信网络使用 0.0.0.0。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('共享口令用于加密和认证，明文保存在本机设置文件中，请勿分享该文件。')}</p>
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">

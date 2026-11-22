@@ -12,6 +12,7 @@ import json
 
 from ..controllers.task_controller import TaskController
 from ..models.enums import TaskStatus
+from ..network.lan_sharing import LanSharingService
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
 from .theme import get_theme_manager, ThemeMode
@@ -46,7 +47,10 @@ class MainWindow(QMainWindow):
         self._task_lock_flash_timer.timeout.connect(
             self._flash_task_lock_frame)
         self._sticky_window = None
-        self._web_server = None
+        self._sharing_status = ("", "#e67e22")
+        self._sharing_service = LanSharingService(self)
+        self._sharing_service.status_changed.connect(
+            self._on_lan_sharing_status)
 
         self._setup_ui()
         self._connect_signals()
@@ -58,7 +62,7 @@ class MainWindow(QMainWindow):
         self._restore_window_geometry()
 
         self._setup_tray()
-        self._setup_web_server()
+        self._setup_lan_sharing()
 
     def _apply_window_icon(self):
         try:
@@ -323,12 +327,10 @@ class MainWindow(QMainWindow):
             print(f"[ERROR] 应用全局设置失败: {e}")
 
     def _on_app_settings_changed(self):
-        try:
-            gs = self.task_controller.get_global_settings()
-            self.sidebar.set_logo_visible(
-                getattr(gs, 'sidebar_show_logo', True))
-        except Exception:
-            pass
+        gs = self.task_controller.get_global_settings()
+        self.sidebar.set_logo_visible(
+            getattr(gs, 'sidebar_show_logo', True))
+        self._apply_lan_sharing_settings(gs)
 
     def _on_theme_changed(self, theme: ThemeMode):
         """主题变更"""
@@ -554,8 +556,7 @@ class MainWindow(QMainWindow):
                     "language": 2,
                     "schedule": 3,
                     "taskmanager": 4,
-                    "web": 5,
-                    "advanced": 6,
+                    "advanced": 5,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):
@@ -576,9 +577,13 @@ class MainWindow(QMainWindow):
     def _on_task_removed(self, task_id: str):
         """任务移除"""
         self.content.remove_task(task_id)
+        self._sharing_service.set_task_status(task_id, None)
 
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
         """任务状态变化"""
+        settings = self.task_controller.get_global_settings()
+        if settings.web_data_sharing_task_id == task_id:
+            self._sharing_service.set_task_status(task_id, status)
         task = self.task_controller.get_task(task_id)
         if task:
             text = status.display_name()
@@ -691,15 +696,7 @@ class MainWindow(QMainWindow):
         self._save_window_geometry()
         self._save_last_page()
 
-        if self._web_server:
-            if hasattr(self, '_web_conn_timer'):
-                self._web_conn_timer.stop()
-            try:
-                self._web_server.stop()
-            except Exception:
-                pass
-            self._web_server = None
-            self.status_bar.set_web_server_status(False)
+        self._sharing_service.stop()
 
         if self._sticky_window:
             try:
@@ -1048,11 +1045,19 @@ class MainWindow(QMainWindow):
         if self._sticky_window is None:
             from .sticky.sticky_window import StickyWindow
             gs = self.task_controller.get_global_settings()
-            self._sticky_window = StickyWindow(self.task_controller, gs, None)
+            self._sticky_window = StickyWindow(
+                self.task_controller,
+                gs,
+                None,
+                sharing_service=self._sharing_service,
+            )
             self._sticky_window.closed.connect(self._on_sticky_closed)
+            self._sticky_window.global_settings_changed.connect(
+                self._on_app_settings_changed)
             self._sticky_window.main_window_requested.connect(
                 self._bring_main_above_sticky)
             self._sticky_window._position_near_main(self.geometry())
+            self._sticky_window.set_sharing_status(*self._sharing_status)
         self._sticky_window.show()
         self._sticky_window.raise_()
         self._sticky_window.set_mainwindow_visible(self.isVisible())
@@ -1071,47 +1076,45 @@ class MainWindow(QMainWindow):
     def _on_sticky_closed(self):
         self.title_bar.update_stick_icon(False)
 
-    # ========== Web 监控服务 ==========
-    def _setup_web_server(self):
-        """启动 Web 监控服务 (后台线程)"""
-        try:
-            gs = self.task_controller.get_global_settings()
-            enabled = getattr(gs, 'web_server_enabled', False)
-            if not enabled:
-                self.status_bar.set_web_server_status(False)
-                return
+    # ========== 局域网数据共享 ==========
+    def _setup_lan_sharing(self):
+        self._apply_lan_sharing_settings(
+            self.task_controller.get_global_settings())
 
-            from ..web_server.server import WebMonitorServer
-            host = getattr(gs, 'web_server_host', '127.0.0.1')
-            port = getattr(gs, 'web_server_port', 8765)
-
-            self._web_server = WebMonitorServer(
-                task_controller=self.task_controller,
-                sticky_window=self._sticky_window,
-                global_settings=gs,
-                host=host,
-                port=port,
-            )
-            self._web_server.start()
-            self.status_bar.set_web_server_status(True, 0)
-
-            self._web_conn_timer = QTimer(self)
-            self._web_conn_timer.setInterval(2000)
-            self._web_conn_timer.timeout.connect(self._refresh_web_conn_count)
-            self._web_conn_timer.start()
-        except ImportError as e:
-            print(f"[WebMonitor] 缺少依赖: {e}")
-            self.status_bar.set_web_server_status(False)
-        except Exception as e:
-            print(f"[WebMonitor] 启动失败: {e}")
-            self.status_bar.set_web_server_status(False)
-
-    def _refresh_web_conn_count(self):
-        if self._web_server and self._web_server.is_running():
-            self.status_bar.set_web_server_status(
-                True, self._web_server.get_connection_count())
+    def _apply_lan_sharing_settings(self, settings):
+        ok, message = self._sharing_service.configure(settings)
+        if ok:
+            task_id = settings.web_data_sharing_task_id
+            task = (self.task_controller.get_task(task_id)
+                    if task_id else None)
+            self._sharing_service.set_task_status(
+                task_id, task.status if task else None)
+            if settings.web_data_sharing_secret:
+                status = self.tr("接收监听已启动，端口 %1").replace(
+                    "%1", str(self._sharing_service.bound_port))
+            else:
+                status = self.tr(
+                    "监听端口 %1 已启动；请设置共享口令以接收数据").replace(
+                        "%1", str(self._sharing_service.bound_port))
+            self._set_sharing_status(status)
         else:
-            self.status_bar.set_web_server_status(False)
+            self._set_sharing_status(message, "#e74c3c")
+        if not ok:
+            self.status_bar.set_status(message, "#e74c3c")
+            return
+        if self._sticky_window is not None:
+            self._sticky_window.refresh_sharing_data()
+
+    def _on_lan_sharing_status(self, running: bool, message: str):
+        self._set_sharing_status(
+            message, "#e67e22" if running else "#e74c3c")
+        if not running:
+            self.status_bar.set_status(message, "#e74c3c")
+
+    def _set_sharing_status(self, message: str, color: str = "#e67e22"):
+        self._sharing_status = (message, color)
+        if self._sticky_window is not None:
+            self._sticky_window.set_sharing_status(message, color)
 
     # ========== 系统托盘 ==========
     def _setup_tray(self):

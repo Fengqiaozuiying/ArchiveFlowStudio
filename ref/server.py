@@ -912,8 +912,8 @@ class Dashboard:
                 Patch(facecolor='#ff6b6b',
                       alpha=0.8,
                       label='Primary Disk (≥80%)'),
-                Patch(facecolor='#ff922b', alpha=0.8, label='CPU'),
-                Patch(facecolor='#5c7cfa', alpha=0.8, label='Memory'),
+                Patch(facecolor="#ff922b", alpha=0.8, label='CPU'),
+                Patch(facecolor="#9b5cfa", alpha=0.8, label='Memory'),
                 Patch(facecolor='none',
                       edgecolor='#cccccc',
                       label='Total Space')

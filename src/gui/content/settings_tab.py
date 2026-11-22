@@ -111,10 +111,6 @@ class SettingsTab(QWidget):
         task_group = self._create_task_mgmt_group()
         content_layout.addWidget(task_group)
 
-        # Web 监控服务
-        web_group = self._create_web_server_group()
-        content_layout.addWidget(web_group)
-
         # 高级设置（Debug + 密码管控）
         advanced_group = self._create_advanced_group()
         content_layout.addWidget(advanced_group)
@@ -404,65 +400,6 @@ class SettingsTab(QWidget):
         if path:
             self.log_dir_edit.setText(path)
 
-    def _create_web_server_group(self) -> QGroupBox:
-        self.web_server_group = QGroupBox(self.tr("Web 监控服务"))
-        layout = QGridLayout(self.web_server_group)
-
-        self.web_enabled_check = SVGCheckBox(
-            self.tr("启用 Web 监控服务 (局域网实时查看悬浮窗口)"))
-        self.web_enabled_check.setChecked(False)
-        self.web_enabled_check.toggled.connect(self._on_web_enabled_toggled)
-        layout.addWidget(self.web_enabled_check, 0, 0, 1, 2)
-        self._register_hint(
-            self.web_enabled_check, lambda: self.
-            tr("启用后将在后台启动一个轻量级 Web 服务，默认仅允许本机通过浏览器访问。若将监听地址改为 0.0.0.0，局域网设备也可访问；当前服务未启用身份验证，请仅在可信网络使用。\n\n保存设置后需重启软件生效。"
-               ))
-
-        self.web_host_label = QLabel(self.tr("监听地址:"))
-        layout.addWidget(self.web_host_label, 1, 0)
-        self._register_hint(
-            self.web_host_label, lambda: self.
-            tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"
-               ))
-
-        self.web_host_edit = QLineEdit("127.0.0.1")
-        self.web_host_edit.setFixedWidth(180)
-        layout.addWidget(self.web_host_edit, 1, 1)
-        self._register_hint(
-            self.web_host_edit, lambda: self.
-            tr("127.0.0.1 = 仅本机访问 (默认)\n0.0.0.0 = 允许局域网访问 (无身份验证，仅可信网络使用)\n\n保存设置后需重启软件生效。"
-               ))
-
-        self.web_port_label = QLabel(self.tr("监听端口:"))
-        layout.addWidget(self.web_port_label, 2, 0)
-        self._register_hint(
-            self.web_port_label, lambda: self.tr(
-                "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
-
-        from ..widgets.spinbox import NoWheelSpinBox
-        self.web_port_spin = NoWheelSpinBox()
-        self.web_port_spin.setRange(1024, 65535)
-        self.web_port_spin.setValue(8765)
-        self.web_port_spin.setFixedWidth(120)
-        layout.addWidget(self.web_port_spin, 2, 1)
-        self._register_hint(
-            self.web_port_spin, lambda: self.tr(
-                "默认 8765。修改后访问地址变为 http://你的IP:新端口。\n\n保存设置后需重启软件生效。"))
-
-        self.web_info_label = QLabel(
-            self.tr(
-                "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
-        self.web_info_label.setStyleSheet(
-            "color: #e67e22; font-size: 11px; padding: 4px 0;")
-        self.web_info_label.setWordWrap(True)
-        layout.addWidget(self.web_info_label, 3, 0, 1, 2)
-
-        return self.web_server_group
-
-    def _on_web_enabled_toggled(self, checked: bool):
-        self.web_host_edit.setEnabled(checked)
-        self.web_port_spin.setEnabled(checked)
-
     def _create_advanced_group(self) -> QGroupBox:
         self.advanced_group = QGroupBox(self.tr("高级设置"))
         layout = QGridLayout(self.advanced_group)
@@ -500,7 +437,6 @@ class SettingsTab(QWidget):
             self.lang_group,
             self.schedule_group,
             self.task_mgmt_group,
-            self.web_server_group,
             self.advanced_group,
         ]
         if 0 <= index < len(groups):
@@ -574,14 +510,6 @@ class SettingsTab(QWidget):
         self.sidebar_logo_check.setChecked(
             getattr(self.settings, 'sidebar_show_logo', True))
 
-        self.web_enabled_check.setChecked(
-            getattr(self.settings, 'web_server_enabled', False))
-        self.web_host_edit.setText(
-            getattr(self.settings, 'web_server_host', '127.0.0.1'))
-        self.web_port_spin.setValue(
-            getattr(self.settings, 'web_server_port', 8765))
-        self._on_web_enabled_toggled(self.web_enabled_check.isChecked())
-
         self.debug_mode_check.setChecked(
             getattr(self.settings, 'debug_mode', False))
 
@@ -639,11 +567,6 @@ class SettingsTab(QWidget):
         )
         self.settings.sidebar_show_logo = self.sidebar_logo_check.isChecked()
 
-        self.settings.web_server_enabled = self.web_enabled_check.isChecked()
-        self.settings.web_server_host = self.web_host_edit.text().strip(
-        ) or "127.0.0.1"
-        self.settings.web_server_port = self.web_port_spin.value()
-
         self.settings.debug_mode = self.debug_mode_check.isChecked()
 
         self.settings.auto_startup = self.auto_startup_check.isChecked()
@@ -662,11 +585,26 @@ class SettingsTab(QWidget):
             settings_path = get_config_path("settings.json")
             settings_path.parent.mkdir(parents=True, exist_ok=True)
 
+            settings_data = self.settings.to_dict()
+            try:
+                with open(settings_path, 'r', encoding='utf-8') as f:
+                    current_data = json.load(f)
+            except FileNotFoundError:
+                current_data = {}
+            if not isinstance(current_data, dict):
+                raise ValueError(self.tr("设置文件格式无效。"))
+            for key in (
+                    "web_data_sharing_enabled",
+                    "web_data_sharing_port",
+                    "web_data_sharing_name",
+                    "web_data_sharing_task_id",
+                    "web_data_sharing_drive",
+                    "web_data_sharing_secret"):
+                if key in current_data:
+                    settings_data[key] = current_data[key]
+
             with open(settings_path, 'w', encoding='utf-8') as f:
-                json.dump(self.settings.to_dict(),
-                          f,
-                          ensure_ascii=False,
-                          indent=2)
+                json.dump(settings_data, f, ensure_ascii=False, indent=2)
 
             # ---- 开机自启注册表同步 ----
             try:
@@ -815,14 +753,6 @@ class SettingsTab(QWidget):
         self.max_completed_label.setText(self.tr("文件列表留存上限:"))
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
-
-        self.web_server_group.setTitle(self.tr("Web 监控服务"))
-        self.web_enabled_check.setText(self.tr("启用 Web 监控服务 (局域网实时查看悬浮窗口)"))
-        self.web_host_label.setText(self.tr("监听地址:"))
-        self.web_port_label.setText(self.tr("监听端口:"))
-        self.web_info_label.setText(
-            self.tr(
-                "💡 安全提示：服务没有身份验证。默认仅允许本机访问；如改为 0.0.0.0，局域网设备可访问，请仅在可信网络使用。"))
 
         self.advanced_group.setTitle(self.tr("高级设置"))
         self.debug_mode_check.setText(self.tr("启用 Debug 模式 (记录用户操作到日志)"))

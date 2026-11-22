@@ -374,8 +374,6 @@ class SidebarWidget(QWidget):
             (loader.get_sidebar_settings_icon("task", 20), self.tr("任务管理"),
              "taskmanager",
              loader.icons_dir / "sidebar" / "settings_task.svg"),
-            (loader.get_sidebar_settings_icon("web", 20), self.tr("Web 监控"),
-             "web", loader.icons_dir / "sidebar" / "settings_web.svg"),
             (loader.get_sidebar_settings_icon("adv", 20), self.tr("高级设置"),
              "advanced", loader.icons_dir / "sidebar" / "settings_adv.svg"),
         ]
@@ -1250,6 +1248,7 @@ class SidebarWidget(QWidget):
             self.tr("语言"),
             self.tr("定时"),
             self.tr("任务管理"),
+            self.tr("高级设置"),
         ]
         for item, text in zip(self.settings_items, settings_texts):
             item.set_text(text)

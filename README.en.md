@@ -1,6 +1,6 @@
 # Auto Archive Manager
 
-Auto Archive Manager walks configured log directories and processes files through an ordered module pipeline. It provides task management, recurring schedules, run logs, and an optional local web monitor.
+Auto Archive Manager walks configured log directories and processes files through an ordered module pipeline. It provides task management, recurring schedules, run logs, and encrypted LAN telemetry sharing.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ src/
 │   ├── icons/
 │   └── locales/
 ├── utils/             # Paths, logging, translation, and shared utilities
-└── web_server/        # Optional local monitoring service
+└── network/           # Encrypted LAN telemetry sharing
 
 tests/                 # Non-GUI unit tests
 tests/gui_integration/ # Qt integration tests
@@ -71,7 +71,7 @@ The task name must match a task saved in the GUI. Command-line mode does not ope
 
 In development, resources are read from `src/resources/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable.
 
-- `src/resources/configs/settings.json`: Global settings, including language, theme, concurrency, and web-monitor options. The web monitor is disabled by default and listens on `127.0.0.1` by default.
+- `src/resources/configs/settings.json`: Application settings, including language, theme, concurrency, and data sharing. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
 - `src/resources/configs/machines.json`: Machine templates managed by the template UI.
 - `src/resources/configs/tasks/*.json`: Saved tasks. Task files include `schema_version`; older unversioned files are loaded as the legacy format and upgraded when saved.
 - `src/resources/configs/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.

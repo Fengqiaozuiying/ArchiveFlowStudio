@@ -6,7 +6,7 @@
 颜色规则: 0-50%绿, 50-80%黄, 80-100%红
 """
 
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QScrollArea, QFrame
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QScrollArea, QFrame
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import (QPainter, QPen, QColor, QFontMetrics, QPainterPath)
 
@@ -61,14 +61,8 @@ class DrivesView(QWidget):
     def _setup_ui(self):
         self.setStyleSheet("background-color: transparent;")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(8, 4, 8, 8)
         layout.setSpacing(6)
-
-        self._title = QLabel(self.tr("硬盘容量监测"))
-        self._title.setObjectName("drives_title")
-        self._title.setStyleSheet(
-            "font-size: 12px; font-weight: bold; padding-left: 2px;")
-        layout.addWidget(self._title)
 
         self._scroll = QScrollArea()
         self._scroll.setObjectName("sticky_scroll")
@@ -126,10 +120,6 @@ class DrivesView(QWidget):
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
         self._is_dark = (theme == ThemeMode.DARK)
-        text_color = "#ffffff" if self._is_dark else "#1e1e1e"
-        self._title.setStyleSheet(
-            f"font-size: 12px; font-weight: bold; padding-left: 2px;"
-            f" color: {text_color};")
         self._chart.set_theme(self._is_dark)
 
 
@@ -215,7 +205,7 @@ class DrivesChart(QWidget):
         rh = self._row_height()
 
         font = painter.font()
-        font.setPointSize(8)
+        font.setPointSize(7)
         fm_small = QFontMetrics(font)
         font9 = painter.font()
         font9.setPointSize(9)

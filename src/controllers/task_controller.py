@@ -217,7 +217,10 @@ class TaskController(QObject):
         return True
 
     def rename_task(self, task_id: str, new_name: str) -> bool:
-        return self._maintenance.rename_task(task_id, new_name)
+        renamed = self._maintenance.rename_task(task_id, new_name)
+        if renamed:
+            self.task_settings_updated.emit(task_id)
+        return renamed
 
     # ==================================================================
     # 任务查询

@@ -8,16 +8,18 @@
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QFrame, QStackedWidget,
                                QGraphicsOpacityEffect)
-from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer
+from PySide6.QtCore import QEvent, Qt, Signal, QSize, QPoint, QTimer
 from PySide6.QtGui import QIcon, QPainter, QColor, QMovie, QEnterEvent
 
 from .sticky_nav import StickyNav
 from .performance_view import PerformanceView
 from .tasks_view import TasksView
 from .drives_view import DrivesView
+from .sharing_view import SharingView
 from .sticky_settings_view import StickySettingsView
 from .perf_monitor import PerfMonitor
 from ...controllers.task_controller import TaskController
+from ...network.lan_sharing import LanSharingService
 from ...utils.icon_loader import get_icon_loader
 from ...utils.path_utils import get_resources_dir
 from ..theme import get_theme_manager, ThemeMode
@@ -28,6 +30,7 @@ class StickyWindow(QWidget):
 
     closed = Signal()
     main_window_requested = Signal()
+    global_settings_changed = Signal()
 
     WINDOW_W = 340
     WINDOW_H = 520
@@ -35,11 +38,13 @@ class StickyWindow(QWidget):
     def __init__(self,
                  task_controller: TaskController,
                  global_settings,
-                 parent=None):
+                 parent=None,
+                 sharing_service=None):
         super().__init__(parent)
 
         self._task_controller = task_controller
         self._gs = global_settings
+        self._sharing_service = sharing_service or LanSharingService(self)
         self._is_dark = True
         self._always_on_top = False
         self._prev_always_on_top = False
@@ -76,6 +81,7 @@ class StickyWindow(QWidget):
         self._drives_view._on_theme_changed(theme_mgr.current_theme)
         self._nav._on_theme_changed(theme_mgr.current_theme)
         self._settings_view._on_theme_changed(theme_mgr.current_theme)
+        self._sharing_view._on_theme_changed(theme_mgr.current_theme)
 
     def _setup_flags(self):
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool
@@ -131,7 +137,11 @@ class StickyWindow(QWidget):
         self._drives_view = DrivesView(self._gs)
         self._stack.addWidget(self._drives_view)
 
-        self._settings_view = StickySettingsView(self._gs)
+        self._sharing_view = SharingView(self._sharing_service)
+        self._stack.addWidget(self._sharing_view)
+
+        self._settings_view = StickySettingsView(
+            self._gs, task_controller=self._task_controller)
         self._stack.addWidget(self._settings_view)
 
         content_layout.addWidget(self._stack)
@@ -190,7 +200,7 @@ class StickyWindow(QWidget):
         except Exception:
             pass
 
-        self._title_label = QLabel(self._gs.sticky_title or self.tr("系统仪表盘"))
+        self._title_label = QLabel(self.tr("任务状态总览"))
         self._title_label.setStyleSheet(
             "font-size: 12px; font-weight: bold; padding-left: 2px;")
         layout.addWidget(self._title_label)
@@ -301,25 +311,52 @@ class StickyWindow(QWidget):
         """)
 
     def _connect_signals(self):
+        self._stack.currentChanged.connect(self._update_title_for_page)
         self._nav.tasks_clicked.connect(lambda: self._stack.setCurrentIndex(0))
         self._nav.perf_clicked.connect(lambda: self._stack.setCurrentIndex(1))
         self._nav.drives_clicked.connect(
             lambda: self._stack.setCurrentIndex(2))
-        self._nav.settings_clicked.connect(
+        self._nav.sharing_clicked.connect(
             lambda: self._stack.setCurrentIndex(3))
+        self._nav.settings_clicked.connect(
+            lambda: self._stack.setCurrentIndex(4))
 
         self._settings_view.settings_changed.connect(self._apply_settings)
 
         theme_mgr = get_theme_manager()
         theme_mgr.theme_changed.connect(self._on_theme_changed)
+        self._update_title_for_page(self._stack.currentIndex())
 
     def _apply_settings(self):
         self._perf_monitor.set_disk_paths(self._gs.sticky_disk_paths)
         self._perf_monitor.set_net_interfaces(self._gs.sticky_net_interfaces)
         self._tasks_view.set_linger_seconds(self._gs.sticky_completed_linger)
         self._drives_view.apply_settings()
+        self._sharing_view.refresh_data()
         self._perf_view.set_disk_mode(self._gs.sticky_disk_mode or "capacity")
-        self._title_label.setText(self._gs.sticky_title or self.tr("系统仪表盘"))
+        self.global_settings_changed.emit()
+
+    def _update_title_for_page(self, index):
+        titles = (
+            self.tr("任务状态总览"),
+            self.tr("系统实时性能"),
+            self.tr("硬盘容量监测"),
+            self.tr("局域数据共享"),
+            self.tr("悬浮窗设置"),
+        )
+        if 0 <= index < len(titles):
+            self._title_label.setText(titles[index])
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.LanguageChange:
+            self._update_title_for_page(self._stack.currentIndex())
+        super().changeEvent(event)
+
+    def refresh_sharing_data(self):
+        self._sharing_view.refresh_data()
+
+    def set_sharing_status(self, message, color="#e67e22"):
+        self._settings_view.set_sharing_status(message, color)
 
     def _position_near_main(self, main_geom=None):
         if main_geom is not None:
@@ -589,6 +626,7 @@ class StickyWindow(QWidget):
 
     def _on_theme_changed(self, theme: ThemeMode):
         self._is_dark = (theme == ThemeMode.DARK)
+        self._sharing_view._on_theme_changed(theme)
         if self._mini_mode and not self._mini_hover:
             self._apply_mini_chrome()
         else:

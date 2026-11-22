@@ -83,6 +83,20 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
             self.assertEqual(controller.get_task_order_in_group("default"), [])
             controller.cleanup()
 
+    def test_renaming_task_emits_settings_updated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            controller = self._create_controller(temp_dir)
+            task_id = controller.add_task(TaskConfig(task_name="Before"))
+            updated = []
+            controller.task_settings_updated.connect(updated.append)
+
+            self.assertTrue(controller.rename_task(task_id, "After"))
+
+            self.assertEqual(updated, [task_id])
+            self.assertEqual(controller.get_task(task_id).config.task_name,
+                             "After")
+            controller.cleanup()
+
     def test_controller_restores_saved_task_and_loop_state(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             tasks_dir = Path(temp_dir) / "tasks"
