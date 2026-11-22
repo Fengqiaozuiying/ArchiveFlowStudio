@@ -22,7 +22,7 @@ class TaskLogsTab(QWidget):
         self._setup_ui()
         self._connect_signals()
         from ..theme import get_theme_manager
-        self.apply_theme(get_theme_manager().current_theme.value == "dark")
+        self.apply_theme(get_theme_manager().current_theme.is_dark)
 
     def apply_theme(self, is_dark: bool):
         """更新运行日志主题颜色"""

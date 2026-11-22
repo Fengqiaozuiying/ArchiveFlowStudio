@@ -344,10 +344,10 @@ class SidebarWidget(QWidget):
         items = [
             (loader.get_sidebar_home_icon("Dashboard",
                                           20), self.tr("总览"), "overview",
-             loader.icons_dir / "sidebar" / "home" / "Dashboard.svg"),
+             loader.icons_dir / "sidebar" / "home_Dashboard.svg"),
             (loader.get_sidebar_home_icon("Statistics",
                                           20), self.tr("统计"), "statistics",
-             loader.icons_dir / "sidebar" / "home" / "Statistics.svg"),
+             loader.icons_dir / "sidebar" / "home_Statistics.svg"),
         ]
         for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
@@ -391,13 +391,13 @@ class SidebarWidget(QWidget):
         items = [
             (loader.get_sidebar_modules_icon("modules", 20), self.tr("已加载模块"),
              "loaded_modules",
-             loader.icons_dir / "sidebar" / "modules" / "modules.svg"),
+             loader.icons_dir / "sidebar" / "modules_modules.svg"),
             (loader.get_sidebar_modules_icon("change", 20), self.tr("编辑模块"),
              "edit_modules",
-             loader.icons_dir / "sidebar" / "modules" / "change.svg"),
+             loader.icons_dir / "sidebar" / "modules_change.svg"),
             (loader.get_sidebar_modules_icon("setup", 20), self.tr("默认设置"),
              "module_defaults",
-             loader.icons_dir / "sidebar" / "modules" / "setup.svg"),
+             loader.icons_dir / "sidebar" / "modules_setup.svg"),
         ]
         for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
@@ -412,9 +412,9 @@ class SidebarWidget(QWidget):
         loader = get_icon_loader()
         items = [
             (loader.get_sidebar_info_icon("about", 20), self.tr("关于"), "about",
-             loader.icons_dir / "sidebar" / "info" / "about.svg"),
+             loader.icons_dir / "sidebar" / "info_about.svg"),
             (loader.get_sidebar_info_icon("help", 20), self.tr("帮助"), "help",
-             loader.icons_dir / "sidebar" / "info" / "help.svg"),
+             loader.icons_dir / "sidebar" / "info_help.svg"),
         ]
         for icon, text, item_id, svg_path in items:
             btn = SidebarItem(icon, text, item_id)
@@ -823,7 +823,7 @@ class SidebarWidget(QWidget):
         self._select_task_item(task_id)
 
         menu = QMenu(self)
-        menu.setStyleSheet("""
+        menu_style = """
             QMenu {
                 background-color: #2d2d2d;
                 color: #cccccc;
@@ -842,7 +842,18 @@ class SidebarWidget(QWidget):
                 background: #444444;
                 margin: 4px 8px;
             }
-        """)
+        """
+        from ..theme import get_theme_manager
+        from ...models.settings import ThemeColor
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        if theme_manager.current_theme_color != ThemeColor.NONE:
+            colors = palette_for(
+                theme_manager.current_theme,
+                theme_manager.current_theme_color).colors
+            menu_style = menu_style.replace(
+                "rgba(0, 122, 204, 0.4)", colors["selection"])
+        menu.setStyleSheet(menu_style)
 
         s = task.status
         can_run_once = s.can_start_once() or s == TaskStatus.COUNTDOWN
@@ -1098,14 +1109,19 @@ class SidebarWidget(QWidget):
         self.setVisible(not self.is_collapsed)
 
     def _on_theme_changed(self, theme):
-        is_dark = (theme.value == "dark")
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        is_dark = theme.is_dark
         self._is_dark = is_dark
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme,
+                             theme_manager.current_theme_color).colors
 
         if hasattr(self, 'logo_opacity'):
             self.logo_opacity.setOpacity(0.5 if is_dark else 0.7)
 
         if is_dark:
-            divider_color = "#3c3c3c"
+            divider_color = colors["border"]
             scroll_style = """
                 QScrollArea#sidebar_scroll {
                     border: none;
@@ -1124,15 +1140,15 @@ class SidebarWidget(QWidget):
                     border-radius: 3px;
                 }
                 QScrollBar::handle:vertical {
-                    background-color: #3c3c3c;
+                    background-color: %s;
                     border-radius: 3px;
                 }
                 QScrollBar::handle:vertical:hover {
-                    background-color: #4c4c4c;
+                    background-color: %s;
                 }
-            """
+            """ % (colors["scrollbar"], colors["scrollbar_hover"])
         else:
-            divider_color = "#d0d0d0"
+            divider_color = colors["border"]
             scroll_style = """
                 QScrollArea#sidebar_scroll {
                     border: none;
@@ -1151,13 +1167,13 @@ class SidebarWidget(QWidget):
                     border-radius: 3px;
                 }
                 QScrollBar::handle:vertical {
-                    background-color: #d0d0d0;
+                    background-color: %s;
                     border-radius: 3px;
                 }
                 QScrollBar::handle:vertical:hover {
-                    background-color: #c0c0c0;
+                    background-color: %s;
                 }
-            """
+            """ % (colors["scrollbar"], colors["scrollbar_hover"])
 
         self.divider.setStyleSheet(f"""
             QFrame {{
@@ -1408,6 +1424,13 @@ class SidebarItem(QPushButton):
             self.icon_label.setText("")
 
     def _update_theme_style(self, is_dark: bool):
+        from ..theme import get_theme_manager
+        from ...models.settings import ThemeColor
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        has_accent = theme_manager.current_theme_color != ThemeColor.NONE
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         if is_dark:
             text_color = "#cccccc"
             hover_bg = "rgba(255, 255, 255, 0.05)"
@@ -1415,10 +1438,12 @@ class SidebarItem(QPushButton):
             text_color = "#3b3b3b"
             hover_bg = "rgba(0, 0, 0, 0.05)"
 
-        selected_color = "#ffffff" if is_dark else "#1e1e1e"
+        selected_color = (colors["selection_text"] if has_accent else
+                          ("#ffffff" if is_dark else "#1e1e1e"))
         text_color = selected_color if self._selected else text_color
-        selected_bg = ("rgba(0, 122, 204, 0.3)"
-                       if is_dark else "rgba(0, 122, 204, 0.2)")
+        selected_bg = (colors["selection"] if has_accent else
+                       ("rgba(0, 122, 204, 0.3)" if is_dark else
+                        "rgba(0, 122, 204, 0.2)"))
 
         self.text_label.setStyleSheet(f"""
             QLabel {{
@@ -1456,7 +1481,7 @@ class SidebarItem(QPushButton):
         self._selected = selected
         from ..theme import get_theme_manager
         self._update_theme_style(
-            get_theme_manager().current_theme.value == "dark")
+            get_theme_manager().current_theme.is_dark)
 
     def set_text(self, text: str):
         self.text_label.setText(text)

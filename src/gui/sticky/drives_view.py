@@ -119,7 +119,7 @@ class DrivesView(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         self._chart.set_theme(self._is_dark)
 
 

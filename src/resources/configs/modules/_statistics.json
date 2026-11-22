@@ -12,12 +12,12 @@
   {
     "module_name": "File_Handler",
     "display_name": "文件处理模块",
-    "success_count": 806,
+    "success_count": 939,
     "failed_count": 0,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 781,
-    "last_run_time": "2026-11-22T14:08:56"
+    "run_count": 914,
+    "last_run_time": "2026-11-22T22:30:31"
   },
   {
     "module_name": "File_Archiver",

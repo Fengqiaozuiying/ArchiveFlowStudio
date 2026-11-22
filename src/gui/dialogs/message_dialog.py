@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QTextEdit, QWidget)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QFont, QPixmap, QIcon
+from ..theme import get_theme_manager
+from ...utils.theme_palette import palette_for
 
 
 class MessageDialog(QDialog):
@@ -166,7 +168,10 @@ class MessageDialog(QDialog):
 
     def _setup_style(self):
         """设置样式"""
-        self.setStyleSheet("""
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        style = """
             QDialog {
                 background-color: #ffffff;
                 border-radius: 8px;
@@ -186,12 +191,12 @@ class MessageDialog(QDialog):
                 background-color: #d8d8d8;
             }
             QPushButton#primary {
-                background-color: #007acc;
-                border-color: #007acc;
-                color: #ffffff;
+                background-color: @accent@;
+                border-color: @accent@;
+                color: @button_text@;
             }
             QPushButton#primary:hover {
-                background-color: #005a9e;
+                background-color: @accent_hover@;
             }
             QPushButton#danger {
                 background-color: #e74c3c;
@@ -201,7 +206,11 @@ class MessageDialog(QDialog):
             QPushButton#danger:hover {
                 background-color: #c0392b;
             }
-        """)
+        """
+        style = style.replace("@accent@", colors["accent"])
+        style = style.replace("@accent_hover@", colors["accent_hover"])
+        style = style.replace("@button_text@", colors["primary_button_text"])
+        self.setStyleSheet(style)
 
     def _update_content(self):
         """更新内容"""
@@ -213,8 +222,12 @@ class MessageDialog(QDialog):
             self.TYPE_SUCCESS: "✅"
         }
 
+        theme_manager = get_theme_manager()
+        accent = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors[
+                                 "accent"]
         colors = {
-            self.TYPE_INFO: "#3498db",
+            self.TYPE_INFO: accent,
             self.TYPE_WARNING: "#f39c12",
             self.TYPE_ERROR: "#e74c3c",
             self.TYPE_QUESTION: "#9b59b6",
@@ -222,6 +235,8 @@ class MessageDialog(QDialog):
         }
 
         self.icon_label.setText(icons.get(self.dialog_type, "ℹ️"))
+        self.icon_label.setStyleSheet(
+            f"font-size: 32px; color: {colors.get(self.dialog_type, accent)};")
 
         # 标题
         if self.title:

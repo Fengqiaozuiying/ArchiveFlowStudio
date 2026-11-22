@@ -86,6 +86,11 @@ class TaskInfoPanel(QWidget):
 
     def apply_theme(self, is_dark: bool):
         """更新任务信息面板主题颜色"""
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         self._is_dark = is_dark
         background = "#2d2d2d" if is_dark else "#ffffff"
         text = "#cccccc" if is_dark else "#1e1e1e"
@@ -99,15 +104,15 @@ class TaskInfoPanel(QWidget):
                 color: {text};
             }}
             QPushButton {{
-                background-color: #27ae60;
+                background-color: {colors["primary_button"]};
                 border: none;
                 border-radius: 4px;
-                color: white;
+                color: {colors["primary_button_text"]};
                 font-weight: bold;
                 padding: 8px 16px;
             }}
             QPushButton:hover {{
-                background-color: #1e8449;
+                background-color: {colors["primary_button_hover"]};
             }}
             QPushButton#stop_btn {{
                 background-color: #e74c3c;
@@ -341,6 +346,11 @@ class TaskInfoPanel(QWidget):
 
     def _update_control_btn(self, task):
         """更新控制按钮 (根据当前状态显示 开始/暂停/继续)"""
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         s = task.status
         self._stop_blink()
         loader = get_icon_loader()
@@ -348,13 +358,15 @@ class TaskInfoPanel(QWidget):
         if s == TaskStatus.IDLE:
             self.control_btn.setText("  " + self.tr("开始"))
             self.control_btn.setEnabled(True)
-            self.control_btn.setStyleSheet("background-color: #27ae60;")
+            self.control_btn.setStyleSheet(
+                f"background-color: {colors['status_success']};")
             self.stop_btn.setEnabled(False)
 
         elif s == TaskStatus.COUNTDOWN:
             self.control_btn.setText("  " + self.tr("立即执行"))
             self.control_btn.setEnabled(True)
-            self.control_btn.setStyleSheet("background-color: #3498db;")
+            self.control_btn.setStyleSheet(
+                f"background-color: {colors['status_countdown']};")
             self.stop_btn.setEnabled(True)
 
         elif s == TaskStatus.QUEUED:

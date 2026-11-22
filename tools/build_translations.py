@@ -89,12 +89,30 @@ EN_TRANSLATIONS = {
     "Theme Settings",
     "主题模式:":
     "Theme mode:",
+    "主题颜色:":
+    "Theme color:",
     "跟随系统":
     "Follow System",
     "浅色 (Light)":
     "Light",
     "深色 (Dark)":
     "Dark",
+    "无":
+    "None",
+    "绛红":
+    "Garnet",
+    "珊瑚":
+    "Coral",
+    "琥珀":
+    "Amber",
+    "苔绿":
+    "Moss",
+    "青岚":
+    "Ying",
+    "选择强调色；选择“无”时使用标准浅色或深色配色。":
+    "Choose an accent color, or use the standard light/dark palette with None.",
+    "主题模式与强调色可独立选择，支持五种强调色。":
+    "Choose a theme mode and accent color independently, with five accent colors available.",
     "语言设置":
     "Language Settings",
     "界面语言:":
@@ -497,10 +515,10 @@ EN_TRANSLATIONS = {
     "Saved default config for %1 module(s).",
     "保存模块设置":
     "Save Module Settings",
-    "📦 安装模块":
-    "📦 Install Module",
-    "🗑 卸载模块":
-    "🗑 Uninstall Module",
+    "安装模块":
+    "Install Module",
+    "卸载模块":
+    "Uninstall Module",
     "所有模块":
     "All Modules",
     "模块信息":
@@ -1124,6 +1142,9 @@ EN_TRANSLATIONS = {
 }
 
 MANUAL_TRANSLATION_SOURCES = {
+    "WelcomeTab": (
+        "主题模式与强调色可独立选择，支持五种强调色。",
+    ),
     "HelpTab": (
         "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。",
         "六、局域网数据共享",

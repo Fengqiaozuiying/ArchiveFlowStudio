@@ -24,17 +24,19 @@ def _polish_combo(combo: QComboBox):
     combo.view().setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
 
-def _is_dark() -> bool:
-    from ..theme import get_theme_manager
-    from ...models.settings import ThemeMode
-    return get_theme_manager().current_theme == ThemeMode.DARK
-
-
 def _apply_container_style(widget: QWidget, level: int):
     """给容器 widget 应用层级背景色 + 边框。"""
-    colors = get_nested_colors(_is_dark(), level)
-    dark = _is_dark()
+    from ..theme import get_theme_manager
+    from ...utils.theme_palette import palette_for
+    theme_manager = get_theme_manager()
+    theme = theme_manager.current_theme
+    theme_color = theme_manager.current_theme_color
+    colors = get_nested_colors(theme, level, theme_color)
+    palette_colors = palette_for(theme, theme_color).colors
+    dark = theme.is_dark
     hover_bg = "rgba(255, 255, 255, 0.08)" if dark else "rgba(0, 0, 0, 0.06)"
+    accent = palette_colors["accent"]
+    danger = palette_colors["status_error"]
     css = f"""
         QWidget#array_editor_container {{
             background-color: {colors['bg']};
@@ -59,7 +61,7 @@ def _apply_container_style(widget: QWidget, level: int):
         QWidget#array_editor_container QComboBox:focus,
         QWidget#array_editor_container QSpinBox:focus,
         QWidget#array_editor_container QDoubleSpinBox:focus {{
-            border-color: #007acc;
+            border-color: {accent};
         }}
         QWidget#array_editor_container QPushButton {{
             background-color: transparent;
@@ -70,16 +72,16 @@ def _apply_container_style(widget: QWidget, level: int):
         }}
         QWidget#array_editor_container QPushButton:hover {{
             background-color: {hover_bg};
-            border-color: #007acc;
-            color: #007acc;
+            border-color: {accent};
+            color: {accent};
         }}
         QWidget#array_editor_container QPushButton#del_btn {{
-            border-color: #c0392b;
-            color: #e74c3c;
+            border-color: {danger};
+            color: {danger};
         }}
         QWidget#array_editor_container QPushButton#del_btn:hover {{
-            background-color: #c0392b;
-            color: white;
+            background-color: {danger};
+            color: {palette_colors['selection_text']};
         }}
         QWidget#array_editor_container QTabWidget::pane {{
             border: 1px solid {colors['border']};
@@ -98,8 +100,8 @@ def _apply_container_style(widget: QWidget, level: int):
         }}
         QWidget#array_editor_container QTabBar::tab:selected {{
             background-color: transparent;
-            color: #007acc;
-            border-bottom: 2px solid #007acc;
+            color: {accent};
+            border-bottom: 2px solid {accent};
         }}
         QWidget#array_editor_container QTabBar::tab:hover:!selected {{
             color: {colors['fg']};
@@ -184,7 +186,19 @@ class PathEdit(QWidget):
     def setPlaceholderText(self, text: str):
         self._edit.setPlaceholderText(text)
 
-    def apply_style(self, bg: str, border: str, fg: str, hover_bg: str):
+    def apply_style(self,
+                    bg: str,
+                    border: str,
+                    fg: str,
+                    hover_bg: str,
+                    accent: Optional[str] = None):
+        if accent is None:
+            from ..theme import get_theme_manager
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            accent = palette_for(
+                theme_manager.current_theme,
+                theme_manager.current_theme_color).colors["accent"]
         self._edit.setStyleSheet(f"""
             QLineEdit {{
                 background-color: {bg};
@@ -194,7 +208,7 @@ class PathEdit(QWidget):
                 color: {fg};
             }}
             QLineEdit:focus {{
-                border-color: #007acc;
+                border-color: {accent};
             }}
         """)
         self._btn.setStyleSheet(f"""
@@ -207,8 +221,8 @@ class PathEdit(QWidget):
             }}
             QPushButton:hover {{
                 background-color: {hover_bg};
-                border-color: #007acc;
-                color: #007acc;
+                border-color: {accent};
+                color: {accent};
             }}
         """)
 

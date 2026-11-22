@@ -73,7 +73,7 @@ class StickyWindow(QWidget):
         self._perf_monitor.start()
 
         theme_mgr = get_theme_manager()
-        self._is_dark = (theme_mgr.current_theme == ThemeMode.DARK)
+        self._is_dark = theme_mgr.current_theme.is_dark
         self._apply_border_style()
 
         self._perf_view._on_theme_changed(theme_mgr.current_theme)
@@ -255,18 +255,23 @@ class StickyWindow(QWidget):
         self._container.setObjectName("sticky_container")
 
     def _apply_border_style(self):
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         if self._is_dark:
-            outer_border = "#383838"
-            container_bg = "#1e1e1e"
-            content_bg = "#181818"
-            content_border = "#3c3c3c"
-            text_color = "#ffffff"
+            outer_border = colors["border"]
+            container_bg = colors["window"]
+            content_bg = colors["sidebar"]
+            content_border = colors["border"]
+            text_color = colors["text"]
         else:
-            outer_border = "#d0d0d0"
-            container_bg = "#f3f3f3"
-            content_bg = "#f8f8f8"
-            content_border = "#d0d0d0"
-            text_color = "#1e1e1e"
+            outer_border = colors["border"]
+            container_bg = colors["window"]
+            content_bg = colors["base"]
+            content_border = colors["border"]
+            text_color = colors["text"]
 
         self._container.setStyleSheet(f"""
             QFrame#sticky_container {{
@@ -625,7 +630,7 @@ class StickyWindow(QWidget):
         super().closeEvent(event)
 
     def _on_theme_changed(self, theme: ThemeMode):
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         self._sharing_view._on_theme_changed(theme)
         if self._mini_mode and not self._mini_hover:
             self._apply_mini_chrome()

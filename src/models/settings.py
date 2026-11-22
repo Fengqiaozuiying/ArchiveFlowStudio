@@ -14,13 +14,37 @@ class ThemeMode(Enum):
     LIGHT = "light"
     DARK = "dark"
 
+    @property
+    def is_dark(self) -> bool:
+        return self == ThemeMode.DARK
+
     def display_name(self) -> str:
         """获取显示名称"""
         return {
             ThemeMode.SYSTEM: "跟随系统",
             ThemeMode.LIGHT: "浅色 (Light)",
-            ThemeMode.DARK: "深色 (Dark)"
+            ThemeMode.DARK: "深色 (Dark)",
         }.get(self, self.value)
+
+
+class ThemeColor(Enum):
+    """可选的全局强调色"""
+    NONE = "none"
+    GARNET = "garnet"
+    CORAL = "coral"
+    AMBER = "amber"
+    MOSS = "moss"
+    YING = "ying"
+
+    def display_name(self) -> str:
+        return {
+            ThemeColor.NONE: "无",
+            ThemeColor.GARNET: "绛红",
+            ThemeColor.CORAL: "珊瑚",
+            ThemeColor.AMBER: "琥珀",
+            ThemeColor.MOSS: "苔绿",
+            ThemeColor.YING: "青岚",
+        }[self]
 
 
 class Language(Enum):
@@ -65,6 +89,7 @@ class GlobalSettings:
     """全局设置"""
     # 主题
     theme: ThemeMode = ThemeMode.LIGHT
+    theme_color: ThemeColor = ThemeColor.NONE
 
     # 语言
     language: Language = Language.ZH_CN
@@ -133,6 +158,7 @@ class GlobalSettings:
         """转换为字典"""
         return {
             'theme': self.theme.value,
+            'theme_color': self.theme_color.value,
             'language': self.language.value,
             'default_cc_time': self.default_cc_time,
             'default_zip_time': self.default_zip_time,
@@ -171,8 +197,22 @@ class GlobalSettings:
     @classmethod
     def from_dict(cls, data: dict) -> 'GlobalSettings':
         """从字典创建"""
+        legacy_themes = {
+            "ying": (ThemeMode.DARK, ThemeColor.YING),
+            "garnet": (ThemeMode.LIGHT, ThemeColor.GARNET),
+            "coral": (ThemeMode.DARK, ThemeColor.CORAL),
+            "amber": (ThemeMode.DARK, ThemeColor.AMBER),
+            "moss": (ThemeMode.DARK, ThemeColor.MOSS),
+        }
+        saved_theme = data.get('theme', 'light')
+        legacy_theme = legacy_themes.get(saved_theme)
+        theme = legacy_theme[0] if legacy_theme else ThemeMode(saved_theme)
+        default_theme_color = (legacy_theme[1].value if legacy_theme else
+                               ThemeColor.NONE.value)
         return cls(
-            theme=ThemeMode(data.get('theme', 'light')),
+            theme=theme,
+            theme_color=ThemeColor(
+                data.get('theme_color', default_theme_color)),
             language=Language(data.get('language', 'zh_cn')),
             default_cc_time=data.get('default_cc_time', 10),
             default_zip_time=data.get('default_zip_time', 100),

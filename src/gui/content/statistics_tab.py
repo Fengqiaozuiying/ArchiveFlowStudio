@@ -29,12 +29,13 @@ from ...controllers.task_controller import TaskController
 from ...core.core_Modules import ModuleRegistry
 from ...models.module_statistics import ModuleStatistics
 from ...models.statistics import StatisticsManager
-from ...models.settings import ThemeMode
+from ...models.settings import ThemeColor, ThemeMode
 from ..theme import get_theme_manager
+from ...utils.theme_palette import palette_for
 
 
 def _is_dark() -> bool:
-    return get_theme_manager().current_theme == ThemeMode.DARK
+    return get_theme_manager().current_theme.is_dark
 
 
 _TABLE_STYLE_DARK = """
@@ -248,15 +249,43 @@ class StatisticsTab(QWidget):
         self._apply_theme()
 
     def _apply_theme(self):
-        dark = _is_dark()
-        self._table.setStyleSheet(
-            _TABLE_STYLE_DARK if dark else _TABLE_STYLE_LIGHT)
+        theme_manager = get_theme_manager()
+        dark = theme_manager.current_theme.is_dark
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        table_style = _TABLE_STYLE_DARK if dark else _TABLE_STYLE_LIGHT
+        if not dark:
+            table_style = table_style.replace(
+                "background-color: #ffffff;",
+                f"background-color: {colors['base']};")
+            table_style = table_style.replace(
+                "alternate-background-color: #f8f8f8;",
+                f"alternate-background-color: {colors['alternate']};")
+            table_style = table_style.replace(
+                "gridline-color: #e8e8e8;",
+                f"gridline-color: {colors['border']};")
+        if theme_manager.current_theme_color != ThemeColor.NONE:
+            table_style = table_style.replace(
+                "rgba(0, 122, 204, 0.3)", colors["selection"])
+            table_style = table_style.replace(
+                "rgba(0, 122, 204, 0.15)", colors["selection"])
+            table_style = table_style.replace(
+                "selection-color: #ffffff;",
+                f"selection-color: {colors['selection_text']};")
+            table_style = table_style.replace(
+                "selection-color: #000000;",
+                f"selection-color: {colors['selection_text']};")
+        self._table.setStyleSheet(table_style)
         self._empty_label.setStyleSheet(
             _EMPTY_STYLE_DARK if dark else _EMPTY_STYLE_LIGHT)
-        self._reset_btn.setStyleSheet(
-            _ACTION_BTN_STYLE_DARK if dark else _ACTION_BTN_STYLE_LIGHT)
-        self._delete_btn.setStyleSheet(
-            _ACTION_BTN_STYLE_DARK if dark else _ACTION_BTN_STYLE_LIGHT)
+        action_style = _ACTION_BTN_STYLE_DARK if dark else _ACTION_BTN_STYLE_LIGHT
+        if not dark:
+            action_style = action_style.replace(
+                "#e8e8e8", colors["surface"]).replace(
+                "#d0d0d0", colors["border"]).replace(
+                "#333333", colors["text"])
+        self._reset_btn.setStyleSheet(action_style)
+        self._delete_btn.setStyleSheet(action_style)
 
     def _on_theme_changed(self, _theme):
         self._apply_theme()

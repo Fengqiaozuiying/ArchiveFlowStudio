@@ -10,8 +10,9 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor, QPalette, QFont
 from PySide6.QtWidgets import QApplication, QWidget, QLabel
 
-from ..models.settings import ThemeMode
+from ..models.settings import ThemeColor, ThemeMode
 from ..utils.icon_loader import get_icon_loader
+from ..utils.theme_palette import palette_for, resolve_stylesheet
 
 
 def _find_styles_dir() -> Path:
@@ -44,6 +45,7 @@ class ThemeManager(QObject):
     def __init__(self):
         super().__init__()
         self._current_theme = ThemeMode.LIGHT
+        self._current_theme_color = ThemeColor.NONE
         self._style_path = _find_styles_dir()
         self._applied = False
 
@@ -51,13 +53,24 @@ class ThemeManager(QObject):
     def current_theme(self) -> ThemeMode:
         return self._current_theme
 
-    def set_theme(self, theme: ThemeMode):
+    @property
+    def current_theme_color(self) -> ThemeColor:
+        return self._current_theme_color
+
+    def set_theme(self,
+                  theme: ThemeMode,
+                  theme_color: ThemeColor = ThemeColor.NONE):
         import time as _t
         _t0 = _t.perf_counter()
-        if theme == self._current_theme and self._applied:
+        if isinstance(theme_color, str):
+            theme_color = ThemeColor(theme_color)
+        if (theme == self._current_theme
+                and theme_color == self._current_theme_color
+                and self._applied):
             return
 
         self._current_theme = theme
+        self._current_theme_color = theme_color
 
         app = QApplication.instance()
         if not app:
@@ -68,31 +81,26 @@ class ThemeManager(QObject):
 
         try:
             _p0 = _t.perf_counter()
-            if theme == ThemeMode.DARK:
-                self._apply_dark_palette(app)
-                style_file = "dark_theme.qss"
-                theme_name = "dark"
-            else:
-                self._apply_light_palette(app)
-                style_file = "light_theme.qss"
-                theme_name = "light"
+            palette = palette_for(theme, theme_color)
+            self._apply_palette(app, palette)
+            style_file = "dark_theme.qss" if palette.is_dark else "light_theme.qss"
+            theme_name = palette.name
             _p1 = _t.perf_counter()
 
             loader = get_icon_loader()
-            loader.set_theme(theme_name)
+            loader.set_theme(theme_name, theme_color.value)
             _p2 = _t.perf_counter()
 
             self.theme_changed.emit(theme)
             _p3 = _t.perf_counter()
 
-            self._update_title_bar_style(app,
-                                         is_dark=(theme == ThemeMode.DARK))
+            self._update_title_bar_style(app, palette)
             _p4 = _t.perf_counter()
 
             style_path = self._style_path / style_file
             if style_path.exists():
                 with open(style_path, 'r', encoding='utf-8') as f:
-                    qss_content = f.read()
+                    qss_content = resolve_stylesheet(f.read(), palette)
                 check_mark_path = self._style_path / "check_mark.svg"
                 qss_content = qss_content.replace(
                     "@check_mark@",
@@ -140,9 +148,9 @@ class ThemeManager(QObject):
     def toggle_theme(self):
         """切换主题"""
         if self._current_theme == ThemeMode.LIGHT:
-            self.set_theme(ThemeMode.DARK)
+            self.set_theme(ThemeMode.DARK, self._current_theme_color)
         else:
-            self.set_theme(ThemeMode.LIGHT)
+            self.set_theme(ThemeMode.LIGHT, self._current_theme_color)
 
     def _refresh_task_icons_recursive(self, app: QApplication):
         """递归刷新所有 TaskListItem / NavIconButton 等需要重新渲染图标的控件"""
@@ -152,7 +160,7 @@ class ThemeManager(QObject):
     def _update_icons(self, theme_name: str):
         """更新所有图标颜色"""
         loader = get_icon_loader()
-        loader.set_theme(theme_name)
+        loader.set_theme(theme_name, self._current_theme_color.value)
 
         # 查找所有 TaskListItem 并刷新图标
         app = QApplication.instance()
@@ -179,114 +187,72 @@ class ThemeManager(QObject):
             if isinstance(child, QWidget):
                 self._refresh_widgets(child)
 
-    def _apply_light_palette(self, app: QApplication):
-        """应用浅色主题调色板"""
+    def _apply_palette(self, app: QApplication, theme_palette):
+        """Apply the shared theme tokens to Qt's native palette."""
+        colors = theme_palette.colors
         palette = QPalette()
-        palette.setColor(QPalette.Window, QColor(243, 243, 243))
-        palette.setColor(QPalette.WindowText, QColor(30, 30, 30))
-        palette.setColor(QPalette.Button, QColor(236, 236, 236))
-        palette.setColor(QPalette.ButtonText, QColor(30, 30, 30))
-        palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
-        palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-        palette.setColor(QPalette.Text, QColor(30, 30, 30))
-        palette.setColor(QPalette.Base, QColor(255, 255, 255))
-        palette.setColor(QPalette.AlternateBase, QColor(245, 245, 245))
-        palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
-        palette.setColor(QPalette.ToolTipText, QColor(30, 30, 30))
-        palette.setColor(QPalette.Link, QColor(0, 122, 204))
-        palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
+        palette.setColor(QPalette.Window, QColor(colors["window"]))
+        palette.setColor(QPalette.WindowText, QColor(colors["text"]))
+        palette.setColor(QPalette.Button, QColor(colors["button_surface"]))
+        palette.setColor(QPalette.ButtonText, QColor(colors["text"]))
+        palette.setColor(QPalette.Highlight,
+                         QColor(colors["native_highlight"]))
+        palette.setColor(QPalette.HighlightedText,
+                         QColor(colors.get("native_selection_text",
+                                           colors["selection_text"])))
+        palette.setColor(QPalette.Text, QColor(colors["text"]))
+        palette.setColor(QPalette.Base, QColor(colors["base"]))
+        palette.setColor(QPalette.AlternateBase,
+                         QColor(colors["palette_alternate"]))
+        palette.setColor(QPalette.ToolTipBase, QColor(colors["base"]
+                                                     if not theme_palette.is_dark
+                                                     else colors["surface"]))
+        palette.setColor(QPalette.ToolTipText, QColor(colors["text"]))
+        palette.setColor(QPalette.Link, QColor(colors["accent"]))
+        palette.setColor(QPalette.LinkVisited, QColor(colors["accent"]))
         palette.setColor(QPalette.Disabled, QPalette.WindowText,
-                         QColor(160, 160, 160))
+                         QColor(colors["native_disabled_text"]))
         palette.setColor(QPalette.Disabled, QPalette.Text,
-                         QColor(160, 160, 160))
+                         QColor(colors["native_disabled_text"]))
         palette.setColor(QPalette.Disabled, QPalette.ButtonText,
-                         QColor(160, 160, 160))
+                         QColor(colors["native_disabled_text"]))
         app.setPalette(palette)
 
-    def _apply_dark_palette(self, app: QApplication):
-        """应用深色主题调色板"""
-        palette = QPalette()
-        palette.setColor(QPalette.Window, QColor(30, 30, 30))
-        palette.setColor(QPalette.WindowText, QColor(204, 204, 204))
-        palette.setColor(QPalette.Button, QColor(45, 45, 45))
-        palette.setColor(QPalette.ButtonText, QColor(204, 204, 204))
-        palette.setColor(QPalette.Highlight, QColor(0, 122, 204))
-        palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-        palette.setColor(QPalette.Text, QColor(204, 204, 204))
-        palette.setColor(QPalette.Base, QColor(30, 30, 30))
-        palette.setColor(QPalette.AlternateBase, QColor(40, 40, 40))
-        palette.setColor(QPalette.ToolTipBase, QColor(45, 45, 45))
-        palette.setColor(QPalette.ToolTipText, QColor(204, 204, 204))
-        palette.setColor(QPalette.Link, QColor(0, 122, 204))
-        palette.setColor(QPalette.LinkVisited, QColor(0, 122, 204))
-        palette.setColor(QPalette.Disabled, QPalette.WindowText,
-                         QColor(80, 80, 80))
-        palette.setColor(QPalette.Disabled, QPalette.Text, QColor(80, 80, 80))
-        palette.setColor(QPalette.Disabled, QPalette.ButtonText,
-                         QColor(80, 80, 80))
-        app.setPalette(palette)
-
-    def _update_title_bar_style(self, app: QApplication, is_dark: bool):
+    def _update_title_bar_style(self, app: QApplication, theme_palette):
         """更新标题栏样式"""
+        colors = theme_palette.colors
+        hover_bg = ("rgba(255, 255, 255, 0.1)" if theme_palette.is_dark else
+                    "rgba(128, 128, 128, 0.2)")
         for widget in app.topLevelWidgets():
             for child in widget.findChildren(QWidget, "title_bar"):
                 if child:
-                    if is_dark:
-                        child.setStyleSheet("""
-                            QWidget#title_bar {
-                                background-color: #2c2c2c;
-                                border-top-left-radius: 7px;
-                                border-top-right-radius: 7px;
-                                border-bottom: 1px solid #3c3c3c;
-                            }
-                            QWidget#title_bar QLabel {
-                                color: #ffffff;
-                                font-size: 13px;
-                                font-weight: bold;
-                            }
-                            QWidget#title_bar QPushButton {
-                                background-color: transparent;
-                                border: none;
-                                border-radius: 0px;
-                                font-size: 14px;
-                                color: #cccccc;
-                            }
-                            QWidget#title_bar QPushButton:hover {
-                                background-color: rgba(255, 255, 255, 0.1);
-                            }
-                            QWidget#title_bar QPushButton#close_btn:hover {
-                                background-color: #e74c3c;
-                                color: white;
-                            }
-                        """)
-                    else:
-                        child.setStyleSheet("""
-                            QWidget#title_bar {
-                                background-color: #e8e8e8;
-                                border-top-left-radius: 7px;
-                                border-top-right-radius: 7px;
-                                border-bottom: 1px solid #d0d0d0;
-                            }
-                            QWidget#title_bar QLabel {
-                                color: #1e1e1e;
-                                font-size: 13px;
-                                font-weight: bold;
-                            }
-                            QWidget#title_bar QPushButton {
-                                background-color: transparent;
-                                border: none;
-                                border-radius: 0px;
-                                font-size: 14px;
-                                color: #3b3b3b;
-                            }
-                            QWidget#title_bar QPushButton:hover {
-                                background-color: rgba(128, 128, 128, 0.2);
-                            }
-                            QWidget#title_bar QPushButton#close_btn:hover {
-                                background-color: #e74c3c;
-                                color: white;
-                            }
-                        """)
+                    child.setStyleSheet(f"""
+                        QWidget#title_bar {{
+                            background-color: {colors["title_surface"]};
+                            border-top-left-radius: 7px;
+                            border-top-right-radius: 7px;
+                            border-bottom: 1px solid {colors["border"]};
+                        }}
+                        QWidget#title_bar QLabel {{
+                            color: {colors["text"]};
+                            font-size: 13px;
+                            font-weight: bold;
+                        }}
+                        QWidget#title_bar QPushButton {{
+                            background-color: transparent;
+                            border: none;
+                            border-radius: 0px;
+                            font-size: 14px;
+                            color: {colors["icon_normal"]};
+                        }}
+                        QWidget#title_bar QPushButton:hover {{
+                            background-color: {hover_bg};
+                        }}
+                        QWidget#title_bar QPushButton#close_btn:hover {{
+                            background-color: {colors["status_error"]};
+                            color: {colors["close_text"]};
+                        }}
+                    """)
                     child.refresh_icons()
                     child.update()
                     child.repaint()
@@ -304,7 +270,9 @@ def get_theme_manager() -> ThemeManager:
     return _theme_manager
 
 
-def get_nested_colors(is_dark: bool, level: int):
+def get_nested_colors(theme,
+                      level: int,
+                      theme_color: ThemeColor = ThemeColor.NONE):
     """返回交替层级配色 (background, border)。
 
     层级规则 (从外到内)：
@@ -315,18 +283,13 @@ def get_nested_colors(is_dark: bool, level: int):
               嵌套 ArrayEditor (4)  rgb(24,24,24)
     即：黑白交替。Light 主题同样交替。
     """
-    if is_dark:
-        even_bg = "#181818"  # rgb(24, 24, 24)
-        odd_bg = "#1e1e1e"  # rgb(30, 30, 30)
-        border = "#3c3c3c"
-        fg = "#cccccc"
-        fg_subtle = "#888888"
-    else:
-        even_bg = "#ffffff"
-        odd_bg = "#f5f5f5"
-        border = "#d0d0d0"
-        fg = "#1e1e1e"
-        fg_subtle = "#666666"
-
-    bg = even_bg if level % 2 == 0 else odd_bg
-    return {"bg": bg, "border": border, "fg": fg, "fg_subtle": fg_subtle}
+    if isinstance(theme, bool):
+        theme = ThemeMode.DARK if theme else ThemeMode.LIGHT
+    colors = palette_for(theme, theme_color).colors
+    bg_token = "nested_even" if level % 2 == 0 else "nested_odd"
+    return {
+        "bg": colors[bg_token],
+        "border": colors["border"],
+        "fg": colors["text"],
+        "fg_subtle": colors["nested_muted"],
+    }

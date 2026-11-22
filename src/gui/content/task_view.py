@@ -18,6 +18,7 @@ from .task_files_tab import TaskFilesTab
 from .task_logs_tab import TaskLogsTab
 from .task_settings_tab import TaskSettingsTab
 from ..theme import get_theme_manager
+from ...utils.theme_palette import palette_for
 
 
 class TaskView(QWidget):
@@ -97,6 +98,10 @@ class TaskView(QWidget):
 
     def _set_tab_style(self, is_dark: bool):
         """按主题更新任务页签和日志预览样式"""
+        theme_manager = get_theme_manager()
+        accent = palette_for(
+            theme_manager.current_theme,
+            theme_manager.current_theme_color).colors["accent"]
         pane = "#252526" if is_dark else "#ffffff"
         selected = "#2d2d2d" if is_dark else "#ffffff"
         hover = "#3a3a3a" if is_dark else "#e8e8e8"
@@ -121,7 +126,7 @@ class TaskView(QWidget):
             }}
             QTabBar::tab:selected {{
                 background-color: {selected};
-                border-bottom: 2px solid #007acc;
+                border-bottom: 2px solid {accent};
                 color: {selected_text};
             }}
             QTabBar::tab:hover:!selected {{
@@ -158,10 +163,10 @@ class TaskView(QWidget):
     def set_settings_lock_border(self, color: str):
         """设置任务设置页锁定边框"""
         self._settings_border_color = color or "transparent"
-        self._set_tab_style(get_theme_manager().current_theme.value == "dark")
+        self._set_tab_style(get_theme_manager().current_theme.is_dark)
 
     def _on_theme_changed(self, theme):
-        is_dark = theme.value == "dark"
+        is_dark = theme.is_dark
         self._set_tab_style(is_dark)
         self._update_tab_icons(is_dark)
         self.info_panel.apply_theme(is_dark)
@@ -228,7 +233,7 @@ class TaskView(QWidget):
                 self._static_style(color or "#ffffff"))
 
     def _tick_active_style(self) -> str:
-        is_dark = get_theme_manager().current_theme.value == "dark"
+        is_dark = get_theme_manager().current_theme.is_dark
         bg = "#1e1e1e" if is_dark else "#f5f5f5"
         fg = "#ffffff" if is_dark else "#333333"
         return f"""
@@ -243,7 +248,7 @@ class TaskView(QWidget):
         """
 
     def _static_style(self, color: str = "#ffffff") -> str:
-        is_dark = get_theme_manager().current_theme.value == "dark"
+        is_dark = get_theme_manager().current_theme.is_dark
         bg = "#1e1e1e" if is_dark else "#f5f5f5"
         return f"""
             QTextEdit {{
@@ -257,7 +262,7 @@ class TaskView(QWidget):
         """
 
     def _tick_idle_style(self) -> str:
-        is_dark = get_theme_manager().current_theme.value == "dark"
+        is_dark = get_theme_manager().current_theme.is_dark
         preview = "#1e1e1e" if is_dark else "#ffffff"
         preview_text = "#cccccc" if is_dark else "#3b3b3b"
         return f"""

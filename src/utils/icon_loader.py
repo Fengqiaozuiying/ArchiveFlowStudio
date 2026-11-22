@@ -10,39 +10,11 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtCore import Qt
 
 from .path_utils import get_icons_dir
+from .theme_palette import palette_for, status_color
 
 
 class IconLoader:
     """图标加载器 - 支持主题颜色切换"""
-
-    # 主题颜色
-    THEME_COLORS = {
-        "dark": {
-            "normal": "#cccccc",  # RGB 204,204,204
-            "selected": "#ffffff",
-            "hover": "#e0e0e0",
-        },
-        "light": {
-            "normal": "#3b3b3b",  # RGB 59,59,59
-            "selected": "#1e1e1e",
-            "hover": "#2d2d2d",
-        }
-    }
-
-    # 状态颜色
-    STATUS_COLORS = {
-        "idle": "#95a5a6",
-        "countdown": "#3498db",
-        "queued": "#5eaa83",
-        "pending": "#5eaa83",
-        "running": "#27ae60",
-        "pausing": "#8cb937",
-        "wait_resume": "#f1c40f",
-        "stopping": "#e67e22",
-        "completed": "#27ae60",
-        "failed": "#e74c3c",
-        "interrupted": "#e74c3c",
-    }
 
     _instance = None
 
@@ -59,22 +31,31 @@ class IconLoader:
         self._pixmap_cache = {}
         self._svg_text_cache = {}
         self._current_theme = "dark"
+        self._current_theme_color = "none"
 
-    def set_theme(self, theme: str):
+    def set_theme(self, theme: str, theme_color: str = "none"):
         """设置当前主题"""
-        if self._current_theme != theme:
+        if (self._current_theme != theme
+                or self._current_theme_color != theme_color):
             self._current_theme = theme
+            self._current_theme_color = theme_color
             self._cache.clear()
             self._pixmap_cache.clear()
 
     def get_theme_color(self, state: str = "normal") -> str:
         """获取当前主题的颜色"""
-        return self.THEME_COLORS.get(self._current_theme,
-                                     {}).get(state, "#cccccc")
+        token = {
+            "normal": "icon_normal",
+            "selected": "icon_selected",
+            "hover": "icon_hover",
+        }.get(state, "icon_normal")
+        return palette_for(self._current_theme,
+                           self._current_theme_color).colors[token]
 
     def get_status_color(self, status: str) -> str:
         """获取状态颜色"""
-        return self.STATUS_COLORS.get(status, "#7f8c8d")
+        return status_color(self._current_theme, status,
+                            self._current_theme_color)
 
     def _resolve_svg_path(self, svg_ref: str) -> tuple:
         """
@@ -170,7 +151,9 @@ class IconLoader:
             name: 图标名称 (home, settings, tasks)
             size: 图标大小
         """
-        cache_key = f"nav_{name}_{self._current_theme}_{size}"
+        cache_key = (
+            f"nav_{name}_{self._current_theme}_{self._current_theme_color}_"
+            f"{size}")
         if cache_key in self._cache:
             return self._cache[cache_key]
 
@@ -202,7 +185,9 @@ class IconLoader:
 
     def get_task_icon(self, status: str, size: int = 20) -> QIcon:
         """获取任务状态图标 - 始终使用状态色"""
-        cache_key = f"task_{status}_{self._current_theme}_{size}"
+        cache_key = (
+            f"task_{status}_{self._current_theme}_{self._current_theme_color}_"
+            f"{size}")
         if cache_key in self._cache:
             return self._cache[cache_key]
 
@@ -221,8 +206,7 @@ class IconLoader:
         }
         svg_ref = icon_map.get(status, "sidebar/tasks_status_idle.svg")
 
-        status_color = self.STATUS_COLORS.get(status,
-                                              self.get_theme_color("normal"))
+        status_color = self.get_status_color(status)
 
         icon = QIcon()
 
@@ -243,7 +227,9 @@ class IconLoader:
 
     def get_sidebar_icon(self, name: str, size: int = 20) -> QIcon:
         """获取侧边栏图标"""
-        cache_key = f"sidebar_{name}_{self._current_theme}_{size}"
+        cache_key = (
+            f"sidebar_{name}_{self._current_theme}_{self._current_theme_color}_"
+            f"{size}")
         if cache_key in self._cache:
             return self._cache[cache_key]
 
@@ -277,7 +263,8 @@ class IconLoader:
                              name: str,
                              size: int = 20) -> QIcon:
         """获取侧边栏子目录图标 (subdir: home/info/...)"""
-        cache_key = f"sidebar_{subdir}_{name}_{self._current_theme}_{size}"
+        cache_key = (f"sidebar_{subdir}_{name}_{self._current_theme}_"
+                     f"{self._current_theme_color}_{size}")
         if cache_key in self._cache:
             return self._cache[cache_key]
 

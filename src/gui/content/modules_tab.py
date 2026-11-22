@@ -6,17 +6,21 @@
 
 import json
 
-from PySide6.QtCore import Qt, QEvent
+from PySide6.QtCore import Qt, QEvent, QSize
 from PySide6.QtWidgets import (QFileDialog, QFormLayout, QFrame, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton,
-                               QScrollArea, QSplitter, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QScrollArea, QSplitter,
+                               QVBoxLayout, QWidget)
+from PySide6.QtGui import QFontMetrics, QIcon, QTextCursor
 from ..widgets import create_control, read_control
 
 from ...core.core_Modules import ModuleRegistry, SettingDefinition, group_settings_into_rows
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 from ...utils.translator import tr as translate
+from ...utils.theme_palette import palette_for
+from ..theme import get_theme_manager
 
 
 # =====================================================================
@@ -160,6 +164,9 @@ class ModuleEditPage(_ModulePageBase):
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(task_controller, parent)
         self._setup_ui()
+        theme_manager = get_theme_manager()
+        theme_manager.theme_changed.connect(self._apply_info_theme)
+        self._apply_info_theme(theme_manager.current_theme)
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -187,12 +194,18 @@ class ModuleEditPage(_ModulePageBase):
         layout.addLayout(btn_row)
 
         install_row = QHBoxLayout()
-        self._install_btn = QPushButton(self.tr("📦 安装模块"))
+        self._install_btn = QPushButton(self.tr("安装模块"))
+        self._install_btn.setIconSize(QSize(20, 20))
         self._install_btn.clicked.connect(self._on_install_module)
         install_row.addWidget(self._install_btn)
-        self._uninstall_btn = QPushButton(self.tr("🗑 卸载模块"))
+        self._uninstall_btn = QPushButton(self.tr("卸载模块"))
+        self._uninstall_btn.setIconSize(QSize(20, 20))
         self._uninstall_btn.clicked.connect(self._on_uninstall_module)
         install_row.addWidget(self._uninstall_btn)
+        self._action_icon_buttons = (
+            (self._install_btn, "content/modules_install.svg"),
+            (self._uninstall_btn, "content/modules_uninstall.svg"),
+        )
         install_row.addStretch()
         layout.addLayout(install_row)
 
@@ -214,13 +227,46 @@ class ModuleEditPage(_ModulePageBase):
         info_box = QGroupBox(self.tr("模块信息"))
         info_layout = QVBoxLayout(info_box)
         info_layout.setContentsMargins(8, 10, 8, 8)
-        self._info_label = QLabel()
-        self._info_label.setWordWrap(True)
-        self._info_label.setStyleSheet("color: #ccc; font-size: 12px;")
-        self._info_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._info_label = QPlainTextEdit()
+        self._info_label.setObjectName("module_info_scroll")
+        self._info_label.setReadOnly(True)
+        self._info_label.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self._info_label.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._info_label.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self._info_label.setFrameShape(QFrame.NoFrame)
+        info_font = self._info_label.font()
+        info_font.setPixelSize(12)
+        self._info_label.setFont(info_font)
+        self._info_label.document().setDocumentMargin(0)
+        line_height = QFontMetrics(info_font).lineSpacing()
+        self._info_label.setFixedHeight(line_height * 8 + 2)
         info_layout.addWidget(self._info_label)
+        info_box.setFixedHeight(
+            self._info_label.height() + info_layout.contentsMargins().top() +
+            info_layout.contentsMargins().bottom() +
+            QFontMetrics(info_box.font()).lineSpacing() + 8)
         v.addWidget(info_box)
         return w
+
+    def _apply_info_theme(self, theme):
+        from ..theme import get_theme_manager
+        colors = palette_for(
+            theme, get_theme_manager().current_theme_color).colors
+        color = colors["text"]
+        self._info_label.setStyleSheet(
+            f"QPlainTextEdit {{ color: {color}; font-size: 12px; "
+            "background: transparent; border: none; }")
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
+        icon_color = colors["icon_normal"]
+        for button, icon_path in (
+                self._move_icon_buttons + self._action_icon_buttons):
+            icon = loader.get_colored_icon(icon_path, icon_color, 20)
+            disabled_icon = loader.get_colored_icon(
+                icon_path, colors["disabled_text"], 20)
+            icon.addPixmap(disabled_icon.pixmap(QSize(20, 20)),
+                           QIcon.Disabled)
+            button.setIcon(icon)
 
     def _build_right(self) -> QWidget:
         w = QWidget()
@@ -241,28 +287,38 @@ class ModuleEditPage(_ModulePageBase):
         v.setContentsMargins(4, 4, 4, 4)
         v.addStretch()
 
-        self._btn_up = QPushButton("▲")
+        self._btn_up = QPushButton()
         self._btn_up.setFixedWidth(38)
+        self._btn_up.setIconSize(QSize(20, 20))
         self._btn_up.clicked.connect(self._on_move_up)
         v.addWidget(self._btn_up, 0, Qt.AlignHCenter)
 
-        self._btn_down = QPushButton("▼")
+        self._btn_down = QPushButton()
         self._btn_down.setFixedWidth(38)
+        self._btn_down.setIconSize(QSize(20, 20))
         self._btn_down.clicked.connect(self._on_move_down)
         v.addWidget(self._btn_down, 0, Qt.AlignHCenter)
 
         v.addSpacing(20)
 
-        self._btn_right = QPushButton("▶")
+        self._btn_right = QPushButton()
         self._btn_right.setFixedWidth(38)
+        self._btn_right.setIconSize(QSize(20, 20))
         self._btn_right.clicked.connect(self._on_move_right)
         v.addWidget(self._btn_right, 0, Qt.AlignHCenter)
 
-        self._btn_left = QPushButton("◀")
+        self._btn_left = QPushButton()
         self._btn_left.setFixedWidth(38)
+        self._btn_left.setIconSize(QSize(20, 20))
         self._btn_left.clicked.connect(self._on_move_left)
         v.addWidget(self._btn_left, 0, Qt.AlignHCenter)
 
+        self._move_icon_buttons = (
+            (self._btn_up, "content/modules_up.svg"),
+            (self._btn_down, "content/modules_down.svg"),
+            (self._btn_right, "content/modules_right.svg"),
+            (self._btn_left, "content/modules_left.svg"),
+        )
         v.addStretch()
         return w
 
@@ -325,11 +381,11 @@ class ModuleEditPage(_ModulePageBase):
     def _show_module_info(self):
         item = self._left_list.currentItem()
         if item is None:
-            self._info_label.setText(self.tr("选中左侧的模块查看详情"))
+            self._info_label.setPlainText(self.tr("选中左侧的模块查看详情"))
             return
         mod = item.data(Qt.UserRole + 1)
         if mod is None:
-            self._info_label.setText("")
+            self._info_label.clear()
             return
         lines = []
         lines.append(self.tr("名称: %1", mod.name))
@@ -345,7 +401,8 @@ class ModuleEditPage(_ModulePageBase):
             lines.append(self.tr("★ 用户安装模块"))
             if mod.install_time:
                 lines.append(self.tr("安装时间: %1", mod.install_time))
-        self._info_label.setText("\n".join(lines))
+        self._info_label.setPlainText("\n".join(lines))
+        self._info_label.moveCursor(QTextCursor.Start)
 
     # ---- 左右上下 ----
     def _on_move_right(self):
@@ -669,6 +726,7 @@ class ModuleDefaultsPage(_ModulePageBase):
         layout.addWidget(self._hint)
 
         scroll = QScrollArea()
+        scroll.setObjectName("module_defaults_scroll")
         scroll.setWidgetResizable(True)
         scroll.setStyleSheet(
             "QScrollArea { border: none; background: transparent; }")

@@ -102,22 +102,43 @@ class IconButton(QPushButton):
         """设置选中状态"""
         self._is_selected = selected
         if selected:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: rgba(0, 122, 204, 0.3);
+            from ..theme import get_theme_manager
+            from ...models.settings import ThemeColor
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            if theme_manager.current_theme_color != ThemeColor.NONE:
+                colors = palette_for(
+                    theme_manager.current_theme,
+                    theme_manager.current_theme_color).colors
+                background = colors["selection"]
+                hover_background = colors["selection_soft"]
+                text_color = colors["selection_text"]
+            else:
+                background = ("rgba(0, 122, 204, 0.3)"
+                              if theme_manager.current_theme.is_dark else
+                              "rgba(0, 122, 204, 0.2)")
+                hover_background = ("rgba(0, 122, 204, 0.4)"
+                                    if theme_manager.current_theme.is_dark
+                                    else "rgba(0, 122, 204, 0.3)")
+                text_color = ("#ffffff" if
+                              theme_manager.current_theme.is_dark else
+                              "#1e1e1e")
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {background};
                     border: none;
                     border-radius: 4px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(0, 122, 204, 0.4);
-                }
+                }}
+                QPushButton:hover {{
+                    background-color: {hover_background};
+                }}
             """)
-            self.text_label.setStyleSheet("""
-                QLabel {
-                    color: #ffffff;
+            self.text_label.setStyleSheet(f"""
+                QLabel {{
+                    color: {text_color};
                     font-size: 13px;
                     font-weight: bold;
-                }
+                }}
             """)
         else:
             self.setStyleSheet("""

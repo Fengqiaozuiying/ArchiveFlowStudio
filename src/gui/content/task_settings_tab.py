@@ -46,6 +46,7 @@ from ...core.core_Modules import (
 )
 from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
 from ..theme import get_theme_manager
+from ...utils.theme_palette import palette_for
 from ...models.settings import ThemeMode
 
 
@@ -223,19 +224,7 @@ class TaskSettingsTab(QWidget):
 
         self.hint_group = QGroupBox(self.tr("提示"))
         self.hint_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.hint_group.setStyleSheet("""
-            QGroupBox {
-                border: 1px solid #3498db;
-                border-radius: 4px;
-                background-color: rgba(52, 152, 219, 0.05);
-            }
-            QGroupBox::title {
-                color: #3498db;
-                subcontrol-origin: margin;
-                left: 10px;
-                padding: 0 4px;
-            }
-        """)
+        self._update_hint_style()
         hint_layout = QVBoxLayout(self.hint_group)
         hint_layout.setContentsMargins(13, 0, 8, 2)
         hint_layout.setSpacing(0)
@@ -310,20 +299,40 @@ class TaskSettingsTab(QWidget):
                 loader.get_colored_icon("content/tasks_end.svg", color, 18))
 
     def _on_app_theme_changed(self, theme: ThemeMode):
+        self._update_hint_style()
         self._update_save_btn_style()
         self._update_template_btns_icons()
         self._refresh_content_icons()
 
+    def _update_hint_style(self):
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        self.hint_group.setStyleSheet(f"""
+            QGroupBox {{
+                border: 1px solid {colors["accent"]};
+                border-radius: 4px;
+                background-color: {colors["selection_soft"]};
+            }}
+            QGroupBox::title {{
+                color: {colors["accent"]};
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 4px;
+            }}
+        """)
+
     def _update_save_btn_style(self):
-        is_dark = get_theme_manager().current_theme == ThemeMode.DARK
-        if is_dark:
-            base, hover, pressed = "#0098ff", "#007acc", "#005a9e"
-        else:
-            base, hover, pressed = "#007acc", "#005a9e", "#004080"
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        base = colors["primary_button"]
+        hover = colors["primary_button_hover"]
+        pressed = colors["primary_button_pressed"]
         self.save_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {base};
-                color: white;
+                color: {colors["primary_button_text"]};
                 font-weight: bold;
                 font-size: 14px;
                 border-radius: 4px;
@@ -334,8 +343,9 @@ class TaskSettingsTab(QWidget):
         """)
 
     def _update_template_btns_icons(self):
-        is_dark = get_theme_manager().current_theme == ThemeMode.DARK
-        color = "#cccccc" if is_dark else "#1e1e1e"
+        theme_manager = get_theme_manager()
+        color = palette_for(theme_manager.current_theme,
+                            theme_manager.current_theme_color).colors["text"]
         loader = get_icon_loader()
         self.load_btn.setIcon(
             loader.get_colored_icon("content/tasks_download.svg", color, 18))
@@ -1625,8 +1635,12 @@ class TaskSettingsTab(QWidget):
 
             if index < len(hint_texts):
                 self.hint_label.setText(self.tr("💡 %1", hint_texts[index]))
+                theme_manager = get_theme_manager()
+                accent = palette_for(
+                    theme_manager.current_theme,
+                    theme_manager.current_theme_color).colors["accent"]
                 self.status_message.emit(
-                    self.tr("已跳转到: %1", hint_texts[index]), "#3498db")
+                    self.tr("已跳转到: %1", hint_texts[index]), accent)
 
     def _flash_group(self, group: QGroupBox):
         self._flash_group_ref = group
@@ -1638,25 +1652,17 @@ class TaskSettingsTab(QWidget):
         self._flash_timer.start()
 
     def _build_flash_style(self) -> str:
-        is_dark = get_theme_manager().current_theme.value == "dark"
-        if is_dark:
-            return """
-                QGroupBox {
-                    border: 1px solid #007acc;
-                }
-                QGroupBox::title {
-                    color: #007acc;
-                }
-            """
-        else:
-            return """
-                QGroupBox {
-                    border: 1px solid #007acc;
-                }
-                QGroupBox::title {
-                    color: #007acc;
-                }
-            """
+        theme_manager = get_theme_manager()
+        accent = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors["accent"]
+        return f"""
+            QGroupBox {{
+                border: 1px solid {accent};
+            }}
+            QGroupBox::title {{
+                color: {accent};
+            }}
+        """
 
     def _do_flash_step(self):
         if not hasattr(self,
@@ -1759,7 +1765,7 @@ class TaskSettingsTab(QWidget):
         task = self.controller.get_task(self.task_id)
         if task:
             self._load_module_settings(task.config)
-        is_dark = get_theme_manager().current_theme.value == "dark"
+        is_dark = get_theme_manager().current_theme.is_dark
         self.setUpdatesEnabled(True)
         self.apply_theme(is_dark)
 

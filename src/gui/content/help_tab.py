@@ -16,13 +16,28 @@ from ...utils.constants import APP_NAME, VERSION
 from ...utils.path_utils import get_icons_dir
 from ...gui.theme import get_theme_manager
 from ...models.settings import ThemeMode
+from ...utils.theme_palette import palette_for
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
 
 
 def _is_dark() -> bool:
-    return get_theme_manager().current_theme == ThemeMode.DARK
+    return get_theme_manager().current_theme.is_dark
+
+
+def _current_color_scheme() -> dict:
+    scheme = dict(_COLOR_SCHEME[_is_dark()])
+    theme_manager = get_theme_manager()
+    colors = palette_for(theme_manager.current_theme,
+                         theme_manager.current_theme_color).colors
+    scheme["h2"] = colors["accent"]
+    scheme["divider_line"] = colors["accent"]
+    scheme["info_border"] = colors["accent"]
+    scheme["info_bg"] = colors["selection_soft"]
+    scheme["countdown"] = colors["status_countdown"]
+    scheme["paused"] = colors["status_pausing"]
+    return scheme
 
 
 _COLOR_SCHEME = {
@@ -102,7 +117,7 @@ class HelpTab(QWidget):
         self._apply_theme_style()
 
     def _apply_theme_style(self):
-        s = _COLOR_SCHEME[_is_dark()]
+        s = _current_color_scheme()
         self._header.setStyleSheet(f"""
             QLabel {{
                 font-size: 24px;
@@ -165,7 +180,7 @@ class HelpTab(QWidget):
             painter.end()
 
     def _retranslate_content(self):
-        s = _COLOR_SCHEME[_is_dark()]
+        s = _current_color_scheme()
         h1, h2, h3, body = s['h1'], s['h2'], s['h3'], s['body']
         tb, tba, tbr = s['table_border'], s['table_bg_alt'], s['table_border']
         hr, footer = s['hr'], s['footer']
@@ -254,9 +269,9 @@ class HelpTab(QWidget):
 <table style="border-collapse:collapse; width:100%; margin:10px 0;">
 <tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('状态')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('颜色')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('含义')}</th></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('就绪 / 空闲')}</td><td style="border:1px solid {tbr}; padding:8px; color:#95a5a6;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务未运行，可以执行或配置')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('倒计时中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#3498db;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('循环模式下等待下一次触发')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('倒计时中')}</td><td style="border:1px solid {tbr}; padding:8px; color:{s['countdown']};">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('循环模式下等待下一次触发')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('运行中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#27ae60;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务正在执行模块流水线')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('已暂停')}</td><td style="border:1px solid {tbr}; padding:8px; color:#3498db;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务等待恢复')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('已暂停')}</td><td style="border:1px solid {tbr}; padding:8px; color:{s['paused']};">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务等待恢复')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('队列等待中')}</td><td style="border:1px solid {tbr}; padding:8px; color:#f39c12;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('因并行任务数限制，排队等待前序任务完成')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('已完成')}</td><td style="border:1px solid {tbr}; padding:8px; color:#27ae60;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('本次执行正常结束')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('失败')}</td><td style="border:1px solid {tbr}; padding:8px; color:#e74c3c;">●</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('执行过程中遇到错误')}</td></tr>

@@ -11,12 +11,14 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QPushButton, QMessageBox, QSizePolicy,
                                QLineEdit, QFileDialog)
 from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 
 from ..widgets.spinbox import NoWheelSpinBox
 from ..widgets.checkbox import SVGCheckBox
-from ...models.settings import GlobalSettings, ThemeMode, Language, StartupPage
+from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
+                                Language, StartupPage)
 from ...gui.theme import get_theme_manager
+from ...utils.theme_palette import palette_for
 from ...utils.path_utils import get_config_path, get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.startup_manager import get_registry_password_token
@@ -38,6 +40,19 @@ def _is_valid_password_token(token) -> bool:
 
 
 class SettingsTab(QWidget):
+    _THEME_MODES = (
+        ThemeMode.SYSTEM,
+        ThemeMode.LIGHT,
+        ThemeMode.DARK,
+    )
+    _THEME_COLORS = (
+        ThemeColor.NONE,
+        ThemeColor.GARNET,
+        ThemeColor.CORAL,
+        ThemeColor.AMBER,
+        ThemeColor.MOSS,
+        ThemeColor.YING,
+    )
     """全局设置页"""
 
     settings_changed = Signal()
@@ -131,19 +146,7 @@ class SettingsTab(QWidget):
         # 提示框
         self.hint_group = QGroupBox(self.tr("提示"))
         self.hint_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.hint_group.setStyleSheet("""
-            QGroupBox {
-                border: 1px solid #3498db;
-                border-radius: 4px;
-                background-color: rgba(52, 152, 219, 0.05);
-            }
-            QGroupBox::title {
-                color: #3498db;
-                subcontrol-origin: margin;
-                left: 10px;
-                padding: 0 4px;
-            }
-        """)
+        self._update_hint_style()
         hint_layout = QVBoxLayout(self.hint_group)
         hint_layout.setContentsMargins(8, 14, 8, 8)
 
@@ -192,25 +195,78 @@ class SettingsTab(QWidget):
             lambda: self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
         self.theme_combo = QComboBox()
-        self.theme_combo.addItems([
-            self.tr("跟随系统"),
-            self.tr("浅色 (Light)"),
-            self.tr("深色 (Dark)"),
-        ])
+        self.theme_combo.addItems(self._theme_labels())
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
         layout.addWidget(self.theme_combo, 0, 1)
         self._register_hint(
             self.theme_combo,
             lambda: self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
+        self.theme_color_label = QLabel(self.tr("主题颜色:"))
+        layout.addWidget(self.theme_color_label, 1, 0)
+        self._register_hint(self.theme_color_label,
+                            lambda: self.tr("选择强调色；选择“无”时使用标准浅色或深色配色。"))
+
+        self.theme_color_combo = QComboBox()
+        self.theme_color_combo.addItems(self._theme_color_labels())
+        self.theme_color_combo.currentIndexChanged.connect(
+            self._on_theme_changed)
+        layout.addWidget(self.theme_color_combo, 1, 1)
+        self._register_hint(self.theme_color_combo,
+                            lambda: self.tr("选择强调色；选择“无”时使用标准浅色或深色配色。"))
+        self._refresh_theme_color_icons()
+
         self.sidebar_logo_check = SVGCheckBox(self.tr("侧边栏显示 GIF Logo"))
         self.sidebar_logo_check.setChecked(True)
-        layout.addWidget(self.sidebar_logo_check, 1, 0, 1, 2)
+        layout.addWidget(self.sidebar_logo_check, 2, 0, 1, 2)
         self._register_hint(
             self.sidebar_logo_check, lambda: self.tr(
                 "勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。"))
 
         return self.theme_group
+
+    def _theme_labels(self) -> list[str]:
+        return [
+            self.tr("跟随系统"),
+            self.tr("浅色 (Light)"),
+            self.tr("深色 (Dark)"),
+        ]
+
+    def _theme_color_labels(self) -> list[str]:
+        return [
+            self.tr("无"),
+            self.tr("绛红"),
+            self.tr("珊瑚"),
+            self.tr("琥珀"),
+            self.tr("苔绿"),
+            self.tr("青岚"),
+        ]
+
+    def _refresh_theme_color_icons(self):
+        selected_mode = self._THEME_MODES[self.theme_combo.currentIndex()]
+        if selected_mode == ThemeMode.SYSTEM:
+            is_dark = get_theme_manager().current_theme.is_dark
+        else:
+            is_dark = selected_mode.is_dark
+
+        colors = {
+            ThemeColor.GARNET: "#934948",
+            ThemeColor.CORAL: "#dc6b5b",
+            ThemeColor.AMBER: "#f2b576",
+            ThemeColor.MOSS: "#acbd89",
+            ThemeColor.YING: "#588c7f",
+        }
+        no_color = "#1e1e1e" if is_dark else "#ffffff"
+        for index, color in enumerate(self._THEME_COLORS):
+            swatch = colors.get(color, no_color)
+            pixmap = QPixmap(16, 16)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setBrush(QColor(swatch))
+            painter.setPen(QColor("#777777"))
+            painter.drawRoundedRect(1, 1, 14, 14, 3, 3)
+            painter.end()
+            self.theme_color_combo.setItemIcon(index, QIcon(pixmap))
 
     def _create_startup_group(self) -> QGroupBox:
         self.startup_group = QGroupBox(self.tr("启动设置"))
@@ -460,14 +516,19 @@ class SettingsTab(QWidget):
         except Exception as e:
             print(f"加载设置失败: {e}")
 
-        theme_index = {
-            ThemeMode.SYSTEM: 0,
-            ThemeMode.LIGHT: 1,
-            ThemeMode.DARK: 2
-        }.get(self.settings.theme, 0)
+        theme_index = self._THEME_MODES.index(self.settings.theme) \
+            if self.settings.theme in self._THEME_MODES else 0
         self.theme_combo.blockSignals(True)
         self.theme_combo.setCurrentIndex(theme_index)
         self.theme_combo.blockSignals(False)
+
+        theme_color_index = (self._THEME_COLORS.index(
+            self.settings.theme_color) if self.settings.theme_color
+                             in self._THEME_COLORS else 0)
+        self.theme_color_combo.blockSignals(True)
+        self.theme_color_combo.setCurrentIndex(theme_color_index)
+        self.theme_color_combo.blockSignals(False)
+        self._refresh_theme_color_icons()
 
         self.lang_combo.blockSignals(True)
         self.lang_combo.setCurrentIndex(1 if self.settings.language ==
@@ -532,13 +593,10 @@ class SettingsTab(QWidget):
         except Exception:
             pass
 
-        theme_map = {
-            0: ThemeMode.SYSTEM,
-            1: ThemeMode.LIGHT,
-            2: ThemeMode.DARK
-        }
-        self.settings.theme = theme_map.get(self.theme_combo.currentIndex(),
-                                            ThemeMode.SYSTEM)
+        self.settings.theme = self._THEME_MODES[
+            self.theme_combo.currentIndex()]
+        self.settings.theme_color = self._THEME_COLORS[
+            self.theme_color_combo.currentIndex()]
         self.settings.language = Language.EN_US if self.lang_combo.currentIndex(
         ) == 1 else Language.ZH_CN
 
@@ -593,13 +651,9 @@ class SettingsTab(QWidget):
                 current_data = {}
             if not isinstance(current_data, dict):
                 raise ValueError(self.tr("设置文件格式无效。"))
-            for key in (
-                    "web_data_sharing_enabled",
-                    "web_data_sharing_port",
-                    "web_data_sharing_name",
-                    "web_data_sharing_task_id",
-                    "web_data_sharing_drive",
-                    "web_data_sharing_secret"):
+            for key in ("web_data_sharing_enabled", "web_data_sharing_port",
+                        "web_data_sharing_name", "web_data_sharing_task_id",
+                        "web_data_sharing_drive", "web_data_sharing_secret"):
                 if key in current_data:
                     settings_data[key] = current_data[key]
 
@@ -638,7 +692,9 @@ class SettingsTab(QWidget):
 
             operation_logger.log_setting("theme", new=str(self.settings.theme))
 
-            if theme != theme_manager.current_theme:
+            theme_color = self.settings.theme_color
+            if (theme != theme_manager.current_theme
+                    or theme_color != theme_manager.current_theme_color):
                 ret = QMessageBox.question(
                     self,
                     self.tr("应用主题"),
@@ -649,12 +705,12 @@ class SettingsTab(QWidget):
                     QMessageBox.No,
                 )
                 if ret == QMessageBox.Yes:
-                    theme_manager.set_theme(theme)
+                    theme_manager.set_theme(theme, theme_color)
                     apply_later = False
                 else:
                     apply_later = True
             else:
-                theme_manager.set_theme(theme)
+                theme_manager.set_theme(theme, theme_color)
                 apply_later = False
 
             from ...utils.translator import set_language
@@ -679,22 +735,44 @@ class SettingsTab(QWidget):
             QMessageBox.critical(self, self.tr("错误"),
                                  self.tr("保存失败: %1", str(e)))
 
-    def _on_theme_changed(self, index: int):
+    def _on_theme_changed(self, _index: int):
+        self._refresh_theme_color_icons()
         self._update_save_btn_style()
 
-    def _on_app_theme_changed(self, theme: ThemeMode):
+    def _on_app_theme_changed(self, _theme: ThemeMode):
+        self._refresh_theme_color_icons()
+        self._update_hint_style()
         self._update_save_btn_style()
+
+    def _update_hint_style(self):
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        self.hint_group.setStyleSheet(f"""
+            QGroupBox {{
+                border: 1px solid {colors["accent"]};
+                border-radius: 4px;
+                background-color: {colors["selection_soft"]};
+            }}
+            QGroupBox::title {{
+                color: {colors["accent"]};
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 4px;
+            }}
+        """)
 
     def _update_save_btn_style(self):
-        is_dark = get_theme_manager().current_theme == ThemeMode.DARK
-        if is_dark:
-            base, hover, pressed = "#2ecc71", "#27ae60", "#1e8449"
-        else:
-            base, hover, pressed = "#27ae60", "#1e8449", "#166d3b"
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        base = colors["settings_button"]
+        hover = colors["settings_button_hover"]
+        pressed = colors["settings_button_pressed"]
         self.save_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {base};
-                color: white;
+                color: {colors["settings_button_text"]};
                 font-weight: bold;
                 font-size: 14px;
                 border-radius: 4px;
@@ -722,9 +800,11 @@ class SettingsTab(QWidget):
 
         self.theme_group.setTitle(self.tr("主题设置"))
         self.theme_label.setText(self.tr("主题模式:"))
-        self.theme_combo.setItemText(0, self.tr("跟随系统"))
-        self.theme_combo.setItemText(1, self.tr("浅色 (Light)"))
-        self.theme_combo.setItemText(2, self.tr("深色 (Dark)"))
+        self.theme_color_label.setText(self.tr("主题颜色:"))
+        for index, label in enumerate(self._theme_labels()):
+            self.theme_combo.setItemText(index, label)
+        for index, label in enumerate(self._theme_color_labels()):
+            self.theme_color_combo.setItemText(index, label)
         self.sidebar_logo_check.setText(self.tr("侧边栏显示 GIF Logo"))
 
         self.startup_group.setTitle(self.tr("启动设置"))

@@ -604,12 +604,17 @@ class StickySettingsView(QWidget):
             self._disk_status.setStyleSheet("font-size: 10px; color: #f39c12;")
 
     def _apply_btn_styles(self):
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         if self._is_dark:
             normal_bg = "#2c2c2c"
             normal_fg = "#cccccc"
             hover_bg = "#3c3c3c"
-            checked_bg = "#007acc"
-            checked_fg = "#ffffff"
+            checked_bg = colors["accent"]
+            checked_fg = colors["primary_button_text"]
             border = "#3c3c3c"
             sub_fg = "#888888"
             separator = "#454545"
@@ -617,8 +622,8 @@ class StickySettingsView(QWidget):
             normal_bg = "#f0f0f0"
             normal_fg = "#333333"
             hover_bg = "#e0e0e0"
-            checked_bg = "#007acc"
-            checked_fg = "#ffffff"
+            checked_bg = colors["accent"]
+            checked_fg = colors["primary_button_text"]
             border = "#d0d0d0"
             sub_fg = "#999999"
             separator = "#d6d6d6"
@@ -702,7 +707,7 @@ class StickySettingsView(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         self._apply_btn_styles()
 
     def eventFilter(self, watched, event):

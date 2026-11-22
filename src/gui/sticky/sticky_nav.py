@@ -83,7 +83,7 @@ class StickyNav(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         for btn in [
                 self.perf_btn, self.tasks_btn, self.drives_btn,
                 self.sharing_btn, self.settings_btn
@@ -160,8 +160,19 @@ class StickyNavButton(QPushButton):
 
     def _apply_style(self):
         if self._selected:
-            bg = "rgba(0, 122, 204, 0.35)"
-            bg_hover = "rgba(0, 122, 204, 0.5)"
+            from ..theme import get_theme_manager
+            from ...models.settings import ThemeColor
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            if theme_manager.current_theme_color != ThemeColor.NONE:
+                colors = palette_for(
+                    theme_manager.current_theme,
+                    theme_manager.current_theme_color).colors
+                bg = colors["selection"]
+                bg_hover = colors["selection_soft"]
+            else:
+                bg = "rgba(0, 122, 204, 0.35)"
+                bg_hover = "rgba(0, 122, 204, 0.5)"
         else:
             bg = "transparent"
             bg_hover = self._hover_color()

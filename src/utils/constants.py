@@ -125,9 +125,9 @@ THEME_DARK = "dark"
 
 # VSCode 颜色
 VSCODE_LIGHT = {
-    "background": "#f3f3f3",
+    "background": "#ffffff",
     "foreground": "#1e1e1e",
-    "sidebar": "#e8e8e8",
+    "sidebar": "#ffffff",
     "border": "#d0d0d0",
     "highlight": "#007acc",
     "success": "#27ae60",

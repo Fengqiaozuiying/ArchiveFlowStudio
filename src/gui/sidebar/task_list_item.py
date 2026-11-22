@@ -362,12 +362,21 @@ class TaskListItem(QWidget):
         self.cancel_btn.setVisible(True)
         self.status_dot.setVisible(False)
         self.countdown_label.setVisible(False)
-        self.setStyleSheet("""
-            QWidget#task_list_item {
-                background-color: rgba(0, 122, 204, 0.15);
+        from ..theme import get_theme_manager
+        from ...models.settings import ThemeColor
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        background = (colors["selection_soft"]
+                      if theme_manager.current_theme_color != ThemeColor.NONE
+                      else "rgba(0, 122, 204, 0.15)")
+        self.setStyleSheet(f"""
+            QWidget#task_list_item {{
+                background-color: {background};
                 border: none;
                 border-radius: 4px;
-            }
+            }}
         """)
 
     def finish_editing(self, name: str = None):
@@ -454,20 +463,34 @@ class TaskListItem(QWidget):
 
     def _update_selected_style(self):
         if self._selected:
-            self.setStyleSheet("""
-                QWidget#task_list_item {
-                    background-color: rgba(0, 122, 204, 0.3);
+            from ..theme import get_theme_manager
+            from ...models.settings import ThemeColor
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            colors = palette_for(theme_manager.current_theme,
+                                 theme_manager.current_theme_color).colors
+            if theme_manager.current_theme_color != ThemeColor.NONE:
+                background = colors["selection"]
+                title_color = colors["selection_text"]
+            else:
+                background = ("rgba(0, 122, 204, 0.3)"
+                              if self._is_dark else
+                              "rgba(0, 122, 204, 0.2)")
+                title_color = "#ffffff" if self._is_dark else "#1e1e1e"
+            self.setStyleSheet(f"""
+                QWidget#task_list_item {{
+                    background-color: {background};
                     border: none;
                     border-radius: 4px;
-                }
+                }}
             """)
-            self.title_label.setStyleSheet("""
-                QLabel {
-                    color: %s;
+            self.title_label.setStyleSheet(f"""
+                QLabel {{
+                    color: {title_color};
                     font-size: 13px;
                     font-weight: bold;
-                }
-            """ % ("#ffffff" if self._is_dark else "#1e1e1e"))
+                }}
+            """)
         else:
             self.setStyleSheet("""
                 QWidget#task_list_item {
@@ -553,18 +576,33 @@ class TaskListItem(QWidget):
 
     def _update_theme_style(self, is_dark: bool):
         self._is_dark = is_dark
+        from ..theme import get_theme_manager
+        from ...models.settings import ThemeColor
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        has_accent = theme_manager.current_theme_color != ThemeColor.NONE
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
         if is_dark:
             title_color = "#cccccc"
             hover_bg = "rgba(255, 255, 255, 0.05)"
-            selected_bg = "rgba(0, 122, 204, 0.3)"
+            selected_bg = ("rgba(0, 122, 204, 0.3)" if not has_accent else
+                           colors["selection"])
             edit_bg = "#3c3c3c"
             edit_text = "#cccccc"
         else:
             title_color = "#3b3b3b"
             hover_bg = "rgba(0, 0, 0, 0.05)"
-            selected_bg = "rgba(0, 122, 204, 0.2)"
+            selected_bg = ("rgba(0, 122, 204, 0.2)" if not has_accent else
+                           colors["selection"])
             edit_bg = "#f0f0f0"
             edit_text = "#3b3b3b"
+        selected_text = (colors["selection_text"] if has_accent else
+                         ("#ffffff" if is_dark else "#1e1e1e"))
+        edit_border = colors["accent"]
+        self.countdown_label.setStyleSheet(
+            f"color: {colors['status_countdown']}; "
+            "font-size: 11px; font-weight: bold;")
 
         if not self._selected and not self._is_editing:
             self.title_label.setStyleSheet(f"""
@@ -591,7 +629,7 @@ class TaskListItem(QWidget):
                     font-size: 13px;
                     font-weight: bold;
                 }
-            """ % ("#ffffff" if is_dark else "#1e1e1e"))
+            """ % selected_text)
             self.setStyleSheet(f"""
                 QWidget#task_list_item {{
                     background-color: {selected_bg};
@@ -603,7 +641,7 @@ class TaskListItem(QWidget):
             self.title_edit.setStyleSheet(f"""
                 QLineEdit {{
                     background-color: {edit_bg};
-                    border: 1px solid #4caf50;
+                    border: 1px solid {edit_border};
                     border-radius: 4px;
                     color: {edit_text};
                     padding: 2px 6px;

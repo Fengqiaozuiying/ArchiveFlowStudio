@@ -28,14 +28,19 @@ class TaskFilesTab(QWidget):
         self._connect_signals()
         self.refresh()
         from ..theme import get_theme_manager
-        self.apply_theme(get_theme_manager().current_theme.value == "dark")
+        self.apply_theme(get_theme_manager().current_theme.is_dark)
 
     def apply_theme(self, is_dark: bool):
-        background = "#1e1e1e" if is_dark else "#ffffff"
-        text = "#cccccc" if is_dark else "#1e1e1e"
-        header = "#2d2d2d" if is_dark else "#e8e8e8"
-        border = "#3c3c3c" if is_dark else "#d0d0d0"
-        selected = "#2d2d2d" if is_dark else "#dceeff"
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        background = colors["base"]
+        text = colors["text"]
+        header = colors["title_surface"]
+        border = colors["border"]
+        selected = colors["selection"]
         self.tree.setStyleSheet(f"""
             QTreeWidget {{ background-color: {background}; border: 1px solid {border};
                 border-radius: 4px; color: {text}; }}

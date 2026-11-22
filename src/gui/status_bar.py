@@ -98,7 +98,7 @@ class StatusBar(QWidget):
 
     def _on_theme_changed(self, theme):
         """主题变更回调"""
-        is_dark = (theme.value == "dark")
+        is_dark = theme.is_dark
 
         if is_dark:
             self.setStyleSheet("""

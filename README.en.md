@@ -71,7 +71,7 @@ The task name must match a task saved in the GUI. Command-line mode does not ope
 
 In development, resources are read from `src/resources/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable.
 
-- `src/resources/configs/settings.json`: Application settings, including language, theme, concurrency, and data sharing. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
+- `src/resources/configs/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
 - `src/resources/configs/machines.json`: Machine templates managed by the template UI.
 - `src/resources/configs/tasks/*.json`: Saved tasks. Task files include `schema_version`; older unversioned files are loaded as the legacy format and upgraded when saved.
 - `src/resources/configs/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea,
 
 from ...models.enums import TaskStatus
 from ...network.lan_sharing import LanSharingService
+from ...utils.theme_palette import DISK_CAPACITY_COLORS
 
 PEER_NAME_WIDTH = 65
 CHART_PREFIX_WIDTH = 15
@@ -154,7 +155,7 @@ class SharingView(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = theme == ThemeMode.DARK
+        self._is_dark = theme.is_dark
         self._apply_theme()
         self._refresh_rows()
 
@@ -409,13 +410,7 @@ class UsageBar(QWidget):
 class DiskCapacityBar(QWidget):
     """Shows total and used capacity relative to a shared maximum."""
 
-    COLORS = (
-        (30, "#588c7f"),
-        (55, "#acbd89"),
-        (75, "#f2b576"),
-        (90, "#dc6b5b"),
-        (100, "#934948"),
-    )
+    COLORS = DISK_CAPACITY_COLORS
 
     def __init__(self, parent=None):
         super().__init__(parent)

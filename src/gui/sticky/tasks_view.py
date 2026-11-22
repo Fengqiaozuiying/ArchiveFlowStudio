@@ -73,7 +73,7 @@ class TasksView(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         self._refresh()
 
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
@@ -364,6 +364,11 @@ class TaskWidget(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
+        from ..theme import get_theme_manager
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
 
         w = self.width() - 2
         h = self.height() - 2
@@ -371,15 +376,15 @@ class TaskWidget(QWidget):
         y = 1
 
         if self._is_dark:
-            bg = QColor("#252526")
-            border = QColor("#3c3c3c")
-            text_color = QColor("#cccccc")
-            dim_color = QColor("#888888")
+            bg = QColor(colors["surface"])
+            border = QColor(colors["border"])
+            text_color = QColor(colors["text"])
+            dim_color = QColor(colors["muted"])
         else:
-            bg = QColor("#ffffff")
-            border = QColor("#d0d0d0")
-            text_color = QColor("#1e1e1e")
-            dim_color = QColor("#888888")
+            bg = QColor(colors["base"])
+            border = QColor(colors["border"])
+            text_color = QColor(colors["text"])
+            dim_color = QColor(colors["muted"])
 
         painter.setPen(Qt.NoPen)
         painter.setBrush(bg)

@@ -18,13 +18,14 @@ from ...models.settings import ThemeMode
 from ...gui.theme import get_theme_manager
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
+from ...utils.theme_palette import palette_for
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
 
 
 def _is_dark() -> bool:
-    return get_theme_manager().current_theme == ThemeMode.DARK
+    return get_theme_manager().current_theme.is_dark
 
 
 _STAT_CARD_QSS = {
@@ -253,7 +254,12 @@ class _TaskRow(QFrame):
 
     def _apply_theme_style(self):
         dark = _is_dark()
-        self.setStyleSheet(_TASK_ROW_QSS[dark])
+        theme_manager = get_theme_manager()
+        accent = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors["accent"]
+        row_style = _TASK_ROW_QSS[dark].replace("#3498db", accent).replace(
+            "#5aa9e6", accent)
+        self.setStyleSheet(row_style)
         name_color = "#e0e0e0" if dark else "#2c3e50"
         sub_color = "#888888" if dark else "#999999"
         self._name.setStyleSheet(f"""

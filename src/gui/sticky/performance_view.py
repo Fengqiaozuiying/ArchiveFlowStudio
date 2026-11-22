@@ -285,7 +285,7 @@ class PerformanceView(QWidget):
 
     def _on_theme_changed(self, theme):
         from ..theme import ThemeMode
-        self._is_dark = (theme == ThemeMode.DARK)
+        self._is_dark = theme.is_dark
         self.big_chart.set_theme(self._is_dark)
         for c in self.small_charts.values():
             c.set_theme(self._is_dark)

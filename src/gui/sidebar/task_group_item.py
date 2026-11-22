@@ -382,10 +382,22 @@ class TaskGroupItem(QWidget):
 
     def _refresh_style(self):
         if self._selected:
-            if self._is_dark:
-                bg = "rgba(0, 122, 204, 0.3)"
+            from ..theme import get_theme_manager
+            from ...models.settings import ThemeColor
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            if theme_manager.current_theme_color != ThemeColor.NONE:
+                colors = palette_for(
+                    theme_manager.current_theme,
+                    theme_manager.current_theme_color).colors
+                bg = colors["selection"]
+                selected_text = colors["selection_text"]
             else:
-                bg = "rgba(0, 122, 204, 0.2)"
+                bg = ("rgba(0, 122, 204, 0.3)" if self._is_dark else
+                      "rgba(0, 122, 204, 0.2)")
+                selected_text = "#ffffff" if self._is_dark else "#1e1e1e"
+            self.name_label.setStyleSheet(
+                f"color: {selected_text}; font-size: 13px; font-weight: bold;")
             self.setStyleSheet(f"""
                 QWidget#task_group_item {{
                     background-color: {bg};
@@ -461,7 +473,7 @@ class TaskGroupItem(QWidget):
 
     def _show_context_menu(self, global_pos: QPoint):
         menu = QMenu(self)
-        menu.setStyleSheet("""
+        menu_style = """
             QMenu {
                 background-color: #2d2d2d;
                 color: #cccccc;
@@ -480,7 +492,18 @@ class TaskGroupItem(QWidget):
                 background: #444444;
                 margin: 4px 8px;
             }
-        """)
+        """
+        from ..theme import get_theme_manager
+        from ...models.settings import ThemeColor
+        from ...utils.theme_palette import palette_for
+        theme_manager = get_theme_manager()
+        if theme_manager.current_theme_color != ThemeColor.NONE:
+            colors = palette_for(
+                theme_manager.current_theme,
+                theme_manager.current_theme_color).colors
+            menu_style = menu_style.replace(
+                "rgba(0, 122, 204, 0.4)", colors["selection"])
+        menu.setStyleSheet(menu_style)
 
         act_new_task = QAction(self.tr("在此组新建任务"), menu)
         act_new_task.triggered.connect(

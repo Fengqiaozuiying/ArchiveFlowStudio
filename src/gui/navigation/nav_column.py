@@ -83,7 +83,7 @@ class NavColumn(QWidget):
     def _on_theme_changed(self, theme):
         """主题变更 - 刷新图标和样式"""
         from ..theme import ThemeMode
-        is_dark = (theme == ThemeMode.DARK)
+        is_dark = theme.is_dark
 
         for btn in [
                 self.home_btn, self.tasks_btn, self.modules_btn, self.info_btn,
@@ -204,17 +204,32 @@ class NavIconButton(QPushButton):
     def _apply_style(self):
         """应用样式 - 根据选中状态和主题生成样式"""
         if self._selected:
+            from ..theme import get_theme_manager
+            from ...models.settings import ThemeColor
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            if theme_manager.current_theme_color != ThemeColor.NONE:
+                colors = palette_for(
+                    theme_manager.current_theme,
+                    theme_manager.current_theme_color).colors
+                selected_bg = colors["selection"]
+                hover_bg = colors["selection_soft"]
+            else:
+                selected_bg = ("rgba(0, 122, 204, 0.3)" if self._is_dark else
+                               "rgba(0, 122, 204, 0.2)")
+                hover_bg = ("rgba(0, 122, 204, 0.4)" if self._is_dark else
+                            "rgba(0, 122, 204, 0.3)")
             self.setStyleSheet("""
                 #nav_icon_button {
-                    background-color: rgba(0, 122, 204, 0.3);
+                    background-color: %s;
                     border: none;
                     border-radius: 8px;
                     padding: 4px;
                 }
                 #nav_icon_button:hover {
-                    background-color: rgba(0, 122, 204, 0.4);
+                    background-color: %s;
                 }
-            """)
+            """ % (selected_bg, hover_bg))
         else:
             hover = self._hover_color()
             self.setStyleSheet(f"""
