@@ -44,6 +44,7 @@ class SettingDefinition:
     add_label: str = "+ 添加"
     path_mode: str = "directory"
     grid: Optional[Tuple[int, int]] = None
+    visible_when: Optional[Tuple[str, Any]] = None
 
 
 @dataclass
@@ -665,6 +666,7 @@ class ModuleRegistry:
                         add_label=setting.add_label,
                         path_mode=setting.path_mode,
                         grid=setting.grid,
+                        visible_when=setting.visible_when,
                     )
 
     def save_default_settings(self, module_name: str,

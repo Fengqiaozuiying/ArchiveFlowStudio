@@ -296,6 +296,16 @@ def create_control(setting: SettingDefinition, value=None, level: int = 2):
                 w.setCurrentIndex(idx)
         _polish_combo(w)
         return w
+    if vt == "password":
+        w = QLineEdit()
+        w.setEchoMode(QLineEdit.Password)
+        if value is not None:
+            w.setText(str(value))
+        elif setting.default is not None:
+            w.setText(str(setting.default))
+        if setting.description:
+            w.setPlaceholderText(setting.description)
+        return w
     if vt == "path":
         path_val = str(value if value is not None else (setting.default or ""))
         placeholder = setting.description or ""
@@ -336,6 +346,8 @@ def read_control(w) -> Any:
         return w.value()
     if isinstance(w, QComboBox):
         return w.currentText()
+    if isinstance(w, QLineEdit) and w.echoMode() == QLineEdit.Password:
+        return w.text()
     if (isinstance(w, QWidget) and w.property("_field_key") is None
             and isinstance(w.layout(), QFormLayout)):
         result = {}
@@ -521,6 +533,7 @@ class _StructForm(QWidget):
         self.schema = schema
         self.level = level
         self.controls: dict = {}
+        self._labels: dict = {}
         data = data or {}
 
         self.setObjectName("array_editor_container")
@@ -538,6 +551,30 @@ class _StructForm(QWidget):
             ctrl.setToolTip(hint)
             layout.addRow(lbl, ctrl)
             self.controls[sdef.key] = ctrl
+            self._labels[sdef.key] = lbl
+
+        for sdef in schema:
+            if not sdef.visible_when:
+                continue
+            dependency_key = sdef.visible_when[0]
+            dependency = self.controls.get(dependency_key)
+            if not isinstance(dependency, QComboBox):
+                continue
+
+            def update_visibility(_value=None,
+                                 definition=sdef,
+                                 source=dependency):
+                current = source.currentText()
+                visible_values = definition.visible_when[1]
+                if isinstance(visible_values, (list, tuple, set)):
+                    visible = current in visible_values
+                else:
+                    visible = current == visible_values
+                self.controls[definition.key].setVisible(visible)
+                self._labels[definition.key].setVisible(visible)
+
+            dependency.currentTextChanged.connect(update_visibility)
+            update_visibility()
 
         _apply_container_style(self, level)
 
