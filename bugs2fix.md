@@ -382,5 +382,14 @@ TaskRunner.stop() 最长等待 30 秒并直接调用 thread.join()。若由 GUI 
 
 ## 其余目视发现bug
 
-- 设置的框颜色不能覆盖一圈
-- 颜色主题下执行按钮不能保持绿色
+- ✅设置的框颜色不能覆盖一圈
+- ✅颜色主题下执行按钮不能保持绿色
+- 报错：
+  [22:03:08] [INFO] [System] 全局设置加载完成 | debug_mode=True | language=zh_cn | theme=dark | max_parallel=4
+  [22:03:09] [INFO] [System] 主题切换耗时 470.9ms — emit_signal=187.7ms | title_bar=1.9ms | qss=259.8ms | refresh_icons=12.9ms | finally=7.2ms
+  [22:03:10] [INFO] [System] 主窗口构建完成 — 任务总数=4
+  [22:03:10] [INFO] [System] 载入机器模板 — 8 个, path=machines.json
+  qt.qpa.fonts: DirectWrite: CreateFontFaceFromHDC() failed (指示输入文件 (例如字体文件) 中的错误。) for QFontDef(Family="Fixedsys", stylename=Regular, pointsize=9, pixelsize=16, styleHint=5, weight=400, stretch=100, hintingPreference=0) LOGFONT("Fixedsys", lfWidth=0, lfHeight=-16) dpi=96
+  qt.qpa.fonts: DirectWrite: CreateFontFaceFromHDC() failed (指示输入文件 (例如字体文件) 中的错误。) for QFontDef(Family="Fixedsys", stylename=Bold, pointsize=9, pixelsize=16, styleHint=5, weight=700, stretch=100, hintingPreference=0) LOGFONT("Fixedsys", lfWidth=0, lfHeight=-16) dpi=96
+  [22:03:11] [INFO] [System] 应用启动完成 — 进入主事件循环
+  [22:03:20] [INFO] [Operator] 托盘操作 — 点击退出菜单 (active_tasks=0)

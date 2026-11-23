@@ -107,7 +107,8 @@ class SVGCheckBox(QCheckBox):
 
     原理：通过 QSS 把原生 indicator 设为透明无边框，再用 setIcon() 在文字左侧渲染
     checked.svg / unchecked.svg。SVG 中的 currentColor 会在加载时被替换为当前
-    应用主题 QSS 中定义的 QCheckBox color 值，跟随主题深浅变化。
+    应用主题颜色：未选中态使用 QCheckBox 文本色，选中态使用主题强调色（accent），
+    从而跟随主题深浅与主题颜色切换自动变化。
     """
 
     def __init__(self, text: str = "", parent=None):
@@ -146,12 +147,28 @@ class SVGCheckBox(QCheckBox):
 
         return self.palette().color(self.palette().ColorRole.WindowText)
 
+    def _accent_color(self) -> QColor:
+        """获取当前主题强调色（主题颜色），用于勾选状态的填充色。"""
+        try:
+            from ..theme import get_theme_manager
+            from ...utils.theme_palette import palette_for
+            theme_manager = get_theme_manager()
+            accent = palette_for(
+                theme_manager.current_theme,
+                theme_manager.current_theme_color).colors["accent"]
+            return QColor(accent)
+        except Exception:
+            return self._text_color()
+
     def _apply_icon(self):
         self.setIconSize(QSize(self._size, self._size))
         if not self.isEnabled():
             self.setIcon(_load_disabled_icon())
             return
-        color = self._text_color()
+        if self.isChecked():
+            color = self._accent_color()
+        else:
+            color = self._text_color()
         icon_name = "checked.svg" if self.isChecked() else "unchecked.svg"
         self.setIcon(_load_colored_icon(icon_name, color))
 
@@ -195,7 +212,10 @@ class SVGCheckBox(QCheckBox):
     def _on_toggle(self, checked: bool):
         if not self.isEnabled():
             return
-        color = self._text_color()
+        if checked:
+            color = self._accent_color()
+        else:
+            color = self._text_color()
         icon_name = "checked.svg" if checked else "unchecked.svg"
         self.setIcon(_load_colored_icon(icon_name, color))
 

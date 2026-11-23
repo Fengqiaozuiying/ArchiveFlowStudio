@@ -5,13 +5,14 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QTreeWidgetItem, QLabel, QHeaderView,
-                               QPushButton, QComboBox)
+                               QPushButton)
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtGui import QColor, QBrush
 from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import ModuleExecStatus, FolderOverallStatus
+from ..widgets.spinbox import NoWheelComboBox
 
 
 class TaskFilesTab(QWidget):
@@ -58,7 +59,7 @@ class TaskFilesTab(QWidget):
 
         toolbar = QHBoxLayout()
 
-        self.filter_combo = QComboBox()
+        self.filter_combo = NoWheelComboBox()
         self.filter_combo.addItems([
             self.tr("全部"),
             self.tr("等待中"),

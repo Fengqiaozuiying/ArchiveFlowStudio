@@ -135,7 +135,7 @@ _LIGHT_COLORS = {
     "status_countdown": "#3498db",
     "status_queued": "#5eaa83",
     "status_running": "#27ae60",
-    "status_pausing": "#8cb937",
+    "status_pausing": "#f39c12",
     "status_wait_resume": "#f1c40f",
     "status_stopping": "#e67e22",
     "status_completed": "#27ae60",
@@ -197,7 +197,7 @@ _DARK_COLORS = {
     "status_countdown": "#3498db",
     "status_queued": "#5eaa83",
     "status_running": "#27ae60",
-    "status_pausing": "#8cb937",
+    "status_pausing": "#f39c12",
     "status_wait_resume": "#f1c40f",
     "status_stopping": "#e67e22",
     "status_completed": "#27ae60",
@@ -247,12 +247,15 @@ def _contrast_text(background: str) -> str:
             > _contrast_ratio(background, "#ffffff") else "#ffffff")
 
 
-def _button_text_color(backgrounds: tuple[str, ...]) -> str:
-    candidates = ("#ffffff", "#1e1e1e")
-    return max(candidates,
-               key=lambda text: min(
-                   _contrast_ratio(background, text)
-                   for background in backgrounds))
+def _button_text_color(theme_color: ThemeColor) -> str:
+    """按钮文字/图标前景色：绛红、珊瑚、青岚为白色，苔青、琥珀为黑色。"""
+    return {
+        ThemeColor.GARNET: "#ffffff",
+        ThemeColor.CORAL: "#ffffff",
+        ThemeColor.AMBER: "#1e1e1e",
+        ThemeColor.MOSS: "#1e1e1e",
+        ThemeColor.YING: "#ffffff",
+    }[theme_color]
 
 
 _THEME_ACCENTS = {
@@ -321,8 +324,7 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
     colors["settings_button"] = accent
     colors["settings_button_hover"] = colors["accent_hover"]
     colors["settings_button_pressed"] = colors["accent_pressed"]
-    button_text = _button_text_color(
-        (accent, colors["accent_hover"], colors["accent_pressed"]))
+    button_text = _button_text_color(theme_color)
     colors["primary_button_text"] = button_text
     colors["settings_button_text"] = button_text
     for token in ("status_success", "status_countdown", "status_queued",

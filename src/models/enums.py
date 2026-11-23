@@ -13,7 +13,7 @@ class TaskStatus(Enum):
     QUEUED = "queued"  # 并行队列中, 等待执行槽位空闲 (◉ 外圈圆滑中间, 快速闪烁)
     PENDING = "pending"  # 启动后等待线程初始化
     RUNNING = "running"  # 正常运行中 (绿色常亮点, 橘黄暂停图标)
-    PAUSING = "pausing"  # 暂停请求已发出, 当前模块完成后暂停 (绿色闪烁点)
+    PAUSING = "pausing"  # 暂停请求已发出, 当前模块完成后暂停 (橙色闪烁点)
     WAITING_RESUME = "wait_resume"  # 已暂停, 等待继续 (蓝色常亮点, 恢复三角图标)
     STOPPING = "stopping"  # 停止请求已发出, 正在强制停止 (红色闪烁点)
     COMPLETED = "completed"  # 单次执行完成 或 循环正常完成 (灰色点)
@@ -46,7 +46,7 @@ class TaskStatus(Enum):
             TaskStatus.QUEUED: "#5eaa83",
             TaskStatus.PENDING: "#5eaa83",
             TaskStatus.RUNNING: "#27ae60",
-            TaskStatus.PAUSING: "#8cb937",
+            TaskStatus.PAUSING: "#f39c12",
             TaskStatus.WAITING_RESUME: "#f1c40f",
             TaskStatus.STOPPING: "#e67e22",
             TaskStatus.COMPLETED: "#27ae60",

@@ -97,6 +97,10 @@ QLineEdit, QTextEdit, QPlainTextEdit {
     color: #cccccc;
 }
 
+QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover {
+    background-color: #2d2d2d;
+}
+
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
     border-color: #007acc;
 }
@@ -130,6 +134,10 @@ QComboBox {
 }
 
 QComboBox:hover {
+    background-color: #2d2d2d;
+}
+
+QComboBox:focus {
     border-color: #007acc;
 }
 
@@ -137,10 +145,6 @@ QComboBox:disabled {
     color: #666666;
     background-color: #252526;
     border-color: #2d2d2d;
-}
-
-QComboBox:disabled::drop-down {
-    border-left-color: #2d2d2d;
 }
 
 QComboBox::drop-down {
@@ -156,10 +160,24 @@ QComboBox::down-arrow {
 
 QComboBox QAbstractItemView {
     background-color: #1e1e1e;
-    border: 1px solid #3c3c3c;
+    border: 1px solid #007acc;
     color: #cccccc;
     selection-background-color: #094771;
+    selection-color: #ffffff;
     outline: none;
+}
+
+QComboBox QAbstractItemView::item {
+    padding: 6px 12px;
+}
+
+QComboBox QAbstractItemView::item:hover {
+    background-color: #2d2d2d;
+}
+
+QComboBox QAbstractItemView::item:selected {
+    background-color: #094771;
+    color: #ffffff;
 }
 
 /* ========== 进度条 ========== */
@@ -246,13 +264,14 @@ QCheckBox:disabled::indicator:checked {
 QGroupBox {
     border: 1px solid #3c3c3c;
     border-radius: @control_radius@;
-    margin-top: 12px;
+    margin-top: 8px;
     padding-top: 12px;
 }
 
 QGroupBox::title {
     color: #cccccc;
     padding: 0 8px;
+    subcontrol-origin: margin;
 }
 
 /* ========== 标签页 ========== */
@@ -364,6 +383,10 @@ QSpinBox, QDoubleSpinBox {
     padding: @control_padding@;
 }
 
+QSpinBox:hover, QDoubleSpinBox:hover {
+    background-color: #2d2d2d;
+}
+
 QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: #007acc;
 }
@@ -395,12 +418,16 @@ QDoubleSpinBox::up-button:pressed, QDoubleSpinBox::down-button:pressed {
 QSpinBox::up-button, QDoubleSpinBox::up-button {
     subcontrol-origin: border;
     subcontrol-position: top right;
+    margin-top: 1px;
+    margin-right: 1px;
     border-top-right-radius: 3px;
 }
 
 QSpinBox::down-button, QDoubleSpinBox::down-button {
     subcontrol-origin: border;
     subcontrol-position: bottom right;
+    margin-right: 1px;
+    margin-bottom: 1px;
     border-bottom-right-radius: 3px;
 }
 
@@ -424,7 +451,7 @@ QGroupBox#section_group {
     background-color: #181818;
     border: 1px solid #3c3c3c;
     border-radius: 8px;
-    margin-top: 14px;
+    margin-top: 8px;
     padding: 14px 12px 12px 12px;
 }
 
@@ -440,7 +467,7 @@ QGroupBox#module_group {
     background-color: #1e1e1e;
     border: 1px solid #3c3c3c;
     border-radius: 8px;
-    margin-top: 14px;
+    margin-top: 8px;
     padding: 14px 12px 12px 12px;
 }
 
@@ -456,7 +483,7 @@ QGroupBox#sub_card {
     background-color: #252526;
     border: 1px solid #3c3c3c;
     border-radius: 6px;
-    margin-top: 10px;
+    margin-top: 8px;
     padding: 10px 10px 10px 10px;
 }
 
@@ -642,7 +669,7 @@ QScrollArea#settings_scroll {
 }
 
 QScrollArea#settings_scroll QScrollBar:vertical {
-    background-color: #1e1e1e;
+    background-color: transparent;
     width: 14px;
     margin: 0;
 }
@@ -666,10 +693,12 @@ QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
 
 QScrollArea#settings_scroll QScrollBar::add-line:vertical {
     image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
+    border-bottom-right-radius: @control_radius@;
 }
 
 QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
     image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
+    border-top-right-radius: @control_radius@;
 }
 
 QScrollArea#settings_scroll QScrollBar::add-line:vertical:hover,
@@ -685,7 +714,8 @@ QScrollArea#settings_scroll QScrollBar::sub-page:vertical {
 /* ========== 全局设置 - 滚动区 ========== */
 QScrollArea#settings_tab_scroll QScrollBar:vertical,
 QScrollArea#module_defaults_scroll QScrollBar:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar:vertical,
+QTextBrowser#help_browser QScrollBar:vertical {
     background-color: transparent;
     width: 14px;
     margin: 0;
@@ -693,7 +723,8 @@ QPlainTextEdit#module_info_scroll QScrollBar:vertical {
 
 QScrollArea#settings_tab_scroll QScrollBar::handle:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::handle:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::handle:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar::handle:vertical,
+QTextBrowser#help_browser QScrollBar::handle:vertical {
     background-color: #3c3c3c;
     border-radius: @control_radius@;
     min-height: 30px;
@@ -702,7 +733,8 @@ QPlainTextEdit#module_info_scroll QScrollBar::handle:vertical {
 
 QScrollArea#settings_tab_scroll QScrollBar::handle:vertical:hover,
 QScrollArea#module_defaults_scroll QScrollBar::handle:vertical:hover,
-QPlainTextEdit#module_info_scroll QScrollBar::handle:vertical:hover {
+QPlainTextEdit#module_info_scroll QScrollBar::handle:vertical:hover,
+QTextBrowser#help_browser QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
 }
 
@@ -711,20 +743,24 @@ QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::sub-line:vertical,
 QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical,
+QTextBrowser#help_browser QScrollBar::add-line:vertical,
+QTextBrowser#help_browser QScrollBar::sub-line:vertical {
     height: 14px;
     background-color: #252526;
 }
 
 QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical,
+QTextBrowser#help_browser QScrollBar::add-line:vertical {
     image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
 }
 
 QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::sub-line:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical,
+QTextBrowser#help_browser QScrollBar::sub-line:vertical {
     image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
 }
 
@@ -733,7 +769,9 @@ QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical:hover,
 QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical:hover,
 QScrollArea#module_defaults_scroll QScrollBar::sub-line:vertical:hover,
 QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical:hover,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical:hover {
+QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical:hover,
+QTextBrowser#help_browser QScrollBar::add-line:vertical:hover,
+QTextBrowser#help_browser QScrollBar::sub-line:vertical:hover {
     background-color: #3c3c3c;
 }
 
@@ -742,7 +780,9 @@ QScrollArea#settings_tab_scroll QScrollBar::sub-page:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::add-page:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::sub-page:vertical,
 QPlainTextEdit#module_info_scroll QScrollBar::add-page:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-page:vertical {
+QPlainTextEdit#module_info_scroll QScrollBar::sub-page:vertical,
+QTextBrowser#help_browser QScrollBar::add-page:vertical,
+QTextBrowser#help_browser QScrollBar::sub-page:vertical {
     background: transparent;
 }
 

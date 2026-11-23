@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea,
 
 from ...models.enums import TaskStatus
 from ...network.lan_sharing import LanSharingService
+from ...utils.constants import (STATUS_BLINK_DIM_OPACITY,
+                                STATUS_BLINK_INTERVAL_MS)
 from ...utils.theme_palette import DISK_CAPACITY_COLORS
 
 PEER_NAME_WIDTH = 65
@@ -298,9 +300,9 @@ class UsageMetricRow(QWidget):
             f"color: {status.dot_color()}; font-size: 12px;")
         blink_mode = status.dot_blink()
         if blink_mode == "fast":
-            self._status_blink_timer.start(400)
+            self._status_blink_timer.start(STATUS_BLINK_INTERVAL_MS)
         elif blink_mode == "slow":
-            self._status_blink_timer.start(800)
+            self._status_blink_timer.start(STATUS_BLINK_INTERVAL_MS * 2)
 
     def _toggle_task_status_blink(self):
         if self._task_status is None:
@@ -308,7 +310,7 @@ class UsageMetricRow(QWidget):
         self._status_blink_on = not self._status_blink_on
         color = self._task_status.dot_color()
         if not self._status_blink_on:
-            color = self._hex_to_rgba(color, 0.15)
+            color = self._hex_to_rgba(color, STATUS_BLINK_DIM_OPACITY)
         self._task_status_dot.setText(self._task_status.dot_symbol())
         self._task_status_dot.setStyleSheet(
             f"color: {color}; font-size: 12px;")

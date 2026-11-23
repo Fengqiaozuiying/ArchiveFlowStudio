@@ -77,6 +77,7 @@ class ControlEvent:
         """请求暂停 — 当前模块完成后生效。如果已停止则返回 False。"""
         if self._stop_requested.is_set():
             return False
+        self._resume_event.clear()
         self._pause_requested.set()
         return True
 

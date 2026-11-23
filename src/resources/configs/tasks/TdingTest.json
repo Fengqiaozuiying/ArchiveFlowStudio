@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "task_id": "t_bd92fd85",
   "task_name": "TdingTest",
   "schedule_time": 60,
@@ -10,46 +11,49 @@
   "list_depth": 6,
   "modules": {
     "Test_Module": {
-      "enabled": false,
-      "scan_duration_seconds": "5",
-      "process_duration_seconds": "10",
-      "tick_interval": "0.15",
-      "scan_max_children": 20,
-      "simulate_error_count": 0,
+      "enabled": true,
+      "tick_interval": 0.15,
       "force_result": "success",
+      "scan_duration_seconds": 5.0,
+      "scan_max_children": 20,
+      "process_duration_seconds": 10.0,
+      "simulate_error_count": 0,
       "on_failure": "continue"
     },
     "File_Handler": {
-      "enabled": false,
-      "tasks": {
-        "markDepth": 1,
-        "task_lists": [
-          {
-            "name": "BigQuery",
-            "action": "copy",
-            "remaining": 3600,
-            "matchs": [
-              "",
-              "([^\\s]+\\.csv)$"
-            ],
-            "targetDir": "C:/Users/tding1/Downloads/First OFF check"
-          }
-        ]
-      },
+      "enabled": true,
       "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [
+        {
+          "name": "",
+          "action": "copy",
+          "remaining": 0,
+          "matchs": [
+            ""
+          ],
+          "targetProtocol": "本地",
+          "targetDir": "C:/Users/tding1/Downloads/First OFF check",
+          "remoteHost": "",
+          "remotePort": 0,
+          "remoteUser": "",
+          "remotePassword": "",
+          "remoteKnownHosts": "C:\\Users\\tding1\\.ssh\\known_hosts",
+          "remotePath": "",
+          "verify": true
+        }
+      ],
       "on_failure": "continue"
     },
     "Image_Compressor": {
       "enabled": false,
-      "tasks": {
-        "markDepth": 0,
-        "task_lists": []
-      },
       "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
       "on_failure": "continue"
     },
     "File_Archiver": {
-      "enabled": true,
+      "enabled": false,
       "target_directory": "",
       "save_depth": 4,
       "time_threshold": 100,
@@ -60,9 +64,7 @@
       "compression_engine": "auto",
       "seven_zip_path": "C:/Program Files/7-Zip/7z.exe",
       "name_separator": "_",
-      "name_include_timestamp": true,
       "name_timestamp_format": "%y%m%d%H%M%S",
-      "name_timestamp_separator": "-",
       "require_success_from": [
         "File_Handler"
       ],
@@ -87,5 +89,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-16T12:10:17.072187"
+  "last_run_end_time": "2026-11-23T17:21:10.737103"
 }

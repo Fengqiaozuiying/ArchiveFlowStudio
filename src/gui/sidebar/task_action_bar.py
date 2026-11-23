@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal, Qt, QSize, QTimer, QPropertyAnimation, QEasingCurve, QEvent
+from PySide6.QtCore import Signal, Qt, QSize, QTimer, QEvent
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QByteArray
 
 from src.utils.logger import get_logger
+from ...utils.constants import STATUS_BLINK_DIM_OPACITY, STATUS_BLINK_INTERVAL_MS
 from ...utils.path_utils import get_icons_dir
 
 logger = get_logger(__name__)
@@ -34,8 +35,11 @@ class TaskActionButton(QPushButton):
         self._task_svg_path = None
         self._group_svg_path = None
         self._current_context = "task"
-        self._opacity_anim = None
         self._opacity_effect = None
+        self._blink_on = True
+        self._blink_timer = QTimer(self)
+        self._blink_timer.setInterval(STATUS_BLINK_INTERVAL_MS)
+        self._blink_timer.timeout.connect(self._toggle_blink)
 
         self.setFixedSize(36, 34)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
@@ -93,30 +97,25 @@ class TaskActionButton(QPushButton):
     def start_blink(self):
         if self._opacity_effect is None:
             self._opacity_effect = QGraphicsOpacityEffect(self)
-            self._opacity_effect.setOpacity(1.0)
             self.setGraphicsEffect(self._opacity_effect)
-
-        if self._opacity_anim is not None:
-            self._opacity_anim.stop()
-
-        self._opacity_anim = QPropertyAnimation(self._opacity_effect,
-                                                b"opacity")
-        self._opacity_anim.setDuration(500)
-        self._opacity_anim.setStartValue(1.0)
-        self._opacity_anim.setKeyValueAt(0.5, 0.2)
-        self._opacity_anim.setEndValue(1.0)
-        self._opacity_anim.setLoopCount(-1)
-        self._opacity_anim.setEasingCurve(QEasingCurve.InOutSine)
-        self._opacity_anim.start()
+        self._blink_on = True
+        self._opacity_effect.setOpacity(1.0)
+        self._blink_timer.start()
 
     def stop_blink(self):
-        if self._opacity_anim is not None:
-            self._opacity_anim.stop()
-            self._opacity_anim = None
+        self._blink_timer.stop()
+        self._blink_on = True
         if self._opacity_effect is not None:
             self._opacity_effect.setOpacity(1.0)
             self.setGraphicsEffect(None)
             self._opacity_effect = None
+
+    def _toggle_blink(self):
+        if self._opacity_effect is None:
+            return
+        self._blink_on = not self._blink_on
+        opacity = 1.0 if self._blink_on else STATUS_BLINK_DIM_OPACITY
+        self._opacity_effect.setOpacity(opacity)
 
 
 class TaskActionBar(QWidget):

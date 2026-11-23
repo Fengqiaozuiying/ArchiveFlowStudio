@@ -40,6 +40,10 @@ DATE_FORMAT = "%Y-%m-%d"
 LOG_TIME_FORMAT = "%H:%M:%S"
 FILE_TIME_FORMAT = "%y%m%d%H%M%S"
 
+# ============ 状态闪烁 ============
+STATUS_BLINK_INTERVAL_MS = 400
+STATUS_BLINK_DIM_OPACITY = 0.15
+
 # ============ 日志 ============
 LOG_DIR_NAME = "Logs"
 LOG_MAX_BYTES = 10 * MB

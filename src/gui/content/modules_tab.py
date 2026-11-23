@@ -185,8 +185,9 @@ class ModuleEditPage(_ModulePageBase):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        self._save_edit_btn = QPushButton(self.tr("保存模块设置"))
+        self._save_edit_btn = QPushButton("  " + self.tr("保存模块设置"))
         self._save_edit_btn.setMinimumHeight(36)
+        self._save_edit_btn.setIconSize(QSize(20, 20))
         self._save_edit_btn.setStyleSheet(
             "QPushButton { padding: 6px 24px; font-weight: bold; }")
         self._save_edit_btn.clicked.connect(self._save_edit)
@@ -205,6 +206,7 @@ class ModuleEditPage(_ModulePageBase):
         self._action_icon_buttons = (
             (self._install_btn, "content/modules_install.svg"),
             (self._uninstall_btn, "content/modules_uninstall.svg"),
+            (self._save_edit_btn, "content/modules_save.svg"),
         )
         install_row.addStretch()
         layout.addLayout(install_row)
@@ -235,37 +237,39 @@ class ModuleEditPage(_ModulePageBase):
         self._info_label.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._info_label.setFrameShape(QFrame.NoFrame)
         info_font = self._info_label.font()
+        info_font.setFamily("Consolas")
         info_font.setPixelSize(12)
         self._info_label.setFont(info_font)
         self._info_label.document().setDocumentMargin(0)
         line_height = QFontMetrics(info_font).lineSpacing()
         self._info_label.setFixedHeight(line_height * 8 + 2)
         info_layout.addWidget(self._info_label)
-        info_box.setFixedHeight(
-            self._info_label.height() + info_layout.contentsMargins().top() +
-            info_layout.contentsMargins().bottom() +
-            QFontMetrics(info_box.font()).lineSpacing() + 8)
+        info_box.setFixedHeight(self._info_label.height() +
+                                info_layout.contentsMargins().top() +
+                                info_layout.contentsMargins().bottom() +
+                                QFontMetrics(info_box.font()).lineSpacing() +
+                                8)
         v.addWidget(info_box)
         return w
 
     def _apply_info_theme(self, theme):
         from ..theme import get_theme_manager
-        colors = palette_for(
-            theme, get_theme_manager().current_theme_color).colors
+        colors = palette_for(theme,
+                             get_theme_manager().current_theme_color).colors
         color = colors["text"]
         self._info_label.setStyleSheet(
             f"QPlainTextEdit {{ color: {color}; font-size: 12px; "
             "background: transparent; border: none; }")
         from ...utils.icon_loader import get_icon_loader
         loader = get_icon_loader()
-        icon_color = colors["icon_normal"]
-        for button, icon_path in (
-                self._move_icon_buttons + self._action_icon_buttons):
+        icon_color = colors["primary_button_text"]
+        for button, icon_path in (self._move_icon_buttons +
+                                  self._action_icon_buttons):
             icon = loader.get_colored_icon(icon_path, icon_color, 20)
-            disabled_icon = loader.get_colored_icon(
-                icon_path, colors["disabled_text"], 20)
-            icon.addPixmap(disabled_icon.pixmap(QSize(20, 20)),
-                           QIcon.Disabled)
+            disabled_icon = loader.get_colored_icon(icon_path,
+                                                    colors["disabled_text"],
+                                                    20)
+            icon.addPixmap(disabled_icon.pixmap(QSize(20, 20)), QIcon.Disabled)
             button.setIcon(icon)
 
     def _build_right(self) -> QWidget:
@@ -615,17 +619,17 @@ class ModuleEditPage(_ModulePageBase):
         reply = QMessageBox.warning(
             self,
             self.tr("信任插件代码"),
-            self.tr(
-                "该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。\n\n请仅安装来自可信来源的模块。是否继续？"
-            ),
+            self.
+            tr("该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。\n\n请仅安装来自可信来源的模块。是否继续？"
+               ),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
         if reply != QMessageBox.Yes:
             return
 
-        ok, msg, mod_name = self._registry.install_module(
-            archive, trusted=True)
+        ok, msg, mod_name = self._registry.install_module(archive,
+                                                          trusted=True)
         if ok:
             if mod_name:
                 display_name = self._registry.get(mod_name).display_name
@@ -633,23 +637,19 @@ class ModuleEditPage(_ModulePageBase):
                 installed_count, separator, skipped_text = (
                     dependency_stats.partition(" 个，跳过："))
                 skipped_suffix = " 个。"
-                skipped_count = (
-                    skipped_text[:-len(skipped_suffix)]
-                    if skipped_text.endswith(skipped_suffix) else "")
+                skipped_count = (skipped_text[:-len(skipped_suffix)] if
+                                 skipped_text.endswith(skipped_suffix) else "")
                 if (separator and installed_count.isdigit()
                         and skipped_count.isdigit()):
                     success_message = translate(
-                        "ModuleEditPage",
-                        "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。",
+                        "ModuleEditPage", "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。",
                         display_name, installed_count, skipped_count)
                 else:
-                    success_message = translate(
-                        "ModuleEditPage",
-                        "模块 %1 安装成功。", display_name)
+                    success_message = translate("ModuleEditPage",
+                                                "模块 %1 安装成功。", display_name)
             else:
                 success_message = translate("ModuleEditPage", "安装成功。")
-            QMessageBox.information(self, self.tr("安装成功"),
-                                    success_message)
+            QMessageBox.information(self, self.tr("安装成功"), success_message)
             ModuleRegistry.invalidate_cache()
             self._registry.discover()
             self.refresh_all()
@@ -710,6 +710,21 @@ class ModuleDefaultsPage(_ModulePageBase):
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(task_controller, parent)
         self._setup_ui()
+        theme_manager = get_theme_manager()
+        theme_manager.theme_changed.connect(self._apply_save_icon_theme)
+        self._apply_save_icon_theme(theme_manager.current_theme)
+
+    def _apply_save_icon_theme(self, theme):
+        colors = palette_for(theme,
+                             get_theme_manager().current_theme_color).colors
+        from ...utils.icon_loader import get_icon_loader
+        loader = get_icon_loader()
+        icon = loader.get_colored_icon("content/modules_save.svg",
+                                       colors["primary_button_text"], 20)
+        disabled_icon = loader.get_colored_icon("content/modules_save.svg",
+                                                colors["disabled_text"], 20)
+        icon.addPixmap(disabled_icon.pixmap(QSize(20, 20)), QIcon.Disabled)
+        self._save_btn.setIcon(icon)
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -740,8 +755,9 @@ class ModuleDefaultsPage(_ModulePageBase):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        self._save_btn = QPushButton(self.tr("保存默认配置"))
+        self._save_btn = QPushButton("  " + self.tr("保存默认配置"))
         self._save_btn.setMinimumHeight(36)
+        self._save_btn.setIconSize(QSize(20, 20))
         self._save_btn.setStyleSheet(
             "QPushButton { padding: 6px 24px; font-weight: bold; }")
         self._save_btn.clicked.connect(self._save_defaults)

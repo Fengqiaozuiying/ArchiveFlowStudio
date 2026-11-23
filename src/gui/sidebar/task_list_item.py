@@ -4,11 +4,13 @@
 """
 
 from PySide6.QtWidgets import (QApplication, QWidget, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QSizePolicy)
+                               QLineEdit, QPushButton, QSizePolicy,
+                               QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QSize, QTimer, QEvent, QPoint
 from PySide6.QtGui import QColor, QIcon, QKeyEvent
 
 from ...models.enums import TaskStatus
+from ...utils.constants import STATUS_BLINK_DIM_OPACITY, STATUS_BLINK_INTERVAL_MS
 from ...utils.icon_loader import get_icon_loader
 
 INDENT_WIDTH = 20
@@ -63,8 +65,8 @@ class TaskListItem(QWidget):
         self._icon_blink_timer = QTimer(self)
         self._icon_blink_timer.timeout.connect(self._toggle_blink_icon)
         self._icon_blink_on = True
+        self._icon_blink_effect = None
         self._current_pixmap = None
-        self._idle_pixmap = None
 
         self.setObjectName("task_list_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -236,13 +238,6 @@ class TaskListItem(QWidget):
             self.icon_label.setStyleSheet("font-size: 14px; color: #cccccc;")
             self.icon_label.setFixedWidth(20)
 
-        idle_icon = loader.get_task_icon("idle", self._icon_size)
-        if not idle_icon.isNull():
-            self._idle_pixmap = idle_icon.pixmap(self._icon_size,
-                                                 self._icon_size)
-        else:
-            self._idle_pixmap = None
-
         clickable_states = ("idle", "countdown", "running", "pausing",
                             "wait_resume", "stopping", "completed", "failed",
                             "interrupted")
@@ -279,23 +274,32 @@ class TaskListItem(QWidget):
 
         blink_mode = self._status.dot_blink()
         if blink_mode == "fast":
-            self._blink_timer.start(400)
+            self._blink_timer.start(STATUS_BLINK_INTERVAL_MS)
         elif blink_mode == "slow":
-            self._blink_timer.start(800)
+            self._blink_timer.start(STATUS_BLINK_INTERVAL_MS * 2)
 
     def _update_icon_blink(self):
         self._icon_blink_timer.stop()
         self._icon_blink_on = True
+        if self._icon_blink_effect is not None:
+            self._icon_blink_effect.setOpacity(1.0)
+            self.icon_label.setGraphicsEffect(None)
+            self._icon_blink_effect = None
         if self.is_home or self.is_settings:
             return
-        if self._current_pixmap:
-            self.icon_label.setPixmap(self._current_pixmap)
 
         blink_mode = self._status.dot_blink()
         if blink_mode == "fast":
-            self._icon_blink_timer.start(400)
+            self._start_icon_blink(STATUS_BLINK_INTERVAL_MS)
         elif blink_mode == "slow":
-            self._icon_blink_timer.start(800)
+            self._start_icon_blink(STATUS_BLINK_INTERVAL_MS * 2)
+
+    def _start_icon_blink(self, interval_ms: int):
+        effect = QGraphicsOpacityEffect(self.icon_label)
+        effect.setOpacity(1.0)
+        self.icon_label.setGraphicsEffect(effect)
+        self._icon_blink_effect = effect
+        self._icon_blink_timer.start(interval_ms)
 
     @staticmethod
     def _hex_to_rgba(hex_color: str, alpha: float) -> str:
@@ -311,20 +315,18 @@ class TaskListItem(QWidget):
         if self._dot_blink_on:
             color = self._dot_color
         else:
-            color = self._hex_to_rgba(self._dot_color, 0.15)
+            color = self._hex_to_rgba(
+                self._dot_color, STATUS_BLINK_DIM_OPACITY)
         self.status_dot.setText(symbol)
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 12px;")
 
     def _toggle_blink_icon(self):
-        self._icon_blink_on = not self._icon_blink_on
-        if self.is_home or self.is_settings:
+        if self._icon_blink_effect is None:
             return
-        if self._icon_blink_on:
-            if self._current_pixmap:
-                self.icon_label.setPixmap(self._current_pixmap)
-        else:
-            if self._idle_pixmap:
-                self.icon_label.setPixmap(self._idle_pixmap)
+        self._icon_blink_on = not self._icon_blink_on
+        opacity = (1.0 if self._icon_blink_on else
+                   STATUS_BLINK_DIM_OPACITY)
+        self._icon_blink_effect.setOpacity(opacity)
 
     def _update_countdown(self):
         should_show = (self._status == TaskStatus.COUNTDOWN

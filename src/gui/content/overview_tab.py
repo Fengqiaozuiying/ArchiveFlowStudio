@@ -16,6 +16,7 @@ from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 from ...models.settings import ThemeMode
 from ...gui.theme import get_theme_manager
+from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import palette_for
@@ -291,9 +292,9 @@ class _TaskRow(QFrame):
         self._icon_blink_on = True
         blink_mode = status.dot_blink()
         if blink_mode == "fast":
-            self._icon_blink_timer.start(400)
+            self._icon_blink_timer.start(STATUS_BLINK_INTERVAL_MS)
         elif blink_mode == "slow":
-            self._icon_blink_timer.start(800)
+            self._icon_blink_timer.start(STATUS_BLINK_INTERVAL_MS * 2)
 
     def _toggle_blink_icon(self):
         self._icon_blink_on = not self._icon_blink_on

@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer, QEvent
 from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction, QFontMetrics
 
 from ...models.enums import TaskStatus
+from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 
 COLLAPSE_ICON_SIZE = 14
 INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
@@ -17,7 +18,7 @@ NAME_MIN_WIDTH = 24
 
 STATUS_ORDER = [
     "#27ae60",
-    "#8cb937",
+    "#f39c12",
     "#f1c40f",
     "#e67e22",
     "#3498db",
@@ -256,7 +257,8 @@ class TaskGroupItem(QWidget):
             if blink_mode != "none":
                 timer = QTimer(self)
                 timer.timeout.connect(lambda e=entry: self._toggle_dot(e))
-                interval = 400 if blink_mode == "fast" else 800
+                interval = (STATUS_BLINK_INTERVAL_MS if blink_mode == "fast"
+                            else STATUS_BLINK_INTERVAL_MS * 2)
                 timer.start(interval)
                 entry["timer"] = timer
 
@@ -333,7 +335,7 @@ class TaskGroupItem(QWidget):
 
         if any(st.dot_blink() != "none" and status_counts.get(st, 0) > 0
                for st in _STATUS_DETAIL_ORDER):
-            self._summary_blink_timer.start(400)
+            self._summary_blink_timer.start(STATUS_BLINK_INTERVAL_MS)
 
     def _toggle_summary_blink(self):
         self._summary_blink_on = not self._summary_blink_on

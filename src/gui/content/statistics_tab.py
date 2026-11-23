@@ -11,7 +11,7 @@
 
 from typing import Optional, List
 
-from PySide6.QtCore import Qt, QEvent, Signal
+from PySide6.QtCore import Qt, QEvent, QSize, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame,
@@ -31,6 +31,7 @@ from ...models.module_statistics import ModuleStatistics
 from ...models.statistics import StatisticsManager
 from ...models.settings import ThemeColor, ThemeMode
 from ..theme import get_theme_manager
+from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import palette_for
 
 
@@ -175,6 +176,7 @@ class StatisticsTab(QWidget):
         self._setup_ui()
         self._load_data()
         self._update_buttons()
+        self._equalize_action_buttons()
 
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
         self._task_controller.statistics_updated.connect(self.refresh)
@@ -194,13 +196,15 @@ class StatisticsTab(QWidget):
         header.addWidget(self._title)
         header.addStretch()
 
-        self._reset_btn = QPushButton(self.tr("重置"))
+        self._reset_btn = QPushButton("  " + self.tr("重置"))
         self._reset_btn.setMinimumHeight(34)
+        self._reset_btn.setIconSize(QSize(18, 18))
         self._reset_btn.clicked.connect(self._on_reset)
         header.addWidget(self._reset_btn)
 
-        self._delete_btn = QPushButton(self.tr("删除记录"))
+        self._delete_btn = QPushButton("  " + self.tr("删除记录"))
         self._delete_btn.setMinimumHeight(34)
+        self._delete_btn.setIconSize(QSize(18, 18))
         self._delete_btn.clicked.connect(self._on_delete)
         header.addWidget(self._delete_btn)
         layout.addLayout(header)
@@ -265,10 +269,10 @@ class StatisticsTab(QWidget):
                 "gridline-color: #e8e8e8;",
                 f"gridline-color: {colors['border']};")
         if theme_manager.current_theme_color != ThemeColor.NONE:
-            table_style = table_style.replace(
-                "rgba(0, 122, 204, 0.3)", colors["selection"])
-            table_style = table_style.replace(
-                "rgba(0, 122, 204, 0.15)", colors["selection"])
+            table_style = table_style.replace("rgba(0, 122, 204, 0.3)",
+                                              colors["selection"])
+            table_style = table_style.replace("rgba(0, 122, 204, 0.15)",
+                                              colors["selection"])
             table_style = table_style.replace(
                 "selection-color: #ffffff;",
                 f"selection-color: {colors['selection_text']};")
@@ -278,17 +282,43 @@ class StatisticsTab(QWidget):
         self._table.setStyleSheet(table_style)
         self._empty_label.setStyleSheet(
             _EMPTY_STYLE_DARK if dark else _EMPTY_STYLE_LIGHT)
-        action_style = _ACTION_BTN_STYLE_DARK if dark else _ACTION_BTN_STYLE_LIGHT
-        if not dark:
-            action_style = action_style.replace(
-                "#e8e8e8", colors["surface"]).replace(
-                "#d0d0d0", colors["border"]).replace(
-                "#333333", colors["text"])
+        action_style = f"""
+            QPushButton {{
+                background-color: {colors["primary_button"]};
+                color: {colors["primary_button_text"]};
+                border: none;
+                border-radius: 4px;
+                padding: 6px 18px;
+                font-size: 13px;
+                font-weight: bold;
+            }}
+            QPushButton:hover {{ background-color: {colors["primary_button_hover"]}; }}
+            QPushButton:pressed {{ background-color: {colors["primary_button_pressed"]}; }}
+            QPushButton:disabled {{
+                background-color: {colors["disabled_accent"]};
+                color: {colors["disabled_text"]};
+            }}
+        """
         self._reset_btn.setStyleSheet(action_style)
         self._delete_btn.setStyleSheet(action_style)
 
+        loader = get_icon_loader()
+        self._reset_btn.setIcon(
+            loader.get_colored_icon("content/home_empdata.svg",
+                                    colors["primary_button_text"], 18))
+        self._delete_btn.setIcon(
+            loader.get_colored_icon("content/home_deldata.svg",
+                                    colors["primary_button_text"], 18))
+
     def _on_theme_changed(self, _theme):
         self._apply_theme()
+        self._equalize_action_buttons()
+
+    def _equalize_action_buttons(self):
+        width = max(self._reset_btn.sizeHint().width(),
+                    self._delete_btn.sizeHint().width()) + 16
+        self._reset_btn.setFixedWidth(width)
+        self._delete_btn.setFixedWidth(width)
 
     # ------------------------------------------------------------------
     # 数据加载
@@ -430,11 +460,12 @@ class StatisticsTab(QWidget):
                 self.tr("统计模块每次运行的成功/失败/跳过等数量。"
                         "卸载模块后记录不会消失，可删除历史记录。"
                         "已安装模块仅允许重置，未安装模块可删除记录。"))
-            self._reset_btn.setText(self.tr("重置"))
-            self._delete_btn.setText(self.tr("删除记录"))
+            self._reset_btn.setText("  " + self.tr("重置"))
+            self._delete_btn.setText("  " + self.tr("删除记录"))
             self._empty_label.setText(self.tr("暂无统计数据"))
             self._table.setHorizontalHeaderLabels(
                 [self.tr(_COL_HEADERS[c]) for c in _COLUMNS])
+            self._equalize_action_buttons()
 
 
 _HINT_QSS = """

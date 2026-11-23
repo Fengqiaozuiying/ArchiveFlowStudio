@@ -7,13 +7,13 @@ import json
 from typing import Callable
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-                               QLabel, QComboBox, QGroupBox, QGridLayout,
-                               QPushButton, QMessageBox, QSizePolicy,
-                               QLineEdit, QFileDialog)
+                               QLabel, QGroupBox, QGridLayout, QPushButton,
+                               QMessageBox, QSizePolicy, QLineEdit,
+                               QFileDialog)
 from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 
-from ..widgets.spinbox import NoWheelSpinBox
+from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
 from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
                                 Language, StartupPage)
@@ -67,6 +67,7 @@ class SettingsTab(QWidget):
 
         get_theme_manager().theme_changed.connect(self._on_app_theme_changed)
         self._update_save_btn_style()
+        self._refresh_log_dir_icons()
 
     def _register_hint(self, widget, get_text: Callable[[], str]):
         self._hint_map[widget] = get_text
@@ -140,15 +141,16 @@ class SettingsTab(QWidget):
         bottom_bar.setFixedHeight(72)
         bottom_bar.setStyleSheet("background-color: transparent;")
         bar_layout = QHBoxLayout(bottom_bar)
-        bar_layout.setContentsMargins(0, 4, 25, 4)
+        bar_layout.setContentsMargins(8, 4, 25, 4)
         bar_layout.setSpacing(0)
 
         # 提示框
         self.hint_group = QGroupBox(self.tr("提示"))
         self.hint_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.hint_group.setFixedHeight(64)
         self._update_hint_style()
         hint_layout = QVBoxLayout(self.hint_group)
-        hint_layout.setContentsMargins(8, 14, 8, 8)
+        hint_layout.setContentsMargins(8, 0, 8, 8)
 
         self.hint_label = QLabel(self.tr("将鼠标悬停在设置项上方以获取提示"))
         self.hint_label.setStyleSheet("""
@@ -159,18 +161,20 @@ class SettingsTab(QWidget):
             }
         """)
         self.hint_label.setWordWrap(True)
+        self.hint_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self.hint_label.setContentsMargins(0, -6, 0, 0)
         hint_layout.addWidget(self.hint_label)
 
-        bar_layout.addWidget(self.hint_group, 1)
+        bar_layout.addWidget(self.hint_group, 1, Qt.AlignTop)
         bar_layout.addSpacing(50)
 
         # 保存按钮 (包一层容器以实现下移 10px)
         self.save_btn = QPushButton("  " + self.tr("保存设置"))
-        self.save_btn.setFixedSize(140, 40)
+        self.save_btn.setFixedSize(160, 40)
         self.save_btn.setCursor(Qt.PointingHandCursor)
         self.save_btn.clicked.connect(self._save_settings)
         self.save_btn.setIcon(
-            QIcon(str(get_icons_dir() / "content" / "home_save.svg")))
+            QIcon(str(get_icons_dir() / "content" / "settings_save.svg")))
         self.save_btn.setIconSize(QSize(20, 20))
         save_wrap = QWidget()
         wrap_layout = QVBoxLayout(save_wrap)
@@ -194,7 +198,7 @@ class SettingsTab(QWidget):
             self.theme_label,
             lambda: self.tr("选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。"))
 
-        self.theme_combo = QComboBox()
+        self.theme_combo = NoWheelComboBox()
         self.theme_combo.addItems(self._theme_labels())
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
         layout.addWidget(self.theme_combo, 0, 1)
@@ -207,7 +211,7 @@ class SettingsTab(QWidget):
         self._register_hint(self.theme_color_label,
                             lambda: self.tr("选择强调色；选择“无”时使用标准浅色或深色配色。"))
 
-        self.theme_color_combo = QComboBox()
+        self.theme_color_combo = NoWheelComboBox()
         self.theme_color_combo.addItems(self._theme_color_labels())
         self.theme_color_combo.currentIndexChanged.connect(
             self._on_theme_changed)
@@ -278,7 +282,7 @@ class SettingsTab(QWidget):
             self.startup_label,
             lambda: self.tr("决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。"))
 
-        self.startup_combo = QComboBox()
+        self.startup_combo = NoWheelComboBox()
         self.startup_combo.addItems([
             self.tr("上次打开的页面"),
             self.tr("主页 - 总览"),
@@ -332,7 +336,7 @@ class SettingsTab(QWidget):
         self._register_hint(self.lang_label,
                             lambda: self.tr("选择界面语言后，点击保存设置以应用。"))
 
-        self.lang_combo = QComboBox()
+        self.lang_combo = NoWheelComboBox()
         self.lang_combo.addItems([
             self.tr("中文 (zh_cn)"),
             self.tr("English (en_us)"),
@@ -743,16 +747,19 @@ class SettingsTab(QWidget):
         self._refresh_theme_color_icons()
         self._update_hint_style()
         self._update_save_btn_style()
+        self._refresh_log_dir_icons()
 
     def _update_hint_style(self):
         theme_manager = get_theme_manager()
         colors = palette_for(theme_manager.current_theme,
                              theme_manager.current_theme_color).colors
+        background = (colors["surface"] if theme_manager.current_theme.is_dark
+                      else colors["selection_soft"])
         self.hint_group.setStyleSheet(f"""
             QGroupBox {{
                 border: 1px solid {colors["accent"]};
                 border-radius: 4px;
-                background-color: {colors["selection_soft"]};
+                background-color: {background};
             }}
             QGroupBox::title {{
                 color: {colors["accent"]};
@@ -781,6 +788,21 @@ class SettingsTab(QWidget):
             QPushButton:hover {{ background-color: {hover}; }}
             QPushButton:pressed {{ background-color: {pressed}; }}
         """)
+        loader = get_icon_loader()
+        self.save_btn.setIcon(
+            loader.get_colored_icon("content/settings_save.svg",
+                                    colors["settings_button_text"], 20))
+
+    def _refresh_log_dir_icons(self):
+        theme_manager = get_theme_manager()
+        colors = palette_for(theme_manager.current_theme,
+                             theme_manager.current_theme_color).colors
+        loader = get_icon_loader()
+        color = colors["primary_button_text"]
+        self.log_dir_browse_btn.setIcon(
+            loader.get_colored_icon("content/settings_open.svg", color, 16))
+        self.log_dir_clear_btn.setIcon(
+            loader.get_colored_icon("content/settings_clean.svg", color, 16))
 
     # ------------------------------------------------------------------
     # 兼容旧接口
@@ -795,7 +817,7 @@ class SettingsTab(QWidget):
 
     def _retranslate(self):
         DEFAULT_HINT = self.tr("将鼠标悬停在设置项上方以获取提示")
-        self.save_btn.setText(self.tr("保存设置"))
+        self.save_btn.setText("  " + self.tr("保存设置"))
         self.hint_group.setTitle(self.tr("提示"))
 
         self.theme_group.setTitle(self.tr("主题设置"))

@@ -61,7 +61,6 @@ _COLOR_SCHEME = {
         'danger_bg': '#fef0f0',
         'danger_border': '#e74c3c',
         'browser_text': '#34495e',
-        'scrollbar_handle': 'rgba(0,0,0,0.18)',
     },
     True: {
         'h1': '#e0e8f0',
@@ -83,7 +82,6 @@ _COLOR_SCHEME = {
         'danger_bg': '#3a1f1f',
         'danger_border': '#e74c3c',
         'browser_text': '#c8ccd0',
-        'scrollbar_handle': 'rgba(255,255,255,0.22)',
     },
 }
 
@@ -111,6 +109,7 @@ class HelpTab(QWidget):
         layout.addWidget(self._header)
 
         self._browser = QTextBrowser()
+        self._browser.setObjectName("help_browser")
         self._browser.setOpenExternalLinks(True)
         layout.addWidget(self._browser, 1)
 
@@ -134,14 +133,6 @@ class HelpTab(QWidget):
                 font-size: 14px;
                 color: {s['browser_text']};
                 padding: 0px 48px 48px 48px;
-            }}
-            QTextBrowser QScrollBar:vertical {{
-                width: 8px;
-                background: transparent;
-            }}
-            QTextBrowser QScrollBar::handle:vertical {{
-                background: {s['scrollbar_handle']};
-                border-radius: 4px;
             }}
         """)
         self._retranslate_content()

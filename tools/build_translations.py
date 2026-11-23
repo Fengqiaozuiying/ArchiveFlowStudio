@@ -135,12 +135,8 @@ EN_TRANSLATIONS = {
     "Failed to save: %1",
     "机器模板:":
     "Machine template:",
-    "📥 载入":
-    "📥 Load",
     "保存模板":
     "Save Template",
-    "💾 保存":
-    "💾 Save",
     "📋 通用":
     "📋 General",
     "🎯 开始":
@@ -1142,9 +1138,7 @@ EN_TRANSLATIONS = {
 }
 
 MANUAL_TRANSLATION_SOURCES = {
-    "WelcomeTab": (
-        "主题模式与强调色可独立选择，支持五种强调色。",
-    ),
+    "WelcomeTab": ("主题模式与强调色可独立选择，支持五种强调色。", ),
     "HelpTab": (
         "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。",
         "六、局域网数据共享",
@@ -1256,8 +1250,8 @@ def ensure_manual_translation_entries(filepath: Path):
             source = ET.SubElement(message, "source")
             source.text = source_text
             source.tail = "\n        "
-            translation = ET.SubElement(
-                message, "translation", {"type": "unfinished"})
+            translation = ET.SubElement(message, "translation",
+                                        {"type": "unfinished"})
             translation.tail = "\n    "
             message.tail = "\n"
             known_sources.add(source_text)
