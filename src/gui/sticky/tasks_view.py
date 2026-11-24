@@ -4,6 +4,8 @@
 """
 
 import math
+import time
+from datetime import datetime
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QFrame, QSizePolicy, QPushButton)
@@ -22,7 +24,10 @@ class TasksView(QWidget):
         self._controller = task_controller
         self._is_dark = True
         self._linger_seconds = 60
-        self._hidden_finished = {}
+        # 已结束任务的保留计时: task_id -> 计时起点 (time.monotonic())
+        self._finished_since = {}
+        # 当前正在悬浮窗中展示的已结束任务, 供保留时间到期时触发刷新
+        self._shown_finished = set()
         self._current_tab = 0
         self._grid_frames = []
         self._tab_buttons = []
@@ -36,7 +41,7 @@ class TasksView(QWidget):
         self._controller.countdown_tick.connect(self._on_countdown_tick)
         self._controller.groups_changed.connect(self._refresh)
         self._controller.group_renamed.connect(self._refresh)
-        self._controller.task_removed.connect(self._refresh)
+        self._controller.task_removed.connect(self._on_task_removed)
 
         self._linger_timer = QTimer(self)
         self._linger_timer.setInterval(1000)
@@ -77,6 +82,15 @@ class TasksView(QWidget):
         self._refresh()
 
     def _on_task_status_changed(self, task_id: str, status: TaskStatus):
+        if not status.is_finished():
+            # 任务重新开始运行/进入等待时必须立刻取消保留隐藏状态
+            self._finished_since.pop(task_id, None)
+            self._shown_finished.discard(task_id)
+        self._refresh()
+
+    def _on_task_removed(self, task_id: str):
+        self._finished_since.pop(task_id, None)
+        self._shown_finished.discard(task_id)
         self._refresh()
 
     def _on_task_progress(self, task_id: str, current: int, total: int):
@@ -88,32 +102,47 @@ class TasksView(QWidget):
     def _on_countdown_tick(self, task_id: str, remaining: int):
         pass
 
+    def _finished_elapsed(self, task_id: str, task, now: float) -> float:
+        """任务结束至今的秒数, 缺结束时间时以首次观察到结束态的时刻起算。"""
+        anchor = self._finished_since.get(task_id)
+        if anchor is None:
+            end_time = getattr(task, "end_time", None)
+            if isinstance(end_time, datetime):
+                anchor = now - max(
+                    (datetime.now() - end_time).total_seconds(), 0.0)
+            else:
+                anchor = now
+            self._finished_since[task_id] = anchor
+        return max(now - anchor, 0.0)
+
     def _check_linger(self):
-        now = self._linger_timer.remainingTime()
-        finished_ids = []
-        for tid in list(self._hidden_finished.keys()):
-            self._hidden_finished[tid] -= 1
-            if self._hidden_finished[tid] <= 0:
-                finished_ids.append(tid)
-        for tid in finished_ids:
-            del self._hidden_finished[tid]
-        if finished_ids:
-            self._refresh()
+        """每秒检查已结束任务的保留时间, 到期后移出悬浮窗。"""
+        tasks = self._controller.get_all_tasks()
+        now = time.monotonic()
+        for tid in list(self._shown_finished):
+            task = tasks.get(tid)
+            if (task is None or not task.status.is_finished()
+                    or self._finished_elapsed(tid, task, now)
+                    >= self._linger_seconds):
+                self._refresh()
+                break
 
     def _get_visible_tasks(self) -> dict:
         tasks = self._controller.get_all_tasks()
+        now = time.monotonic()
         visible = {}
         for tid, task in tasks.items():
-            if tid in self._hidden_finished:
-                continue
             status = task.status
-            if status.is_active(
-            ) or status == TaskStatus.COUNTDOWN or status == TaskStatus.QUEUED:
-                visible[tid] = task
-            elif status.is_finished():
-                if tid not in self._hidden_finished:
-                    self._hidden_finished[tid] = self._linger_seconds
+            if status.is_finished():
+                # 终态任务只保留 _linger_seconds 秒, 到期后不再展示
+                if (self._finished_elapsed(tid, task, now)
+                        < self._linger_seconds):
                     visible[tid] = task
+                continue
+            self._finished_since.pop(tid, None)
+            if (status.is_active() or status == TaskStatus.COUNTDOWN
+                    or status == TaskStatus.QUEUED):
+                visible[tid] = task
         return visible
 
     def _refresh(self):
@@ -135,9 +164,14 @@ class TasksView(QWidget):
         self._tab_buttons = []
 
         visible = self._get_visible_tasks()
+        self._shown_finished = {
+            tid
+            for tid, task in visible.items() if task.status.is_finished()
+        }
         groups = self._controller.get_all_groups()
 
         if not visible:
+            self._current_tab = 0
             empty = QLabel(self.tr("暂无激活中的任务"))
             empty.setAlignment(Qt.AlignCenter)
             if self._is_dark:
@@ -510,7 +544,6 @@ class TaskWidget(QWidget):
         return QColor(status.dot_color())
 
     def _get_circle_text(self) -> str:
-        from datetime import datetime
         status = self._task.status
         if status == TaskStatus.QUEUED:
             return "◉"

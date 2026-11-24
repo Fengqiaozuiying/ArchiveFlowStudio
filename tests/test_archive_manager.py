@@ -1,4 +1,5 @@
 import logging
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ from src.core.core_Modules.file_archiver import FileArchiver
 from src.controllers.task_runner import TaskRunner
 from src.core.module_context import ModuleContext
 from src.models.task import TaskConfig
+from src.utils.path_utils import get_project_root
 
 
 class SetWindowsConsoleTitleTests(unittest.TestCase):
@@ -160,6 +162,59 @@ class SetWindowsConsoleTitleTests(unittest.TestCase):
                     self.assertFalse(competing_manager.started)
 
             self.assertFalse(lock_path.exists())
+
+    def test_empty_source_directory_creates_no_lock_in_cwd(self):
+        lock_name = ".processinglock.By_Yingest.txt"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            previous_cwd = os.getcwd()
+            os.chdir(temp_dir)
+            try:
+                manager = LogArchiveManager(
+                    TaskConfig(task_name="Task", directory=""),
+                    module_context=ModuleContext(logging.getLogger(__name__),
+                                                 backend="gui"))
+                self.assertEqual(manager.lockTXT, "")
+
+                with manager:
+                    self.assertFalse(manager.started)
+                    self.assertEqual(manager.folder_list, [])
+
+                self.assertFalse((Path(temp_dir) / lock_name).exists())
+                self.assertEqual(manager.lockTXT, "")
+            finally:
+                os.chdir(previous_cwd)
+
+    def test_lock_path_is_absolute_and_inside_source_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            previous_cwd = os.getcwd()
+            os.chdir(temp_dir)
+            try:
+                manager = LogArchiveManager(
+                    TaskConfig(task_name="Task", directory="."),
+                    module_context=ModuleContext(logging.getLogger(__name__),
+                                                 backend="gui"))
+                # 相对目录按当前工作目录解析, 锁文件仍必须是绝对路径
+                self.assertTrue(os.path.isabs(manager.lockTXT))
+                self.assertEqual(Path(manager.lockTXT).parent,
+                                 Path(temp_dir).resolve())
+            finally:
+                os.chdir(previous_cwd)
+    def test_program_directory_is_rejected_as_source_directory(self):
+        project_root = get_project_root()
+        lock_path = project_root / ".processinglock.By_Yingest.txt"
+
+        manager = LogArchiveManager(
+            TaskConfig(task_name="Task", directory=str(project_root)),
+            module_context=ModuleContext(logging.getLogger(__name__),
+                                         backend="gui"))
+
+        self.assertEqual(manager.lockTXT, "")
+
+        with manager:
+            self.assertFalse(manager.started)
+            self.assertEqual(manager.folder_list, [])
+
+        self.assertFalse(lock_path.exists())
 
 
 if __name__ == "__main__":

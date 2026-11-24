@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from src.controllers.task_configuration_manager import TaskConfigurationManager
 from src.models.settings import GlobalSettings
 from src.models.task import TaskConfig
+from src.utils.path_utils import get_project_root
 
 
 class TaskConfigurationManagerTests(unittest.TestCase):
@@ -78,6 +79,10 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                                         directory=str(
                                             Path(temp_dir) / "missing"))
             self.assertFalse(manager.validate_task_config(invalid_config))
+
+            program_dir_config = TaskConfig(
+                task_name="Daily logs", directory=str(get_project_root()))
+            self.assertFalse(manager.validate_task_config(program_dir_config))
 
 
 if __name__ == "__main__":

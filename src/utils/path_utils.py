@@ -32,6 +32,27 @@ def get_project_root() -> Path:
         return Path.cwd()
 
 
+def get_program_dir() -> Path:
+    """程序自身所在目录（开发环境为项目根目录，打包环境为 exe 所在目录）。"""
+    return get_project_root().resolve()
+
+
+def is_program_directory(path) -> bool:
+    """判断路径是否指向程序自身所在目录。
+
+    该目录里存放着程序、配置和运行日志，不能被当成任务源目录处理
+    （否则运行期锁文件/中间文件会直接落在程序目录里）。
+    """
+    if not path:
+        return False
+    try:
+        candidate = Path(str(path)).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return False
+    return os.path.normcase(str(candidate)) == os.path.normcase(
+        str(get_program_dir()))
+
+
 def get_resources_dir() -> Path:
     """获取资源目录"""
     if getattr(sys, "frozen", False):

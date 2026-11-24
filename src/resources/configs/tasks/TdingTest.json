@@ -13,7 +13,7 @@
     "Test_Module": {
       "enabled": true,
       "tick_interval": 0.15,
-      "force_result": "success",
+      "force_result": "failure",
       "scan_duration_seconds": 5.0,
       "scan_max_children": 20,
       "process_duration_seconds": 10.0,
@@ -89,5 +89,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-24T10:15:16.340043"
+  "last_run_end_time": "2026-11-24T16:02:15.301761"
 }

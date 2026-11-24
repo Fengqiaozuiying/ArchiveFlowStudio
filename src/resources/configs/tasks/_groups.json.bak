@@ -3,17 +3,15 @@
     "group_id": "default",
     "name": "默认组",
     "collapsed": false,
-    "task_order": [
-      "t_84d65e4c",
-      "t_d0134633"
-    ]
+    "task_order": []
   },
   {
     "group_id": "g_fe36f61a",
     "name": "Test at Valeo",
     "collapsed": false,
     "task_order": [
-      "t_bd92fd85"
+      "t_bd92fd85",
+      "t_388a1924"
     ]
   },
   {

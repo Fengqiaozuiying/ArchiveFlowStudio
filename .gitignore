@@ -137,6 +137,8 @@ dmypy.json
 cython_debug/
 
 #Other files
+# 运行期文件夹锁（只应出现在被处理的源目录里，不应提交到仓库）
+.processinglock.*
 Logs/
 Support Library/setup.limagitox.x64.exe
 Support Library/python-3.13.0-amd64.exe

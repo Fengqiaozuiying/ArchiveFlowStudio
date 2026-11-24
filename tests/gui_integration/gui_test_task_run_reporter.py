@@ -105,7 +105,9 @@ class TaskRunReporterTests(unittest.TestCase):
                     return_value=set()), patch.object(
                         StatisticsTab, "_setup_ui"), patch.object(
                             StatisticsTab, "_load_data"), patch.object(
-                                StatisticsTab, "_update_buttons"):
+                                StatisticsTab, "_update_buttons"
+                            ), patch.object(
+                                StatisticsTab, "_equalize_action_buttons"):
             tab = StatisticsTab(source)
 
         try:

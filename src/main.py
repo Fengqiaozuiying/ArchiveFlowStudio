@@ -184,6 +184,14 @@ def run_command_line_mode(task_name: str):
 
         task_config, _ = _load_saved_task_config(task_name)
 
+        from src.controllers.task_configuration_manager import (
+            TaskConfigurationManager)
+        if not TaskConfigurationManager.validate_task_config(task_config):
+            print(f"错误: 任务 [{task_name}] 配置无效 — 源目录为空或不存在, "
+                  f"或启用模块的参数不合法。")
+            print(f"      源目录: {task_config.directory or '(未配置)'}")
+            sys.exit(1)
+
         with LogArchiveManager(task_config) as lam:
             lam.run()
     except FileNotFoundError as e:

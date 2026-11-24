@@ -145,6 +145,18 @@ class TaskLifecycleCoordinator(QObject):
         if not task:
             return False
 
+        # 排队期间任务配置可能已失效(源目录被清空/删除), 启动前再校验一次,
+        # 避免带着无效目录去运行。
+        if not self._validate_task_config(task.config):
+            task.loop_enabled = False
+            task.status = TaskStatus.FAILED
+            task.error_message = "任务配置已失效(源目录为空或不存在), 本次运行已取消"
+            self._scheduler.remove_queued(task_id)
+            self.save_loop_state()
+            operation_logger.log_task_stop(task_id, "invalid config")
+            self.task_status_changed.emit(task_id, TaskStatus.FAILED)
+            return False
+
         task.status = TaskStatus.PENDING
         task.start_time = datetime.now()
         task.end_time = None

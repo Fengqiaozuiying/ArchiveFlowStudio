@@ -44,6 +44,21 @@ class ArchiveDirectoryLockTests(unittest.TestCase):
             finally:
                 lock.release(lock_file)
 
+    def test_relative_path_is_never_locked(self):
+        relative = ".processinglock.should_not_exist.txt"
+        lock = ArchiveDirectoryLock(relative, lambda: "processing")
+
+        self.assertIsNone(lock.acquire())
+        self.assertFalse(Path(relative).exists())
+
+    def test_missing_parent_directory_is_not_locked(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "missing" / ".processing.lock"
+            lock = ArchiveDirectoryLock(str(path), lambda: "processing")
+
+            self.assertIsNone(lock.acquire())
+            self.assertFalse(path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

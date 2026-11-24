@@ -16,6 +16,7 @@ from typing import Optional, Dict, Any
 
 from ..utils.module_translator import module_translation as m_tr
 from ..utils.logger import timed
+from ..utils.path_utils import is_program_directory
 from ..models.task import TaskConfig
 from .archive_lock import ArchiveDirectoryLock
 from .archive_file_traversal import ArchiveFileTraversal
@@ -53,6 +54,8 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
     "CleanEmpty": "开始清理空文件夹",
     "LockConflictErr": "锁文件冲突，另一行程进行中, 请在其完成后重试！",
+    "SrcDirInvalid": "源目录无效，无法创建锁文件",
+    "SrcDirIsProgramDir": "源目录不能是程序所在目录，请选择真实的日志目录",
     "NoFolder": "完成扫描：无待处理文件夹！",
     "ModuleDone": "模块[%s]执行完成",
     "ModuleSkip": "跳过模块[%s]: %s",
@@ -126,9 +129,24 @@ class LogArchiveManager:
             title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
             _set_windows_console_title(title, self.logger)
 
-        # 锁文件
-        self.lockTXT = os.path.join(task_config.directory,
-                                    self._mtr('Lock_File'))
+        # 锁文件: 必须落在真实存在的源目录内。空目录或相对路径会被解析到
+        # 当前工作目录, 导致在程序/项目目录里留下 .processinglock 文件。
+        self.lockTXT = ""
+        self._source_dir_error = ""
+        self._resolved_source_dir: Optional[Path] = None
+        raw_directory = str(task_config.directory or "").strip()
+        if raw_directory:
+            candidate = Path(os.path.abspath(
+                os.path.expanduser(raw_directory)))
+            if is_program_directory(candidate):
+                self._source_dir_error = self._mtr('SrcDirIsProgramDir')
+            elif candidate.is_dir():
+                self._resolved_source_dir = candidate
+                self.lockTXT = str(candidate / self._mtr('Lock_File'))
+            else:
+                self._source_dir_error = f"目录不存在: {candidate}"
+        else:
+            self._source_dir_error = "任务未配置源目录"
         self._directory_lock = ArchiveDirectoryLock(
             self.lockTXT, lambda: self._mtr('Lock_Content'))
         self._file_traversal = ArchiveFileTraversal(
@@ -148,6 +166,22 @@ class LogArchiveManager:
         is_gui = (hasattr(self, 'module_context') and self.module_context
                   and getattr(self.module_context, 'backend', None) == 'gui')
         self.category = 'Manager'
+
+        if not self.lockTXT:
+            # 源目录无效时不创建锁文件, 也不遍历目录
+            detail = f"{self._mtr('SrcDirInvalid')}: {self._source_dir_error}"
+            self._logError(detail, app=True)
+            if not is_gui:
+                try:
+                    from tkinter import messagebox
+                    messagebox.showwarning("⚠︎", detail)
+                except Exception:
+                    pass
+                sys.exit(2)
+            self.started = False
+            self.folder_list = []
+            self.folder_len = 0
+            return self
 
         fd = self._directory_lock.acquire()
         if fd is None:

@@ -9,6 +9,8 @@
     "ArchiveManager.FolderList": "Folders to be processed",
     "ArchiveManager.Lock_Content": "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
     "ArchiveManager.Lock_File": ".processinglock.By_Yingest.txt",
+    "ArchiveManager.SrcDirInvalid": "Invalid source directory, unable to create the lock file",
+    "ArchiveManager.SrcDirIsProgramDir": "The program's own directory cannot be used as the task source directory, please choose the real log directory",
     "LockConflictErr": "Lock file conflict, another process in progress, please retry after it's completed!",
     "ArchiveManager.CLStart": "--> AutoArchiveManager: Execution started!",
     "ArchiveManager.CLDone": "--> AutoArchiveManager: Execution completed!",

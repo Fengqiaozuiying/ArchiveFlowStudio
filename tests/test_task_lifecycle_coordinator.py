@@ -18,7 +18,9 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             task = TaskInfo(
                 task_id="loop",
-                config=TaskConfig(task_id="loop", task_name="loop"),
+                config=TaskConfig(task_id="loop",
+                                  task_name="loop",
+                                  directory=temp_dir),
                 status=TaskStatus.COUNTDOWN,
             )
             task.loop_enabled = True
@@ -59,7 +61,8 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 task_id:
                 TaskInfo(task_id=task_id,
                          config=TaskConfig(task_id=task_id,
-                                           task_name=task_id))
+                                           task_name=task_id,
+                                           directory=temp_dir))
                 for task_id in ("active", "queued")
             }
             tasks["active"].status = TaskStatus.RUNNING
@@ -101,11 +104,12 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                         StubRunner):
                     self.assertTrue(lifecycle.start_task_once("queued"))
 
-                self.assertEqual(tasks["queued"].status, TaskStatus.QUEUED)
-                self.assertEqual(scheduler.peek_queued(), "queued")
+                    self.assertEqual(tasks["queued"].status,
+                                     TaskStatus.QUEUED)
+                    self.assertEqual(scheduler.peek_queued(), "queued")
 
-                lifecycle._on_status_change("active", TaskStatus.COMPLETED,
-                                            "done")
+                    lifecycle._on_status_change("active",
+                                                TaskStatus.COMPLETED, "done")
 
                 self.assertEqual(tasks["active"].status,
                                  TaskStatus.COMPLETED)
@@ -118,6 +122,61 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 )
             finally:
                 tasks["queued"].status = TaskStatus.COMPLETED
+                lifecycle.cleanup()
+
+    def test_run_is_cancelled_when_config_turns_invalid_before_start(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(task_id="t",
+                            config=TaskConfig(task_id="t",
+                                              task_name="t",
+                                              directory=temp_dir))
+            tasks = {"t": task}
+            runners = {}
+            scheduler = TaskScheduler()
+            calls = []
+
+            def validator(config):
+                calls.append(1)
+                # 首次(启动前)校验通过, 真正启动时配置已失效
+                return len(calls) == 1
+
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners=runners,
+                scheduler=scheduler,
+                task_store=TaskStore(Path(temp_dir) / "tasks"),
+                run_reporter=TaskRunReporter(tasks),
+                get_global_settings=lambda: GlobalSettings(
+                    max_parallel_tasks=1),
+                validate_task_config=validator,
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+            statuses = []
+            lifecycle.task_status_changed.connect(
+                lambda task_id, status: statuses.append(status))
+
+            class StubRunner:
+
+                def __init__(self, *args, **kwargs):
+                    pass
+
+                def run(self):
+                    pass
+
+                def stop(self):
+                    pass
+
+            try:
+                with patch(
+                        "src.controllers.task_lifecycle_coordinator.TaskRunner",
+                        StubRunner):
+                    started = lifecycle.start_task_once("t")
+
+                self.assertFalse(started)
+                self.assertEqual(runners, {})
+                self.assertEqual(task.status, TaskStatus.FAILED)
+                self.assertEqual(statuses, [TaskStatus.FAILED])
+            finally:
                 lifecycle.cleanup()
 
 

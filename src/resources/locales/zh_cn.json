@@ -9,6 +9,8 @@
     "ArchiveManager.FolderList": "待处理文件夹列表",
     "ArchiveManager.Lock_Content": "该文件夹正在被自动归档管理器处理。\n请勿修改或删除此文件夹中的文件。\n如果您看到此消息且程序未运行，\n您可以安全地删除此文件。",
     "ArchiveManager.Lock_File": ".processinglock.By_Yingest.txt",
+    "ArchiveManager.SrcDirInvalid": "源目录无效，无法创建锁文件",
+    "ArchiveManager.SrcDirIsProgramDir": "源目录不能是程序所在目录，请选择真实的日志目录",
     "LockConflictErr": "锁文件冲突，另一行程进行中, 请在其完成后重试！",
     "ArchiveManager.CLStart": "--> AutoArchiveManager:运行开始!",
     "ArchiveManager.CLDone": "--> AutoArchiveManager:运行结束!",

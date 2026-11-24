@@ -36,7 +36,8 @@ def _center_widget(widget: QWidget) -> QWidget:
 from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig
 from ...utils.validators import validate_task_name, validate_directory
-from ...utils.path_utils import get_configs_dir, get_icons_dir
+from ...utils.path_utils import (get_configs_dir, get_icons_dir,
+                                 is_program_directory)
 from ...utils.icon_loader import get_icon_loader
 from ...core.core_Modules import (
     ModuleRegistry,
@@ -1181,6 +1182,8 @@ class TaskSettingsTab(QWidget):
             errors.append(self.tr("源文件夹路径不能为空"))
         elif not validate_directory(source_dir, create=False)[0]:
             errors.append(self.tr("源文件夹路径无效: %1", source_dir))
+        elif is_program_directory(source_dir):
+            errors.append(self.tr("源文件夹不能是程序所在目录"))
 
         if self.cleanup_check.isChecked():
             if self.cleanup_depth_spin.value() > self.list_depth_spin.value():

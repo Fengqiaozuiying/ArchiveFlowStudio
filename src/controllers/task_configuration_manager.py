@@ -9,7 +9,7 @@ from typing import Optional
 from ..core.core_Modules import ModuleRegistry
 from ..models.settings import GlobalSettings
 from ..models.task import TaskConfig
-from ..utils.path_utils import get_config_path
+from ..utils.path_utils import get_config_path, is_program_directory
 
 _logger = logging.getLogger(__name__)
 
@@ -44,6 +44,9 @@ class TaskConfigurationManager:
         if not config.task_name or not config.directory:
             return False
         if not os.path.exists(config.directory):
+            return False
+        # 程序自身所在目录不能作为任务源目录, 避免运行期文件落到程序目录
+        if is_program_directory(config.directory):
             return False
 
         registry = ModuleRegistry()

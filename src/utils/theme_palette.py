@@ -148,6 +148,21 @@ _LIGHT_COLORS = {
     "nested_even": "#ffffff",
     "nested_odd": "#f5f5f5",
     "nested_muted": "#666666",
+    # 任务文件列表：只给"模块状态单元格"上色，行本身不染色。
+    # 状态色固定，不参与 accent 混合 —— 否则"进行中"会跟着绛红/珊瑚主题
+    # 变成粉红，与"中止"的橙黄撞在一起，语义就反了。
+    "cell_pass_bg": "#d7f0dc",
+    "cell_pass_fg": "#1b6b35",
+    "cell_run_bg": "#dce9fa",
+    "cell_run_fg": "#12539c",
+    "cell_fail_bg": "#fbdbd8",
+    "cell_fail_fg": "#a3201a",
+    "cell_abort_bg": "#e9e2f7",
+    "cell_abort_fg": "#573a9c",
+    "cell_warn_bg": "#fdeac4",
+    "cell_warn_fg": "#7d5200",
+    "cell_skip_fg": "#4f6b78",
+    "cell_disabled_fg": "#5f6b76",
 }
 
 _DARK_COLORS = {
@@ -210,6 +225,20 @@ _DARK_COLORS = {
     "nested_even": "#181818",
     "nested_odd": "#1e1e1e",
     "nested_muted": "#888888",
+    # 任务文件列表：只给"模块状态单元格"上色，行本身不染色。
+    # 深色下五个状态各用不同色相（绿/蓝/红/紫/琥珀），靠亮色文字拉开区分度。
+    "cell_pass_bg": "#123a1f",
+    "cell_pass_fg": "#58d68d",
+    "cell_run_bg": "#0e3357",
+    "cell_run_fg": "#64b5f6",
+    "cell_fail_bg": "#43191b",
+    "cell_fail_fg": "#ff8a80",
+    "cell_abort_bg": "#2c2145",
+    "cell_abort_fg": "#b39ddb",
+    "cell_warn_bg": "#3c2e11",
+    "cell_warn_fg": "#ffca7a",
+    "cell_skip_fg": "#9fb0bd",
+    "cell_disabled_fg": "#8b97a3",
 }
 
 
@@ -330,6 +359,10 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
     for token in ("status_success", "status_countdown", "status_queued",
                   "status_running", "status_completed"):
         colors[token] = accent
+
+    # 任务文件列表的单元格状态色全部固定在此前的 tokens 里，不参与 accent
+    # 派生：状态语义（通过/进行中/失败/中止/警告）必须跨主题一致，否则
+    # 红色系主题下"进行中"会变成粉红，和"中止"混淆。
 
     roles = _DARK_QSS_ROLES if is_dark else _LIGHT_QSS_ROLES
     replacements = _qss_replacements(colors, roles)

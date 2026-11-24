@@ -1,6 +1,6 @@
 # src/gui/content/task_files_tab.py
 """
-任务文件列表Tab - 动态显示模块状态 + 整行配色
+任务文件列表Tab - 动态显示模块状态 + 模块单元格状态着色
 """
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
@@ -13,6 +13,13 @@ from PySide6.QtWidgets import QAbstractItemView
 from ...controllers.task_controller import TaskController
 from ...models.enums import ModuleExecStatus, FolderOverallStatus
 from ..widgets.spinbox import NoWheelComboBox
+
+# 列宽常量：初次建表与模块列重建共用同一组值，
+# 避免两处写死不同宽度造成"保存设置后列宽跳一下"。
+_COL_INDEX_WIDTH = 50
+_COL_NAME_WIDTH = 240
+_COL_TIME_WIDTH = 135
+_COL_MODULE_WIDTH = 150
 
 
 class TaskFilesTab(QWidget):
@@ -29,29 +36,51 @@ class TaskFilesTab(QWidget):
         self._connect_signals()
         self.refresh()
         from ..theme import get_theme_manager
-        self.apply_theme(get_theme_manager().current_theme.is_dark)
+        self.apply_theme(get_theme_manager().current_theme.is_dark,
+                         refresh_rows=False)
 
-    def apply_theme(self, is_dark: bool):
+    def apply_theme(self, is_dark: bool = None, refresh_rows: bool = True):
+        """按当前主题重刷表格外观与已有行的行/单元格配色。
+
+        is_dark 仅保留旧签名兼容（TaskView 会传），真正的颜色来源是
+        theme_manager 当前的 palette，避免"调用方主题"与"实际主题"不一致。
+        """
+        colors = self._colors()
+        self.tree.setStyleSheet(f"""
+            QTreeWidget {{ background-color: {colors["base"]};
+                border: 1px solid {colors["border"]};
+                border-radius: 4px; color: {colors["text"]}; }}
+            QTreeWidget::item {{ padding: 4px; }}
+            QTreeWidget::item:selected {{ background-color: {colors["selection"]}; }}
+            QHeaderView::section {{ background-color: {colors["title_surface"]};
+                color: {colors["text"]}; padding: 4px 8px; border: none;
+                border-right: 1px solid {colors["border"]}; }}
+        """)
+        self.stats_label.setStyleSheet(
+            f"color: {colors['muted']}; font-size: 12px;")
+        if refresh_rows:
+            # 构造期 refresh() 已用同一份 palette 上色，此时不必再全表重刷
+            self._refresh_item_styles(colors)
+
+    def _colors(self) -> dict:
+        """当前主题的语义色表（唯一取色入口）。"""
         from ..theme import get_theme_manager
         from ...utils.theme_palette import palette_for
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        background = colors["base"]
-        text = colors["text"]
-        header = colors["title_surface"]
-        border = colors["border"]
-        selected = colors["selection"]
-        self.tree.setStyleSheet(f"""
-            QTreeWidget {{ background-color: {background}; border: 1px solid {border};
-                border-radius: 4px; color: {text}; }}
-            QTreeWidget::item {{ padding: 4px; }}
-            QTreeWidget::item:selected {{ background-color: {selected}; }}
-            QHeaderView::section {{ background-color: {header}; color: {text};
-                padding: 4px 8px; border: none; border-right: 1px solid {border}; }}
-        """)
-        self.stats_label.setStyleSheet(
-            f"color: {'#888888' if is_dark else '#666666'}; font-size: 12px;")
+        return palette_for(theme_manager.current_theme,
+                           theme_manager.current_theme_color).colors
+
+    def _refresh_item_styles(self, colors: dict = None):
+        """主题切换后已存在的行不会自动变色，这里统一重刷一遍。"""
+        task = self.controller.get_task(self.task_id)
+        if not task:
+            return
+        colors = colors or self._colors()
+        module_names = self._collect_module_names()
+        for folder in task.folders:
+            item = self._find_item_by_index(folder.index)
+            if item is not None:
+                self._set_item_style(item, folder, module_names, colors)
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -74,7 +103,6 @@ class TaskFilesTab(QWidget):
         toolbar.addStretch()
 
         self.stats_label = QLabel(self.tr("总计: 0 | 已完成: 0 | 失败: 0 | 跳过: 0"))
-        self.stats_label.setStyleSheet("color: #888888; font-size: 12px;")
         toolbar.addWidget(self.stats_label)
 
         layout.addLayout(toolbar)
@@ -85,10 +113,13 @@ class TaskFilesTab(QWidget):
             self.tr("文件夹名"),
             self.tr("修改时间"),
         ])
-        self.tree.setColumnWidth(0, 50)
-        self.tree.setColumnWidth(1, 250)
-        self.tree.setColumnWidth(2, 140)
+        self.tree.setColumnWidth(0, _COL_INDEX_WIDTH)
+        self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
+        self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
         self.tree.setAlternatingRowColors(True)
+        # QTreeWidget 默认把最后一列拉伸填满视口，导致最后一个模块列宽得离谱；
+        # 关掉后最后一列保持设定宽度，右侧多出来的空间留白。
+        self.tree.header().setStretchLastSection(False)
         layout.addWidget(self.tree)
 
     def _connect_signals(self):
@@ -140,12 +171,14 @@ class TaskFilesTab(QWidget):
         total_cols = 3 + len(module_names)
         self.tree.setColumnCount(total_cols)
         self.tree.setHeaderLabels(base_headers + mod_headers)
+        # setColumnCount 后重申一次，避免表头重建时恢复"拉伸最后一列"
+        self.tree.header().setStretchLastSection(False)
 
-        self.tree.setColumnWidth(0, 50)
-        self.tree.setColumnWidth(1, 220)
-        self.tree.setColumnWidth(2, 130)
+        self.tree.setColumnWidth(0, _COL_INDEX_WIDTH)
+        self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
+        self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
         for i in range(3, total_cols):
-            self.tree.setColumnWidth(i, 150)
+            self.tree.setColumnWidth(i, _COL_MODULE_WIDTH)
 
         self._current_module_names = new_keys
 
@@ -160,8 +193,9 @@ class TaskFilesTab(QWidget):
         module_names = self._collect_module_names()
         self._ensure_module_columns(module_names)
 
+        colors = self._colors()
         for folder in task.folders:
-            self._add_folder_item(folder, module_names)
+            self._add_folder_item(folder, module_names, colors)
 
         self._update_stats()
 
@@ -173,7 +207,10 @@ class TaskFilesTab(QWidget):
             return self.tr("等待中")
         return self.tr("本次不执行")
 
-    def _add_folder_item(self, folder, module_names: list = None):
+    def _add_folder_item(self,
+                         folder,
+                         module_names: list = None,
+                         colors: dict = None):
         if module_names is None:
             module_names = self._collect_module_names()
 
@@ -191,66 +228,61 @@ class TaskFilesTab(QWidget):
                     self._default_module_text(folder, mod_name, state))
 
         item = QTreeWidgetItem(values)
-        self._set_item_style(item, folder, module_names)
+        self._set_item_style(item, folder, module_names, colors)
         self.tree.addTopLevelItem(item)
+
+    # 模块状态 -> (背景 token, 前景 token)；背景为 None 表示只改文字色
+    _CELL_STATUS_STYLE = {
+        ModuleExecStatus.COMPLETED: ("cell_pass_bg", "cell_pass_fg"),
+        ModuleExecStatus.RUNNING: ("cell_run_bg", "cell_run_fg"),
+        ModuleExecStatus.FAILED: ("cell_fail_bg", "cell_fail_fg"),
+        ModuleExecStatus.SKIPPED: (None, "cell_skip_fg"),
+        ModuleExecStatus.SKIPPED_ON_FAILURE: ("cell_warn_bg", "cell_warn_fg"),
+        ModuleExecStatus.ABORTED: ("cell_abort_bg", "cell_abort_fg"),
+        ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: ("cell_abort_bg",
+                                                   "cell_abort_fg"),
+    }
 
     def _set_item_style(self,
                         item: QTreeWidgetItem,
                         folder,
-                        module_names: list = None):
+                        module_names: list = None,
+                        colors: dict = None):
+        """行不着色，只给"该模块的结果"单元格上状态色。
+
+        行底色交还给斑马纹与选中态；序号、文件夹名、修改时间以及还没产生
+        结果的模块列统一使用主题正文色。这样 Pass/Fail 的语义绿红只出现在
+        小色块里，不会和苔绿、绛红这类主题色大面积撞色。
+        """
         if module_names is None:
             module_names = self._collect_module_names()
+        colors = colors or self._colors()
 
-        overall = folder.overall_status
-
-        row_bg = self._row_background(overall)
-        row_fg = self._row_foreground(overall)
-
-        base_col_count = 3 + len(module_names)
-        for col in range(base_col_count):
-            item.setBackground(col, QBrush(row_bg))
-            item.setForeground(col, QBrush(row_fg))
+        total_cols = 3 + len(module_names)
+        default_fg = QBrush(QColor(colors["text"]))
+        for col in range(total_cols):
+            # NoBrush 表示交还控件自身底色（斑马纹 / 选中高亮）
+            item.setBackground(col, QBrush())
+            item.setForeground(col, default_fg)
 
         for col_idx, (mod_name, _, state) in enumerate(module_names, start=3):
             mod_info = folder.module_statuses.get(mod_name)
-            if not mod_info:
-                text = self._default_module_text(folder, mod_name, state)
-                if text == self.tr("本次不执行"):
-                    item.setForeground(col_idx, QColor("#607d8b"))
+            if mod_info is None:
+                # 只有"本次不执行"需要弱化，等待中的模块保持正文色
+                if (self._default_module_text(folder, mod_name, state)
+                        == self.tr("本次不执行")):
+                    item.setForeground(
+                        col_idx,
+                        QBrush(QColor(colors["cell_disabled_fg"])))
                 continue
-            s = mod_info.status_enum
-            if s == ModuleExecStatus.COMPLETED:
-                item.setForeground(col_idx, QColor("#2e7d32"))
-            elif s == ModuleExecStatus.RUNNING:
-                item.setForeground(col_idx, QColor("#e65100"))
-            elif s == ModuleExecStatus.FAILED:
-                item.setForeground(col_idx, QColor("#c62828"))
-            elif s == ModuleExecStatus.SKIPPED:
-                item.setForeground(col_idx, QColor("#607d8b"))
-            elif s == ModuleExecStatus.SKIPPED_ON_FAILURE:
-                item.setForeground(col_idx, QColor("#ef6c00"))
-            elif s == ModuleExecStatus.ABORTED:
-                item.setForeground(col_idx, QColor("#c62828"))
-            elif s == ModuleExecStatus.SKIPPED_AFTER_INTERRUPT:
-                item.setForeground(col_idx, QColor("#c62828"))
+            style = self._CELL_STATUS_STYLE.get(mod_info.status_enum)
+            if not style:
+                continue
+            bg_token, fg_token = style
+            if bg_token:
+                item.setBackground(col_idx, QBrush(QColor(colors[bg_token])))
+            item.setForeground(col_idx, QBrush(QColor(colors[fg_token])))
 
-    def _row_background(self, overall: FolderOverallStatus) -> QColor:
-        return {
-            FolderOverallStatus.DONE: QColor("#1b3d1b"),
-            FolderOverallStatus.RUNNING: QColor("#3d351b"),
-            FolderOverallStatus.ERROR: QColor("#3d1b1b"),
-            FolderOverallStatus.INTERRUPTED: QColor("#3d281b"),
-            FolderOverallStatus.PENDING: QColor("transparent"),
-        }.get(overall, QColor("transparent"))
-
-    def _row_foreground(self, overall: FolderOverallStatus) -> QColor:
-        return {
-            FolderOverallStatus.DONE: QColor("#81c784"),
-            FolderOverallStatus.RUNNING: QColor("#ffb74d"),
-            FolderOverallStatus.ERROR: QColor("#ef9a9a"),
-            FolderOverallStatus.INTERRUPTED: QColor("#ff8a65"),
-            FolderOverallStatus.PENDING: QColor("#cccccc"),
-        }.get(overall, QColor("#cccccc"))
 
     def _find_item_by_index(self, index: int):
         for i in range(self.tree.topLevelItemCount()):
