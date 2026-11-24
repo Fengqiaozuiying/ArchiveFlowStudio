@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "task_id": "t_84d65e4c",
   "task_name": "New Task 1",
   "schedule_time": 60,
@@ -9,17 +10,6 @@
   "directory": "C:/Users/Taoxi/Downloads/Programs",
   "list_depth": 1,
   "modules": {
-    "Test_Module": {
-      "enabled": true,
-      "duration_seconds": 50,
-      "tick_interval": "0.15",
-      "log_every_n_ticks": 40,
-      "store_every_n_ticks": 40,
-      "enable_phase2": true,
-      "simulate_failure": false,
-      "force_result": "success",
-      "completion_percentage": 100
-    },
     "File_Handler": {
       "enabled": true,
       "tasks": {
@@ -52,15 +42,6 @@
       "time_threshold": 10,
       "on_failure": "continue"
     },
-    "Image_Compressor": {
-      "enabled": false,
-      "tasks": {
-        "markDepth": 0,
-        "task_lists": []
-      },
-      "time_threshold": 10,
-      "on_failure": "continue"
-    },
     "File_Archiver": {
       "enabled": false,
       "target_directory": "",
@@ -74,13 +55,30 @@
       "name_timestamp_format": "%y%m%d%H%M%S",
       "name_timestamp_separator": "-",
       "on_failure": "continue"
+    },
+    "Test_Module": {
+      "sep_general": null,
+      "tick_interval": "0.15",
+      "force_result": "success",
+      "sep_phase": null,
+      "scan_duration_seconds": 5,
+      "scan_max_children": 20,
+      "process_duration_seconds": 10,
+      "simulate_error_count": 0,
+      "enabled": false
+    },
+    "Image_Compressor": {
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "enabled": false
     }
   },
   "module_order": [
-    "Test_Module",
     "File_Handler",
-    "Image_Compressor",
-    "File_Archiver"
+    "File_Archiver",
+    "Test_Module",
+    "Image_Compressor"
   ],
   "cleanup_enabled": true,
   "cleanup_depth": 1,

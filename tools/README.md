@@ -24,7 +24,7 @@ python tools/module_packager.py src/core/core_Modules/image_compressor.py
 python tools/module_packager.py src/core/core_Modules/my_module/
 
 # 指定输出路径
-python tools/module_packager.py src/core/core_Modules/image_compressor.py -o dist/image_compressor.ygtpkg
+python tools/module_packager.py src/resources/Modules/Image_Compressor/image_compressor.py -o dist/image_compressor.ygtpkg
 
 # 额外指定 pip 包（如果工具自动分析漏掉了）
 python tools/module_packager.py src/core/core_Modules/image_compressor.py --extra-imports opencv-python

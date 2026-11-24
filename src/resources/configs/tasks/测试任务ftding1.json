@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "task_id": "t_d0134633",
   "task_name": "测试任务ftding1",
   "schedule_time": 3600,
@@ -9,27 +10,7 @@
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 3,
   "modules": {
-    "Test_Module": {
-      "enabled": true,
-      "duration_seconds": 5,
-      "tick_interval": "0.15",
-      "log_every_n_ticks": 5,
-      "store_every_n_ticks": 3,
-      "enable_phase2": true,
-      "simulate_failure": false,
-      "force_result": "success",
-      "completion_percentage": 100
-    },
     "File_Handler": {
-      "enabled": false,
-      "tasks": {
-        "markDepth": 0,
-        "task_lists": []
-      },
-      "time_threshold": 10,
-      "on_failure": "continue"
-    },
-    "Image_Compressor": {
       "enabled": false,
       "tasks": {
         "markDepth": 0,
@@ -51,13 +32,30 @@
       "name_timestamp_format": "%y%m%d%H%M%S",
       "name_timestamp_separator": "-",
       "on_failure": "continue"
+    },
+    "Test_Module": {
+      "sep_general": null,
+      "tick_interval": "0.15",
+      "force_result": "success",
+      "sep_phase": null,
+      "scan_duration_seconds": 5,
+      "scan_max_children": 20,
+      "process_duration_seconds": 10,
+      "simulate_error_count": 0,
+      "enabled": false
+    },
+    "Image_Compressor": {
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "enabled": false
     }
   },
   "module_order": [
-    "Test_Module",
     "File_Handler",
-    "Image_Compressor",
-    "File_Archiver"
+    "File_Archiver",
+    "Test_Module",
+    "Image_Compressor"
   ],
   "cleanup_enabled": false,
   "cleanup_depth": 2,
