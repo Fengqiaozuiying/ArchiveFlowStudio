@@ -65,6 +65,7 @@ class SharingView(QWidget):
         layout.addLayout(header)
 
         self._scroll = QScrollArea()
+        self._scroll.setObjectName("sticky_scroll")
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

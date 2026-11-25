@@ -194,8 +194,17 @@ QProgressBar::chunk {
 }
 
 /* ========== 滚动条 ========== */
+/* Qt 在滚动区域里还套了一层内部容器（qt_scrollarea_vcontainer / hcontainer），
+   它们会被全局 QWidget 底色规则刷成不透明矩形，正好压在滚动条那一条上，
+   把卡片、表格右上角的圆角连同一整列表头底色齐齐切掉。设为透明即可。 */
+QWidget#qt_scrollarea_vcontainer,
+QWidget#qt_scrollarea_hcontainer {
+    background: transparent;
+}
+
+/* 滑槽不要刷底色：它是矩形子控件，一旦不透明就会盖住父级卡片/表格的圆角弧线 */
 QScrollBar:vertical {
-    background-color: #1e1e1e;
+    background: transparent;
     width: 10px;
     border-radius: 5px;
 }
@@ -211,7 +220,7 @@ QScrollBar::handle:vertical:hover {
 }
 
 QScrollBar:horizontal {
-    background-color: #1e1e1e;
+    background: transparent;
     height: 10px;
     border-radius: 5px;
 }
@@ -668,6 +677,13 @@ QScrollArea#settings_scroll {
     border-radius: @control_radius@;
 }
 
+/* 视口和内容控件保持透明，让上面卡片的圆角背景完整露出来；
+   否则它们会各自刷一层矩形底色，把四个圆角切成直角。 */
+QWidget#settings_scroll_viewport,
+QWidget#settings_scroll_content {
+    background-color: transparent;
+}
+
 QScrollArea#settings_scroll QScrollBar:vertical {
     background-color: transparent;
     width: 14px;
@@ -678,32 +694,21 @@ QScrollArea#settings_scroll QScrollBar::handle:vertical {
     background-color: #3c3c3c;
     border-radius: @control_radius@;
     min-height: 30px;
-    margin: 12px 2px;
+    /* 上下左右统一 2px：滚动区自身有 1px frame，把手到上、下、右三条边的
+       最小距离因此都是 3px，与运行日志框的把手对齐 */
+    margin: 2px 2px;
 }
 
 QScrollArea#settings_scroll QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
 }
 
+/* 去掉滚动条两段的箭头按钮：它们会挡住卡片的圆角，也是"断角"的来源之一 */
 QScrollArea#settings_scroll QScrollBar::add-line:vertical,
 QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
-    height: 14px;
-    background-color: #252526;
-}
-
-QScrollArea#settings_scroll QScrollBar::add-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
-    border-bottom-right-radius: @control_radius@;
-}
-
-QScrollArea#settings_scroll QScrollBar::sub-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
-    border-top-right-radius: @control_radius@;
-}
-
-QScrollArea#settings_scroll QScrollBar::add-line:vertical:hover,
-QScrollArea#settings_scroll QScrollBar::sub-line:vertical:hover {
-    background-color: #3c3c3c;
+    height: 0px;
+    background: none;
+    border: none;
 }
 
 QScrollArea#settings_scroll QScrollBar::add-page:vertical,
@@ -712,6 +717,12 @@ QScrollArea#settings_scroll QScrollBar::sub-page:vertical {
 }
 
 /* ========== 全局设置 - 滚动区 ========== */
+/* 模块信息框：全局 QPlainTextEdit 的左右 8px 内边距会被算进 frame，
+   把滚动条整体往里挤 8px；这里右内边距归零，让滑槽贴住右侧边框 */
+QPlainTextEdit#module_info_scroll {
+    padding: 4px 0px 4px 8px;
+}
+
 QScrollArea#settings_tab_scroll QScrollBar:vertical,
 QScrollArea#module_defaults_scroll QScrollBar:vertical,
 QPlainTextEdit#module_info_scroll QScrollBar:vertical,
@@ -728,7 +739,7 @@ QTextBrowser#help_browser QScrollBar::handle:vertical {
     background-color: #3c3c3c;
     border-radius: @control_radius@;
     min-height: 30px;
-    margin: 14px 2px;
+    margin: 2px 2px;
 }
 
 QScrollArea#settings_tab_scroll QScrollBar::handle:vertical:hover,
@@ -738,6 +749,8 @@ QTextBrowser#help_browser QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
 }
 
+/* 去掉滚动条两端的箭头按钮：帮助页、模块信息、设置页滚动区统一成
+   "透明滑槽 + 悬浮把手"，把手不再需要给箭头让位，上下留白也从 14px 收到 2px */
 QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical,
 QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical,
 QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical,
@@ -746,33 +759,9 @@ QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical,
 QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical,
 QTextBrowser#help_browser QScrollBar::add-line:vertical,
 QTextBrowser#help_browser QScrollBar::sub-line:vertical {
-    height: 14px;
-    background-color: #252526;
-}
-
-QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical,
-QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical,
-QTextBrowser#help_browser QScrollBar::add-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
-}
-
-QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical,
-QScrollArea#module_defaults_scroll QScrollBar::sub-line:vertical,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical,
-QTextBrowser#help_browser QScrollBar::sub-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
-}
-
-QScrollArea#settings_tab_scroll QScrollBar::add-line:vertical:hover,
-QScrollArea#settings_tab_scroll QScrollBar::sub-line:vertical:hover,
-QScrollArea#module_defaults_scroll QScrollBar::add-line:vertical:hover,
-QScrollArea#module_defaults_scroll QScrollBar::sub-line:vertical:hover,
-QPlainTextEdit#module_info_scroll QScrollBar::add-line:vertical:hover,
-QPlainTextEdit#module_info_scroll QScrollBar::sub-line:vertical:hover,
-QTextBrowser#help_browser QScrollBar::add-line:vertical:hover,
-QTextBrowser#help_browser QScrollBar::sub-line:vertical:hover {
-    background-color: #3c3c3c;
+    height: 0px;
+    background: none;
+    border: none;
 }
 
 QScrollArea#settings_tab_scroll QScrollBar::add-page:vertical,
@@ -783,6 +772,38 @@ QPlainTextEdit#module_info_scroll QScrollBar::add-page:vertical,
 QPlainTextEdit#module_info_scroll QScrollBar::sub-page:vertical,
 QTextBrowser#help_browser QScrollBar::add-page:vertical,
 QTextBrowser#help_browser QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+/* ========== 信息-关于页 滚动条 ========== */
+/* 尺寸、颜色、圆角、上下留白整套照抄帮助页（QTextBrowser#help_browser），
+   只是帮助页那组已经不再放箭头按钮，这里也不需要额外留白。 */
+QTextEdit#about_view QScrollBar:vertical {
+    background-color: transparent;
+    width: 14px;
+    margin: 0;
+}
+
+QTextEdit#about_view QScrollBar::handle:vertical {
+    background-color: #3c3c3c;
+    border-radius: @control_radius@;
+    min-height: 30px;
+    margin: 2px 2px;
+}
+
+QTextEdit#about_view QScrollBar::handle:vertical:hover {
+    background-color: #4c4c4c;
+}
+
+QTextEdit#about_view QScrollBar::add-line:vertical,
+QTextEdit#about_view QScrollBar::sub-line:vertical {
+    height: 0px;
+    background: none;
+    border: none;
+}
+
+QTextEdit#about_view QScrollBar::add-page:vertical,
+QTextEdit#about_view QScrollBar::sub-page:vertical {
     background: transparent;
 }
 
@@ -813,30 +834,19 @@ QScrollArea#sticky_scroll QScrollBar::handle:vertical {
     background-color: #3c3c3c;
     border-radius: @control_radius@;
     min-height: 30px;
-    margin: 12px 2px;
+    margin: 2px 2px;
 }
 
 QScrollArea#sticky_scroll QScrollBar::handle:vertical:hover {
     background-color: #4c4c4c;
 }
 
+/* 去掉两端箭头按钮，与主界面其它滚动条保持一致 */
 QScrollArea#sticky_scroll QScrollBar::add-line:vertical,
 QScrollArea#sticky_scroll QScrollBar::sub-line:vertical {
-    height: 14px;
-    background-color: #252526;
-}
-
-QScrollArea#sticky_scroll QScrollBar::add-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_down_dark.svg);
-}
-
-QScrollArea#sticky_scroll QScrollBar::sub-line:vertical {
-    image: url(src/resources/icons/spinbox/arrow_up_dark.svg);
-}
-
-QScrollArea#sticky_scroll QScrollBar::add-line:vertical:hover,
-QScrollArea#sticky_scroll QScrollBar::sub-line:vertical:hover {
-    background-color: #3c3c3c;
+    height: 0px;
+    background: none;
+    border: none;
 }
 
 QScrollArea#sticky_scroll QScrollBar::add-page:vertical,

@@ -5,9 +5,9 @@
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QTreeWidgetItem, QLabel, QHeaderView,
-                               QPushButton)
+                               QPushButton, QScrollBar)
 from PySide6.QtCore import Qt, Signal, QEvent
-from PySide6.QtGui import QColor, QBrush
+from PySide6.QtGui import QColor, QBrush, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
@@ -20,6 +20,142 @@ _COL_INDEX_WIDTH = 50
 _COL_NAME_WIDTH = 240
 _COL_TIME_WIDTH = 135
 _COL_MODULE_WIDTH = 150
+
+_HEADER_CORNER_RADIUS = 3
+
+
+class HeaderOffsetScrollBar(QScrollBar):
+    """竖向滚动条：整体从表头下方开始，不在表头那一行露面。
+
+    QHeaderView 只铺到视口宽度，滚动条这一列本来会一直顶到表格最上沿——
+    深色主题下它比表头暗一截，右上角看着像圆角被切成方块；浅色主题下则是
+    一条白条把表头切断。把滚动条自己往下挪一个表头的高度、高度等量减掉，
+    滑槽和把手就都停在表头线以下，空出来的那一段由 HeaderCornerPatch 补色。
+
+    Qt 每次重新布局都会把滚动条摆回 (x, 0, w, host_h)，所以每次自己被
+    resize 时把偏移再应用一遍；_applying 用来挡住 setGeometry 引起的递归。
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(Qt.Orientation.Vertical, parent)
+        self._top_offset = 0
+        self._applying = False
+
+    def set_top_offset(self, px: int):
+        self._top_offset = max(0, int(px))
+        self._apply_offset()
+
+    def _apply_offset(self):
+        host = self.parentWidget()
+        if self._applying or not self._top_offset or host is None:
+            return
+        height = host.height() - self._top_offset
+        if height <= 0:
+            return
+        self._applying = True
+        try:
+            self.setGeometry(self.x(), self._top_offset, self.width(), height)
+        finally:
+            self._applying = False
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._apply_offset()
+
+
+class HeaderCornerPatch(QWidget):
+    """表头右端的补色块：铺在滚动条正上方、正好一个表头的高度。
+
+    QHeaderView 只铺到视口宽度，右边滚动条那一列没有表头底色。滚动条已经被
+    挪到表头线以下（见 HeaderOffsetScrollBar），这块空位就由这个小控件补成
+    表头色，并沿外框画右上圆角。它是滚动条外层容器的兄弟控件，和滚动条不重叠，
+    所以不存在"被 Qt 重新布局压回下面"的层叠问题。
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("files_header_patch")
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._color = None
+
+    def set_color(self, color):
+        if color != self._color:
+            self._color = color
+            self.update()
+
+    def paintEvent(self, event):
+        if not self._color:
+            return
+        w, h = float(self.width()), float(self.height())
+        if w <= 0 or h <= 0:
+            return
+        r = min(float(_HEADER_CORNER_RADIUS), w / 2.0, h / 2.0)
+        path = QPainterPath()
+        path.moveTo(0.0, 0.0)
+        path.lineTo(w - r, 0.0)
+        path.quadTo(w, 0.0, w, r)
+        path.lineTo(w, h)
+        path.lineTo(0.0, h)
+        path.closeSubpath()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(self._color))
+        painter.drawPath(path)
+        painter.end()
+
+
+class FilesTreeWidget(QTreeWidget):
+    """任务文件表格：滚动条停在表头下沿，表头那一列由补色块补齐。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._header_color = None
+        bar = HeaderOffsetScrollBar(self)
+        self.setVerticalScrollBar(bar)
+        # 补色块挂在滚动条外层容器里（和滚动条同一层、互不重叠）
+        self._bar_host = bar.parentWidget()
+        self._header_patch = None
+        if self._bar_host is not None:
+            self._header_patch = HeaderCornerPatch(self._bar_host)
+            self._bar_host.installEventFilter(self)
+            self._header_patch.hide()
+        # 内容增减会让滚动条显隐，偏移和补色块都要跟着重算
+        bar.rangeChanged.connect(lambda *_: self._sync_layout())
+        bar.installEventFilter(self)
+
+    def set_header_corner_color(self, color):
+        self._header_color = color
+        self._sync_layout()
+
+    def eventFilter(self, obj, event):
+        if obj in (self._bar_host, self.verticalScrollBar()) and event.type() in (
+                QEvent.Resize, QEvent.Show, QEvent.Hide, QEvent.LayoutRequest):
+            self._sync_layout()
+        return super().eventFilter(obj, event)
+
+    def _sync_layout(self):
+        header_height = self.header().height() if self._header_color else 0
+        self.verticalScrollBar().set_top_offset(header_height)
+        patch = self._header_patch
+        if patch is None:
+            return
+        patch.set_color(self._header_color)
+        if header_height <= 0:
+            patch.hide()
+            return
+        patch.setGeometry(0, 0, self.verticalScrollBar().width(), header_height)
+        patch.raise_()
+        patch.show()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_layout()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_layout()
+
 
 
 class TaskFilesTab(QWidget):
@@ -46,18 +182,51 @@ class TaskFilesTab(QWidget):
         theme_manager 当前的 palette，避免"调用方主题"与"实际主题"不一致。
         """
         colors = self._colors()
+        # viewport 与表头都是矩形子控件，各自刷一层不透明底色会把 QTreeWidget
+        # 的 4px 圆角切成直角：这里让它们留空，由 QTreeWidget 自己的圆角背景
+        # 描边，并给首列表头补上左上圆角。
         self.tree.setStyleSheet(f"""
             QTreeWidget {{ background-color: {colors["base"]};
                 border: 1px solid {colors["border"]};
                 border-radius: 4px; color: {colors["text"]}; }}
+            QWidget#files_tree_viewport {{ background: transparent; }}
+            QWidget#files_header_patch {{ background: transparent; }}
             QTreeWidget::item {{ padding: 4px; }}
             QTreeWidget::item:selected {{ background-color: {colors["selection"]}; }}
+            QHeaderView {{ background-color: {colors["title_surface"]};
+                border-top-left-radius: 4px; }}
             QHeaderView::section {{ background-color: {colors["title_surface"]};
                 color: {colors["text"]}; padding: 4px 8px; border: none;
                 border-right: 1px solid {colors["border"]}; }}
+            QHeaderView::section:first {{ border-top-left-radius: 3px; }}
+            /* 滑槽（滚动条自身）不刷底色：它是矩形子控件，一旦有底色就会在
+               viewport 右侧留下一条浅色竖条，并把右上圆角切成方块 */
+            /* 尺寸与任务设置页、运行日志统一：滑槽 14px，把手净宽 10px */
+            QScrollBar:vertical {{
+                background: transparent; width: 14px; margin: 0px; }}
+            QScrollBar:horizontal {{
+                background: transparent; height: 14px; margin: 0px; }}
+            /* 去掉滚动条两端的箭头按钮：它们会在表格边角留下方块，也挡圆角 */
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+            QScrollBar::add-line:horizontal,
+            QScrollBar::sub-line:horizontal {{
+                width: 0px; height: 0px; background: none; border: none; }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical,
+            QScrollBar::add-page:horizontal,
+            QScrollBar::sub-page:horizontal {{ background: transparent; }}
+            /* 把手与设置页同款（圆角 4px、最小 30px）。竖向的 margin 取 3px 2px：
+               左右 2px 加上表格 1px 边框 = 距右边框 3px；上边 3px 就是距表头
+               下沿的距离（滚动条自身已经从表头下沿开始，见 HeaderOffsetScrollBar）
+               ——"距上边"在这里的含义就是"距表头"。 */
+            QScrollBar::handle:vertical {{
+                border-radius: 4px; min-height: 30px; margin: 3px 2px; }}
+            QScrollBar::handle:horizontal {{
+                border-radius: 4px; min-width: 30px; margin: 2px 3px; }}
         """)
         self.stats_label.setStyleSheet(
             f"color: {colors['muted']}; font-size: 12px;")
+        # 竖向滚动条那一列没有表头底色，把这条补成表头色（见 FilesTreeWidget）
+        self.tree.set_header_corner_color(colors["title_surface"])
         if refresh_rows:
             # 构造期 refresh() 已用同一份 palette 上色，此时不必再全表重刷
             self._refresh_item_styles(colors)
@@ -107,7 +276,9 @@ class TaskFilesTab(QWidget):
 
         layout.addLayout(toolbar)
 
-        self.tree = QTreeWidget()
+        self.tree = FilesTreeWidget()
+        # 视口单独命名，配合上面 apply_theme 里的透明规则，避免它盖掉表格圆角
+        self.tree.viewport().setObjectName("files_tree_viewport")
         self.tree.setHeaderLabels([
             self.tr("序号"),
             self.tr("文件夹名"),

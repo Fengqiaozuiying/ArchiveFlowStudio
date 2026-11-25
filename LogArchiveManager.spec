@@ -74,6 +74,9 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    # exe 自带应用图标：不写这一项时产物用的是 PyInstaller 默认图标，
+    # 任务栏/资源管理器在"回退到 exe 图标"的路径上就会显示成空白页
+    icon=str(src_dir / 'resources' / 'icons' / 'app_icon.ico'),
 )
 coll = COLLECT(
     exe,

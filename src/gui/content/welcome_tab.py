@@ -60,6 +60,9 @@ class WelcomeTab(QWidget):
         self._info.setReadOnly(True)
         self._info.setFrameShape(QTextEdit.NoFrame)
         self._info.viewport().setAutoFillBackground(False)
+        # 滚动条样式交给主题 qss 的 QTextEdit#about_view 段，和帮助页的把手同一套
+        # 尺寸（原来这里写死 6px 半透明滑条，比帮助页细一半，看着像一根发丝）
+        self._info.setObjectName("about_view")
         self._info.setStyleSheet("""
             QTextEdit {
                 border: none;
@@ -67,14 +70,6 @@ class WelcomeTab(QWidget):
                 font-size: 14px;
                 color: #34495e;
                 padding: 0px;
-            }
-            QTextEdit QScrollBar:vertical {
-                width: 6px;
-                background: transparent;
-            }
-            QTextEdit QScrollBar::handle:vertical {
-                background: rgba(0,0,0,0.15);
-                border-radius: 3px;
             }
         """)
         self._retranslate_info()

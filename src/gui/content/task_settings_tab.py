@@ -186,6 +186,8 @@ class TaskSettingsTab(QWidget):
         scroll = QScrollArea()
         self.settings_scroll = scroll
         scroll.setObjectName("settings_scroll")
+        # 视口单独命名，配合 qss 里的透明规则，避免它刷矩形底色盖掉卡片圆角
+        scroll.viewport().setObjectName("settings_scroll_viewport")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
 
