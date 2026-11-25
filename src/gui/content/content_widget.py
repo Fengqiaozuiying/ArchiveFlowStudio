@@ -132,6 +132,9 @@ class ContentWidget(QWidget):
     def _on_modules_changed(self):
         self.module_home_page.refresh_all()
         self.module_defaults_page.refresh_all()
+        # 模块安装/卸载后，已缓存的任务视图也要刷新，让其设置页重建分组
+        for view in self.task_views.values():
+            view.refresh()
 
     def _on_settings_changed(self):
         pass

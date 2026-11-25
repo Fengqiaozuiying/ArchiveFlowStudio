@@ -6,6 +6,8 @@
 硬盘/网卡多选时，每条独立曲线都会绘制
 """
 
+import re
+
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QGridLayout
 from PySide6.QtCore import Qt, Signal, QRectF, QPointF
 from PySide6.QtGui import (QPainter, QPen, QColor, QPainterPath, QFontMetrics,
@@ -125,12 +127,17 @@ class PerformanceView(QWidget):
                 drive_busy_data = data.get('drive_busy_data', {})
                 if drive_busy_current:
                     datasets = []
-                    for idx, (drive_id, busy_pct) in enumerate(
-                            drive_busy_current.items()):
+                    ordered = sorted(
+                        drive_busy_current.items(),
+                        key=lambda kv: self._sort_key(
+                            label_map.get(kv[0], kv[0])))
+                    for idx, (drive_id, busy_pct) in enumerate(ordered):
                         label = label_map.get(drive_id, drive_id)
                         datasets.append({
                             'label':
-                            f"{label}({busy_pct:.0f}%)",
+                            label,
+                            'value':
+                            f"{busy_pct:.0f}%",
                             'color':
                             DISK_COLORS[idx % len(DISK_COLORS)],
                             'history':
@@ -156,12 +163,18 @@ class PerformanceView(QWidget):
                 drive_speeds_data = data.get('drive_speeds_data', {})
                 if drive_speeds_current:
                     datasets = []
+                    ordered = sorted(
+                        drive_speeds_current.items(),
+                        key=lambda kv: self._sort_key(
+                            label_map.get(kv[0], kv[0])))
                     for idx, (drive_id,
-                              mbps) in enumerate(drive_speeds_current.items()):
+                              mbps) in enumerate(ordered):
                         label = label_map.get(drive_id, drive_id)
                         datasets.append({
                             'label':
-                            f"{label} {mbps:.1f}",
+                            label,
+                            'value':
+                            f"{mbps:.1f}",
                             'color':
                             DISK_COLORS[idx % len(DISK_COLORS)],
                             'history':
@@ -187,13 +200,18 @@ class PerformanceView(QWidget):
 
             if disk_paths_current:
                 datasets = []
+                ordered = sorted(
+                    disk_paths_current.items(),
+                    key=lambda kv: self._sort_key(
+                        self._shorten_path(kv[0])))
                 for idx, (path,
-                          usage_pct) in enumerate(disk_paths_current.items()):
+                          usage_pct) in enumerate(ordered):
                     short_label = self._shorten_path(path)
-                    label_with_pct = f"{short_label}({usage_pct:.0f}%)"
                     datasets.append({
                         'label':
-                        label_with_pct,
+                        short_label,
+                        'value':
+                        f"{usage_pct:.0f}%",
                         'color':
                         DISK_COLORS[idx % len(DISK_COLORS)],
                         'history':
@@ -221,12 +239,20 @@ class PerformanceView(QWidget):
                 datasets = []
                 up_val = 0.0
                 down_val = 0.0
+                ordered = sorted(net_ifaces_data.items(),
+                                 key=lambda kv: self._sort_key(kv[0]))
                 for idx, (name,
-                          hist_dict) in enumerate(net_ifaces_data.items()):
+                          hist_dict) in enumerate(ordered):
                     short_name = self._shorten_iface(name)
                     color = NET_COLORS[idx % len(NET_COLORS)]
+                    cur = net_ifaces_current.get(name, {})
+                    cur_up = cur.get('up', 0.0)
+                    cur_down = cur.get('down', 0.0)
+                    up_val += cur_up
+                    down_val += cur_down
                     datasets.append({
-                        'label': f'{short_name}↑↓',
+                        'label': short_name,
+                        'value': f"↓{cur_down:.1f} ↑{cur_up:.1f}",
                         'color': color,
                         'history': hist_dict.get('down', []),
                         'dash': False,
@@ -238,9 +264,6 @@ class PerformanceView(QWidget):
                         'dash': True,
                         'show_legend': False,
                     })
-                    cur = net_ifaces_current.get(name, {})
-                    up_val += cur.get('up', 0.0)
-                    down_val += cur.get('down', 0.0)
                 primary = up_val + down_val
             else:
                 h_up = data.get('net_up_history', [])
@@ -277,6 +300,19 @@ class PerformanceView(QWidget):
         if len(name) <= 10:
             return name
         return name[:9] + '…'
+
+    @staticmethod
+    def _sort_key(text: str):
+        """数字感知排序键: C:, D:, PD0, PD2, PD10 ..."""
+        text = text or ''
+        parts = re.split(r'(\d+)', text.lower())
+        key = []
+        for part in parts:
+            if part.isdigit():
+                key.append((1, int(part)))
+            else:
+                key.append((0, part))
+        return key
 
     def _on_small_clicked(self, metric: str):
         if metric == self._big_metric:
@@ -442,6 +478,17 @@ class MetricChart(QWidget):
             painter.drawText(self.width() - val_w - margin - 2, margin + 11,
                              val_text)
 
+    def _legend_value_baseline(self) -> str:
+        """数值列预留宽度的基准串, 保证刷新位数变化时布局不跳动"""
+        if self._metric == METRIC_NET:
+            return "↓999.9 ↑999.9"
+        if self._metric in (METRIC_CPU, METRIC_MEM, METRIC_DISK_BUSY):
+            return "100%"
+        if self._metric == METRIC_DISK and self._disk_mode in (
+                DISK_MODE_CAPACITY, DISK_MODE_BUSY):
+            return "100%"
+        return "999.9"
+
     def _draw_legend(self, painter, left, top, right, dim_color):
         font = painter.font()
         font.setPointSize(8)
@@ -452,29 +499,42 @@ class MetricChart(QWidget):
         for ds in self._datasets:
             if not ds.get('show_legend', True):
                 continue
-            label = ds['label']
-            lbl_w = fm.horizontalAdvance(label)
-            total_w = 8 + 3 + lbl_w
-            entries.append((label, ds['color'], total_w))
+            entries.append((ds['label'], ds.get('value', '') or '',
+                             ds['color']))
+        if not entries:
+            return
 
-        row_h = fm.height() + 2
         dot_size = 8
+        dot_gap = 3
+        col_gap = 6
+        row_h = fm.height() + 2
 
-        total_rows = len(entries)
+        label_w = max(fm.horizontalAdvance(lbl) for lbl, _, _ in entries)
+        value_w = max(
+            (fm.horizontalAdvance(val) for _, val, _ in entries if val),
+            default=0)
+        if value_w > 0:
+            value_w = max(
+                value_w, fm.horizontalAdvance(self._legend_value_baseline()))
+
+        block_w = dot_size + dot_gap + label_w
+        if value_w > 0:
+            block_w += col_gap + value_w
+        block_left = right - block_w
+        label_x = block_left + dot_size + dot_gap
+        value_x = label_x + label_w + col_gap
+
         cur_y = top + 2
-        cur_x = right
-
-        for label, color, total_w in reversed(entries):
-            row_right = cur_x
-            row_left = row_right - total_w
-
+        for label, value, color in entries:
             painter.setPen(Qt.NoPen)
             painter.setBrush(color)
-            painter.drawEllipse(int(row_left), cur_y + 2, dot_size, dot_size)
+            painter.drawEllipse(int(block_left), cur_y + 2, dot_size,
+                                dot_size)
 
             painter.setPen(dim_color)
-            painter.drawText(
-                int(row_left) + dot_size + 3, cur_y + fm.ascent(), label)
+            painter.drawText(int(label_x), cur_y + fm.ascent(), label)
+            if value:
+                painter.drawText(int(value_x), cur_y + fm.ascent(), value)
             cur_y += row_h
 
     def _draw_grid(self, painter, grid_color, left, top, right, bottom):

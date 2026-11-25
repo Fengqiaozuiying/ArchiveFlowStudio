@@ -585,10 +585,17 @@ class TaskWidget(QWidget):
         if status == TaskStatus.COUNTDOWN:
             return self.tr("待执行")
         if status.is_active():
-            total = self._task.current_run_total_modules or self._task.total_folders or 0
-            done = self._task.current_run_modules_done or self._task.processed_folders or 0
-            if total > 0:
-                return f"{done}/{total}"
+            mod_total = self._task.current_run_total_modules or 0
+            if mod_total > 0:
+                # 只显示已完成模块：模块内的部分进度不计入整数计数
+                done = min(int(self._task.current_run_modules_done or 0),
+                           mod_total)
+                return f"{done}/{mod_total}"
+            folder_total = self._task.total_folders or 0
+            if folder_total > 0:
+                done = min(int(self._task.processed_folders or 0),
+                           folder_total)
+                return f"{done}/{folder_total}"
             p = self._get_progress()
             if p > 0:
                 return f"{int(p * 100)}%"

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from ...utils.path_utils import get_resources_dir
+from ...utils.subprocess_utils import hidden_process_kwargs
 
 
 _PROTOCOLS = {
@@ -108,6 +109,7 @@ class RcloneTransfer:
                     encoding="utf-8",
                     errors="replace",
                     check=False,
+                    **hidden_process_kwargs(),
                 )
                 if obscure.returncode != 0:
                     raise RuntimeError(
@@ -175,6 +177,7 @@ class RcloneTransfer:
             encoding="utf-8",
             errors="replace",
             check=False,
+            **hidden_process_kwargs(),
         )
         if result.returncode != 0:
             details = result.stdout.strip()

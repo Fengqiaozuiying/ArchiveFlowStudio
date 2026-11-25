@@ -3,6 +3,7 @@
 总览页 - 任务总览 + 活跃任务
 """
 
+import html
 from pathlib import Path
 from typing import Optional
 
@@ -73,32 +74,39 @@ _TASK_ROW_QSS = {
     """,
 }
 
-_PROGRESS_QSS = {
-    False:
-    """
-        QProgressBar {
+def _progress_qss(dark: bool, chunk_color: str) -> str:
+    """按主题与状态色生成进度条样式。"""
+    track = "#3c3c3c" if dark else "#d9d9d9"
+    return f"""
+        QProgressBar {{
             border: none;
-            background: #e8e8e8;
+            background: {track};
             border-radius: 3px;
-        }
-        QProgressBar::chunk {
-            background: #27ae60;
+        }}
+        QProgressBar::chunk {{
+            background: {chunk_color};
             border-radius: 3px;
-        }
-    """,
-    True:
+        }}
     """
-        QProgressBar {
-            border: none;
-            background: #3a3a40;
-            border-radius: 3px;
-        }
-        QProgressBar::chunk {
-            background: #27ae60;
-            border-radius: 3px;
-        }
-    """,
-}
+
+
+def _task_progress_percent(task) -> float:
+    """任务进度百分比：模块口径优先，缺失时回退文件夹口径。"""
+    total = task.current_run_total_modules or task.total_folders or 0
+    done = task.current_run_modules_done or task.processed_folders or 0
+    if total > 0:
+        return min(100.0, (done / total) * 100)
+    return 0.0
+
+
+def _looks_like_html(text: str) -> bool:
+    return "<span" in text.lower() or "<br" in text.lower()
+
+
+def status_progress_color(status) -> str:
+    if status is None:
+        return "#95a5a6"
+    return status.progress_bar_color()
 
 
 class _StatCard(QFrame):
@@ -255,6 +263,7 @@ class _TaskRow(QFrame):
 
     def _apply_theme_style(self):
         dark = _is_dark()
+        self._dark = dark
         theme_manager = get_theme_manager()
         accent = current_colors()["accent"]
         row_style = _TASK_ROW_QSS[dark].replace("#3498db", accent).replace(
@@ -271,7 +280,8 @@ class _TaskRow(QFrame):
         self._status.setStyleSheet(f"""
             QLabel {{ font-size: 12px; font-weight: 600; background: transparent; }}
         """)
-        self._progress.setStyleSheet(_PROGRESS_QSS[dark])
+        self._progress.setStyleSheet(
+            _progress_qss(dark, status_progress_color(self._prev_status)))
 
     def _on_theme_changed(self, theme):
         self._apply_theme_style()
@@ -323,30 +333,41 @@ class _TaskRow(QFrame):
             f"font-size:12px; font-weight:600; background: transparent; color: {dot_color};"
         )
 
-        sub_parts = []
+        countdown_text = ""
         if status == TaskStatus.COUNTDOWN and countdown > 0:
             h = countdown // 3600
             m = (countdown % 3600) // 60
             s = countdown % 60
             if h > 0:
-                sub_parts.append(f"倒计时 {h:02d}:{m:02d}:{s:02d}")
+                countdown_text = f"倒计时 {h:02d}:{m:02d}:{s:02d}"
             elif m > 0:
-                sub_parts.append(f"倒计时 {m:02d}:{s:02d}")
+                countdown_text = f"倒计时 {m:02d}:{s:02d}"
             else:
-                sub_parts.append(f"倒计时 {s}s")
-        if tick_message:
-            # GUI 模式 tick 帧为 HTML (色块进度条), 概览页只显示摘要, 先转纯文本
-            plain = QTextDocumentFragment.fromHtml(tick_message).toPlainText()
-            sub_parts.append(plain[:60])
-        elif current_file:
-            sub_parts.append(current_file[:60])
+                countdown_text = f"倒计时 {s}s"
 
-        self._sub.setText(" | ".join(sub_parts) if sub_parts else "")
-
-        if progress > 0:
-            self._progress.setValue(int(progress))
+        if tick_message and _looks_like_html(tick_message):
+            # GUI 模式 tick 帧是带色块进度条的 HTML, 总览页保留富文本渲染,
+            # 避免色块被转纯文本后丢失。
+            self._sub.setTextFormat(Qt.RichText)
+            prefix = (html.escape(countdown_text) + " | "
+                      if countdown_text else "")
+            self._sub.setText(prefix + tick_message)
         else:
-            self._progress.setValue(0)
+            self._sub.setTextFormat(Qt.PlainText)
+            sub_parts = []
+            if countdown_text:
+                sub_parts.append(countdown_text)
+            if tick_message:
+                plain = QTextDocumentFragment.fromHtml(
+                    tick_message).toPlainText()
+                sub_parts.append(plain[:60])
+            elif current_file:
+                sub_parts.append(current_file[:60])
+            self._sub.setText(" | ".join(sub_parts) if sub_parts else "")
+
+        self._progress.setValue(int(progress))
+        self._progress.setStyleSheet(
+            _progress_qss(self._dark, status.progress_bar_color()))
         self._progress.setVisible(status.is_active()
                                   or status == TaskStatus.COUNTDOWN)
 
@@ -633,7 +654,7 @@ class OverviewTab(QWidget):
                                                row)
 
             remaining = self._countdown_remaining.get(tid, 0)
-            progress = getattr(task, 'progress_percent', 0) or 0
+            progress = _task_progress_percent(task)
             current_file = getattr(task, 'current_file', '')
             tick_msg = self._tick_messages.get(tid, '')
             row.update_info(

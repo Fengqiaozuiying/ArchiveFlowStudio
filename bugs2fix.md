@@ -380,7 +380,7 @@ TaskRunner.stop() 最长等待 30 秒并直接调用 thread.join()。若由 GUI 
 
 旧 Web 监控页面及其 Flask 服务已移除，改为使用共享口令认证和加密的局域网遥测广播。共享口令按用户选择明文保存在本机设置文件中，界面和文档均提示不要分享该文件。
 
-## 其余目视发现bug
+## 当前目视已经发现的BUG
 
 - ✅设置的框颜色不能覆盖一圈
 - ✅颜色主题下执行按钮不能保持绿色
@@ -393,3 +393,13 @@ TaskRunner.stop() 最长等待 30 秒并直接调用 thread.join()。若由 GUI 
   qt.qpa.fonts: DirectWrite: CreateFontFaceFromHDC() failed (指示输入文件 (例如字体文件) 中的错误。) for QFontDef(Family="Fixedsys", stylename=Bold, pointsize=9, pixelsize=16, styleHint=5, weight=700, stretch=100, hintingPreference=0) LOGFONT("Fixedsys", lfWidth=0, lfHeight=-16) dpi=96
   [22:03:11] [INFO] [System] 应用启动完成 — 进入主事件循环
   [22:03:20] [INFO] [Operator] 托盘操作 — 点击退出菜单 (active_tasks=0)
+
+- ✅悬浮窗口的硬盘在非容量模式下显示的图例名字不为C./D 等且没排序
+- ✅总览界面的时时tick与任务时时不一致（总览行 tick 帧保留 HTML 富文本渲染以显示进度色块；进度口径补模块→文件夹回退，色块按任务状态着色）
+- ✅导成exe文件后执行压缩会弹出cmd窗口（7z/rclone/powershell/wmic 子进程统一注入 CREATE_NO_WINDOW + 隐藏 STARTUPINFO，不再分配控制台黑窗）
+- 优化：复制拷贝文件需要向压缩文件一样反馈进度，rclone应该有类似功能吧
+- ✅安装模块后不能立马刷新任务的模块设置，保存也没有用，只有重启才能生效（任务设置页在刷新时比对注册表模块集合，安装/卸载后自动重建模块分组并回灌配置；模块变更回调同时刷新已缓存的任务视图）
+- ✅悬浮窗执行进度的下方的数据是小数，这个只需要显示已完成模块就可以了（环下计数对模块完成数向下取整，不再显示模块内部分进度小数；模块口径优先、文件夹口径回退）
+- 优化：被标记为跳过的任务行（超时跳过还是强制关闭后跳过，需要在下一次执行任务获取到列表后更新在表格前，清理掉末尾的跳过的任务（所有模块均显示：本次不执行）
+- 优化：下拉菜单和stuck tray 邮件的窗口圆角化
+  

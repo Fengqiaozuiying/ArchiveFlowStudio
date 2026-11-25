@@ -1,0 +1,104 @@
+"""GUI 集成测试: 安装/卸载模块后任务设置页即时重建模块分组。"""
+
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from src.gui.content.task_settings_tab import TaskSettingsTab  # noqa: E402
+from src.core.core_Modules import ModuleDefinition  # noqa: E402
+from src.models.task import TaskConfig, TaskInfo  # noqa: E402
+
+
+def _def(name: str) -> ModuleDefinition:
+    return ModuleDefinition(
+        name=name,
+        display_name=name,
+        description="",
+        settings=[],
+        execute=lambda *a, **k: None,
+    )
+
+
+class _FakeRegistry:
+    def __init__(self, names):
+        self._defs = [_def(n) for n in names]
+
+    def invalidate_cache(self):
+        pass
+
+    def discover(self):
+        return list(self._defs)
+
+    def modules(self):
+        return list(self._defs)
+
+
+class TaskSettingsModuleSyncTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _make_tab(self):
+        controller = Mock()
+        controller.get_machine_names.return_value = []
+        controller.get_machine_templates.return_value = []
+        controller.get_task.return_value = TaskInfo(
+            task_id="t1", config=TaskConfig(), machine_name="M")
+        tab = TaskSettingsTab("t1", controller)
+        self.addCleanup(tab.close)
+        return tab
+
+    def test_rebuilds_groups_when_module_set_changes(self):
+        tab = self._make_tab()
+        # 模拟首次已构建、但分组里还是旧模块
+        tab._modules_built = True
+        tab.module_controls = {"old_mod": {}}
+
+        fake = _FakeRegistry(["new_mod"])
+        with patch(
+                "src.gui.content.task_settings_tab.ModuleRegistry",
+                return_value=fake):
+            tab._sync_module_groups()
+
+        self.assertIn("new_mod", tab.module_controls)
+        self.assertNotIn("old_mod", tab.module_controls)
+        self.assertEqual([g.objectName() for g in tab.module_groups],
+                         ["module_group"])
+        nav = [tab.nav_list.item(i).text()
+               for i in range(tab.nav_list.count())]
+        self.assertEqual(nav[-1], tab.tr("结束"))
+        self.assertEqual(nav[3], "new_mod")
+
+    def test_no_rebuild_when_module_set_unchanged(self):
+        tab = self._make_tab()
+        tab._modules_built = True
+        tab.module_controls = {"same_mod": {}}
+
+        fake = _FakeRegistry(["same_mod"])
+        with patch(
+                "src.gui.content.task_settings_tab.ModuleRegistry",
+                return_value=fake) as mock_reg:
+            tab._sync_module_groups()
+
+        # 集合一致时不应重建：分组数仍为 0（旧桩分组未真正构建），控件保持不变
+        self.assertEqual(set(tab.module_controls.keys()), {"same_mod"})
+        mock_reg.assert_called_once()
+
+    def test_sync_skipped_before_first_build(self):
+        tab = self._make_tab()
+        self.assertFalse(tab._modules_built)
+        fake = _FakeRegistry(["late_mod"])
+        with patch(
+                "src.gui.content.task_settings_tab.ModuleRegistry",
+                return_value=fake):
+            tab._sync_module_groups()
+        self.assertEqual(tab.module_controls, {})
+
+
+if __name__ == "__main__":
+    unittest.main()

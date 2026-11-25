@@ -7,7 +7,6 @@ import threading
 import binascii
 from pathlib import Path
 import re
-import sys
 import json
 import shutil
 import subprocess
@@ -19,6 +18,7 @@ from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
 from ...utils.path_utils import get_resources_dir
+from ...utils.subprocess_utils import hidden_process_kwargs
 
 MODULE_TRANSLATIONS = {
     "display_name": "压缩文件",
@@ -545,7 +545,7 @@ class FileArchiver:
                 capture_output=True,
                 text=True,
                 timeout=5,
-                creationflags=0x08000000 if sys.platform == 'win32' else 0)
+                **hidden_process_kwargs())
             first_line = ""
             for line in (result.stdout or "").splitlines():
                 if line.strip():
@@ -761,6 +761,7 @@ class FileArchiver:
                     stderr=subprocess.STDOUT,
                     text=True,
                     bufsize=1,
+                    **hidden_process_kwargs(),
             ) as proc:
                 _q: "queue.Queue[str]" = queue.Queue()
 

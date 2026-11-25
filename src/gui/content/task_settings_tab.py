@@ -841,6 +841,43 @@ class TaskSettingsTab(QWidget):
         for module_name in self._module_table_rows:
             self._refresh_rows_for_module(module_name)
 
+    def _teardown_module_groups(self):
+        """移除旧模块分组及其导航项，清空模块相关状态。"""
+        layout = self.process_group.layout()
+        for group in self.module_groups:
+            layout.removeWidget(group)
+            group.deleteLater()
+        # 导航顺序: 通用 / 开始 / 处理 / [模块...] / 结束；
+        # 模块行与末尾"结束"项一并清除，重建后再补回"结束"。
+        while self.nav_list.count() > 3:
+            self.nav_list.takeItem(3)
+        self.module_groups.clear()
+        self.module_controls.clear()
+        self.module_enabled.clear()
+        self.module_dep_success.clear()
+        self.module_dep_completion.clear()
+        self.module_dep_freshness.clear()
+        self._module_disable_widgets.clear()
+        self._module_table_rows.clear()
+        self._module_tables.clear()
+
+    def _sync_module_groups(self):
+        """注册表模块集合变化（安装/卸载）时重建模块分组并回灌已存配置。"""
+        if not self._modules_built:
+            return
+        ModuleRegistry.invalidate_cache()
+        registry = ModuleRegistry()
+        registry.discover()
+        registry_names = [m.name for m in registry.modules()]
+        if set(registry_names) == set(self.module_controls.keys()):
+            return
+        self._teardown_module_groups()
+        self._create_module_groups()
+        self.nav_list.addItem(self.tr("结束"))
+        task = self.controller.get_task(self.task_id)
+        if task:
+            self._load_module_settings(task.config)
+
     # ---- 递归加载 / 收集 ----
     def _set_control_value(self, control, value):
         if isinstance(control, StructArrayEditor):
@@ -1090,7 +1127,8 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setText(config.directory)
         self.list_depth_spin.setValue(config.list_depth)
 
-        # 处理（模块）
+        # 处理（模块）：先按最新注册表同步分组（安装/卸载后即时刷新）
+        self._sync_module_groups()
         self._load_module_settings(config)
 
         # 结束

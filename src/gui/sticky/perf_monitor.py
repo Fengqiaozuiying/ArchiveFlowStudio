@@ -4,6 +4,7 @@
 支持历史数据缓存，供曲线绘制使用
 """
 
+import json
 import re
 import sys
 import time
@@ -11,7 +12,73 @@ import psutil
 from collections import deque
 from PySide6.QtCore import QObject, Signal, QTimer
 
+from ...utils.subprocess_utils import hidden_process_kwargs
+
 HISTORY_LEN = 60
+
+
+def _normalize_mount_label(mount: str) -> str:
+    """把挂载点规范为短标签, 例如 'C:\\' -> 'C:'"""
+    m = (mount or '').rstrip('\\/')
+    if len(m) >= 2 and m[1] == ':':
+        return m[:2].upper()
+    return m
+
+
+def _windows_partition_drive_map() -> dict:
+    """Windows: 盘符 -> PhysicalDriveN。优先 Get-Partition, 回退 wmic。"""
+    mapping = {}
+
+    try:
+        import subprocess
+        result = subprocess.run(
+            ['powershell', '-NoProfile', '-NonInteractive', '-Command',
+             'Get-Partition | Where-Object DriveLetter | '
+             'Select-Object DiskNumber,DriveLetter | ConvertTo-Json -Compress'],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            **hidden_process_kwargs())
+        if result.returncode == 0 and result.stdout.strip():
+            data = json.loads(result.stdout)
+            if isinstance(data, dict):
+                data = [data]
+            for item in data:
+                letter = item.get('DriveLetter')
+                disk = item.get('DiskNumber')
+                if letter is not None and str(disk).isdigit():
+                    mount = f"{str(letter).upper()}:"
+                    mapping[mount] = f"PhysicalDrive{disk}"
+    except Exception:
+        pass
+
+    if mapping:
+        return mapping
+
+    try:
+        import subprocess
+        result = subprocess.run(
+            ['wmic', 'diskpartition', 'get', 'deviceid,diskindex'],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            **hidden_process_kwargs())
+        if result.returncode == 0:
+            for line in result.stdout.splitlines():
+                line = line.strip()
+                if not line or line.lower().startswith('deviceid'):
+                    continue
+                parts = line.split()
+                if len(parts) >= 2:
+                    deviceid = parts[0].strip().rstrip(':\\/')
+                    diskindex = parts[-1].strip()
+                    if len(deviceid) == 1 and diskindex.isdigit():
+                        mapping[f"{deviceid.upper()}:"] = \
+                            f"PhysicalDrive{diskindex}"
+    except Exception:
+        pass
+
+    return mapping
 
 
 def _build_partition_to_drive_map():
@@ -29,7 +96,7 @@ def _build_partition_to_drive_map():
 
     try:
         for part in psutil.disk_partitions():
-            mount = part.mountpoint.rstrip('\\/')
+            mount = _normalize_mount_label(part.mountpoint)
             if not mount:
                 continue
             device = part.device or ''
@@ -51,37 +118,18 @@ def _build_partition_to_drive_map():
     except Exception:
         pass
 
+    # Windows: psutil 的 device 通常只是盘符, 需借助系统命令补全映射
+    if sys.platform.startswith('win'):
+        for mount, drive_id in _windows_partition_drive_map().items():
+            mapping.setdefault(mount, drive_id)
+
     if not mapping and len(all_perdisk_keys) == 1:
         only_drive = all_perdisk_keys[0]
         try:
             for part in psutil.disk_partitions():
-                mount = part.mountpoint.rstrip('\\/')
+                mount = _normalize_mount_label(part.mountpoint)
                 if mount and mount not in mapping:
                     mapping[mount] = only_drive
-        except Exception:
-            pass
-
-    if not mapping and sys.platform.startswith('win'):
-        try:
-            import subprocess
-            result = subprocess.run(
-                ['wmic', 'diskpartition', 'get', 'deviceid,diskindex'],
-                capture_output=True,
-                text=True,
-                timeout=10)
-            if result.returncode == 0:
-                for line in result.stdout.splitlines():
-                    line = line.strip()
-                    if not line or line.startswith('DeviceID'):
-                        continue
-                    parts = line.split()
-                    if len(parts) >= 2:
-                        deviceid = parts[0].strip().rstrip(':')
-                        diskindex = parts[1].strip()
-                        if len(deviceid) == 1 and diskindex.isdigit():
-                            mount = f"{deviceid.upper()}:"
-                            drive_id = f"PhysicalDrive{diskindex}"
-                            mapping[mount] = drive_id
         except Exception:
             pass
 
@@ -93,10 +141,13 @@ _build_partition_to_drive_map._cache = None
 
 
 def _label_for_drive(drive_id: str, mount_map: dict) -> str:
-    """根据物理磁盘标识返回显示标签 (C: 或 PD0)"""
-    related = [m for m, d in mount_map.items() if d == drive_id]
-    if len(related) == 1:
-        return related[0]
+    """根据物理磁盘标识返回显示标签 (C: / C:+D: 或 PD0)"""
+    related = sorted({
+        _normalize_mount_label(m)
+        for m, d in mount_map.items() if d == drive_id
+    })
+    if related:
+        return "+".join(related)
     m = re.search(r'(\d+)$', drive_id)
     return f"PD{m.group(1)}" if m else drive_id
 
@@ -153,7 +204,7 @@ class PerfMonitor(QObject):
         self._partition_to_drive = _build_partition_to_drive_map()
         self._target_drives = set()
         for p in self._disk_paths:
-            mount = p.rstrip('\\/')
+            mount = _normalize_mount_label(p)
             did = self._partition_to_drive.get(mount)
             if did:
                 self._target_drives.add(did)
@@ -299,6 +350,11 @@ class PerfMonitor(QObject):
             }
         except Exception:
             avg_busy = 0.0
+
+        #  observed 到的物理盘都补一个回退标签, 避免图例直接显示 PhysicalDriveN
+        for did in drive_speeds_current:
+            self._drive_label_map.setdefault(
+                did, _label_for_drive(did, self._partition_to_drive))
 
         if drive_speeds_current:
             disk_mbps = total_mbps

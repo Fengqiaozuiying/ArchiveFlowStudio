@@ -20,13 +20,20 @@
       "simulate_error_count": 0,
       "on_failure": "continue"
     },
+    "Image_Compressor": {
+      "enabled": false,
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "on_failure": "continue"
+    },
     "File_Handler": {
       "enabled": true,
       "time_threshold": 10,
       "markDepth": 0,
       "task_lists": [
         {
-          "name": "",
+          "name": "Test",
           "action": "copy",
           "remaining": 0,
           "matchs": [
@@ -43,13 +50,6 @@
           "verify": true
         }
       ],
-      "on_failure": "continue"
-    },
-    "Image_Compressor": {
-      "enabled": false,
-      "time_threshold": 10,
-      "markDepth": 0,
-      "task_lists": [],
       "on_failure": "continue"
     },
     "File_Archiver": {
@@ -79,8 +79,8 @@
   },
   "module_order": [
     "Test_Module",
-    "File_Handler",
     "Image_Compressor",
+    "File_Handler",
     "File_Archiver"
   ],
   "cleanup_enabled": true,
@@ -89,5 +89,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-25T11:34:55.654703"
+  "last_run_end_time": "2026-11-25T17:50:16.769662"
 }
