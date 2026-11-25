@@ -2,12 +2,14 @@
 
 import configparser
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import threading
+from collections import deque
 from pathlib import Path
-from typing import Optional
+from typing import Callable, List, Optional
 
 from ...utils.path_utils import get_resources_dir
 from ...utils.subprocess_utils import hidden_process_kwargs
@@ -18,6 +20,17 @@ _PROTOCOLS = {
     "FTP": ("ftp", 21),
     "FTPS": ("ftp", 21),
 }
+
+# rclone 日志行前缀: "2026/11/25 18:41:59 INFO  : body"
+_RE_RCLONE_PREFIX = re.compile(
+    r"^\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\w+\s*:\s?")
+# --stats-one-line 统计行: "3.125 MiB / 10 MiB, 31%, 0 B/s, ETA - (xfr#10/40)"
+_RE_STATS = re.compile(
+    r"[\d.]+\s*\S+\s*/\s*[\d.]+\s*\S+\s*,\s*(?P<pct>\d+)%")
+# 单文件成功提示，属于噪音，不计入失败详情
+_RE_SUCCESS_LINE = re.compile(
+    r":\s*(?:Copied|Modified|Hashes equal|Waiting for deletes|"
+    r"Removed|Deleted|Transferred|Queued)\b")
 
 
 class RcloneTransfer:
@@ -137,7 +150,9 @@ class RcloneTransfer:
              source: str,
              destination: str,
              is_directory: bool,
-             verify: bool = True) -> None:
+             verify: bool = True,
+             progress_callback: Optional[Callable[[float, str], None]] = None
+             ) -> None:
         executable = self.executable_path()
         config_path = self._ensure_config(executable)
 
@@ -146,12 +161,13 @@ class RcloneTransfer:
         else:
             remote_destination = f"destination:{destination}"
 
+        streaming = progress_callback is not None
         command = [str(executable)]
         if config_path is not None:
             command.extend(("--config", str(config_path)))
         command.extend((
             "--log-level",
-            "ERROR",
+            "INFO" if streaming else "ERROR",
             "--retries",
             "3",
             "--low-level-retries",
@@ -160,6 +176,11 @@ class RcloneTransfer:
             "4",
             "--checkers",
             "8",
+        ))
+        if streaming:
+            # 统计信息只在 INFO 级别输出；1s 一行，单行格式便于解析
+            command.extend(("--stats", "1s", "--stats-one-line"))
+        command.extend((
             "copy" if is_directory else "copyto",
             source,
             remote_destination,
@@ -168,6 +189,10 @@ class RcloneTransfer:
             command.append("--create-empty-src-dirs")
         if verify:
             command.append("--checksum")
+
+        if streaming:
+            self._copy_streaming(command, progress_callback)
+            return
 
         result = subprocess.run(
             command,
@@ -185,6 +210,48 @@ class RcloneTransfer:
                 details = details.replace(self.password, "<redacted>")
             raise RuntimeError(
                 f"rclone exited with code {result.returncode}"
+                + (f": {details[-3000:]}" if details else ""))
+
+    def _copy_streaming(self, command: List[str],
+                        progress_callback: Callable[[float, str], None]
+                        ) -> None:
+        """逐行读取 rclone 输出，解析统计行并回调实时进度。"""
+        error_lines: "deque[str]" = deque(maxlen=200)
+        with subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                **hidden_process_kwargs(),
+        ) as proc:
+            for raw in proc.stdout:
+                line = raw.rstrip()
+                if not line.strip():
+                    continue
+                body = _RE_RCLONE_PREFIX.sub("", line).strip()
+                stats = _RE_STATS.search(body)
+                if stats:
+                    pct = float(stats.group("pct"))
+                    try:
+                        progress_callback(pct, body)
+                    except Exception:
+                        # 进度回调异常不能中断拷贝主流程
+                        pass
+                    continue
+                if _RE_SUCCESS_LINE.search(body):
+                    continue
+                error_lines.append(body)
+            proc.wait()
+
+        if proc.returncode != 0:
+            details = "\n".join(error_lines).strip()
+            if self.password and details:
+                details = details.replace(self.password, "<redacted>")
+            raise RuntimeError(
+                f"rclone exited with code {proc.returncode}"
                 + (f": {details[-3000:]}" if details else ""))
 
     def close(self) -> None:

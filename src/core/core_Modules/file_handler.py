@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 from pathlib import PurePosixPath
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from typing import List, Tuple, Dict, Any, Optional
+from typing import List, Tuple, Dict, Any, Callable, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from .rclone_transfer import RcloneTransfer
@@ -307,7 +307,9 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     try:
         ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
-        handler = FileHandler(folder.orig_path, folder.relative_path, ctx)
+        handler = FileHandler(
+            folder.orig_path, folder.relative_path, ctx,
+            progress_reporter=manager.report_module_progress)
         ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
     finally:
         for transfer in transfer_clients:
@@ -485,11 +487,13 @@ class FileHandler:
     MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
 
     def __init__(self, path: str, relative_path: List[str],
-                 ctx: ModuleContext):
+                 ctx: ModuleContext,
+                 progress_reporter: Optional[Callable[[float], None]] = None):
         self.path = os.path.realpath(path)
         self._root_path = os.path.normcase(self.path)
         self.relative = relative_path
         self.ctx = ctx
+        self._progress_reporter = progress_reporter
         self.ccd = 0
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
@@ -737,8 +741,18 @@ class FileHandler:
                             known_hosts_file=options.get(
                                 "known_hosts_file", ""),
                         )
+                    def _on_rclone_progress(pct: float, detail: str):
+                        self.ctx.tick(
+                            action="COPY",
+                            filename=os.path.basename(path),
+                            progress=pct,
+                            data=[detail])
+                        if self._progress_reporter:
+                            self._progress_reporter(pct)
+
                     try:
-                        transfer.copy(path, target_path, is_directory, verify)
+                        transfer.copy(path, target_path, is_directory, verify,
+                                      progress_callback=_on_rclone_progress)
                     finally:
                         if options.get("transfer") is None:
                             transfer.close()
