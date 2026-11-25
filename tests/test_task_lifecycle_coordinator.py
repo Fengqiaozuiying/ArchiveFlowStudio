@@ -8,6 +8,7 @@ from src.controllers.task_run_reporter import TaskRunReporter
 from src.controllers.task_scheduler import TaskScheduler
 from src.controllers.task_store import TaskStore
 from src.models.enums import TaskStatus
+from src.models.folder import FolderInfo
 from src.models.settings import GlobalSettings
 from src.models.task import TaskConfig, TaskInfo
 
@@ -176,6 +177,65 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 self.assertEqual(runners, {})
                 self.assertEqual(task.status, TaskStatus.FAILED)
                 self.assertEqual(statuses, [TaskStatus.FAILED])
+            finally:
+                lifecycle.cleanup()
+
+    def test_start_prunes_fully_skipped_previous_run_folders(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(
+                task_id="t",
+                config=TaskConfig(task_id="t",
+                                  task_name="t",
+                                  directory=temp_dir))
+
+            skipped = FolderInfo(1, "p1", "skipped", "")
+            skipped.set_module_skipped("mod_a", "前置不满足")
+
+            done = FolderInfo(2, "p2", "done", "")
+            done.set_module_completed("mod_a")
+
+            empty = FolderInfo(3, "p3", "empty", "")
+
+            after_interrupt = FolderInfo(4, "p4", "after-int", "")
+            after_interrupt.set_module_skipped_after_interrupt("mod_a", "中止")
+
+            failed = FolderInfo(5, "p5", "failed-skip", "")
+            failed.set_module_failed("mod_a", "boom")
+            failed.set_module_skipped_on_failure("mod_b", "依赖失败")
+
+            task.folders = [skipped, done, empty, after_interrupt, failed]
+            tasks = {"t": task}
+            scheduler = TaskScheduler()
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners={},
+                scheduler=scheduler,
+                task_store=TaskStore(Path(temp_dir) / "tasks"),
+                run_reporter=TaskRunReporter(tasks),
+                get_global_settings=lambda: GlobalSettings(
+                    max_parallel_tasks=1),
+                validate_task_config=lambda config: True,
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+
+            class StubRunner:
+
+                def __init__(self, *args, **kwargs):
+                    pass
+
+                def run(self):
+                    pass
+
+                def stop(self):
+                    pass
+
+            try:
+                with patch(
+                        "src.controllers.task_lifecycle_coordinator.TaskRunner",
+                        StubRunner):
+                    self.assertTrue(lifecycle.start_task_once("t"))
+
+                self.assertEqual([f.index for f in task.folders], [2, 5])
             finally:
                 lifecycle.cleanup()
 

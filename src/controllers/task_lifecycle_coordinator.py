@@ -11,7 +11,7 @@ from typing import Callable, Dict, Optional
 
 from PySide6.QtCore import QObject, Qt, Signal
 
-from ..models.enums import TaskStatus
+from ..models.enums import TaskStatus, ModuleExecStatus
 from ..models.settings import GlobalSettings
 from ..models.task import TaskConfig, TaskInfo
 from ..utils.path_utils import LOOP_STATE_PATH
@@ -20,6 +20,26 @@ from .task_runner import TaskRunner
 from .task_run_reporter import TaskRunReporter
 from .task_scheduler import TaskScheduler
 from .task_store import TaskStore
+
+
+# 整轮被跳过的模块状态：前置/超时跳过、前置失败跳过、中止后跳过
+_FULLY_SKIPPED_STATES = {
+    ModuleExecStatus.SKIPPED,
+    ModuleExecStatus.SKIPPED_ON_FAILURE,
+    ModuleExecStatus.SKIPPED_AFTER_INTERRUPT,
+}
+
+
+def _folder_fully_skipped(folder) -> bool:
+    """该文件夹上一轮是否整轮被跳过（没有任何模块真正执行）。
+
+    无模块结果的残留行也按未执行处理，新一轮启动时一并清除。
+    """
+    statuses = folder.module_statuses
+    if not statuses:
+        return True
+    return all(info.status_enum in _FULLY_SKIPPED_STATES
+               for info in statuses.values())
 
 
 class TaskLifecycleCoordinator(QObject):
@@ -165,6 +185,12 @@ class TaskLifecycleCoordinator(QObject):
         task.current_run_total_modules = 0
         task.forced_interrupted_modules = set()
         task.loop_enabled = loop_mode
+
+        # 新一轮启动：直接删除上一轮整轮被跳过的文件夹条目，其余历史行保留，
+        # 本轮新行在剩余数据之后追加；不重排、不做视图隐藏。
+        task.folders = [
+            f for f in task.folders if not _folder_fully_skipped(f)
+        ]
 
         settings = self._get_global_settings()
         limit = max(0, int(getattr(settings, "max_completed_tasks", 10) or 10))
