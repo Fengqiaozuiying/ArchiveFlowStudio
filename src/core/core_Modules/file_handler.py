@@ -13,11 +13,9 @@ import shutil
 import hashlib
 import logging
 import threading
-import numpy as np
 from pathlib import Path
 from pathlib import PurePosixPath
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from PIL import Image
 from typing import List, Tuple, Dict, Any, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
@@ -103,6 +101,13 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
         name = str(task.get("name", "") or "").strip()
         if name.startswith("-"):
             continue
+
+        if not name:
+            errors.append(
+                ValidationError(
+                    key=f"{scope}.name",
+                    message="任务名称不能为空；以 '-' 开头可临时关闭该任务",
+                ))
 
         action = str(task.get("action", "") or "").strip()
         if action not in ("copy", "cut", "delete"):

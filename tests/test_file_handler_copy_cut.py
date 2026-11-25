@@ -140,6 +140,53 @@ class FileHandlerCopyCutTests(unittest.TestCase):
         self.assertIn("task_lists[0].remoteKnownHosts",
                       [error.key for error in errors])
 
+    def test_empty_task_name_is_reported(self):
+        for bad_name in ("", "   "):
+            errors = paraCheck(
+                MODULE,
+                {
+                    "markDepth": 0,
+                    "task_lists": [{
+                        "name": bad_name,
+                        "action": "delete",
+                        "matchs": [r".*"],
+                    }],
+                },
+            )
+            self.assertIn("task_lists[0].name",
+                          [error.key for error in errors])
+
+    def test_disabled_task_name_is_skipped(self):
+        for disabled_name in ("-", "-备份日志"):
+            errors = paraCheck(
+                MODULE,
+                {
+                    "markDepth": 0,
+                    "task_lists": [{
+                        "name": disabled_name,
+                        "action": "delete",
+                        "matchs": [r".*"],
+                    }],
+                },
+            )
+            self.assertNotIn("task_lists[0].name",
+                             [error.key for error in errors])
+
+    def test_valid_task_name_passes_name_check(self):
+        errors = paraCheck(
+            MODULE,
+            {
+                "markDepth": 0,
+                "task_lists": [{
+                    "name": "备份日志",
+                    "action": "delete",
+                    "matchs": [r".*"],
+                }],
+            },
+        )
+        self.assertNotIn("task_lists[0].name",
+                         [error.key for error in errors])
+
 
 if __name__ == "__main__":
     unittest.main()

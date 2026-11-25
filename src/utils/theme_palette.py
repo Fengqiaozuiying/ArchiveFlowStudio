@@ -1,9 +1,15 @@
 """Shared color and typography tokens for GUI themes."""
 
 from dataclasses import dataclass
-from typing import Dict
+from typing import Dict, Optional
 
 from ..models.settings import ThemeColor, ThemeMode
+
+DEFAULT_ACCENT = "#007acc"
+_DEFAULT_ACCENT_RGB = (0, 122, 204)
+
+# GUI 当前主题的强调色快照, 供不依赖 Qt 的代码(如动画进度条 HTML)取色。
+_runtime_accent: str = DEFAULT_ACCENT
 
 DISK_CAPACITY_COLORS = (
     (30, "#588c7f"),
@@ -390,6 +396,33 @@ def palette_for(theme,
     if theme_color == ThemeColor.NONE:
         return _PALETTES[theme]
     return _accent_palette(theme, theme_color, theme.is_dark)
+
+
+def set_runtime_accent(color: Optional[str]) -> None:
+    """记录当前主题的强调色, 供命令行/GUI 通用的 HTML 片段取色。"""
+    global _runtime_accent
+    value = (color or "").strip()
+    _runtime_accent = value or DEFAULT_ACCENT
+
+
+def runtime_accent() -> str:
+    """当前主题强调色; 尚未应用主题时回退到默认 #007acc。"""
+    return _runtime_accent
+
+
+def accent_rgba(alpha: float, color: Optional[str] = None) -> str:
+    """强调色的半透明形式, 例如 accent_rgba(0.25) -> 'rgba(0, 122, 204, 0.25)'。"""
+    value = (color or _runtime_accent).strip().lstrip("#")
+    if len(value) == 3:
+        value = "".join(ch * 2 for ch in value)
+    if len(value) == 6:
+        try:
+            red, green, blue = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+        except ValueError:
+            red, green, blue = _DEFAULT_ACCENT_RGB
+    else:
+        red, green, blue = _DEFAULT_ACCENT_RGB
+    return f"rgba({red}, {green}, {blue}, {alpha:g})"
 
 
 def status_color(theme,

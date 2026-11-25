@@ -12,6 +12,7 @@ from PySide6.QtGui import (QPainter, QPen, QColor, QPainterPath, QFontMetrics,
                            QLinearGradient)
 
 from .perf_monitor import PerfMonitor, HISTORY_LEN
+from ...utils.theme_palette import runtime_accent
 
 METRIC_CPU = "cpu"
 METRIC_MEM = "memory"
@@ -98,7 +99,7 @@ class PerformanceView(QWidget):
             h = data.get('cpu_history', [])
             datasets = [{
                 'label': 'CPU',
-                'color': QColor("#007acc"),
+                'color': QColor(runtime_accent()),
                 'history': h
             }]
             primary = data.get('cpu', 0.0)

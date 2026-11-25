@@ -1,6 +1,6 @@
 {
   "theme": "dark",
-  "theme_color": "coral",
+  "theme_color": "ying",
   "language": "zh_cn",
   "default_cc_time": 10,
   "default_zip_time": 100,
@@ -14,7 +14,7 @@
   "max_completed_tasks": 20,
   "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "help",
+  "last_page": "edit_modules",
   "startup_minimize_to_tray": false,
   "startup_auto_open_sticky": true,
   "minimize_to_tray": true,

@@ -14,6 +14,7 @@ from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QFontMetrics
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
+from ...utils.theme_palette import accent_rgba, runtime_accent
 
 
 class TasksView(QWidget):
@@ -31,6 +32,7 @@ class TasksView(QWidget):
         self._current_tab = 0
         self._grid_frames = []
         self._tab_buttons = []
+        self._tab_names = []
 
         self._setup_ui()
 
@@ -146,22 +148,8 @@ class TasksView(QWidget):
         return visible
 
     def _refresh(self):
-        for i in reversed(range(self._tabs_layout.count())):
-            item = self._tabs_layout.itemAt(i)
-            if item:
-                widget = item.widget()
-                if widget:
-                    widget.deleteLater()
-
-        for i in reversed(range(self._content_layout.count())):
-            item = self._content_layout.itemAt(i)
-            w = item.widget()
-            if w:
-                w.deleteLater()
-            self._content_layout.removeItem(item)
-
+        self._clear_layout(self._content_layout)
         self._grid_frames = []
-        self._tab_buttons = []
 
         visible = self._get_visible_tasks()
         self._shown_finished = {
@@ -239,7 +227,31 @@ class TasksView(QWidget):
             self._current_tab = 0
         self._apply_tab_selection()
 
+    @staticmethod
+    def _clear_layout(layout):
+        """把布局里的控件立即摘出并销毁, 不依赖延迟删除, 避免旧控件残留叠在新控件上。"""
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+            elif item.layout() is not None:
+                TasksView._clear_layout(item.layout())
+
     def _add_tab_row(self, names: list):
+        """同步 Tab 按钮; 名称未变化时复用现有按钮, 只刷新文字与样式。"""
+        names = list(names)
+        if names == self._tab_names and len(self._tab_buttons) == len(names):
+            for btn, name in zip(self._tab_buttons, names):
+                btn.setText(self._truncate_tab_name(name))
+            self._apply_tab_styles()
+            return
+
+        self._clear_layout(self._tabs_layout)
+        self._tab_buttons = []
+        self._tab_names = names
+
         for idx, name in enumerate(names):
             btn = QPushButton(self._truncate_tab_name(name))
             btn.setObjectName("sticky_tab")
@@ -260,16 +272,16 @@ class TasksView(QWidget):
             selected = (idx == self._current_tab)
             if self._is_dark:
                 if selected:
-                    btn.setStyleSheet("""
-                        QPushButton#sticky_tab {
-                            background-color: rgba(0, 122, 204, 0.25);
-                            border: 1px solid rgba(0, 122, 204, 0.5);
+                    btn.setStyleSheet(f"""
+                        QPushButton#sticky_tab {{
+                            background-color: {accent_rgba(0.25)};
+                            border: 1px solid {accent_rgba(0.5)};
                             border-radius: 11px;
                             color: #ffffff;
                             font-size: 10px;
                             font-weight: bold;
                             padding: 0px 10px;
-                        }
+                        }}
                     """)
                 else:
                     btn.setStyleSheet("""
@@ -289,16 +301,16 @@ class TasksView(QWidget):
                     """)
             else:
                 if selected:
-                    btn.setStyleSheet("""
-                        QPushButton#sticky_tab {
-                            background-color: rgba(0, 122, 204, 0.15);
-                            border: 1px solid rgba(0, 122, 204, 0.4);
+                    btn.setStyleSheet(f"""
+                        QPushButton#sticky_tab {{
+                            background-color: {accent_rgba(0.15)};
+                            border: 1px solid {accent_rgba(0.4)};
                             border-radius: 11px;
-                            color: #007acc;
+                            color: {runtime_accent()};
                             font-size: 10px;
                             font-weight: bold;
                             padding: 0px 10px;
-                        }
+                        }}
                     """)
                 else:
                     btn.setStyleSheet("""

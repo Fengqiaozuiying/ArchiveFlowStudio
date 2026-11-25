@@ -41,6 +41,29 @@ def _set_windows_console_title(title: str, logger: logging.Logger) -> None:
         logger.warning("设置控制台标题失败: %s", exc)
 
 
+def _show_blocking_notice(title: str, text: str) -> None:
+    """非 GUI 模式下的阻塞提示。
+
+    有 Qt 应用实例时用 QMessageBox 弹窗；纯命令行/无 Qt 环境下退化为
+    stderr 输出。原先这里用的是 tkinter.messagebox，仅为两处提示就要把
+    tcl/tk 一并打进安装包（约 7MB），故改为不依赖 tkinter 的实现。
+    """
+    try:
+        from PySide6.QtWidgets import QApplication, QMessageBox
+
+        if QApplication.instance() is not None:
+            QMessageBox.warning(None, title, text)
+            return
+    except Exception:
+        pass
+
+    try:
+        if sys.stderr is not None:
+            sys.stderr.write(f"[{title}] {text}\n")
+    except Exception:
+        pass
+
+
 ARCHIVE_MANAGER_TRANSLATIONS = {
     "Start": "开始阶段",
     "Handler": "处理阶段",
@@ -129,8 +152,6 @@ class LogArchiveManager:
             title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
             _set_windows_console_title(title, self.logger)
 
-        # 锁文件: 必须落在真实存在的源目录内。空目录或相对路径会被解析到
-        # 当前工作目录, 导致在程序/项目目录里留下 .processinglock 文件。
         self.lockTXT = ""
         self._source_dir_error = ""
         self._resolved_source_dir: Optional[Path] = None
@@ -172,11 +193,7 @@ class LogArchiveManager:
             detail = f"{self._mtr('SrcDirInvalid')}: {self._source_dir_error}"
             self._logError(detail, app=True)
             if not is_gui:
-                try:
-                    from tkinter import messagebox
-                    messagebox.showwarning("⚠︎", detail)
-                except Exception:
-                    pass
+                _show_blocking_notice("⚠︎", detail)
                 sys.exit(2)
             self.started = False
             self.folder_list = []
@@ -186,11 +203,7 @@ class LogArchiveManager:
         fd = self._directory_lock.acquire()
         if fd is None:
             if not is_gui:
-                try:
-                    from tkinter import messagebox
-                    messagebox.showwarning("⚠︎", self._mtr('LockConflictErr'))
-                except Exception:
-                    pass
+                _show_blocking_notice("⚠︎", self._mtr('LockConflictErr'))
             self._logWarn(self._mtr('LockConflictErr'))
             self._logAppError(
                 f"{self._mtr('LockConflictErr')}: {self._directory}")

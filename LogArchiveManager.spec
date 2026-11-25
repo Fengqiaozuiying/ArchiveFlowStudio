@@ -43,8 +43,6 @@ a = Analysis(
         'PySide6.QtGui',
         'PySide6.QtWidgets',
         'PySide6.QtSvg',
-        'numpy',
-        'PIL',
         'psutil',
         'cryptography',
         'cryptography.fernet',
@@ -52,11 +50,76 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['pytest'],
+    # numpy 仅被 resources/Modules/Image_Compressor 使用；该模块还依赖未打包的
+    # opencv(cv2)，在冻结环境里本就加载失败，故整体剔除，省 ~26MB。
+    # QtQml/QtQuick/QtPdf/QtNetwork/QtOpenGL/QtVirtualKeyboard 在源码中无任何引用。
+    excludes=[
+        'pytest',
+        'numpy',
+        'numpy.libs',
+        'tkinter',
+        '_tkinter',
+        'tcl',
+        'tk',
+        'PySide6.QtQml',
+        'PySide6.QtQuick',
+        'PySide6.QtPdf',
+        'PySide6.QtNetwork',
+        'PySide6.QtOpenGL',
+        'PySide6.QtVirtualKeyboard',
+    ],
     noarchive=False,
     optimize=0,
 )
 pyz = PYZ(a.pure)
+
+# ---------------------------------------------------------------
+# 体积裁剪（不依赖 PyInstaller hook 行为，直接过滤最终产物清单）
+#   1) rclone 只保留 rclone.exe，丢掉 README/.1/git-log 等文档（~11MB）
+#   2) 剔除未使用的 Qt 运行库（QtQuick/Qml/Pdf/Network/OpenGL/VirtualKeyboard，~19MB）
+#   3) 剔除 numpy 及其随包 DLL（~26MB）
+# ---------------------------------------------------------------
+KEEP_OUT_NAMES = {
+    # Qt 未使用模块
+    'Qt6Pdf.dll', 'Qt6Quick.dll', 'Qt6Qml.dll', 'Qt6QmlModels.dll',
+    'Qt6QmlMeta.dll', 'Qt6QmlWorkerScript.dll', 'Qt6OpenGL.dll',
+    'Qt6Network.dll', 'Qt6VirtualKeyboard.dll',
+    'QtPdf.pyd', 'QtQuick.pyd', 'QtQml.pyd', 'QtQmlModels.pyd',
+    'QtQmlMeta.pyd', 'QtOpenGL.pyd', 'QtNetwork.pyd',
+    'QtVirtualKeyboard.pyd',
+    # rclone 附带文档
+    'README.html', 'README.txt', 'rclone.1', 'git-log.txt',
+    # tcl/tk（原 tkinter.messagebox 已改为 QMessageBox/stderr）
+    'tcl86t.dll', 'tk86t.dll', '_tkinter.pyd',
+}
+KEEP_OUT_PLUGIN_DIRS = {'tls', 'networkinformation'}  # 仅 QtNetwork 使用
+KEEP_OUT_DIR_PARTS = {'_tcl_data', '_tk_data', 'tcl8'}
+
+
+def _keep(entry):
+    dest = str(entry[0]).replace('\\', '/')
+    parts = dest.split('/')
+    # 7-Zip：只留 x64 的 7za.exe 与 License.txt（arm64/平铺副本/dll/readme 全裁掉）
+    if '7zip' in parts:
+        name = parts[-1]
+        if name == 'License.txt':
+            return True
+        return 'x64' in parts and name == '7za.exe'
+    if parts[-1] in KEEP_OUT_NAMES:
+        return False
+    # numpy / numpy.libs / numpy-x.y.z.dist-info
+    if any(p == 'numpy' or p.startswith('numpy.') or p.startswith('numpy-')
+           for p in parts):
+        return False
+    if any(p in KEEP_OUT_PLUGIN_DIRS for p in parts):
+        return False
+    if any(p in KEEP_OUT_DIR_PARTS for p in parts):
+        return False
+    return True
+
+
+a.binaries = [entry for entry in a.binaries if _keep(entry)]
+a.datas = [entry for entry in a.datas if _keep(entry)]
 
 exe = EXE(
     pyz,
@@ -67,7 +130,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -83,7 +146,6 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
-    upx_exclude=[],
+    upx=False,
     name='LogArchiveManager',
 )

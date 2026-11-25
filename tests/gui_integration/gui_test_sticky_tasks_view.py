@@ -8,10 +8,11 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from src.gui.sticky.tasks_view import TasksView, TaskWidget
 from src.models.enums import TaskStatus
+from src.utils.theme_palette import set_runtime_accent
 
 
 class _TaskControllerStub(QObject):
@@ -64,6 +65,7 @@ class StickyTasksViewTests(unittest.TestCase):
         self.view = TasksView(self.controller)
         self.view.set_linger_seconds(3)
         self.addCleanup(self.view.deleteLater)
+        self.addCleanup(set_runtime_accent, None)
 
     def _visible_ids(self):
         return set(self.view._get_visible_tasks().keys())
@@ -85,6 +87,31 @@ class StickyTasksViewTests(unittest.TestCase):
             self.view._finished_since[tid] = (
                 now - self.view._linger_seconds - 1)
         self.view._check_linger()
+
+    def _sticky_tab_buttons(self):
+        return [
+            btn for btn in self.view.findChildren(QPushButton)
+            if btn.objectName() == "sticky_tab"
+        ]
+
+    def test_repeated_refresh_keeps_single_tab_row(self):
+        self.controller.tasks = {}
+
+        for _ in range(3):
+            self.view._refresh()
+
+        self.assertEqual([b.text() for b in self._sticky_tab_buttons()],
+                         ["全部"])
+
+    def test_theme_change_keeps_group_tabs_without_duplicates(self):
+        self.controller.groups = {"g1": SimpleNamespace(name="组一")}
+        self.controller.tasks = {"t1": _make_task(status=TaskStatus.RUNNING)}
+        self.view._refresh()
+
+        self.view._on_theme_changed(SimpleNamespace(is_dark=False))
+
+        self.assertEqual([b.text() for b in self._sticky_tab_buttons()],
+                         ["全部", "组一"])
 
     def test_task_visible_while_finished_then_hidden_after_linger(self):
         task = _make_task(status=TaskStatus.COMPLETED)
@@ -154,6 +181,22 @@ class StickyTasksViewTests(unittest.TestCase):
 
         self.assertNotIn("t1", self.view._finished_since)
         self.assertEqual(self._visible_ids(), set())
+
+    def test_tab_styles_follow_theme_accent(self):
+        set_runtime_accent("#e56b6f")
+        self.view._add_tab_row(["全部", "G1"])
+        self.view._current_tab = 0
+
+        self.view._is_dark = False
+        self.view._apply_tab_styles()
+        light = self.view._tab_buttons[0].styleSheet()
+        self.assertIn("rgba(229, 107, 111, 0.15)", light)
+        self.assertIn("color: #e56b6f", light)
+
+        self.view._is_dark = True
+        self.view._apply_tab_styles()
+        dark = self.view._tab_buttons[0].styleSheet()
+        self.assertIn("rgba(229, 107, 111, 0.25)", dark)
 
 
 if __name__ == "__main__":

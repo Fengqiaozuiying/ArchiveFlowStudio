@@ -839,6 +839,7 @@ class ModuleRegistry:
             libs_dir = temp_extract / "libs"
             installed_libs: List[str] = []
             skipped_libs: List[str] = []
+            failed_libs: List[str] = []
             if libs_dir.exists():
                 for whl_file in libs_dir.rglob("*.whl"):
                     ok, lib_name, skipped = self._install_wheel(whl_file)
@@ -847,6 +848,12 @@ class ModuleRegistry:
                             skipped_libs.append(lib_name)
                         else:
                             installed_libs.append(lib_name)
+                    else:
+                        failed_libs.append(lib_name)
+
+            # 依赖可能因“已安装”被跳过，这里统一刷新一次依赖路径，
+            # 保证下面的导入校验能看到 resources/Lib 里的所有包。
+            self._register_lib_paths()
 
             mod_name = f"_user_module_install_{uuid.uuid4().hex[:8]}"
             spec = importlib.util.spec_from_file_location(
@@ -862,7 +869,10 @@ class ModuleRegistry:
                 spec.loader.exec_module(test_mod)
             except Exception as exc:
                 sys.modules.pop(mod_name, None)
-                raise ImportError(f"模块导入失败: {exc}") from exc
+                detail = f"模块导入失败: {exc}"
+                if failed_libs:
+                    detail += "（依赖安装失败：" + "、".join(failed_libs) + "）"
+                raise ImportError(detail) from exc
 
             definition = getattr(test_mod, "MODULE", None)
             if (not isinstance(definition, ModuleDefinition)
@@ -1036,6 +1046,16 @@ class ModuleRegistry:
                 or self._is_symlink_or_junction(wheel_dest)):
             return False, f"wheel 安装路径无效: {wheel_dest}", False
         if wheel_dest.exists():
+            # 之前已解压过同一 wheel：只要 dist-info 还在就复用，避免重复解压
+            try:
+                already = any(
+                    child.is_dir() and child.name.endswith(".dist-info")
+                    for child in wheel_dest.iterdir())
+            except OSError:
+                already = False
+            if already:
+                self._register_lib_paths()
+                return True, display_name, True
             shutil.rmtree(str(wheel_dest), ignore_errors=True)
 
         try:
@@ -1047,23 +1067,40 @@ class ModuleRegistry:
                 shutil.rmtree(str(wheel_dest), ignore_errors=True)
             return False, f"{display_name}: {exc}", False
 
-        pkg_dirs = []
-        for item in wheel_dest.iterdir():
-            if (self._is_path_within(wheel_dest, item)
-                    and not self._is_symlink_or_junction(item)
-                    and item.is_dir() and not item.name.endswith(".dist-info")
-                    and not item.name.endswith(".data")):
-                pkg_dirs.append(str(item))
-
-        for pd in pkg_dirs:
-            if pd not in sys.path:
-                sys.path.insert(0, pd)
-
-        lib_root = str(target)
-        if lib_root not in sys.path:
-            sys.path.insert(0, lib_root)
+        # wheel 解压后是 <wheel 根>/<包名>/ 结构，必须把 wheel 根目录加进
+        # sys.path，否则 import <包名> 找不到（只加包目录是无效的）。
+        self._register_lib_paths()
 
         return True, display_name, False
+
+    def _register_lib_paths(self) -> None:
+        """把 resources/Lib 及其下的 wheel 解压根目录加入 sys.path。"""
+        lib_root = self._lib_dir
+        if not lib_root.is_dir():
+            return
+        entries: List[str] = []
+        try:
+            entries.append(str(lib_root.resolve()))
+        except OSError:
+            entries.append(str(lib_root))
+        try:
+            children = list(lib_root.iterdir())
+        except OSError:
+            children = []
+        for item in children:
+            if (self._is_symlink_or_junction(item)
+                    or not self._is_path_within(lib_root, item)
+                    or not item.is_dir()
+                    or item.name.endswith(".dist-info")):
+                continue
+            try:
+                entries.append(str(item.resolve()))
+            except OSError:
+                continue
+        # 倒序插入，最终 sys.path 顺序为 Lib 根 -> 各 wheel 根
+        for entry in reversed(entries):
+            if entry not in sys.path:
+                sys.path.insert(0, entry)
 
     def uninstall_module(self, module_name: str) -> bool:
         """卸载用户安装的模块（builtin 不能卸载）。"""

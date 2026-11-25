@@ -6,7 +6,9 @@
 import time
 import html
 import random
-from typing import List, Tuple
+from typing import List, Optional, Tuple
+
+from .theme_palette import runtime_accent
 
 # 动画类型定义
 ANIMATE_TYPES = [
@@ -99,14 +101,13 @@ class animate:
         else:
             self.loca += self.dire1
 
-    def next1(self, progress: int, fill_color: str = "#007acc") -> str:
+    def next1(self, progress: int, fill_color: Optional[str] = None) -> str:
         """
         生成进度条 (纯文本, 用于 CLI 模式)
         
         Args:
             progress: 进度百分比 (-1表示无进度)
-            html_mode: 是否生成 HTML 进度条 (默认 False)
-            fill_color: 填充色 (默认应用主题强调色 #007acc)
+            fill_color: 填充色; 为 None 时使用当前主题强调色
         Returns:
             str: 进度条字符串
         """
@@ -122,6 +123,7 @@ class animate:
             return a
 
         # HTML 模式下生成HTML 实心色条, 用于 GUI 模式, 不依赖字体
+        fill_color = fill_color or runtime_accent()
         arrow = "-><"[self.dire1]
 
         cells = ['F' if i < prog else ' ' for i in range(self.len1)]
@@ -217,13 +219,13 @@ class animate:
     def mergeBar_next(self,
                       progress: int,
                       link_str: str = "|",
-                      fill_color: str = "#007acc") -> str:
+                      fill_color: Optional[str] = None) -> str:
         """
             生成进度条合并进度条
 
             Args:
                 progress: 进度百分比 (-1表示无进度)
-                fill_color: 填充色 (默认应用主题强调色 #007acc)
+                fill_color: 填充色; 为 None 时使用当前主题强调色
 
             Returns:
                 str: 进度条字符串

@@ -18,6 +18,7 @@ from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
+from ...utils.path_utils import get_resources_dir
 
 MODULE_TRANSLATIONS = {
     "display_name": "压缩文件",
@@ -499,7 +500,17 @@ class FileArchiver:
                 level='debug')
 
         if engine == "bundled":
-            return bundled
+            if bundled:
+                return bundled
+            found = _resolve_system_7z_path(custom)
+            if found:
+                self.ctx.log(
+                    f"自带 7-Zip 不可用，回退到系统 7-Zip: {found}",
+                    level='warning')
+                self._log_7z_version(found)
+                return found
+            self.ctx.log("自带 7-Zip 与系统 7-Zip 均不可用", level='error')
+            return ""
 
         if engine == "system_7z":
             found = _resolve_system_7z_path(custom)
@@ -508,6 +519,8 @@ class FileArchiver:
                 self._log_7z_version(found)
                 return found
             self.ctx.log("未找到系统 7z.exe，回退到自带库", level='warning')
+            if not bundled:
+                self.ctx.log("自带 7-Zip 不可用，无法执行压缩", level='error')
             return bundled
 
         found = _resolve_system_7z_path(custom)
@@ -515,6 +528,9 @@ class FileArchiver:
             self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
             self._log_7z_version(found)
             return found
+        if not bundled:
+            self.ctx.log("未找到系统 7z.exe，且自带 7-Zip 不可用", level='error')
+            return ""
         self.ctx.log("未找到系统 7z.exe，使用自带库", level='info')
         self._log_7z_version(bundled)
         return bundled
@@ -542,13 +558,21 @@ class FileArchiver:
 
     @staticmethod
     def _bundled_7zip_path() -> str:
-        if getattr(sys, 'frozen', False):
-            base = sys._MEIPASS
-        else:
-            base = os.path.abspath(".")
-        bundled = os.path.join(base, "src", "resources", "bin", "7zip",
-                               "7za.exe")
-        return bundled
+        """自带 7-Zip 可执行文件的绝对路径；找不到返回空字符串。
+
+        资源目录统一走 get_resources_dir()，这样开发态
+        (src/resources) 与打包态 (_internal/resources) 解析一致。
+        打包产物只保留 x64 一份，先试 x64，再退回旧的平铺布局。
+        """
+        try:
+            base = get_resources_dir() / "bin" / "7zip"
+        except Exception:
+            return ""
+
+        for candidate in (base / "x64" / "7za.exe", base / "7za.exe"):
+            if _is_valid_7z(str(candidate)):
+                return str(candidate)
+        return ""
 
     @staticmethod
     def _extract_filename(path_str: str) -> str:
@@ -927,6 +951,11 @@ class FileArchiver:
         return f"{n:.1f} PiB"
 
     def _do_compress_and_delete(self, workpath: str) -> int:
+        if not self.executable_path or not os.path.isfile(self.executable_path):
+            self.ctx.log(
+                f"未找到可用的 7-Zip 可执行文件（当前: {self.executable_path!r}），"
+                f"压缩中止: {workpath}", level='error')
+            return -73
         self.ctx.tick_action("compressing", os.path.basename(workpath))
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")
         if os.path.exists(list_txt):

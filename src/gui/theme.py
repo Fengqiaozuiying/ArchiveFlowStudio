@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QWidget, QLabel
 
 from ..models.settings import ThemeColor, ThemeMode
 from ..utils.icon_loader import get_icon_loader
-from ..utils.theme_palette import palette_for, resolve_stylesheet
+from ..utils.theme_palette import palette_for, resolve_stylesheet, set_runtime_accent
 
 
 def _find_styles_dir() -> Path:
@@ -82,6 +82,7 @@ class ThemeManager(QObject):
         try:
             _p0 = _t.perf_counter()
             palette = palette_for(theme, theme_color)
+            set_runtime_accent(palette.colors.get("accent"))
             self._apply_palette(app, palette)
             style_file = "dark_theme.qss" if palette.is_dark else "light_theme.qss"
             theme_name = palette.name
