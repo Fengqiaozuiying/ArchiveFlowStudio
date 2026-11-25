@@ -256,10 +256,9 @@ class StickyWindow(QWidget):
 
     def _apply_border_style(self):
         from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
+        from ...utils.theme_palette import current_colors
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         if self._is_dark:
             outer_border = colors["border"]
             container_bg = colors["window"]

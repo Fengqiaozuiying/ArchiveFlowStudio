@@ -18,7 +18,7 @@ from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
                                 Language, StartupPage)
 from ...gui.theme import get_theme_manager
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 from ...utils.path_utils import get_config_path, get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.startup_manager import get_registry_password_token
@@ -751,8 +751,7 @@ class SettingsTab(QWidget):
 
     def _update_hint_style(self):
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         background = (colors["surface"] if theme_manager.current_theme.is_dark
                       else colors["selection_soft"])
         self.hint_group.setStyleSheet(f"""
@@ -771,8 +770,7 @@ class SettingsTab(QWidget):
 
     def _update_save_btn_style(self):
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         base = colors["settings_button"]
         hover = colors["settings_button_hover"]
         pressed = colors["settings_button_pressed"]
@@ -795,8 +793,7 @@ class SettingsTab(QWidget):
 
     def _refresh_log_dir_icons(self):
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         loader = get_icon_loader()
         color = colors["primary_button_text"]
         self.log_dir_browse_btn.setIcon(

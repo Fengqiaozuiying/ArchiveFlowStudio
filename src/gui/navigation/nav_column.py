@@ -3,13 +3,12 @@
 总导航列 - 主页、设置、任务 (纯图标)
 """
 
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QLabel,
-                               QSizePolicy, QFrame)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QSizePolicy)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent
-from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
-from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtGui import QIcon
 
 from ...utils.icon_loader import get_icon_loader
+from ..styles import apply_style
 
 
 class NavColumn(QWidget):
@@ -29,15 +28,10 @@ class NavColumn(QWidget):
         self._icon_size = 32
 
         self._setup_ui()
-        self._setup_style()
-
-        # 连接主题变更
-        from ..theme import get_theme_manager
-        theme_manager = get_theme_manager()
-        theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def _setup_ui(self):
         """设置UI"""
+        self.setObjectName("nav_column")
         self.setFixedWidth(56)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
 
@@ -69,35 +63,6 @@ class NavColumn(QWidget):
         self.settings_btn = NavIconButton("settings", self.tr("设置"))
         self.settings_btn.clicked.connect(self._on_settings_clicked)
         layout.addWidget(self.settings_btn, alignment=Qt.AlignHCenter)
-
-    def _setup_style(self):
-        """设置样式 - 透明背景"""
-        self.setObjectName("nav_column")
-        self.setStyleSheet("""
-            QWidget#nav_column {
-                background-color: transparent;
-                border: none;
-            }
-        """)
-
-    def _on_theme_changed(self, theme):
-        """主题变更 - 刷新图标和样式"""
-        from ..theme import ThemeMode
-        is_dark = theme.is_dark
-
-        for btn in [
-                self.home_btn, self.tasks_btn, self.modules_btn, self.info_btn,
-                self.settings_btn
-        ]:
-            btn.set_theme(is_dark)
-            btn._load_icon()
-
-        # 恢复选中状态
-        self.home_btn.set_selected(self._current_selection == "home")
-        self.settings_btn.set_selected(self._current_selection == "settings")
-        self.tasks_btn.set_selected(self._current_selection == "tasks")
-        self.modules_btn.set_selected(self._current_selection == "modules")
-        self.info_btn.set_selected(self._current_selection == "info")
 
     def _on_home_clicked(self):
         """主页点击"""
@@ -177,9 +142,46 @@ class NavColumn(QWidget):
 
 
 class NavIconButton(QPushButton):
-    """导航图标按钮 - 支持主题颜色"""
+    """导航图标按钮 —— 背景随选中状态与主题令牌变化。"""
 
     clicked = Signal()
+
+    _SELECTED_QSS = """
+        #nav_icon_button {
+            background-color: @selection@;
+            border: none;
+            border-radius: 8px;
+            padding: 4px;
+        }
+        #nav_icon_button:hover {
+            background-color: @selection_soft@;
+        }
+    """
+
+    _IDLE_QSS = """
+        #nav_icon_button {
+            background-color: transparent;
+            border: none;
+            border-radius: 8px;
+            padding: 4px;
+        }
+        #nav_icon_button:hover {
+            background-color: @overlay_hover@;
+        }
+    """
+
+    _FALLBACK_QSS = """
+        #nav_icon_button {
+            background-color: transparent;
+            border: none;
+            border-radius: 8px;
+            font-size: 20px;
+            padding: 4px;
+        }
+        #nav_icon_button:hover {
+            background-color: @overlay_hover@;
+        }
+    """
 
     def __init__(self, icon_name: str, tooltip: str, parent=None):
         super().__init__(parent)
@@ -187,7 +189,6 @@ class NavIconButton(QPushButton):
         self._icon_name = icon_name
         self._selected = False
         self._icon_size = 32
-        self._is_dark = True
 
         self.setObjectName("nav_icon_button")
         self.setFixedSize(44, 44)
@@ -197,90 +198,40 @@ class NavIconButton(QPushButton):
         self._apply_style()
         self._load_icon()
 
-    def _hover_color(self):
-        """获取当前主题下的悬停颜色"""
-        return "rgba(255, 255, 255, 0.08)" if self._is_dark else "rgba(0, 0, 0, 0.06)"
-
     def _apply_style(self):
-        """应用样式 - 根据选中状态和主题生成样式"""
-        if self._selected:
-            from ..theme import get_theme_manager
-            from ...models.settings import ThemeColor
-            from ...utils.theme_palette import palette_for
-            theme_manager = get_theme_manager()
-            if theme_manager.current_theme_color != ThemeColor.NONE:
-                colors = palette_for(
-                    theme_manager.current_theme,
-                    theme_manager.current_theme_color).colors
-                selected_bg = colors["selection"]
-                hover_bg = colors["selection_soft"]
-            else:
-                selected_bg = ("rgba(0, 122, 204, 0.3)" if self._is_dark else
-                               "rgba(0, 122, 204, 0.2)")
-                hover_bg = ("rgba(0, 122, 204, 0.4)" if self._is_dark else
-                            "rgba(0, 122, 204, 0.3)")
-            self.setStyleSheet("""
-                #nav_icon_button {
-                    background-color: %s;
-                    border: none;
-                    border-radius: 8px;
-                    padding: 4px;
-                }
-                #nav_icon_button:hover {
-                    background-color: %s;
-                }
-            """ % (selected_bg, hover_bg))
-        else:
-            hover = self._hover_color()
-            self.setStyleSheet(f"""
-                #nav_icon_button {{
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 8px;
-                    padding: 4px;
-                }}
-                #nav_icon_button:hover {{
-                    background-color: {hover};
-                }}
-            """)
+        apply_style(self, self._SELECTED_QSS if self._selected
+                    else self._IDLE_QSS)
 
     def _load_icon(self):
         """加载图标 - 使用导航图标"""
+        self._apply_style()
         loader = get_icon_loader()
         icon = loader.get_navigation_icon(self._icon_name, self._icon_size)
 
         if not icon.isNull():
             self.setIcon(icon)
             self.setIconSize(QSize(self._icon_size, self._icon_size))
-        else:
-            fallback = {
-                "home": "🏠",
-                "settings": "⚙️",
-                "tasks": "📋",
-                "modules": "🧩",
-                "info": "ℹ️"
-            }
-            self.setText(fallback.get(self._icon_name, "❓"))
-            hover = self._hover_color()
-            self.setStyleSheet(f"""
-                #nav_icon_button {{
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 8px;
-                    font-size: 20px;
-                    padding: 4px;
-                }}
-                #nav_icon_button:hover {{
-                    background-color: {hover};
-                }}
-            """)
+            return
 
-    def set_theme(self, is_dark: bool):
-        """设置主题模式"""
-        self._is_dark = is_dark
+        fallback = {
+            "home": "🏠",
+            "settings": "⚙️",
+            "tasks": "📋",
+            "modules": "🧩",
+            "info": "ℹ️"
+        }
+        self.setIcon(QIcon())
+        self.setText(fallback.get(self._icon_name, "❓"))
+        apply_style(self, self._FALLBACK_QSS)
+
+    def refresh_icon(self):
+        """主题切换后重新渲染图标（主题管理器递归调用）。"""
+        self._load_icon()
 
     def set_selected(self, selected: bool):
         """设置选中状态"""
+        if self._selected == selected:
+            return
         self._selected = selected
         self._apply_style()
 

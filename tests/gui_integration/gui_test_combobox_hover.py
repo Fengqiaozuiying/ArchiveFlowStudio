@@ -1,6 +1,5 @@
 import os
 import unittest
-from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -9,9 +8,10 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from src.gui.styles import load_style
 from src.gui.widgets.spinbox import NoWheelComboBox
-from src.models.settings import ThemeMode
-from src.utils.theme_palette import palette_for, resolve_stylesheet
+from src.models.settings import ThemeColor, ThemeMode
+from src.utils.theme_palette import palette_for
 
 
 class ComboBoxHoverTests(unittest.TestCase):
@@ -39,10 +39,8 @@ class ComboBoxHoverTests(unittest.TestCase):
                                         theme.colors["selection_text"])))
             app.setPalette(palette)
 
-            styles_path = (Path(__file__).resolve().parents[2] / "src" /
-                           "gui" / "styles" / "dark_theme.qss")
-            stylesheet = styles_path.read_text(encoding="utf-8")
-            app.setStyleSheet(resolve_stylesheet(stylesheet, theme))
+            from src.gui.styles import load_style
+            app.setStyleSheet(load_style("dark", ThemeColor.NONE))
 
             combo.addItems(["first", "second"])
             combo.show()

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QAbstractItemView
 from ...controllers.task_controller import TaskController
 from ...models.enums import ModuleExecStatus, FolderOverallStatus
 from ..widgets.spinbox import NoWheelComboBox
+from ...utils.theme_palette import current_colors
 
 # 列宽常量：初次建表与模块列重建共用同一组值，
 # 避免两处写死不同宽度造成"保存设置后列宽跳一下"。
@@ -234,10 +235,8 @@ class TaskFilesTab(QWidget):
     def _colors(self) -> dict:
         """当前主题的语义色表（唯一取色入口）。"""
         from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
         theme_manager = get_theme_manager()
-        return palette_for(theme_manager.current_theme,
-                           theme_manager.current_theme_color).colors
+        return current_colors()
 
     def _refresh_item_styles(self, colors: dict = None):
         """主题切换后已存在的行不会自动变色，这里统一重刷一遍。"""

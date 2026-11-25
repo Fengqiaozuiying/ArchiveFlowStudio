@@ -1,7 +1,20 @@
-"""Shared color and typography tokens for GUI themes."""
+# src/utils/theme_palette.py
+"""GUI 主题令牌（token）与调色板的唯一来源。
+
+架构约定
+--------
+1. 颜色只在 ``_LIGHT_TOKENS`` / ``_DARK_TOKENS`` 两张表里定义，两张表的
+   key 必须完全一致（单元测试会校验）。
+2. GUI 样式（全局 QSS 与控件级 QSS）里只允许写语义令牌 ``@token@``，
+   不允许出现十六进制颜色值。``resolve_stylesheet()`` 负责把令牌替换成
+   当前主题的实际颜色。
+3. 需要在 Python 里直接取色的代码（例如手绘状态点）统一走
+   ``current_colors()``，不要再各自拼 ``palette_for(current_theme, ...)``。
+"""
 
 from dataclasses import dataclass
 from typing import Dict, Optional
+import re
 
 from ..models.settings import ThemeColor, ThemeMode
 
@@ -10,6 +23,8 @@ _DEFAULT_ACCENT_RGB = (0, 122, 204)
 
 # GUI 当前主题的强调色快照, 供不依赖 Qt 的代码(如动画进度条 HTML)取色。
 _runtime_accent: str = DEFAULT_ACCENT
+# 最近一次应用到界面的调色板, 供控件级 QSS 解析 @token@ 使用。
+_current_palette: Optional["ThemePalette"] = None
 
 DISK_CAPACITY_COLORS = (
     (30, "#588c7f"),
@@ -27,74 +42,21 @@ METRICS = {
     "spacing_md": "8px",
     "spacing_lg": "12px",
     "control_radius": "4px",
+    "panel_radius": "8px",
+    "window_radius": "7px",
     "control_padding": "4px 8px",
+    "title_bar_height": "36px",
+    "status_bar_height": "28px",
 }
 
-_LIGHT_QSS_ROLES = {
-    "#f3f3f3": "window",
-    "#ffffff": "base",
-    "#1e1e1e": "text",
-    "#e8e8e8": "surface",
-    "#d0d0d0": "border",
-    "#007acc": "accent",
-    "#005a9e": "accent_hover",
-    "#004080": "accent_pressed",
-    "#d8d8d8": "hover",
-    "#c8c8c8": "pressed",
-    "#888888": "muted",
-    "#f0f0f0": "disabled_surface",
-    "#f5f5f5": "alternate",
-    "#aaaaaa": "disabled_text",
-    "#e0e0e0": "soft_border",
-    "#a0c4d8": "disabled_accent",
-    "#555555": "muted",
-    "#666666": "disabled_text",
-    "#999999": "muted",
-    "#a0a0a0": "scrollbar_hover",
-    "#a8a8a8": "scrollbar_hover",
-    "#b0b8c0": "scrollbar_hover",
-    "#c0c0c0": "scrollbar",
-    "#d0d7dd": "selection",
-    "#dceeff": "selection_soft",
-    "#e8edf3": "alternate_hover",
-    "#f8f8f8": "alternate_soft",
-    "#f8f9fa": "alternate_soft",
-}
+# ---------------------------------------------------------------------------
+# 令牌表
+# ---------------------------------------------------------------------------
+# 分组顺序：底/面 → 文字 → 边框 → 强调色 → 交互态 → 图标 → 状态色 → 组件
+# 颜色。新增令牌必须同时写入两张表。
 
-_DARK_QSS_ROLES = {
-    "#1e1e1e": "window",
-    "#cccccc": "text",
-    "#2d2d2d": "surface",
-    "#3c3c3c": "border",
-    "#4c4c4c": "hover",
-    "#5c5c5c": "pressed",
-    "#666666": "disabled_text",
-    "#252526": "alternate",
-    "#888888": "muted",
-    "#007acc": "accent",
-    "#094771": "selection",
-    "#ffffff": "selection_text",
-    "#2d5a7a": "disabled_accent",
-    "#181818": "sidebar",
-    "#1a1a1a": "deep_surface",
-    "#2a2a2a": "elevated_surface",
-    "#0098ff": "accent_hover",
-    "#005a9e": "accent_pressed",
-}
-
-
-@dataclass(frozen=True)
-class ThemePalette:
-    name: str
-    is_dark: bool
-    colors: Dict[str, str]
-    qss_replacements: Dict[str, str]
-
-    def color(self, token: str) -> str:
-        return self.colors[token]
-
-
-_LIGHT_COLORS = {
+_LIGHT_TOKENS: Dict[str, str] = {
+    # 背景层次
     "window": "#ffffff",
     "base": "#ffffff",
     "surface": "#ffffff",
@@ -104,16 +66,20 @@ _LIGHT_COLORS = {
     "sidebar": "#ffffff",
     "deep_surface": "#ffffff",
     "alternate": "#ffffff",
+    # 文字
     "text": "#1e1e1e",
     "muted": "#888888",
     "disabled_text": "#aaaaaa",
+    # 边框
     "border": "#d0d0d0",
     "soft_border": "#e0e0e0",
+    # 强调色
     "accent": "#007acc",
     "accent_hover": "#005a9e",
     "accent_pressed": "#004080",
     "native_highlight": "#007acc",
-    "selection": "#d0d7dd",
+    # 选中 / 交互
+    "selection": "#007acc",
     "selection_text": "#ffffff",
     "selection_soft": "#dceeff",
     "alternate_hover": "#e8edf3",
@@ -122,21 +88,31 @@ _LIGHT_COLORS = {
     "pressed": "#c8c8c8",
     "disabled_surface": "#f0f0f0",
     "disabled_accent": "#a0c4d8",
+    # 半透明叠加层（用于 hover/pressed 背景）
+    "overlay_faint": "rgba(0, 0, 0, 0.04)",
+    "overlay_hover": "rgba(0, 0, 0, 0.06)",
+    "overlay_pressed": "rgba(0, 0, 0, 0.10)",
+    # 滚动条
     "scrollbar": "#c0c0c0",
     "scrollbar_hover": "#a0a0a0",
+    # 按钮
     "primary_button": "#007acc",
     "primary_button_hover": "#005a9e",
     "primary_button_pressed": "#004080",
     "primary_button_text": "#ffffff",
+    "primary_button_border": "#d0d0d0",
+    "settings_button": "#007acc",
+    "settings_button_hover": "#005a9e",
+    "settings_button_pressed": "#004080",
+    "settings_button_text": "#ffffff",
+    # 图标
     "icon_normal": "#3b3b3b",
     "icon_selected": "#1e1e1e",
     "icon_hover": "#2d2d2d",
+    # 状态
     "status_success": "#27ae60",
     "status_warning": "#f39c12",
     "status_error": "#e74c3c",
-    "native_disabled_text": "#a0a0a0",
-    "palette_alternate": "#f5f5f5",
-    "close_text": "#ffffff",
     "status_idle": "#95a5a6",
     "status_countdown": "#3498db",
     "status_queued": "#5eaa83",
@@ -147,10 +123,16 @@ _LIGHT_COLORS = {
     "status_completed": "#27ae60",
     "status_failed": "#e74c3c",
     "status_interrupted": "#e74c3c",
-    "settings_button": "#007acc",
-    "settings_button_hover": "#005a9e",
-    "settings_button_pressed": "#004080",
-    "settings_button_text": "#ffffff",
+    "status_question": "#9b59b6",
+    # Qt 原生调色板
+    "native_disabled_text": "#a0a0a0",
+    "palette_alternate": "#f5f5f5",
+    "close_text": "#ffffff",
+    # 设置页分组背景
+    "group_surface": "#ffffff",
+    "inset_surface": "#f0f0f0",
+    "inset_surface_disabled": "#f5f5f5",
+    # 嵌套层级（ArrayEditor / StructArrayEditor 黑白交替）
     "nested_even": "#ffffff",
     "nested_odd": "#f5f5f5",
     "nested_muted": "#666666",
@@ -171,7 +153,8 @@ _LIGHT_COLORS = {
     "cell_disabled_fg": "#5f6b76",
 }
 
-_DARK_COLORS = {
+_DARK_TOKENS: Dict[str, str] = {
+    # 背景层次
     "window": "#1e1e1e",
     "base": "#1e1e1e",
     "surface": "#2d2d2d",
@@ -181,15 +164,19 @@ _DARK_COLORS = {
     "sidebar": "#181818",
     "deep_surface": "#1a1a1a",
     "alternate": "#252526",
+    # 文字
     "text": "#cccccc",
     "muted": "#888888",
     "disabled_text": "#666666",
+    # 边框
     "border": "#3c3c3c",
     "soft_border": "#3c3c3c",
+    # 强调色
     "accent": "#007acc",
     "accent_hover": "#0098ff",
     "accent_pressed": "#005a9e",
     "native_highlight": "#007acc",
+    # 选中 / 交互
     "selection": "#094771",
     "selection_text": "#ffffff",
     "selection_soft": "#094771",
@@ -199,21 +186,31 @@ _DARK_COLORS = {
     "pressed": "#5c5c5c",
     "disabled_surface": "#252526",
     "disabled_accent": "#2d5a7a",
+    # 半透明叠加层
+    "overlay_faint": "rgba(255, 255, 255, 0.04)",
+    "overlay_hover": "rgba(255, 255, 255, 0.08)",
+    "overlay_pressed": "rgba(255, 255, 255, 0.12)",
+    # 滚动条
     "scrollbar": "#3c3c3c",
     "scrollbar_hover": "#4c4c4c",
+    # 按钮
     "primary_button": "#0098ff",
     "primary_button_hover": "#007acc",
     "primary_button_pressed": "#005a9e",
     "primary_button_text": "#ffffff",
+    "primary_button_border": "#007acc",
+    "settings_button": "#0098ff",
+    "settings_button_hover": "#007acc",
+    "settings_button_pressed": "#005a9e",
+    "settings_button_text": "#ffffff",
+    # 图标
     "icon_normal": "#cccccc",
     "icon_selected": "#ffffff",
     "icon_hover": "#e0e0e0",
+    # 状态
     "status_success": "#27ae60",
     "status_warning": "#f39c12",
     "status_error": "#e74c3c",
-    "native_disabled_text": "#505050",
-    "palette_alternate": "#282828",
-    "close_text": "#ffffff",
     "status_idle": "#95a5a6",
     "status_countdown": "#3498db",
     "status_queued": "#5eaa83",
@@ -224,15 +221,21 @@ _DARK_COLORS = {
     "status_completed": "#27ae60",
     "status_failed": "#e74c3c",
     "status_interrupted": "#e74c3c",
-    "settings_button": "#0098ff",
-    "settings_button_hover": "#007acc",
-    "settings_button_pressed": "#005a9e",
-    "settings_button_text": "#ffffff",
+    "status_question": "#9b59b6",
+    # Qt 原生调色板
+    "native_disabled_text": "#505050",
+    "palette_alternate": "#282828",
+    "close_text": "#ffffff",
+    # 设置页分组背景
+    "group_surface": "#181818",
+    "inset_surface": "#2a2a2a",
+    "inset_surface_disabled": "#1a1a1a",
+    # 嵌套层级
     "nested_even": "#181818",
     "nested_odd": "#1e1e1e",
     "nested_muted": "#888888",
-    # 任务文件列表：只给"模块状态单元格"上色，行本身不染色。
-    # 深色下五个状态各用不同色相（绿/蓝/红/紫/琥珀），靠亮色文字拉开区分度。
+    # 任务文件列表：深色下五个状态各用不同色相（绿/蓝/红/紫/琥珀），
+    # 靠亮色文字拉开区分度。
     "cell_pass_bg": "#123a1f",
     "cell_pass_fg": "#58d68d",
     "cell_run_bg": "#0e3357",
@@ -248,9 +251,16 @@ _DARK_COLORS = {
 }
 
 
-def _qss_replacements(colors: Dict[str, str],
-                      roles: Dict[str, str]) -> Dict[str, str]:
-    return {source: colors[token] for source, token in roles.items()}
+@dataclass(frozen=True)
+class ThemePalette:
+    """一套可直接使用的颜色令牌。"""
+
+    name: str
+    is_dark: bool
+    colors: Dict[str, str]
+
+    def color(self, token: str) -> str:
+        return self.colors[token]
 
 
 def _mix(color: str, target: str, amount: float) -> str:
@@ -304,7 +314,8 @@ _THEME_ACCENTS = {
 
 def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
                     is_dark: bool) -> ThemePalette:
-    base = _DARK_COLORS if is_dark else _LIGHT_COLORS
+    """在基础令牌上叠加强调色：底/边框向 accent 轻微偏色，语义色不变。"""
+    base = _DARK_TOKENS if is_dark else _LIGHT_TOKENS
     colors = dict(base)
     accent = _THEME_ACCENTS[theme_color]
     tint_amount = 0.06 if is_dark else 0.045
@@ -325,6 +336,9 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
         "pressed": tint_amount + 0.07,
         "disabled_surface": tint_amount * 0.5,
         "palette_alternate": tint_amount,
+        "group_surface": tint_amount * 0.8,
+        "inset_surface": tint_amount + 0.015,
+        "inset_surface_disabled": tint_amount * 0.65,
         "nested_even": tint_amount * 0.6,
         "nested_odd": tint_amount,
     }
@@ -338,7 +352,7 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
     colors["accent"] = accent
     colors["accent_hover"] = (_mix(accent, "#ffffff", 0.1)
                               if is_dark else _mix(accent, "#000000", 0.1))
-    colors["accent_pressed"] = (_mix(accent, "#000000", 0.14))
+    colors["accent_pressed"] = _mix(accent, "#000000", 0.14)
     colors["native_highlight"] = accent
     colors["selection"] = (_mix(colors["surface"], accent, 0.46)
                            if is_dark else _mix("#ffffff", accent, 0.2))
@@ -356,6 +370,7 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
     colors["primary_button"] = accent
     colors["primary_button_hover"] = colors["accent_hover"]
     colors["primary_button_pressed"] = colors["accent_pressed"]
+    colors["primary_button_border"] = accent if is_dark else colors["border"]
     colors["settings_button"] = accent
     colors["settings_button_hover"] = colors["accent_hover"]
     colors["settings_button_pressed"] = colors["accent_pressed"]
@@ -366,27 +381,20 @@ def _accent_palette(theme: ThemeMode, theme_color: ThemeColor,
                   "status_running", "status_completed"):
         colors[token] = accent
 
-    # 任务文件列表的单元格状态色全部固定在此前的 tokens 里，不参与 accent
-    # 派生：状态语义（通过/进行中/失败/中止/警告）必须跨主题一致，否则
-    # 红色系主题下"进行中"会变成粉红，和"中止"混淆。
-
-    roles = _DARK_QSS_ROLES if is_dark else _LIGHT_QSS_ROLES
-    replacements = _qss_replacements(colors, roles)
-    return ThemePalette(theme.value, is_dark, colors, replacements)
+    # 任务文件列表的单元格状态色固定在上面的基础令牌里，不参与 accent
+    # 派生：状态语义（通过/进行中/失败/中止/警告）必须跨主题一致。
+    return ThemePalette(theme.value, is_dark, colors)
 
 
 _PALETTES = {
-    ThemeMode.LIGHT:
-    ThemePalette("light", False, _LIGHT_COLORS,
-                 _qss_replacements(_LIGHT_COLORS, _LIGHT_QSS_ROLES)),
-    ThemeMode.DARK:
-    ThemePalette("dark", True, _DARK_COLORS,
-                 _qss_replacements(_DARK_COLORS, _DARK_QSS_ROLES)),
+    ThemeMode.LIGHT: ThemePalette("light", False, _LIGHT_TOKENS),
+    ThemeMode.DARK: ThemePalette("dark", True, _DARK_TOKENS),
 }
 
 
 def palette_for(theme,
                 theme_color: ThemeColor = ThemeColor.NONE) -> ThemePalette:
+    """取指定主题（+ 可选强调色）的调色板。"""
     if isinstance(theme, str):
         theme = ThemeMode(theme)
     if isinstance(theme_color, str):
@@ -396,6 +404,22 @@ def palette_for(theme,
     if theme_color == ThemeColor.NONE:
         return _PALETTES[theme]
     return _accent_palette(theme, theme_color, theme.is_dark)
+
+
+def set_current_palette(palette: ThemePalette) -> None:
+    """记录当前生效的调色板（ThemeManager 在应用主题时调用）。"""
+    global _current_palette
+    _current_palette = palette
+
+
+def current_palette() -> ThemePalette:
+    """当前生效的调色板；主题尚未应用时回退到浅色标准主题。"""
+    return _current_palette or _PALETTES[ThemeMode.LIGHT]
+
+
+def current_colors() -> Dict[str, str]:
+    """当前生效的颜色令牌字典（控件直接取色时使用）。"""
+    return current_palette().colors
 
 
 def set_runtime_accent(color: Optional[str]) -> None:
@@ -410,19 +434,24 @@ def runtime_accent() -> str:
     return _runtime_accent
 
 
-def accent_rgba(alpha: float, color: Optional[str] = None) -> str:
-    """强调色的半透明形式, 例如 accent_rgba(0.25) -> 'rgba(0, 122, 204, 0.25)'。"""
-    value = (color or _runtime_accent).strip().lstrip("#")
+def rgba(color: str, alpha: float) -> str:
+    """把 ``#rgb`` / ``#rrggbb`` 转成 ``rgba(r, g, b, alpha)``。"""
+    value = (color or "").strip().lstrip("#")
     if len(value) == 3:
         value = "".join(ch * 2 for ch in value)
     if len(value) == 6:
         try:
             red, green, blue = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+            return f"rgba({red}, {green}, {blue}, {alpha:g})"
         except ValueError:
-            red, green, blue = _DEFAULT_ACCENT_RGB
-    else:
-        red, green, blue = _DEFAULT_ACCENT_RGB
-    return f"rgba({red}, {green}, {blue}, {alpha:g})"
+            pass
+    return f"rgba({_DEFAULT_ACCENT_RGB[0]}, {_DEFAULT_ACCENT_RGB[1]}, " \
+           f"{_DEFAULT_ACCENT_RGB[2]}, {alpha:g})"
+
+
+def accent_rgba(alpha: float, color: Optional[str] = None) -> str:
+    """强调色的半透明形式, 例如 accent_rgba(0.25) -> 'rgba(0, 122, 204, 0.25)'。"""
+    return rgba(color or _runtime_accent, alpha)
 
 
 def status_color(theme,
@@ -446,14 +475,35 @@ def status_color(theme,
     return palette_for(theme, theme_color).colors[token]
 
 
-def resolve_stylesheet(qss: str, palette: ThemePalette) -> str:
-    for source, replacement in palette.qss_replacements.items():
-        qss = qss.replace(source, replacement)
-    for token, color in palette.colors.items():
-        qss = qss.replace(f"@{token}@", color)
+_PLACEHOLDER = re.compile(r"@([A-Za-z0-9_]+)@")
+
+
+def resolve_stylesheet(qss: str,
+                       palette: Optional[ThemePalette] = None,
+                       extra: Optional[Dict[str, str]] = None,
+                       strict: bool = False) -> str:
+    """把样式模板里的 ``@token@`` 替换成实际值。
+
+    Args:
+        qss: 样式模板，颜色位置写 ``@token@``（令牌见本模块令牌表）。
+        palette: 目标调色板，缺省使用当前生效的调色板。
+        extra: 额外的非颜色占位符，例如图标绝对路径。
+        strict: 为 True 时，替换后仍残留 ``@xxx@`` 会抛出 ValueError，
+            用于开发期与测试期发现拼错的令牌。
+    """
+    palette = palette or current_palette()
+    for token, value in palette.colors.items():
+        qss = qss.replace(f"@{token}@", value)
+    for token, value in (extra or {}).items():
+        qss = qss.replace(f"@{token}@", value)
     qss = qss.replace("@font_family@", FONT_FAMILY)
     qss = qss.replace("@font_size@", FONT_SIZE)
-    qss = qss.replace("@control_radius@", METRICS["control_radius"])
-    qss = qss.replace("@control_padding@", METRICS["control_padding"])
-    qss = qss.replace("@spacing_sm@", METRICS["spacing_sm"])
+    for metric, value in METRICS.items():
+        qss = qss.replace(f"@{metric}@", value)
+
+    if strict:
+        leftovers = sorted(set(_PLACEHOLDER.findall(qss)))
+        if leftovers:
+            raise ValueError("样式模板中有未定义的令牌: " + ", ".join(
+                f"@{name}@" for name in leftovers))
     return qss

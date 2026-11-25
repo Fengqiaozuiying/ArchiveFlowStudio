@@ -88,10 +88,9 @@ class TaskInfoPanel(QWidget):
     def apply_theme(self, is_dark: bool):
         """更新任务信息面板主题颜色"""
         from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
+        from ...utils.theme_palette import current_colors
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         self._is_dark = is_dark
         background = "#2d2d2d" if is_dark else "#ffffff"
         text = "#cccccc" if is_dark else "#1e1e1e"
@@ -349,10 +348,9 @@ class TaskInfoPanel(QWidget):
     def _update_control_btn(self, task):
         """更新控制按钮 (根据当前状态显示 开始/暂停/继续)"""
         from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
+        from ...utils.theme_palette import current_colors
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         s = task.status
         self._stop_blink()
         loader = get_icon_loader()

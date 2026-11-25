@@ -14,7 +14,7 @@ from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QFontMetrics
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
-from ...utils.theme_palette import accent_rgba, runtime_accent
+from ...utils.theme_palette import accent_rgba, runtime_accent, current_colors
 
 
 class TasksView(QWidget):
@@ -411,10 +411,8 @@ class TaskWidget(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
         from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
 
         w = self.width() - 2
         h = self.height() - 2

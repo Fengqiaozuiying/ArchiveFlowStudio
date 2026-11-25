@@ -19,7 +19,7 @@ from ...gui.theme import get_theme_manager
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
@@ -256,8 +256,7 @@ class _TaskRow(QFrame):
     def _apply_theme_style(self):
         dark = _is_dark()
         theme_manager = get_theme_manager()
-        accent = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors["accent"]
+        accent = current_colors()["accent"]
         row_style = _TASK_ROW_QSS[dark].replace("#3498db", accent).replace(
             "#5aa9e6", accent)
         self.setStyleSheet(row_style)

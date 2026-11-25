@@ -162,12 +162,10 @@ class StickyNavButton(QPushButton):
         if self._selected:
             from ..theme import get_theme_manager
             from ...models.settings import ThemeColor
-            from ...utils.theme_palette import palette_for
+            from ...utils.theme_palette import current_colors
             theme_manager = get_theme_manager()
             if theme_manager.current_theme_color != ThemeColor.NONE:
-                colors = palette_for(
-                    theme_manager.current_theme,
-                    theme_manager.current_theme_color).colors
+                colors = current_colors()
                 bg = colors["selection"]
                 bg_hover = colors["selection_soft"]
             else:

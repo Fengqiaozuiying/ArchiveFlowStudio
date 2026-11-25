@@ -6,8 +6,8 @@
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                                QMessageBox, QApplication, QFrame,
                                QSystemTrayIcon)
-from PySide6.QtCore import Qt, QTimer, QEvent, QRect
-from PySide6.QtGui import QFont, QGuiApplication, QIcon
+from PySide6.QtCore import Qt, QTimer, QEvent
+from PySide6.QtGui import QGuiApplication, QIcon
 import json
 
 from ..controllers.task_controller import TaskController
@@ -16,7 +16,7 @@ from ..network.lan_sharing import LanSharingService
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
 from .theme import get_theme_manager, ThemeMode
-from ..utils.theme_palette import palette_for
+from ..utils.theme_palette import current_colors
 from .title_bar import TitleBar
 from .status_bar import StatusBar
 from .navigation.nav_column import NavColumn
@@ -48,7 +48,7 @@ class MainWindow(QMainWindow):
         self._task_lock_flash_timer.timeout.connect(
             self._flash_task_lock_frame)
         self._sticky_window = None
-        self._sharing_status = ("", "#e67e22")
+        self._sharing_status = ("", "")
         self._sharing_service = LanSharingService(self)
         self._sharing_service.status_changed.connect(
             self._on_lan_sharing_status)
@@ -78,13 +78,6 @@ class MainWindow(QMainWindow):
         # 外层容器 (带边框)
         self.outer_frame = QFrame()
         self.outer_frame.setObjectName("outer_frame")
-        self.outer_frame.setStyleSheet("""
-            QFrame#outer_frame {
-                background-color: transparent;
-                border: 1px solid #383838;
-                border-radius: 8px;
-            }
-        """)
         self.setCentralWidget(self.outer_frame)
 
         main_layout = QVBoxLayout(self.outer_frame)
@@ -95,12 +88,6 @@ class MainWindow(QMainWindow):
         self.content_widget = QWidget()
         self.content_widget.setObjectName("content_widget")
         self.content_widget.setAttribute(Qt.WA_StyledBackground, True)
-        self.content_widget.setStyleSheet("""
-            QWidget#content_widget {
-                background-color: #ffffff;
-                border-radius: 7px;
-            }
-        """)
         main_layout.addWidget(self.content_widget)
 
         content_layout = QVBoxLayout(self.content_widget)
@@ -125,14 +112,6 @@ class MainWindow(QMainWindow):
         self.sidebar_frame = QFrame()
         self.sidebar_frame.setObjectName("sidebar_frame")
         self.sidebar_frame.setFixedWidth(280)
-        self.sidebar_frame.setStyleSheet("""
-            QFrame#sidebar_frame {
-                border: 1px solid #3c3c3c;
-                border-radius: 8px;
-                background-color: #252526;
-                margin: 4px 0px 4px 4px;
-            }
-        """)
         sidebar_layout = QVBoxLayout(self.sidebar_frame)
         sidebar_layout.setContentsMargins(1, 1, 1, 1)
         sidebar_layout.setSpacing(0)
@@ -150,14 +129,6 @@ class MainWindow(QMainWindow):
         self.content_frame = QFrame()
         self.content_frame.setObjectName("content_frame")
         self.content_frame.setAttribute(Qt.WA_StyledBackground, True)
-        self.content_frame.setStyleSheet("""
-            QFrame#content_frame {
-                border: 1px solid #3c3c3c;
-                border-radius: 8px;
-                background-color: #ffffff;
-                margin: 4px 4px 4px 4px;
-            }
-        """)
         content_frame_layout = QVBoxLayout(self.content_frame)
         content_frame_layout.setContentsMargins(2, 2, 2, 2)
         content_frame_layout.setSpacing(0)
@@ -240,7 +211,7 @@ class MainWindow(QMainWindow):
 
     def _apply_startup_page(self):
         """根据启动页面设置打开对应页面"""
-        from ..models.settings import StartupPage, GlobalSettings
+        from ..models.settings import StartupPage
 
         gs = self.task_controller.get_global_settings()
 
@@ -339,49 +310,11 @@ class MainWindow(QMainWindow):
         self._update_theme_style(theme)
 
     def _update_theme_style(self, theme: ThemeMode):
-        """更新主题样式"""
-        colors = palette_for(
-            theme, get_theme_manager().current_theme_color).colors
-        bg_color = colors["window"]
-        content_bg = bg_color
-        sidebar_bg = colors["sidebar"]
-        border_color = colors["border"]
+        """主题切换后的补丁：窗口框架样式由全局 QSS 管理，这里只同步
+        侧边栏内部控件与任务锁边框。"""
+        colors = current_colors()
 
-        # 内容容器背景
-        self.content_widget.setStyleSheet(f"""
-            QWidget#content_widget {{
-                background-color: {bg_color};
-                border-radius: 7px;
-            }}
-        """)
-
-        # 侧边栏框架 - 保持固定宽度
-        self.sidebar_frame.setStyleSheet(f"""
-            QFrame#sidebar_frame {{
-                border: 1px solid {border_color};
-                border-radius: 8px;
-                background-color: {sidebar_bg};
-                margin: 4px 0px 4px 4px;
-            }}
-        """)
-
-        # 内容框架
-        self.content_frame.setStyleSheet(f"""
-            QFrame#content_frame {{
-                border: 1px solid {border_color};
-                border-radius: 8px;
-                background-color: {content_bg};
-                margin: 4px 4px 4px 4px;
-            }}
-        """)
-
-        # 更新侧边栏内部项目的颜色
         self.sidebar._on_theme_changed(theme)
-
-        # 强制刷新
-        self.sidebar_frame.update()
-        self.content_frame.update()
-        self.content_widget.update()
 
         if self._pending_task_settings_id:
             self._set_task_lock_border(colors["accent"])
@@ -395,9 +328,7 @@ class MainWindow(QMainWindow):
     def _start_task_settings_lock(self, task_id: str):
         """锁定新建任务，直到设置保存成功"""
         self._pending_task_settings_id = task_id
-        colors = palette_for(
-            self._current_theme or ThemeMode.LIGHT,
-            get_theme_manager().current_theme_color).colors
+        colors = current_colors()
         self._set_task_lock_border(colors["accent"])
         self.status_bar.set_status(self.tr("请保存当前任务后继续"),
                                    colors["status_warning"])
@@ -412,9 +343,7 @@ class MainWindow(QMainWindow):
         self._set_task_lock_border("transparent")
         self._pending_task_settings_id = None
         self._task_lock_flash_timer.stop()
-        idle = palette_for(
-            self._current_theme or ThemeMode.LIGHT,
-            get_theme_manager().current_theme_color).colors["status_idle"]
+        idle = current_colors()["status_idle"]
         self.status_bar.set_status(self.tr("就绪"), idle)
         if self._sticky_window:
             self._sticky_window.set_task_locked(False)
@@ -424,24 +353,17 @@ class MainWindow(QMainWindow):
         self._task_lock_flash_count += 1
         if self._task_lock_flash_count >= 6:
             self._task_lock_flash_timer.stop()
-            self._set_task_lock_border(
-                palette_for(
-                    self._current_theme or ThemeMode.LIGHT,
-                    get_theme_manager().current_theme_color).colors["accent"])
+            self._set_task_lock_border(current_colors()["accent"])
             return
 
-        colors = palette_for(
-            self._current_theme or ThemeMode.LIGHT,
-            get_theme_manager().current_theme_color).colors
+        colors = current_colors()
         self._set_task_lock_border(
             colors["status_error"] if self._task_lock_flash_count % 2 else
             colors["accent"])
 
     def _reject_locked_click(self):
         """拒绝锁定期间的外部点击"""
-        colors = palette_for(
-            self._current_theme or ThemeMode.LIGHT,
-            get_theme_manager().current_theme_color).colors
+        colors = current_colors()
         self.status_bar.set_status(self.tr("请保存当前任务后继续"),
                                    colors["status_error"])
         self._task_lock_flash_count = 0
@@ -759,9 +681,7 @@ class MainWindow(QMainWindow):
         if not task:
             return
 
-        theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         if mode == "loop":
             if self.task_controller.start_loop(task_id):
                 self.status_bar.set_status(
@@ -770,7 +690,7 @@ class MainWindow(QMainWindow):
             else:
                 self.status_bar.set_status(
                     self.tr("任务 '%1' 无法启动循环", task.config.task_name),
-                    "#e74c3c")
+                    colors["status_error"])
             return
 
         if mode == "now":
@@ -1111,20 +1031,22 @@ class MainWindow(QMainWindow):
                         "%1", str(self._sharing_service.bound_port))
             self._set_sharing_status(status)
         else:
-            self._set_sharing_status(message, "#e74c3c")
+            self._set_sharing_status(message, current_colors()["status_error"])
         if not ok:
-            self.status_bar.set_status(message, "#e74c3c")
+            self.status_bar.set_status(message, current_colors()["status_error"])
             return
         if self._sticky_window is not None:
             self._sticky_window.refresh_sharing_data()
 
     def _on_lan_sharing_status(self, running: bool, message: str):
         self._set_sharing_status(
-            message, "#e67e22" if running else "#e74c3c")
+            message,
+            current_colors()["status_warning" if running else "status_error"])
         if not running:
-            self.status_bar.set_status(message, "#e74c3c")
+            self.status_bar.set_status(message, current_colors()["status_error"])
 
-    def _set_sharing_status(self, message: str, color: str = "#e67e22"):
+    def _set_sharing_status(self, message: str, color: str = ""):
+        color = color or current_colors()["status_warning"]
         self._sharing_status = (message, color)
         if self._sticky_window is not None:
             self._sticky_window.set_sharing_status(message, color)

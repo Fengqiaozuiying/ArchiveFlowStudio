@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QMessageBox, QInputDialog,
                                QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent, QPoint, QMimeData
-from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QPainter, QMovie
+from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QMovie
 
 from ...models.task import TaskInfo
 from ...models.enums import TaskStatus
@@ -16,6 +16,8 @@ from .task_list_item import TaskListItem
 from .task_group_item import TaskGroupItem
 from .task_action_bar import TaskActionBar
 from ...core.core_Modules import ModuleRegistry
+from ..styles import apply_style
+from ...utils.theme_palette import current_colors
 
 
 class _DnDHelper:
@@ -135,15 +137,9 @@ class SidebarWidget(QWidget):
         layout.addWidget(self.action_bar)
 
         self.divider = QFrame()
+        self.divider.setObjectName("sidebar_divider")
         self.divider.setFrameShape(QFrame.HLine)
         self.divider.setFrameShadow(QFrame.Sunken)
-        self.divider.setStyleSheet("""
-            QFrame {
-                background-color: #3c3c3c;
-                max-height: 1px;
-                margin: 0px 8px;
-            }
-        """)
         layout.addWidget(self.divider)
 
         scroll = QScrollArea()
@@ -154,35 +150,9 @@ class SidebarWidget(QWidget):
         scroll.viewport().setAttribute(Qt.WA_NoSystemBackground)
         scroll.viewport().setStyleSheet("background: transparent;")
         scroll.setObjectName("sidebar_scroll")
-        scroll.setStyleSheet("""
-            QScrollArea#sidebar_scroll {
-                border: none;
-                background-color: transparent;
-            }
-            QScrollArea#sidebar_scroll > QWidget > QWidget {
-                background-color: transparent;
-            }
-            QScrollBar:horizontal {
-                height: 0px;
-                background: transparent;
-            }
-            QScrollBar:vertical {
-                background-color: transparent;
-                width: 6px;
-                border-radius: 3px;
-            }
-            QScrollBar::handle:vertical {
-                border-radius: 3px;
-            }
-        """)
 
         self.content_widget = QWidget()
         self.content_widget.setObjectName("sidebar_content")
-        self.content_widget.setStyleSheet("""
-            QWidget#sidebar_content {
-                background-color: transparent;
-            }
-        """)
         self.content_layout = QVBoxLayout(self.content_widget)
         self.content_layout.setContentsMargins(0, 8, 0, 8)
         self.content_layout.setSpacing(2)
@@ -702,7 +672,7 @@ class SidebarWidget(QWidget):
             if name in existing_names:
                 item.show_edit_error(self.tr("任务名称已存在"))
                 self.status_message_requested.emit(self.tr("新建名称重复：%1", name),
-                                                   "#e74c3c")
+                                                   current_colors()["status_error"])
                 return
 
             task = self.task_controller.get_task(self._editing_task_id)
@@ -823,37 +793,6 @@ class SidebarWidget(QWidget):
         self._select_task_item(task_id)
 
         menu = QMenu(self)
-        menu_style = """
-            QMenu {
-                background-color: #2d2d2d;
-                color: #cccccc;
-                border: 1px solid #444444;
-                border-radius: 4px;
-                padding: 4px 0px;
-            }
-            QMenu::item {
-                padding: 6px 20px;
-            }
-            QMenu::item:selected {
-                background-color: rgba(0, 122, 204, 0.4);
-            }
-            QMenu::separator {
-                height: 1px;
-                background: #444444;
-                margin: 4px 8px;
-            }
-        """
-        from ..theme import get_theme_manager
-        from ...models.settings import ThemeColor
-        from ...utils.theme_palette import palette_for
-        theme_manager = get_theme_manager()
-        if theme_manager.current_theme_color != ThemeColor.NONE:
-            colors = palette_for(
-                theme_manager.current_theme,
-                theme_manager.current_theme_color).colors
-            menu_style = menu_style.replace(
-                "rgba(0, 122, 204, 0.4)", colors["selection"])
-        menu.setStyleSheet(menu_style)
 
         s = task.status
         can_run_once = s.can_start_once() or s == TaskStatus.COUNTDOWN
@@ -1109,96 +1048,20 @@ class SidebarWidget(QWidget):
         self.setVisible(not self.is_collapsed)
 
     def _on_theme_changed(self, theme):
-        from ..theme import get_theme_manager
-        from ...utils.theme_palette import palette_for
-        is_dark = theme.is_dark
-        self._is_dark = is_dark
-        theme_manager = get_theme_manager()
-        colors = palette_for(theme,
-                             theme_manager.current_theme_color).colors
+        """主题切换：滚动条/分隔线已由全局 QSS 管理，这里只同步依赖选中态
+        的子项与 logo 透明度。"""
+        self._is_dark = theme.is_dark
 
         if hasattr(self, 'logo_opacity'):
-            self.logo_opacity.setOpacity(0.5 if is_dark else 0.7)
+            self.logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
 
-        if is_dark:
-            divider_color = colors["border"]
-            scroll_style = """
-                QScrollArea#sidebar_scroll {
-                    border: none;
-                    background-color: transparent;
-                }
-                QScrollArea#sidebar_scroll > QWidget > QWidget {
-                    background-color: transparent;
-                }
-                QScrollBar:horizontal {
-                    height: 0px;
-                    background: transparent;
-                }
-                QScrollBar:vertical {
-                    background-color: transparent;
-                    width: 6px;
-                    border-radius: 3px;
-                }
-                QScrollBar::handle:vertical {
-                    background-color: %s;
-                    border-radius: 3px;
-                }
-                QScrollBar::handle:vertical:hover {
-                    background-color: %s;
-                }
-            """ % (colors["scrollbar"], colors["scrollbar_hover"])
-        else:
-            divider_color = colors["border"]
-            scroll_style = """
-                QScrollArea#sidebar_scroll {
-                    border: none;
-                    background-color: transparent;
-                }
-                QScrollArea#sidebar_scroll > QWidget > QWidget {
-                    background-color: transparent;
-                }
-                QScrollBar:horizontal {
-                    height: 0px;
-                    background: transparent;
-                }
-                QScrollBar:vertical {
-                    background-color: transparent;
-                    width: 6px;
-                    border-radius: 3px;
-                }
-                QScrollBar::handle:vertical {
-                    background-color: %s;
-                    border-radius: 3px;
-                }
-                QScrollBar::handle:vertical:hover {
-                    background-color: %s;
-                }
-            """ % (colors["scrollbar"], colors["scrollbar_hover"])
-
-        self.divider.setStyleSheet(f"""
-            QFrame {{
-                background-color: {divider_color};
-                max-height: 1px;
-                margin: 0px 8px;
-            }}
-        """)
-
-        scroll = self.findChild(QScrollArea, "sidebar_scroll")
-        if scroll:
-            scroll.setStyleSheet(scroll_style)
-
-        for item in self.task_items.values():
-            item._update_theme_style(is_dark)
-        for gitem in self.group_items.values():
-            gitem._update_theme_style(is_dark)
-        for item in self.home_items:
-            item._update_theme_style(is_dark)
-        for item in self.settings_items:
-            item._update_theme_style(is_dark)
-        for item in self.module_items:
-            item._update_theme_style(is_dark)
-        for item in self.info_items:
-            item._update_theme_style(is_dark)
+        for collection in (self.task_items, self.group_items, self.home_items,
+                           self.settings_items, self.module_items,
+                           self.info_items):
+            items = (collection.values() if isinstance(collection, dict)
+                     else collection)
+            for item in items:
+                item._update_theme_style(self._is_dark)
 
     def select_task(self, task_id: str):
         self._select_task_item(task_id)
@@ -1346,7 +1209,6 @@ class SidebarWidget(QWidget):
                     pass
 
     def startDrag(self, supportedActions):
-        from PySide6.QtGui import QPixmap
         child = self.childAt(self.mapFromGlobal(self.cursor().pos()))
         if isinstance(child, TaskListItem) and child.task_id:
             _DnDHelper.make_drag(child, mime_task=child.task_id)
@@ -1366,18 +1228,6 @@ class SidebarItem(QPushButton):
         self.setFixedHeight(32)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-        self.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                border: none;
-                border-radius: 4px;
-                padding: 4px 8px;
-            }
-            QPushButton:hover {
-                background-color: rgba(128, 128, 128, 0.1);
-            }
-        """)
-
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 4, 12, 4)
         layout.setSpacing(8)
@@ -1385,25 +1235,15 @@ class SidebarItem(QPushButton):
         self.icon_label = QLabel()
         self.icon_label.setFixedSize(20, 20)
         self.icon_label.setAlignment(Qt.AlignCenter)
-        self.icon_label.setStyleSheet("""
-            QLabel {
-                background-color: transparent;
-            }
-        """)
+        self.icon_label.setStyleSheet("background: transparent;")
         layout.addWidget(self.icon_label)
 
         self.text_label = QLabel(text)
-        self.text_label.setStyleSheet("""
-            QLabel {
-                background-color: transparent;
-                color: #cccccc;
-                font-size: 13px;
-            }
-        """)
         layout.addWidget(self.text_label)
 
         layout.addStretch()
 
+        self._apply_style()
         self._set_icon(icon)
 
     def _set_icon(self, icon):
@@ -1415,7 +1255,6 @@ class SidebarItem(QPushButton):
         elif isinstance(icon, str):
             self._icon_obj = None
             self.icon_label.setText(icon)
-            from PySide6.QtGui import QFont
             font = self.icon_label.font()
             font.setPointSize(12)
             self.icon_label.setFont(font)
@@ -1423,65 +1262,71 @@ class SidebarItem(QPushButton):
             self._icon_obj = None
             self.icon_label.setText("")
 
-    def _update_theme_style(self, is_dark: bool):
-        from ..theme import get_theme_manager
-        from ...models.settings import ThemeColor
-        from ...utils.theme_palette import palette_for
-        theme_manager = get_theme_manager()
-        has_accent = theme_manager.current_theme_color != ThemeColor.NONE
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        if is_dark:
-            text_color = "#cccccc"
-            hover_bg = "rgba(255, 255, 255, 0.05)"
-        else:
-            text_color = "#3b3b3b"
-            hover_bg = "rgba(0, 0, 0, 0.05)"
+    _IDLE_QSS = """
+        QPushButton {
+            background-color: transparent;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+        QPushButton:hover {
+            background-color: @overlay_hover@;
+        }
+    """
 
-        selected_color = (colors["selection_text"] if has_accent else
-                          ("#ffffff" if is_dark else "#1e1e1e"))
-        text_color = selected_color if self._selected else text_color
-        selected_bg = (colors["selection"] if has_accent else
-                       ("rgba(0, 122, 204, 0.3)" if is_dark else
-                        "rgba(0, 122, 204, 0.2)"))
+    _SELECTED_QSS = """
+        QPushButton {
+            background-color: @selection@;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+        QPushButton:hover {
+            background-color: @selection_soft@;
+        }
+    """
 
-        self.text_label.setStyleSheet(f"""
-            QLabel {{
-                background-color: transparent;
-                color: {text_color};
-                font-size: 13px;
-            }}
-        """)
+    _TEXT_QSS = """
+        QLabel {
+            background-color: transparent;
+            color: %s;
+            font-size: 13px;
+        }
+    """
 
-        if self._icon_obj is not None:
-            from ...utils.icon_loader import get_icon_loader
-            loader = get_icon_loader()
-            if self._selected:
-                icon_color = loader.get_theme_color("selected")
-            else:
-                icon_color = loader.get_theme_color("normal")
-            svg_path = self.icon_path if hasattr(self, 'icon_path') else None
-            if svg_path and svg_path.exists():
-                pixmap = loader._get_colored_pixmap(svg_path, icon_color, 20)
-                self.icon_label.setPixmap(pixmap)
+    def _apply_style(self):
+        apply_style(self, self._SELECTED_QSS if self._selected
+                    else self._IDLE_QSS)
+        apply_style(
+            self.text_label,
+            self._TEXT_QSS % ("@selection_text@" if self._selected else
+                             "@text@"))
 
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {selected_bg if self._selected else 'transparent'};
-                border: none;
-                border-radius: 4px;
-                padding: 4px 8px;
-            }}
-            QPushButton:hover {{
-                background-color: {hover_bg};
-            }}
-        """)
+    def _update_theme_style(self, is_dark: bool = None):
+        """重刷选中态与图标颜色（is_dark 参数为兼容旧调用保留）。"""
+        self._apply_style()
+        self._refresh_icon_pixmap()
+
+    def _refresh_icon_pixmap(self):
+        if self._icon_obj is None:
+            return
+        svg_path = getattr(self, "icon_path", None)
+        if not svg_path or not svg_path.exists():
+            return
+        from ...utils.icon_loader import get_icon_loader
+        color = current_colors()["icon_selected" if self._selected else
+                                "icon_normal"]
+        self.icon_label.setPixmap(
+            get_icon_loader()._get_colored_pixmap(svg_path, color, 20))
+
+    def refresh_icon(self):
+        """主题切换后重新着色（主题管理器递归调用）。"""
+        self._refresh_icon_pixmap()
 
     def set_selected(self, selected: bool):
         self._selected = selected
-        from ..theme import get_theme_manager
-        self._update_theme_style(
-            get_theme_manager().current_theme.is_dark)
+        self._apply_style()
+        self._refresh_icon_pixmap()
 
     def set_text(self, text: str):
         self.text_label.setText(text)

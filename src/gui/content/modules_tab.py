@@ -5,8 +5,9 @@
 """
 
 import json
+from typing import Any
 
-from PySide6.QtCore import Qt, QEvent, QSize
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (QFileDialog, QFormLayout, QFrame, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton,
@@ -15,7 +16,7 @@ from PySide6.QtWidgets import (QFileDialog, QFormLayout, QFrame, QGridLayout,
 from PySide6.QtGui import QFontMetrics, QIcon, QTextCursor
 from ..widgets import create_control, read_control
 
-from ...core.core_Modules import ModuleRegistry, SettingDefinition, group_settings_into_rows
+from ...core.core_Modules import ModuleRegistry, group_settings_into_rows
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 from ...utils.translator import tr as translate

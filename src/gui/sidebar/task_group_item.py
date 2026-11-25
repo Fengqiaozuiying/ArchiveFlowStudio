@@ -1,9 +1,49 @@
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QSizePolicy
-from PySide6.QtCore import Qt, Signal, QSize, QPoint, QTimer, QEvent
-from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction, QFontMetrics
+from PySide6.QtCore import Qt, Signal, QPoint, QTimer, QEvent
+from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction
 
 from ...models.enums import TaskStatus
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
+from ...utils.theme_palette import current_colors
+from ..styles import apply_style
+
+_SELECTED_QSS = """
+    QWidget#task_group_item {
+        background-color: @selection@;
+        border: none;
+        border-radius: 4px;
+    }
+"""
+
+_IDLE_QSS = """
+    QWidget#task_group_item {
+        background-color: transparent;
+        border: none;
+        border-radius: 4px;
+    }
+    QWidget#task_group_item:hover {
+        background-color: @overlay_hover@;
+    }
+"""
+
+_NAME_QSS = """
+    QLabel {
+        color: @text@;
+        font-size: 13px;
+        font-weight: bold;
+    }
+"""
+
+_NAME_SELECTED_QSS = """
+    QLabel {
+        color: @selection_text@;
+        font-size: 13px;
+        font-weight: bold;
+    }
+"""
+
+_SUMMARY_QSS = "color: @muted@; font-size: 12px; font-weight: bold;"
+
 
 COLLAPSE_ICON_SIZE = 14
 INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
@@ -42,15 +82,16 @@ _STATUS_DETAIL_ORDER = [
 ]
 
 
-def _make_arrow_icon(collapsed: bool, size: int = COLLAPSE_ICON_SIZE) -> QIcon:
+def _make_arrow_icon(collapsed: bool,
+                     size: int = COLLAPSE_ICON_SIZE,
+                     color: str = None) -> QIcon:
     from PySide6.QtGui import QPixmap
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing, True)
     painter.setPen(Qt.NoPen)
-    color = QColor("#cccccc")
-    painter.setBrush(color)
+    painter.setBrush(QColor(color) if color else QColor("#cccccc"))
 
     cx = size / 2
     cy = size / 2
@@ -98,7 +139,6 @@ class TaskGroupItem(QWidget):
         self._collapsed = collapsed
         self._is_default = is_default
         self._selected = False
-        self._is_dark = True
         self._status_dots = []
         self._all_statuses = []
         self._hovered = False
@@ -114,22 +154,14 @@ class TaskGroupItem(QWidget):
         self._setup_ui()
 
     def _setup_ui(self):
-        self.setStyleSheet("""
-            QWidget#task_group_item {
-                background-color: transparent;
-                border: none;
-                border-radius: 4px;
-            }
-            QWidget#task_group_item:hover {
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-        """)
+        apply_style(self, _IDLE_QSS)
 
         self._root_layout = QHBoxLayout(self)
         self._root_layout.setContentsMargins(6, 2, 6, 2)
         self._root_layout.setSpacing(4)
 
         self.arrow_label = QLabel()
+        self.arrow_label.setAttribute(Qt.WA_TranslucentBackground, True)
         self.arrow_label.setAlignment(Qt.AlignCenter)
         self.arrow_label.setFixedSize(COLLAPSE_ICON_SIZE + 4,
                                       COLLAPSE_ICON_SIZE + 4)
@@ -140,13 +172,7 @@ class TaskGroupItem(QWidget):
         self.name_label.setAttribute(Qt.WA_TranslucentBackground, True)
         self.name_label.setMinimumWidth(NAME_MIN_WIDTH)
         self.name_label.setWordWrap(False)
-        self.name_label.setStyleSheet("""
-            QLabel {
-                color: #cccccc;
-                font-size: 13px;
-                font-weight: bold;
-            }
-        """)
+        apply_style(self.name_label, _NAME_QSS)
         self._root_layout.addWidget(self.name_label, 1)
 
         self.dots_container = QWidget()
@@ -161,8 +187,7 @@ class TaskGroupItem(QWidget):
         self.summary_label = QLabel()
         self.summary_label.setAttribute(Qt.WA_TranslucentBackground, True)
         self.summary_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.summary_label.setStyleSheet(
-            "color: #cccccc; font-size: 12px; font-weight: bold;")
+        apply_style(self.summary_label, _SUMMARY_QSS)
         self.summary_label.setVisible(False)
         self.summary_label.installEventFilter(self)
         self._root_layout.addWidget(self.summary_label)
@@ -171,7 +196,8 @@ class TaskGroupItem(QWidget):
         self._summary_blink_timer.timeout.connect(self._toggle_summary_blink)
 
     def _refresh_arrow(self):
-        icon = _make_arrow_icon(self._collapsed)
+        icon = _make_arrow_icon(self._collapsed,
+                                color=current_colors()["muted"])
         self.arrow_label.setPixmap(
             icon.pixmap(COLLAPSE_ICON_SIZE, COLLAPSE_ICON_SIZE))
 
@@ -383,59 +409,15 @@ class TaskGroupItem(QWidget):
         self._refresh_style()
 
     def _refresh_style(self):
-        if self._selected:
-            from ..theme import get_theme_manager
-            from ...models.settings import ThemeColor
-            from ...utils.theme_palette import palette_for
-            theme_manager = get_theme_manager()
-            if theme_manager.current_theme_color != ThemeColor.NONE:
-                colors = palette_for(
-                    theme_manager.current_theme,
-                    theme_manager.current_theme_color).colors
-                bg = colors["selection"]
-                selected_text = colors["selection_text"]
-            else:
-                bg = ("rgba(0, 122, 204, 0.3)" if self._is_dark else
-                      "rgba(0, 122, 204, 0.2)")
-                selected_text = "#ffffff" if self._is_dark else "#1e1e1e"
-            self.name_label.setStyleSheet(
-                f"color: {selected_text}; font-size: 13px; font-weight: bold;")
-            self.setStyleSheet(f"""
-                QWidget#task_group_item {{
-                    background-color: {bg};
-                    border: none;
-                    border-radius: 4px;
-                }}
-            """)
-        else:
-            hover_bg = ("rgba(255, 255, 255, 0.05)"
-                        if self._is_dark else "rgba(0, 0, 0, 0.05)")
-            self.setStyleSheet(f"""
-                QWidget#task_group_item {{
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 4px;
-                }}
-                QWidget#task_group_item:hover {{
-                    background-color: {hover_bg};
-                }}
-            """)
+        apply_style(self, _SELECTED_QSS if self._selected else _IDLE_QSS)
+        apply_style(self.name_label,
+                    _NAME_SELECTED_QSS if self._selected else _NAME_QSS)
 
-    def _update_theme_style(self, is_dark: bool):
-        self._is_dark = is_dark
-        text_color = "#ffffff" if (is_dark and self._selected) else (
-            "#cccccc" if is_dark else "#1e1e1e")
-        self.name_label.setStyleSheet(f"""
-            QLabel {{
-                color: {text_color};
-                font-size: 13px;
-                font-weight: bold;
-            }}
-        """)
-        summary_color = "#cccccc" if is_dark else "#555555"
-        self.summary_label.setStyleSheet(
-            f"color: {summary_color}; font-size: 12px; font-weight: bold;")
+    def _update_theme_style(self, is_dark: bool = None):
+        """跟随主题刷新颜色（is_dark 参数为兼容旧调用保留）。"""
         self._refresh_style()
+        self._refresh_arrow()
+        apply_style(self.summary_label, _SUMMARY_QSS)
 
     # ------------ 鼠标事件 ------------
 
@@ -475,37 +457,6 @@ class TaskGroupItem(QWidget):
 
     def _show_context_menu(self, global_pos: QPoint):
         menu = QMenu(self)
-        menu_style = """
-            QMenu {
-                background-color: #2d2d2d;
-                color: #cccccc;
-                border: 1px solid #444444;
-                border-radius: 4px;
-                padding: 4px 0px;
-            }
-            QMenu::item {
-                padding: 6px 20px;
-            }
-            QMenu::item:selected {
-                background-color: rgba(0, 122, 204, 0.4);
-            }
-            QMenu::separator {
-                height: 1px;
-                background: #444444;
-                margin: 4px 8px;
-            }
-        """
-        from ..theme import get_theme_manager
-        from ...models.settings import ThemeColor
-        from ...utils.theme_palette import palette_for
-        theme_manager = get_theme_manager()
-        if theme_manager.current_theme_color != ThemeColor.NONE:
-            colors = palette_for(
-                theme_manager.current_theme,
-                theme_manager.current_theme_color).colors
-            menu_style = menu_style.replace(
-                "rgba(0, 122, 204, 0.4)", colors["selection"])
-        menu.setStyleSheet(menu_style)
 
         act_new_task = QAction(self.tr("在此组新建任务"), menu)
         act_new_task.triggered.connect(

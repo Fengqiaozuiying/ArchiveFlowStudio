@@ -9,12 +9,10 @@
 - 删除: 未安装模块可移除记录
 """
 
-from typing import Optional, List
+from typing import List
 
 from PySide6.QtCore import Qt, QEvent, QSize, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -29,33 +27,33 @@ from ...controllers.task_controller import TaskController
 from ...core.core_Modules import ModuleRegistry
 from ...models.module_statistics import ModuleStatistics
 from ...models.statistics import StatisticsManager
-from ...models.settings import ThemeColor, ThemeMode
+from ..styles import apply_style
 from ..theme import get_theme_manager
 from ...utils.icon_loader import get_icon_loader
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 
 
 def _is_dark() -> bool:
     return get_theme_manager().current_theme.is_dark
 
 
-_TABLE_STYLE_DARK = """
+_TABLE_STYLE = """
     QTableWidget {
-        background-color: #2a2a2e;
-        alternate-background-color: #252528;
-        border: 1px solid #3a3a40;
+        background-color: @surface@;
+        alternate-background-color: @alternate@;
+        border: 1px solid @border@;
         border-radius: 6px;
-        gridline-color: #3a3a40;
-        color: #cccccc;
-        selection-background-color: rgba(0, 122, 204, 0.3);
-        selection-color: #ffffff;
+        gridline-color: @border@;
+        color: @text@;
+        selection-background-color: @selection@;
+        selection-color: @selection_text@;
     }
     QHeaderView::section {
-        background-color: #1e1e22;
-        color: #aaaaaa;
+        background-color: @inset_surface@;
+        color: @muted@;
         font-weight: bold;
         border: none;
-        border-bottom: 2px solid #3a3a40;
+        border-bottom: 2px solid @border@;
         padding: 8px 12px;
     }
     QTableWidget::item {
@@ -63,73 +61,26 @@ _TABLE_STYLE_DARK = """
     }
 """
 
-_TABLE_STYLE_LIGHT = """
-    QTableWidget {
-        background-color: #ffffff;
-        alternate-background-color: #f8f8f8;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        gridline-color: #e8e8e8;
-        color: #333333;
-        selection-background-color: rgba(0, 122, 204, 0.15);
-        selection-color: #000000;
-    }
-    QHeaderView::section {
-        background-color: #f0f0f0;
-        color: #555555;
-        font-weight: bold;
+_EMPTY_STYLE = """
+    color: @muted@;
+    font-size: 18px;
+"""
+
+_ACTION_BTN_STYLE = """
+    QPushButton {
+        background-color: @primary_button@;
+        color: @primary_button_text@;
         border: none;
-        border-bottom: 2px solid #e0e0e0;
-        padding: 8px 12px;
-    }
-    QTableWidget::item {
-        padding: 6px 12px;
-    }
-"""
-
-_EMPTY_STYLE_DARK = """
-    color: #666666;
-    font-size: 18px;
-"""
-
-_EMPTY_STYLE_LIGHT = """
-    color: #aaaaaa;
-    font-size: 18px;
-"""
-
-_ACTION_BTN_STYLE_DARK = """
-    QPushButton {
-        background-color: #3a3a40;
-        color: #cccccc;
-        border: 1px solid #4a4a50;
         border-radius: 4px;
         padding: 6px 18px;
         font-size: 13px;
+        font-weight: bold;
     }
-    QPushButton:hover {
-        background-color: #4a4a50;
-        border-color: #5a5a60;
-    }
-    QPushButton:pressed {
-        background-color: #2a2a30;
-    }
-"""
-
-_ACTION_BTN_STYLE_LIGHT = """
-    QPushButton {
-        background-color: #e8e8e8;
-        color: #333333;
-        border: 1px solid #d0d0d0;
-        border-radius: 4px;
-        padding: 6px 18px;
-        font-size: 13px;
-    }
-    QPushButton:hover {
-        background-color: #dcdcdc;
-        border-color: #c0c0c0;
-    }
-    QPushButton:pressed {
-        background-color: #cccccc;
+    QPushButton:hover { background-color: @primary_button_hover@; }
+    QPushButton:pressed { background-color: @primary_button_pressed@; }
+    QPushButton:disabled {
+        background-color: @disabled_accent@;
+        color: @disabled_text@;
     }
 """
 
@@ -253,54 +204,11 @@ class StatisticsTab(QWidget):
         self._apply_theme()
 
     def _apply_theme(self):
-        theme_manager = get_theme_manager()
-        dark = theme_manager.current_theme.is_dark
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        table_style = _TABLE_STYLE_DARK if dark else _TABLE_STYLE_LIGHT
-        if not dark:
-            table_style = table_style.replace(
-                "background-color: #ffffff;",
-                f"background-color: {colors['base']};")
-            table_style = table_style.replace(
-                "alternate-background-color: #f8f8f8;",
-                f"alternate-background-color: {colors['alternate']};")
-            table_style = table_style.replace(
-                "gridline-color: #e8e8e8;",
-                f"gridline-color: {colors['border']};")
-        if theme_manager.current_theme_color != ThemeColor.NONE:
-            table_style = table_style.replace("rgba(0, 122, 204, 0.3)",
-                                              colors["selection"])
-            table_style = table_style.replace("rgba(0, 122, 204, 0.15)",
-                                              colors["selection"])
-            table_style = table_style.replace(
-                "selection-color: #ffffff;",
-                f"selection-color: {colors['selection_text']};")
-            table_style = table_style.replace(
-                "selection-color: #000000;",
-                f"selection-color: {colors['selection_text']};")
-        self._table.setStyleSheet(table_style)
-        self._empty_label.setStyleSheet(
-            _EMPTY_STYLE_DARK if dark else _EMPTY_STYLE_LIGHT)
-        action_style = f"""
-            QPushButton {{
-                background-color: {colors["primary_button"]};
-                color: {colors["primary_button_text"]};
-                border: none;
-                border-radius: 4px;
-                padding: 6px 18px;
-                font-size: 13px;
-                font-weight: bold;
-            }}
-            QPushButton:hover {{ background-color: {colors["primary_button_hover"]}; }}
-            QPushButton:pressed {{ background-color: {colors["primary_button_pressed"]}; }}
-            QPushButton:disabled {{
-                background-color: {colors["disabled_accent"]};
-                color: {colors["disabled_text"]};
-            }}
-        """
-        self._reset_btn.setStyleSheet(action_style)
-        self._delete_btn.setStyleSheet(action_style)
+        colors = current_colors()
+        apply_style(self._table, _TABLE_STYLE)
+        apply_style(self._empty_label, _EMPTY_STYLE)
+        apply_style(self._reset_btn, _ACTION_BTN_STYLE)
+        apply_style(self._delete_btn, _ACTION_BTN_STYLE)
 
         loader = get_icon_loader()
         self._reset_btn.setIcon(
@@ -327,8 +235,6 @@ class StatisticsTab(QWidget):
     def _load_data(self):
         self._registry.discover()
         self._installed_names = self._get_installed_module_names()
-
-        saved = self._stats_mgr.get_all()
 
         for mod in self._registry.modules():
             self._stats_mgr.update_display_name(mod.name, mod.display_name)

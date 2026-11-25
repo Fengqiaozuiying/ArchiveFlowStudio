@@ -47,7 +47,7 @@ from ...core.core_Modules import (
 )
 from ..widgets import ArrayEditor, StructArrayEditor, create_control, read_control
 from ..theme import get_theme_manager
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 from ...models.settings import ThemeMode
 
 
@@ -309,8 +309,7 @@ class TaskSettingsTab(QWidget):
 
     def _update_hint_style(self):
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         self.hint_group.setStyleSheet(f"""
             QGroupBox {{
                 border: 1px solid {colors["accent"]};
@@ -327,8 +326,7 @@ class TaskSettingsTab(QWidget):
 
     def _update_save_btn_style(self):
         theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
+        colors = current_colors()
         base = colors["primary_button"]
         hover = colors["primary_button_hover"]
         pressed = colors["primary_button_pressed"]
@@ -351,9 +349,7 @@ class TaskSettingsTab(QWidget):
 
     def _update_template_btns_icons(self):
         theme_manager = get_theme_manager()
-        color = palette_for(
-            theme_manager.current_theme,
-            theme_manager.current_theme_color).colors["primary_button_text"]
+        color = current_colors()["primary_button_text"]
         loader = get_icon_loader()
         self.load_btn.setIcon(
             loader.get_colored_icon("content/tasks_download.svg", color, 18))
@@ -1645,9 +1641,7 @@ class TaskSettingsTab(QWidget):
             if index < len(hint_texts):
                 self.hint_label.setText(self.tr("💡 %1", hint_texts[index]))
                 theme_manager = get_theme_manager()
-                accent = palette_for(
-                    theme_manager.current_theme,
-                    theme_manager.current_theme_color).colors["accent"]
+                accent = current_colors()["accent"]
                 self.status_message.emit(
                     self.tr("已跳转到: %1", hint_texts[index]), accent)
 
@@ -1662,9 +1656,7 @@ class TaskSettingsTab(QWidget):
 
     def _build_flash_style(self) -> str:
         theme_manager = get_theme_manager()
-        accent = palette_for(
-            theme_manager.current_theme,
-            theme_manager.current_theme_color).colors["accent"]
+        accent = current_colors()["accent"]
         return f"""
             QGroupBox {{
                 border: 1px solid {accent};

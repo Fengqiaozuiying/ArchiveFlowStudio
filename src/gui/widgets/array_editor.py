@@ -196,9 +196,7 @@ class PathEdit(QWidget):
             from ..theme import get_theme_manager
             from ...utils.theme_palette import palette_for
             theme_manager = get_theme_manager()
-            accent = palette_for(
-                theme_manager.current_theme,
-                theme_manager.current_theme_color).colors["accent"]
+            accent = current_colors()["accent"]
         self._edit.setStyleSheet(f"""
             QLineEdit {{
                 background-color: {bg};

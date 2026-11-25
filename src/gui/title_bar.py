@@ -3,12 +3,11 @@
 标题栏 - 使用自定义 SVG 图标
 """
 
-from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton,
-                               QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QSize, QEvent
-from PySide6.QtGui import QIcon, QFont, QPixmap, QPainter
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton
+from PySide6.QtCore import Qt, Signal, QEvent
+from PySide6.QtGui import QPixmap, QPainter
 
-from ..utils.constants import APP_NAME, VERSION, AUTHOR
+from ..utils.constants import APP_NAME, AUTHOR
 from ..utils.path_utils import get_icons_dir
 from ..utils.icon_loader import get_icon_loader
 
@@ -30,7 +29,6 @@ class TitleBar(QWidget):
         self._is_sticked = False
 
         self._setup_ui()
-        self._setup_style()
 
     def _setup_ui(self):
         """设置UI"""
@@ -52,7 +50,6 @@ class TitleBar(QWidget):
 
         # 标题
         self.title_label = QLabel(f"{APP_NAME} - By {AUTHOR}")
-        self.title_label.setStyleSheet("font-size: 13px; font-weight: bold;")
         layout.addWidget(self.title_label)
 
         layout.addStretch()
@@ -121,34 +118,9 @@ class TitleBar(QWidget):
             self.icon_label.setText("📦")
             self.icon_label.setStyleSheet("font-size: 18px;")
 
-    def _setup_style(self):
-        """设置样式"""
-        self.setStyleSheet("""
-            QWidget#title_bar {
-                background-color: #2c2c2c;
-                border-bottom: 1px solid #3c3c3c;
-            }
-            QWidget#title_bar QLabel {
-                color: #ffffff;
-                font-size: 13px;
-                font-weight: bold;
-            }
-            QWidget#title_bar QPushButton {
-                background-color: transparent;
-                border: none;
-                border-radius: 0px;
-                padding: 4px;
-            }
-            QWidget#title_bar QPushButton:hover {
-                background-color: rgba(255, 255, 255, 0.1);
-            }
-            QWidget#title_bar QPushButton#close_btn:hover {
-                background-color: #e74c3c;
-            }
-            QWidget#title_bar QPushButton QIcon {
-                color: #cccccc;
-            }
-        """)
+    def refresh_icon(self):
+        """按当前主题刷新窗口控制按钮图标（主题管理器递归调用）。"""
+        self.refresh_icons()
 
     def refresh_icons(self):
         """根据当前主题刷新所有窗口控制按钮的图标"""

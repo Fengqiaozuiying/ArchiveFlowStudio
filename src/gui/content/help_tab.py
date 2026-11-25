@@ -16,7 +16,7 @@ from ...utils.constants import APP_NAME, VERSION
 from ...utils.path_utils import get_icons_dir
 from ...gui.theme import get_theme_manager
 from ...models.settings import ThemeMode
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
@@ -29,8 +29,7 @@ def _is_dark() -> bool:
 def _current_color_scheme() -> dict:
     scheme = dict(_COLOR_SCHEME[_is_dark()])
     theme_manager = get_theme_manager()
-    colors = palette_for(theme_manager.current_theme,
-                         theme_manager.current_theme_color).colors
+    colors = current_colors()
     scheme["h2"] = colors["accent"]
     scheme["divider_line"] = colors["accent"]
     scheme["info_border"] = colors["accent"]

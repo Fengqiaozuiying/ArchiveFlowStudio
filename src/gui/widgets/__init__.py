@@ -1,19 +1,18 @@
 # src/gui/widgets/__init__.py
-"""
-自定义通用组件包
-"""
+"""自定义通用控件包。"""
 
-from .icon_button import IconButton
-from .collapsible_panel import CollapsiblePanel
-from .settings_group import SettingsGroup
-from .array_editor import ArrayEditor, StructArrayEditor, create_control, read_control
+from .array_editor import (ArrayEditor, StructArrayEditor, create_control,
+                           read_control)
+from .checkbox import SVGCheckBox
+from .spinbox import NoWheelComboBox, NoWheelDoubleSpinBox, NoWheelSpinBox
 
 __all__ = [
-    "IconButton",
-    "CollapsiblePanel",
-    "SettingsGroup",
     "ArrayEditor",
     "StructArrayEditor",
     "create_control",
     "read_control",
+    "SVGCheckBox",
+    "NoWheelComboBox",
+    "NoWheelDoubleSpinBox",
+    "NoWheelSpinBox",
 ]

@@ -1,16 +1,14 @@
 # src/gui/status_bar.py
-"""
-状态栏 - 背景色由主题控制
-底部最新日志 tick 动画区域
-"""
+"""状态栏 —— 背景与文字颜色由全局 QSS 令牌控制，这里只管内容。"""
 
-from PySide6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QSizePolicy)
-from PySide6.QtCore import Qt, Signal, QEvent, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel
+from PySide6.QtCore import Qt, QEvent, QTimer
+
+from ..utils.theme_palette import current_colors
 
 
 class StatusBar(QWidget):
-    """状态栏 - 背景色由主题控制"""
+    """底部状态栏：运行状态 + 最新 tick + 任务统计。"""
 
     TICK_MAX_LENGTH = 60
 
@@ -26,28 +24,21 @@ class StatusBar(QWidget):
 
         self._setup_ui()
 
-        from .theme import get_theme_manager
-        theme_manager = get_theme_manager()
-        theme_manager.theme_changed.connect(self._on_theme_changed)
-
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(100)
         self._tick_timer.timeout.connect(self._tick_flash)
 
     def _setup_ui(self):
-        """设置UI"""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 2, 10, 2)
         layout.setSpacing(15)
 
         self.status_label = QLabel(self.tr("就绪"))
-        self.status_label.setStyleSheet("color: #27ae60;")
         layout.addWidget(self.status_label)
 
         layout.addStretch()
 
         self.tick_label = QLabel("")
-        self.tick_label.setStyleSheet("color: #888888; font-style: italic;")
         self.tick_label.setMaximumWidth(380)
         self.tick_label.setTextInteractionFlags(Qt.NoTextInteraction)
         layout.addWidget(self.tick_label)
@@ -58,6 +49,17 @@ class StatusBar(QWidget):
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
         layout.addWidget(self.task_count_label)
 
+        self._apply_colors(idle=True)
+
+    def _apply_colors(self, idle: bool = False, status_color: str = ""):
+        colors = current_colors()
+        if status_color:
+            self.status_label.setStyleSheet(f"color: {status_color};")
+        else:
+            token = "status_idle" if idle else "status_success"
+            self.status_label.setStyleSheet(f"color: {colors[token]};")
+        self.tick_label.setStyleSheet(f"color: {colors['muted']}; "
+                                      "font-style: italic;")
 
     # ------------------------------------------------------------------
     # Tick (动画过程) — 不进日志 Tab, 只显示在底部
@@ -79,70 +81,41 @@ class StatusBar(QWidget):
     def _tick_flash(self):
         """闪烁 tick 标签模拟动画感"""
         self._tick_flash_count += 1
+        colors = current_colors()
         if self._tick_flash_count % 8 < 4:
             self.tick_label.setStyleSheet(
-                "color: #27ae60; font-style: italic;")
+                f"color: {colors['status_success']}; font-style: italic;")
         else:
             self.tick_label.setStyleSheet(
-                "color: #888888; font-style: italic;")
+                f"color: {colors['muted']}; font-style: italic;")
 
         if self._tick_flash_count > 60:
             self._tick_timer.stop()
             self.tick_label.setStyleSheet(
-                "color: #888888; font-style: italic;")
+                f"color: {colors['muted']}; font-style: italic;")
             self._has_tick = False
 
     # ------------------------------------------------------------------
-    # 主题 & 状态
+    # 对外接口
     # ------------------------------------------------------------------
 
-    def _on_theme_changed(self, theme):
-        """主题变更回调"""
-        is_dark = theme.is_dark
+    def refresh_icon(self):
+        """主题切换后刷新标签颜色（主题管理器递归调用）。"""
+        self._apply_colors(idle=True)
 
-        if is_dark:
-            self.setStyleSheet("""
-                QWidget#status_bar {
-                    background-color: #2c2c2c;
-                    border-bottom-left-radius: 7px;
-                    border-bottom-right-radius: 7px;
-                    border-top: 1px solid #3c3c3c;
-                }
-                QWidget#status_bar QLabel {
-                    color: #cccccc;
-                    font-size: 12px;
-                }
-            """)
-        else:
-            self.setStyleSheet("""
-                QWidget#status_bar {
-                    background-color: #e8e8e8;
-                    border-bottom-left-radius: 7px;
-                    border-bottom-right-radius: 7px;
-                    border-top: 1px solid #d0d0d0;
-                }
-                QWidget#status_bar QLabel {
-                    color: #3b3b3b;
-                    font-size: 12px;
-                }
-            """)
-
-    def set_status(self, text: str, color: str = "#27ae60"):
-        """设置状态文本"""
-        if text == self.tr("就绪") or "IDLE" in text or text == "就绪":
-            color = "#95a5a6"
+    def set_status(self, text: str, color: str = ""):
+        """设置状态文本；color 缺省时按"就绪/空闲"与"正常"自动取状态色。"""
+        idle = text == self.tr("就绪") or "IDLE" in text or text == "就绪"
         self.status_label.setText(text)
-        self.status_label.setStyleSheet(f"color: {color};")
+        self._apply_colors(idle=idle, status_color=color)
 
     def set_task_count(self, total: int, active: int, countdown: int,
                        running: int):
-        """设置任务统计"""
         self.task_count_label.setText(
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", total, active,
                     countdown, running))
 
     def _retranslate(self):
-        self.status_label.setText(self.tr("就绪"))
         self.task_count_label.setText(
             self.tr("任务: %1 | 活动: %2 -- 待运行: %3 | 运行中: %4", 0, 0, 0, 0))
 

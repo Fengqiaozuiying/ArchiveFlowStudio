@@ -18,7 +18,7 @@ from .task_files_tab import TaskFilesTab
 from .task_logs_tab import TaskLogsTab
 from .task_settings_tab import TaskSettingsTab
 from ..theme import get_theme_manager
-from ...utils.theme_palette import palette_for
+from ...utils.theme_palette import current_colors
 
 
 class TaskView(QWidget):
@@ -99,9 +99,7 @@ class TaskView(QWidget):
     def _set_tab_style(self, is_dark: bool):
         """按主题更新任务页签和日志预览样式"""
         theme_manager = get_theme_manager()
-        accent = palette_for(
-            theme_manager.current_theme,
-            theme_manager.current_theme_color).colors["accent"]
+        accent = current_colors()["accent"]
         pane = "#252526" if is_dark else "#ffffff"
         selected = "#2d2d2d" if is_dark else "#ffffff"
         hover = "#3a3a3a" if is_dark else "#e8e8e8"

@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 from src.models.settings import GlobalSettings, ThemeColor, ThemeMode
-from src.utils.theme_palette import (DISK_CAPACITY_COLORS, palette_for,
-                                     resolve_stylesheet)
+from src.utils.theme_palette import (DISK_CAPACITY_COLORS, METRICS,
+                                     palette_for, resolve_stylesheet)
 
 
 class ThemePaletteTests(unittest.TestCase):
@@ -88,38 +88,76 @@ class ThemePaletteTests(unittest.TestCase):
             ((30, "#588c7f"), (55, "#acbd89"), (75, "#f2b576"),
              (90, "#dc6b5b"), (100, "#934948")))
 
-    def test_stylesheet_color_tokens_keep_standard_and_apply_accents(self):
-        styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
-        for mode, stylesheet_name in (
-                (ThemeMode.LIGHT, "light_theme.qss"),
-                (ThemeMode.DARK, "dark_theme.qss")):
-            original = (styles_dir / stylesheet_name).read_text(
-                encoding="utf-8")
-            palette = palette_for(mode)
-            resolved = resolve_stylesheet(original, palette)
-            for source, expected in palette.qss_replacements.items():
-                if source in original:
-                    self.assertIn(expected, resolved)
+    def test_light_and_dark_tokens_share_the_same_contract(self):
+        light = palette_for(ThemeMode.LIGHT).colors
+        dark = palette_for(ThemeMode.DARK).colors
+        self.assertEqual(set(light), set(dark))
+        for token, value in light.items():
+            self.assertTrue(value, f"令牌 {token} 在浅色主题里为空")
+        for token, value in dark.items():
+            self.assertTrue(value, f"令牌 {token} 在深色主题里为空")
 
-            for color in tuple(ThemeColor)[1:]:
-                accent_palette = palette_for(mode, color)
-                resolved = resolve_stylesheet(original, accent_palette)
-                self.assertIn(accent_palette.colors["accent"], resolved)
-                self.assertNotIn("#007acc", resolved)
-                self.assertNotIn("@primary_button@", resolved)
-                self.assertIn(
-                    f"background-color: {accent_palette.colors['primary_button']}",
-                    resolved)
-
-    def test_qss_colors_are_registered_in_palette_tokens(self):
+    def test_stylesheet_template_has_no_hardcoded_colors(self):
         styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
+        qss = (styles_dir / "theme.qss").read_text(encoding="utf-8")
+        # 模板里所有颜色都必须写成 @token@，不允许残留十六进制色值
+        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}", qss))
+
+        asset_tokens = {
+            name: f"/assets/{name}.svg"
+            for name in ("check_mark", "icon_combo_arrow", "icon_arrow_up",
+                         "icon_arrow_down")
+        }
+        tokens = set(re.findall(r"@([A-Za-z0-9_]+)@" , qss))
+        known_metrics = {"font_family", "font_size"}
         for mode in (ThemeMode.LIGHT, ThemeMode.DARK):
-            stylesheet_name = ("dark_theme.qss" if mode.is_dark else
-                               "light_theme.qss")
-            qss = (styles_dir / stylesheet_name).read_text(encoding="utf-8")
-            colors = set(re.findall(r"#[0-9a-fA-F]{6}", qss))
-            self.assertLessEqual(colors,
-                                 set(palette_for(mode).qss_replacements))
+            palette = palette_for(mode)
+            leftover = tokens - set(palette.colors) - known_metrics \
+                - set(asset_tokens) - set(METRICS)
+            self.assertFalse(leftover, f"{mode} 主题缺少令牌: {leftover}")
+            resolved = resolve_stylesheet(qss, palette, extra=asset_tokens,
+                                          strict=True)
+            self.assertNotIn("@", resolved)
+
+    def test_accent_palettes_resolve_stylesheet_colors(self):
+        styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
+        qss = (styles_dir / "theme.qss").read_text(encoding="utf-8")
+        asset_tokens = {
+            name: f"/assets/{name}.svg"
+            for name in ("check_mark", "icon_combo_arrow", "icon_arrow_up",
+                         "icon_arrow_down")
+        }
+        for mode in (ThemeMode.LIGHT, ThemeMode.DARK):
+            for color in tuple(ThemeColor)[1:]:
+                with self.subTest(mode=mode, color=color):
+                    palette = palette_for(mode, color)
+                    resolved = resolve_stylesheet(qss, palette,
+                                                  extra=asset_tokens,
+                                                  strict=True)
+                    self.assertIn(palette.colors["accent"], resolved)
+                    self.assertNotIn("#007acc", resolved)
+                    self.assertIn(
+                        "background-color: "
+                        f"{palette.colors['primary_button']}", resolved)
+
+
+
+    def test_gui_uses_current_palette_helper_instead_of_duplicating_lookup(self):
+        gui_dir = Path(__file__).resolve().parents[1] / "src" / "gui"
+        offenders = []
+        for py in gui_dir.rglob("*.py"):
+            text = py.read_text(encoding="utf-8", errors="ignore")
+            if "palette_for(theme_manager.current_theme" in text:
+                offenders.append(str(py.relative_to(gui_dir)))
+        self.assertEqual(offenders, [],
+                         "这些文件还在重复拼 palette_for(current_theme...)，"
+                         "请改用 theme_palette.current_colors()")
+
+    def test_single_stylesheet_template_is_the_only_global_theme_source(self):
+        styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
+        self.assertTrue((styles_dir / "theme.qss").exists())
+        self.assertEqual(sorted(p.name for p in styles_dir.glob("*.qss")),
+                         ["theme.qss"])
 
 
 if __name__ == "__main__":

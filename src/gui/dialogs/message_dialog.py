@@ -4,11 +4,11 @@
 """
 
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-                               QPushButton, QTextEdit, QWidget)
+                               QPushButton, QTextEdit, QWidget, QFrame)
 from PySide6.QtCore import Qt, Signal, QEvent
-from PySide6.QtGui import QFont, QPixmap, QIcon
-from ..theme import get_theme_manager
-from ...utils.theme_palette import palette_for
+
+from ..styles import apply_style
+from ...utils.theme_palette import current_colors
 
 
 class MessageDialog(QDialog):
@@ -77,21 +77,20 @@ class MessageDialog(QDialog):
         text_layout.setSpacing(6)
 
         self.title_label = QLabel()
-        self.title_label.setStyleSheet("""
+        apply_style(self.title_label, """
             QLabel {
                 font-size: 15px;
                 font-weight: bold;
-                color: #1e1e1e;
+                color: @text@;
             }
         """)
         text_layout.addWidget(self.title_label)
 
         self.message_label = QLabel()
-        self.message_label.setStyleSheet("""
+        apply_style(self.message_label, """
             QLabel {
                 font-size: 13px;
-                color: #4a4a4a;
-                line-height: 1.5;
+                color: @text@;
             }
         """)
         self.message_label.setWordWrap(True)
@@ -104,17 +103,17 @@ class MessageDialog(QDialog):
         detail_layout.setContentsMargins(0, 8, 0, 0)
 
         self.detail_label = QLabel(self.tr("详细信息:"))
-        self.detail_label.setStyleSheet("font-size: 12px; color: #888888;")
+        apply_style(self.detail_label, "QLabel { font-size: 12px; color: @muted@; }")
         detail_layout.addWidget(self.detail_label)
 
         self.detail_text = QTextEdit()
         self.detail_text.setReadOnly(True)
         self.detail_text.setMaximumHeight(120)
-        self.detail_text.setStyleSheet("""
+        apply_style(self.detail_text, """
             QTextEdit {
-                background-color: #f5f5f5;
-                border: 1px solid #e0e0e0;
-                border-radius: 4px;
+                background-color: @surface@;
+                border: 1px solid @soft_border@;
+                border-radius: @control_radius@;
                 font-family: Consolas, monospace;
                 font-size: 11px;
                 padding: 4px;
@@ -128,9 +127,9 @@ class MessageDialog(QDialog):
         layout.addLayout(content_layout)
 
         # 分隔线
-        line = QWidget()
+        line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet("background-color: #e0e0e0;")
+        apply_style(line, "QFrame { background-color: @soft_border@; border: none; }")
         layout.addWidget(line)
 
         # 按钮区域
@@ -167,50 +166,42 @@ class MessageDialog(QDialog):
         self.btn_ok.setDefault(True)
 
     def _setup_style(self):
-        """设置样式"""
-        theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        style = """
+        apply_style(self, """
             QDialog {
-                background-color: #ffffff;
-                border-radius: 8px;
+                background-color: @window@;
+                border-radius: @panel_radius@;
             }
             QPushButton {
                 padding: 6px 16px;
-                border: 1px solid #d0d0d0;
-                border-radius: 4px;
-                background-color: #f5f5f5;
-                color: #1e1e1e;
+                border: 1px solid @border@;
+                border-radius: @control_radius@;
+                background-color: @surface@;
+                color: @text@;
                 font-size: 13px;
             }
             QPushButton:hover {
-                background-color: #e8e8e8;
+                background-color: @hover@;
             }
             QPushButton:pressed {
-                background-color: #d8d8d8;
+                background-color: @pressed@;
             }
             QPushButton#primary {
                 background-color: @accent@;
                 border-color: @accent@;
-                color: @button_text@;
+                color: @primary_button_text@;
             }
             QPushButton#primary:hover {
                 background-color: @accent_hover@;
             }
             QPushButton#danger {
-                background-color: #e74c3c;
-                border-color: #e74c3c;
-                color: #ffffff;
+                background-color: @status_error@;
+                border-color: @status_error@;
+                color: @close_text@;
             }
             QPushButton#danger:hover {
-                background-color: #c0392b;
+                background-color: @pressed@;
             }
-        """
-        style = style.replace("@accent@", colors["accent"])
-        style = style.replace("@accent_hover@", colors["accent_hover"])
-        style = style.replace("@button_text@", colors["primary_button_text"])
-        self.setStyleSheet(style)
+        """)
 
     def _update_content(self):
         """更新内容"""
@@ -222,21 +213,19 @@ class MessageDialog(QDialog):
             self.TYPE_SUCCESS: "✅"
         }
 
-        theme_manager = get_theme_manager()
-        accent = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors[
-                                 "accent"]
-        colors = {
-            self.TYPE_INFO: accent,
-            self.TYPE_WARNING: "#f39c12",
-            self.TYPE_ERROR: "#e74c3c",
-            self.TYPE_QUESTION: "#9b59b6",
-            self.TYPE_SUCCESS: "#27ae60"
+        colors = current_colors()
+        type_colors = {
+            self.TYPE_INFO: colors["accent"],
+            self.TYPE_WARNING: colors["status_warning"],
+            self.TYPE_ERROR: colors["status_error"],
+            self.TYPE_QUESTION: colors["status_question"],
+            self.TYPE_SUCCESS: colors["status_success"]
         }
 
         self.icon_label.setText(icons.get(self.dialog_type, "ℹ️"))
         self.icon_label.setStyleSheet(
-            f"font-size: 32px; color: {colors.get(self.dialog_type, accent)};")
+            "font-size: 32px; color: "
+            f"{type_colors.get(self.dialog_type, colors['accent'])};")
 
         # 标题
         if self.title:

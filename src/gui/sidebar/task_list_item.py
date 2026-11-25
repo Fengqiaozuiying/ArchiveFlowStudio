@@ -6,12 +6,119 @@
 from PySide6.QtWidgets import (QApplication, QWidget, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QSizePolicy,
                                QGraphicsOpacityEffect)
-from PySide6.QtCore import Qt, Signal, QSize, QTimer, QEvent, QPoint
-from PySide6.QtGui import QColor, QIcon, QKeyEvent
+from PySide6.QtCore import Qt, Signal, QTimer, QEvent, QPoint
+from PySide6.QtGui import QKeyEvent
 
 from ...models.enums import TaskStatus
 from ...utils.constants import STATUS_BLINK_DIM_OPACITY, STATUS_BLINK_INTERVAL_MS
 from ...utils.icon_loader import get_icon_loader
+
+_IDLE_QSS = """
+    QWidget#task_list_item {
+        background-color: transparent;
+        border: none;
+        border-radius: 4px;
+    }
+    QWidget#task_list_item:hover {
+        background-color: @overlay_hover@;
+    }
+"""
+
+_SELECTED_QSS = """
+    QWidget#task_list_item {
+        background-color: @selection@;
+        border: none;
+        border-radius: 4px;
+    }
+"""
+
+_TITLE_QSS = """
+    QLabel {
+        color: @text@;
+        font-size: 13px;
+        font-weight: normal;
+    }
+"""
+
+_TITLE_SELECTED_QSS = """
+    QLabel {
+        color: @selection_text@;
+        font-size: 13px;
+        font-weight: bold;
+    }
+"""
+
+_EDITING_QSS = """
+    QWidget#task_list_item {
+        background-color: @selection_soft@;
+        border: none;
+        border-radius: 4px;
+    }
+"""
+
+_EDIT_QSS = """
+    QLineEdit {
+        background-color: @inset_surface@;
+        border: 1px solid @accent@;
+        border-radius: 4px;
+        color: @text@;
+        padding: 2px 6px;
+        font-size: 13px;
+    }
+"""
+
+_EDIT_ERROR_QSS = """
+    QLineEdit {
+        background-color: @inset_surface@;
+        border: 1px solid @status_error@;
+        border-radius: 4px;
+        color: @text@;
+        padding: 2px 6px;
+        font-size: 13px;
+    }
+"""
+
+_COUNTDOWN_QSS = "color: @status_countdown@; font-size: 11px; font-weight: bold;"
+
+_FALLBACK_ICON_QSS = "font-size: 14px; color: @muted@;"
+
+_CONFIRM_QSS = """
+    QPushButton#task_confirm_button {
+        background-color: transparent;
+        border: none;
+        color: @status_success@;
+        padding: 0px;
+        font-size: 18px;
+        font-weight: bold;
+    }
+    QPushButton#task_confirm_button:hover {
+        background-color: rgba(76, 175, 80, 0.16);
+        border-radius: 4px;
+    }
+    QPushButton#task_confirm_button:pressed {
+        background-color: rgba(76, 175, 80, 0.28);
+    }
+"""
+
+_CANCEL_QSS = """
+    QPushButton#task_cancel_button {
+        background-color: transparent;
+        border: none;
+        color: @status_error@;
+        padding: 0px;
+        font-size: 18px;
+        font-weight: bold;
+    }
+    QPushButton#task_cancel_button:hover {
+        background-color: rgba(231, 76, 60, 0.16);
+        border-radius: 4px;
+    }
+    QPushButton#task_cancel_button:pressed {
+        background-color: rgba(231, 76, 60, 0.28);
+    }
+"""
+
+from ..styles import apply_style
 
 INDENT_WIDTH = 20
 
@@ -54,7 +161,6 @@ class TaskListItem(QWidget):
         self._status = TaskStatus.IDLE
         self._title = title
         self._is_editing = False
-        self._is_dark = True
 
         self._blink_timer = QTimer(self)
         self._blink_timer.timeout.connect(self._toggle_blink_dot)
@@ -77,16 +183,7 @@ class TaskListItem(QWidget):
         self.setFixedHeight(height)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-        self.setStyleSheet("""
-            QWidget#task_list_item {
-                background-color: transparent;
-                border: none;
-                border-radius: 4px;
-            }
-            QWidget#task_list_item:hover {
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-        """)
+        apply_style(self, _IDLE_QSS)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 4, 10, 4)
@@ -101,13 +198,7 @@ class TaskListItem(QWidget):
 
         self.title_label = QLabel(title)
         self.title_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.title_label.setStyleSheet("""
-            QLabel {
-                color: #cccccc;
-                font-size: 13px;
-                font-weight: normal;
-            }
-        """)
+        apply_style(self.title_label, _TITLE_QSS)
         layout.addWidget(self.title_label, stretch=1)
 
         self.title_edit = QLineEdit()
@@ -121,23 +212,7 @@ class TaskListItem(QWidget):
         self.confirm_btn.setObjectName("task_confirm_button")
         self.confirm_btn.setFixedSize(24, 24)
         self.confirm_btn.setFlat(True)
-        self.confirm_btn.setStyleSheet("""
-            QPushButton#task_confirm_button {
-                background-color: transparent;
-                border: none;
-                color: #4caf50;
-                padding: 0px;
-                font-size: 18px;
-                font-weight: bold;
-            }
-            QPushButton#task_confirm_button:hover {
-                background-color: rgba(76, 175, 80, 0.16);
-                border-radius: 4px;
-            }
-            QPushButton#task_confirm_button:pressed {
-                background-color: rgba(76, 175, 80, 0.28);
-            }
-        """)
+        apply_style(self.confirm_btn, _CONFIRM_QSS)
         self.confirm_btn.setVisible(False)
         self.confirm_btn.clicked.connect(self.edit_finish_requested.emit)
         layout.addWidget(self.confirm_btn)
@@ -146,31 +221,14 @@ class TaskListItem(QWidget):
         self.cancel_btn.setObjectName("task_cancel_button")
         self.cancel_btn.setFixedSize(24, 24)
         self.cancel_btn.setFlat(True)
-        self.cancel_btn.setStyleSheet("""
-            QPushButton#task_cancel_button {
-                background-color: transparent;
-                border: none;
-                color: #e74c3c;
-                padding: 0px;
-                font-size: 18px;
-                font-weight: bold;
-            }
-            QPushButton#task_cancel_button:hover {
-                background-color: rgba(231, 76, 60, 0.16);
-                border-radius: 4px;
-            }
-            QPushButton#task_cancel_button:pressed {
-                background-color: rgba(231, 76, 60, 0.28);
-            }
-        """)
+        apply_style(self.cancel_btn, _CANCEL_QSS)
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self.edit_cancel_requested.emit)
         layout.addWidget(self.cancel_btn)
 
         self.countdown_label = QLabel()
         self.countdown_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.countdown_label.setStyleSheet(
-            "color: #3498db; font-size: 11px; font-weight: bold;")
+        apply_style(self.countdown_label, _COUNTDOWN_QSS)
         self.countdown_label.setFixedWidth(56)
         self.countdown_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.countdown_label.setVisible(False)
@@ -235,7 +293,7 @@ class TaskListItem(QWidget):
             }
             fallback = fallback_map.get(icon_state, "○")
             self.icon_label.setText(fallback)
-            self.icon_label.setStyleSheet("font-size: 14px; color: #cccccc;")
+            apply_style(self.icon_label, _FALLBACK_ICON_QSS)
             self.icon_label.setFixedWidth(20)
 
         clickable_states = ("idle", "countdown", "running", "pausing",
@@ -364,22 +422,8 @@ class TaskListItem(QWidget):
         self.cancel_btn.setVisible(True)
         self.status_dot.setVisible(False)
         self.countdown_label.setVisible(False)
-        from ..theme import get_theme_manager
-        from ...models.settings import ThemeColor
-        from ...utils.theme_palette import palette_for
-        theme_manager = get_theme_manager()
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        background = (colors["selection_soft"]
-                      if theme_manager.current_theme_color != ThemeColor.NONE
-                      else "rgba(0, 122, 204, 0.15)")
-        self.setStyleSheet(f"""
-            QWidget#task_list_item {{
-                background-color: {background};
-                border: none;
-                border-radius: 4px;
-            }}
-        """)
+        apply_style(self, _EDITING_QSS)
+        apply_style(self.title_edit, _EDIT_QSS)
 
     def finish_editing(self, name: str = None):
         self._finish_editing()
@@ -402,36 +446,17 @@ class TaskListItem(QWidget):
         self._update_countdown()
         self._update_dot_color()
         self.title_edit.setStyleSheet("")
-        self.setStyleSheet("""
-            QWidget#task_list_item {
-                background-color: transparent;
-                border: none;
-                border-radius: 4px;
-            }
-            QWidget#task_list_item:hover {
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-        """)
         self._update_selected_style()
 
     def get_edit_text(self) -> str:
         return self.title_edit.text()
 
     def show_edit_error(self, message: str):
-        self.title_edit.setStyleSheet("""
-            QLineEdit {
-                background-color: #3c3c3c;
-                border: 1px solid #e74c3c;
-                border-radius: 4px;
-                color: #cccccc;
-                padding: 2px 6px;
-                font-size: 13px;
-            }
-        """)
+        apply_style(self.title_edit, _EDIT_ERROR_QSS)
         self.title_edit.setFocus()
 
     def _clear_error(self):
-        self.title_edit.setStyleSheet("")
+        apply_style(self.title_edit, _EDIT_QSS)
 
     def eventFilter(self, watched, event):
         app = QApplication.instance()
@@ -465,52 +490,11 @@ class TaskListItem(QWidget):
 
     def _update_selected_style(self):
         if self._selected:
-            from ..theme import get_theme_manager
-            from ...models.settings import ThemeColor
-            from ...utils.theme_palette import palette_for
-            theme_manager = get_theme_manager()
-            colors = palette_for(theme_manager.current_theme,
-                                 theme_manager.current_theme_color).colors
-            if theme_manager.current_theme_color != ThemeColor.NONE:
-                background = colors["selection"]
-                title_color = colors["selection_text"]
-            else:
-                background = ("rgba(0, 122, 204, 0.3)"
-                              if self._is_dark else
-                              "rgba(0, 122, 204, 0.2)")
-                title_color = "#ffffff" if self._is_dark else "#1e1e1e"
-            self.setStyleSheet(f"""
-                QWidget#task_list_item {{
-                    background-color: {background};
-                    border: none;
-                    border-radius: 4px;
-                }}
-            """)
-            self.title_label.setStyleSheet(f"""
-                QLabel {{
-                    color: {title_color};
-                    font-size: 13px;
-                    font-weight: bold;
-                }}
-            """)
+            apply_style(self, _SELECTED_QSS)
+            apply_style(self.title_label, _TITLE_SELECTED_QSS)
         else:
-            self.setStyleSheet("""
-                QWidget#task_list_item {
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 4px;
-                }
-                QWidget#task_list_item:hover {
-                    background-color: rgba(255, 255, 255, 0.05);
-                }
-            """)
-            self.title_label.setStyleSheet("""
-                QLabel {
-                    color: %s;
-                    font-size: 13px;
-                    font-weight: normal;
-                }
-            """ % ("#cccccc" if self._is_dark else "#555555"))
+            apply_style(self, _IDLE_QSS)
+            apply_style(self.title_label, _TITLE_QSS)
 
     def set_selected(self, selected: bool):
         self._selected = selected
@@ -549,104 +533,11 @@ class TaskListItem(QWidget):
         else:
             super().mousePressEvent(event)
 
-    def enterEvent(self, event):
-        if not self._selected and not self._is_editing:
-            self.setStyleSheet("""
-                QWidget#task_list_item {
-                    background-color: rgba(255, 255, 255, 0.05);
-                    border: none;
-                    border-radius: 4px;
-                }
-            """)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        if not self._selected and not self._is_editing:
-            self.setStyleSheet("""
-                QWidget#task_list_item {
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 4px;
-                }
-            """)
-        super().leaveEvent(event)
-
     def keyPressEvent(self, event: QKeyEvent):
         if event.key() == Qt.Key_Escape and self._is_editing:
             self._finish_editing()
         super().keyPressEvent(event)
 
-    def _update_theme_style(self, is_dark: bool):
-        self._is_dark = is_dark
-        from ..theme import get_theme_manager
-        from ...models.settings import ThemeColor
-        from ...utils.theme_palette import palette_for
-        theme_manager = get_theme_manager()
-        has_accent = theme_manager.current_theme_color != ThemeColor.NONE
-        colors = palette_for(theme_manager.current_theme,
-                             theme_manager.current_theme_color).colors
-        if is_dark:
-            title_color = "#cccccc"
-            hover_bg = "rgba(255, 255, 255, 0.05)"
-            selected_bg = ("rgba(0, 122, 204, 0.3)" if not has_accent else
-                           colors["selection"])
-            edit_bg = "#3c3c3c"
-            edit_text = "#cccccc"
-        else:
-            title_color = "#3b3b3b"
-            hover_bg = "rgba(0, 0, 0, 0.05)"
-            selected_bg = ("rgba(0, 122, 204, 0.2)" if not has_accent else
-                           colors["selection"])
-            edit_bg = "#f0f0f0"
-            edit_text = "#3b3b3b"
-        selected_text = (colors["selection_text"] if has_accent else
-                         ("#ffffff" if is_dark else "#1e1e1e"))
-        edit_border = colors["accent"]
-        self.countdown_label.setStyleSheet(
-            f"color: {colors['status_countdown']}; "
-            "font-size: 11px; font-weight: bold;")
-
-        if not self._selected and not self._is_editing:
-            self.title_label.setStyleSheet(f"""
-                QLabel {{
-                    color: {title_color};
-                    font-size: 13px;
-                    font-weight: normal;
-                }}
-            """)
-            self.setStyleSheet(f"""
-                QWidget#task_list_item {{
-                    background-color: transparent;
-                    border: none;
-                    border-radius: 4px;
-                }}
-                QWidget#task_list_item:hover {{
-                    background-color: {hover_bg};
-                }}
-            """)
-        elif self._selected:
-            self.title_label.setStyleSheet("""
-                QLabel {
-                    color: %s;
-                    font-size: 13px;
-                    font-weight: bold;
-                }
-            """ % selected_text)
-            self.setStyleSheet(f"""
-                QWidget#task_list_item {{
-                    background-color: {selected_bg};
-                    border: none;
-                    border-radius: 4px;
-                }}
-            """)
-        elif self._is_editing:
-            self.title_edit.setStyleSheet(f"""
-                QLineEdit {{
-                    background-color: {edit_bg};
-                    border: 1px solid {edit_border};
-                    border-radius: 4px;
-                    color: {edit_text};
-                    padding: 2px 6px;
-                    font-size: 13px;
-                }}
-            """)
+    def _update_theme_style(self, is_dark: bool = None):
+        """跟随主题刷新选中/标题颜色（is_dark 参数为兼容旧调用保留）。"""
+        self._update_selected_style()
