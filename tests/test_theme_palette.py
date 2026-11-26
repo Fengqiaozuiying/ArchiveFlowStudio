@@ -4,7 +4,8 @@ from pathlib import Path
 
 from src.models.settings import GlobalSettings, ThemeColor, ThemeMode
 from src.utils.theme_palette import (DISK_CAPACITY_COLORS, METRICS,
-                                     palette_for, resolve_stylesheet)
+                                     palette_for, resolve_stylesheet,
+                                     status_color_token)
 
 
 class ThemePaletteTests(unittest.TestCase):
@@ -20,6 +21,10 @@ class ThemePaletteTests(unittest.TestCase):
         self.assertEqual(settings.to_dict()["theme"], "dark")
         self.assertEqual(settings.to_dict()["theme_color"], "coral")
         self.assertEqual(GlobalSettings().theme_color, ThemeColor.NONE)
+
+    def test_missing_max_parallel_tasks_uses_model_default(self):
+        self.assertEqual(GlobalSettings.from_dict({}).max_parallel_tasks,
+                         GlobalSettings().max_parallel_tasks)
 
     def test_legacy_accent_themes_migrate_to_mode_and_color(self):
         expected = {
@@ -87,6 +92,26 @@ class ThemePaletteTests(unittest.TestCase):
             DISK_CAPACITY_COLORS,
             ((30, "#588c7f"), (55, "#acbd89"), (75, "#f2b576"),
              (90, "#dc6b5b"), (100, "#934948")))
+
+    def test_task_statuses_map_to_semantic_palette_tokens(self):
+        expected = {
+            "idle": "status_idle",
+            "countdown": "status_countdown",
+            "queued": "status_queued",
+            "pending": "status_queued",
+            "running": "status_running",
+            "pausing": "status_pausing",
+            "wait_resume": "status_wait_resume",
+            "stopping": "status_stopping",
+            "completed": "status_completed",
+            "failed": "status_failed",
+            "interrupted": "status_interrupted",
+        }
+        for status, token in expected.items():
+            with self.subTest(status=status):
+                self.assertEqual(status_color_token(status), token)
+
+        self.assertIsNone(status_color_token("unknown"))
 
     def test_light_and_dark_tokens_share_the_same_contract(self):
         light = palette_for(ThemeMode.LIGHT).colors

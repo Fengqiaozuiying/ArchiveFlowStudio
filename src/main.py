@@ -293,20 +293,21 @@ def run_gui_mode():
 
     step("Initializing global settings...", 4)
 
+    from src.controllers.task_configuration_manager import (
+        TaskConfigurationManager)
     from src.controllers.task_controller import TaskController
     from src.utils.translator import init_default_translator, tr
     from src.core.core_Modules import ModuleRegistry
     from src.utils.logger import update_root_logging_level
-    from src.models.settings import GlobalSettings
 
-    global_settings = GlobalSettings()
-    settings_path = get_config_path("settings.json")
-    if settings_path.exists():
-        try:
-            with open(settings_path, 'r', encoding='utf-8') as _f:
-                global_settings = GlobalSettings.from_dict(json.load(_f))
-        except Exception:
-            pass
+    settings_manager = TaskConfigurationManager()
+    global_settings = settings_manager.load_global_settings()
+    if settings_manager.last_load_error is not None:
+        QMessageBox.warning(
+            None,
+            "全局设置加载失败",
+            "全局设置文件无法读取，当前将使用默认设置。"
+            "详细原因已记录到日志，请检查 settings.json。")
 
     operation_logger.set_enabled(getattr(global_settings, 'debug_mode', False))
     update_root_logging_level(getattr(global_settings, 'debug_mode', False))
@@ -316,7 +317,7 @@ def run_gui_mode():
         "[System] 全局设置加载完成 | debug_mode=%s | language=%s | theme=%s | max_parallel=%s",
         getattr(global_settings, 'debug_mode', False),
         global_settings.language.value, global_settings.theme.value,
-        getattr(global_settings, 'max_parallel_tasks', 1))
+        global_settings.max_parallel_tasks)
 
     step("Loading translations...", 8)
 

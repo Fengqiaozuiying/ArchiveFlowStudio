@@ -17,8 +17,8 @@ from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
 from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
                                 Language, StartupPage)
-from ...gui.theme import get_theme_manager
-from ...utils.theme_palette import current_colors
+from ...gui.theme import get_theme_manager, resolve_theme_mode
+from ...utils.theme_palette import current_colors, palette_for
 from ...utils.path_utils import get_config_path, get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.startup_manager import get_registry_password_token
@@ -27,6 +27,12 @@ import secrets
 
 _TOKEN_PREFIX = "pwd_"
 _TOKEN_PATTERN = re.compile(r'^pwd_[a-f0-9]{32}$')
+
+
+def _theme_color_swatch(theme: ThemeMode, color: ThemeColor) -> str:
+    palette = palette_for(theme, color)
+    token = "window" if color == ThemeColor.NONE else "accent"
+    return palette.colors[token]
 
 
 def _generate_password_token() -> str:
@@ -253,20 +259,12 @@ class SettingsTab(QWidget):
     def _refresh_theme_color_icons(self):
         selected_mode = self._THEME_MODES[self.theme_combo.currentIndex()]
         if selected_mode == ThemeMode.SYSTEM:
-            is_dark = get_theme_manager().current_theme.is_dark
+            selected_theme = get_theme_manager().current_theme
         else:
-            is_dark = selected_mode.is_dark
+            selected_theme = selected_mode
 
-        colors = {
-            ThemeColor.GARNET: "#934948",
-            ThemeColor.CORAL: "#dc6b5b",
-            ThemeColor.AMBER: "#f2b576",
-            ThemeColor.MOSS: "#acbd89",
-            ThemeColor.YING: "#588c7f",
-        }
-        no_color = "#1e1e1e" if is_dark else "#ffffff"
         for index, color in enumerate(self._THEME_COLORS):
-            swatch = colors.get(color, no_color)
+            swatch = _theme_color_swatch(selected_theme, color)
             pixmap = QPixmap(16, 16)
             pixmap.fill(Qt.transparent)
             painter = QPainter(pixmap)
@@ -699,25 +697,7 @@ class SettingsTab(QWidget):
                                          new=str(self.settings.debug_mode))
 
             theme_manager = get_theme_manager()
-            theme = self.settings.theme
-
-            if theme == ThemeMode.SYSTEM:
-                import sys
-                if sys.platform == 'win32':
-                    try:
-                        import winreg
-                        key = winreg.OpenKey(
-                            winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                        )
-                        value, _ = winreg.QueryValueEx(key,
-                                                       "AppsUseLightTheme")
-                        theme = ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
-                    except:
-                        theme = ThemeMode.LIGHT
-                else:
-                    theme = ThemeMode.LIGHT
-
+            theme = resolve_theme_mode(self.settings.theme)
             operation_logger.log_setting("theme", new=str(self.settings.theme))
 
             theme_color = self.settings.theme_color

@@ -100,6 +100,7 @@ def apply_style(widget, template: str) -> None:
 
     from ..theme import get_theme_manager  # 延迟导入，避免循环依赖
 
+    theme_manager = get_theme_manager()
     ref = weakref.ref(widget)
 
     def _on_theme_changed(*_args):
@@ -111,13 +112,17 @@ def apply_style(widget, template: str) -> None:
             return
         try:
             _apply_resolved(target, template)
-        except RuntimeError:  # C++ 对象已销毁：断开连接，避免持续报错
-            try:
-                get_theme_manager().theme_changed.disconnect(_on_theme_changed)
-            except (RuntimeError, TypeError):
-                pass
+        except RuntimeError:
+            _disconnect_theme_listener()
 
-    get_theme_manager().theme_changed.connect(_on_theme_changed)
+    def _disconnect_theme_listener(*_args):
+        try:
+            theme_manager.theme_changed.disconnect(_on_theme_changed)
+        except (RuntimeError, TypeError):
+            pass
+
+    theme_manager.theme_changed.connect(_on_theme_changed)
+    widget.destroyed.connect(_disconnect_theme_listener)
     widget._theme_qss_connected = True
 
 

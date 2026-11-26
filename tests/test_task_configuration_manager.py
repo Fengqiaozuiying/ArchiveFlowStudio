@@ -40,9 +40,27 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                 with self.assertLogs(
                         "src.controllers.task_configuration_manager",
                         level="WARNING"):
-                    settings = manager.get_global_settings()
+                    settings = manager.load_global_settings()
 
             self.assertEqual(settings, GlobalSettings())
+            self.assertIsNotNone(manager.last_load_error)
+
+    def test_non_object_global_settings_log_warning_and_use_defaults(self):
+        manager = TaskConfigurationManager()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "settings.json"
+            path.write_text("[]", encoding="utf-8")
+            with patch(
+                    "src.controllers.task_configuration_manager.get_config_path",
+                    return_value=path):
+                with self.assertLogs(
+                        "src.controllers.task_configuration_manager",
+                        level="WARNING"):
+                    settings = manager.load_global_settings()
+
+            self.assertEqual(settings, GlobalSettings())
+            self.assertEqual(manager.last_load_error,
+                             "settings.json 根节点必须为对象")
 
     def test_task_validation_checks_path_and_enabled_modules(self):
         manager = TaskConfigurationManager()

@@ -8,6 +8,9 @@ from typing import Optional, List
 from enum import Enum
 
 
+_DEFAULT_MAX_PARALLEL_TASKS = 5
+
+
 class ThemeMode(Enum):
     """主题模式"""
     SYSTEM = "system"  # 跟随系统
@@ -113,7 +116,7 @@ class GlobalSettings:
 
     # 任务管理
     max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
-    max_parallel_tasks: int = 5
+    max_parallel_tasks: int = _DEFAULT_MAX_PARALLEL_TASKS
 
     # 启动页面
     startup_page: StartupPage = StartupPage.LAST
@@ -224,7 +227,8 @@ class GlobalSettings:
             log_retention_days=data.get('log_retention_days', 30),
             max_log_lines=data.get('max_log_lines', 200),
             max_completed_tasks=data.get('max_completed_tasks', 10),
-            max_parallel_tasks=data.get('max_parallel_tasks', 1),
+            max_parallel_tasks=data.get('max_parallel_tasks',
+                                       _DEFAULT_MAX_PARALLEL_TASKS),
             startup_page=StartupPage(data.get('startup_page', 'last')),
             last_page=data.get('last_page', 'overview'),
             startup_minimize_to_tray=data.get('startup_minimize_to_tray',

@@ -19,8 +19,14 @@ class TaskConfigurationManager:
 
     def __init__(self):
         self._global_settings: Optional[GlobalSettings] = None
+        self._last_load_error: Optional[str] = None
 
-    def load_global_settings(self) -> None:
+    @property
+    def last_load_error(self) -> Optional[str]:
+        return self._last_load_error
+
+    def load_global_settings(self) -> GlobalSettings:
+        self._last_load_error = None
         try:
             settings_path = get_config_path("settings.json")
             if settings_path.exists():
@@ -32,12 +38,13 @@ class TaskConfigurationManager:
             else:
                 self._global_settings = GlobalSettings()
         except (OSError, TypeError, ValueError) as exc:
+            self._last_load_error = str(exc)
             _logger.warning("全局设置加载失败，使用默认值: %s", exc)
             self._global_settings = GlobalSettings()
+        return self._global_settings or GlobalSettings()
 
     def get_global_settings(self) -> GlobalSettings:
-        self.load_global_settings()
-        return self._global_settings or GlobalSettings()
+        return self.load_global_settings()
 
     @staticmethod
     def validate_task_config(config: TaskConfig) -> bool:

@@ -8,6 +8,7 @@
 3. 广播 ``theme_changed``，并对实现了 ``refresh_icon()`` 的控件递归刷新图标。
 """
 
+import sys
 import time
 
 from PySide6.QtCore import QObject, Signal
@@ -19,6 +20,27 @@ from ..utils.icon_loader import get_icon_loader
 from ..utils.theme_palette import (palette_for, set_current_palette,
                                   set_runtime_accent)
 from .styles import load_style
+
+
+def resolve_theme_mode(theme: ThemeMode) -> ThemeMode:
+    """Resolve the system theme preference to a concrete light or dark mode."""
+    if theme != ThemeMode.SYSTEM:
+        return theme
+    if sys.platform != "win32":
+        return ThemeMode.LIGHT
+
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+    except OSError:
+        return ThemeMode.LIGHT
+
+    return ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
 
 
 class ThemeManager(QObject):

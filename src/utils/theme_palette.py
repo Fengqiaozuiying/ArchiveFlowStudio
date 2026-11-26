@@ -454,10 +454,8 @@ def accent_rgba(alpha: float, color: Optional[str] = None) -> str:
     return rgba(color or _runtime_accent, alpha)
 
 
-def status_color(theme,
-                 status: str,
-                 theme_color: ThemeColor = ThemeColor.NONE) -> str:
-    token = {
+def status_color_token(status: str) -> Optional[str]:
+    return {
         "idle": "status_idle",
         "countdown": "status_countdown",
         "queued": "status_queued",
@@ -470,6 +468,12 @@ def status_color(theme,
         "failed": "status_failed",
         "interrupted": "status_interrupted",
     }.get(status)
+
+
+def status_color(theme,
+                 status: str,
+                 theme_color: ThemeColor = ThemeColor.NONE) -> str:
+    token = status_color_token(status)
     if token is None:
         return "#7f8c8d"
     return palette_for(theme, theme_color).colors[token]

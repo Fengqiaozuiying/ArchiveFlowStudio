@@ -15,8 +15,8 @@ from ..models.enums import TaskStatus
 from ..network.lan_sharing import LanSharingService
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
-from .theme import get_theme_manager, ThemeMode
-from ..utils.theme_palette import current_colors
+from .theme import get_theme_manager, resolve_theme_mode, ThemeMode
+from ..utils.theme_palette import current_colors, status_color_token
 from .title_bar import TitleBar
 from .status_bar import StatusBar
 from .navigation.nav_column import NavColumn
@@ -275,25 +275,7 @@ class MainWindow(QMainWindow):
                 global_settings = self.task_controller.get_global_settings()
 
             theme_manager = get_theme_manager()
-            theme = global_settings.theme
-
-            if theme == ThemeMode.SYSTEM:
-                import sys
-                if sys.platform == 'win32':
-                    try:
-                        import winreg
-                        key = winreg.OpenKey(
-                            winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-                        )
-                        value, _ = winreg.QueryValueEx(key,
-                                                       "AppsUseLightTheme")
-                        theme = ThemeMode.LIGHT if value == 1 else ThemeMode.DARK
-                    except:
-                        theme = ThemeMode.LIGHT
-                else:
-                    theme = ThemeMode.LIGHT
-
+            theme = resolve_theme_mode(global_settings.theme)
             theme_manager.set_theme(theme, global_settings.theme_color)
         except Exception as e:
             print(f"[ERROR] 应用全局设置失败: {e}")
@@ -503,7 +485,8 @@ class MainWindow(QMainWindow):
         task = self.task_controller.get_task(task_id)
         if task:
             self.status_bar.set_status(
-                self.tr("任务 '%1' 已创建", task.config.task_name), "#95a5a6")
+                self.tr("任务 '%1' 已创建", task.config.task_name),
+                current_colors()["status_idle"])
 
     def _on_task_removed(self, task_id: str):
         """任务移除"""
@@ -518,7 +501,9 @@ class MainWindow(QMainWindow):
         task = self.task_controller.get_task(task_id)
         if task:
             text = status.display_name()
-            color = status.dot_color()
+            colors = current_colors()
+            token = status_color_token(status.value)
+            color = colors[token] if token else colors["status_idle"]
             self.status_bar.set_status(
                 self.tr("任务 '%1': %2", task.config.task_name, text), color)
         view = self.content.task_views.get(task_id)
@@ -705,28 +690,37 @@ class MainWindow(QMainWindow):
             else:
                 self.status_bar.set_status(
                     self.tr("任务 '%1' 配置无效或无法启动", task.config.task_name),
-                    "#e74c3c")
+                    colors["status_error"])
 
     def _on_task_pause_requested(self, task_id: str):
         """暂停请求"""
+        colors = current_colors()
         if self.task_controller.request_pause(task_id):
-            self.status_bar.set_status(self.tr("暂停请求已发出"), "#f39c12")
+            self.status_bar.set_status(self.tr("暂停请求已发出"),
+                                       colors["status_warning"])
         else:
-            self.status_bar.set_status(self.tr("当前无法暂停"), "#e74c3c")
+            self.status_bar.set_status(self.tr("当前无法暂停"),
+                                       colors["status_error"])
 
     def _on_task_resume_requested(self, task_id: str):
         """恢复请求"""
+        colors = current_colors()
         if self.task_controller.request_resume(task_id):
-            self.status_bar.set_status(self.tr("任务已继续执行"), "#27ae60")
+            self.status_bar.set_status(self.tr("任务已继续执行"),
+                                       colors["status_success"])
         else:
-            self.status_bar.set_status(self.tr("当前无法继续"), "#e74c3c")
+            self.status_bar.set_status(self.tr("当前无法继续"),
+                                       colors["status_error"])
 
     def _on_task_cancel_pause_requested(self, task_id: str):
         """取消待暂停 — PAUSING → RUNNING"""
+        colors = current_colors()
         if self.task_controller.cancel_pause(task_id):
-            self.status_bar.set_status(self.tr("已取消暂停, 任务继续运行"), "#27ae60")
+            self.status_bar.set_status(self.tr("已取消暂停, 任务继续运行"),
+                                       colors["status_success"])
         else:
-            self.status_bar.set_status(self.tr("当前无法取消暂停"), "#e74c3c")
+            self.status_bar.set_status(self.tr("当前无法取消暂停"),
+                                       colors["status_error"])
 
     def _on_task_stop_requested(self, task_id: str):
         task = self.task_controller.get_task(task_id)
@@ -736,7 +730,8 @@ class MainWindow(QMainWindow):
         if task.status == TaskStatus.COUNTDOWN:
             self.task_controller.stop_loop(task_id)
             self.status_bar.set_status(
-                self.tr("循环任务 '%1' 已停止", task.config.task_name), "#95a5a6")
+                self.tr("循环任务 '%1' 已停止", task.config.task_name),
+                current_colors()["status_idle"])
             return
 
         if task.status == TaskStatus.STOPPING:
@@ -754,9 +749,11 @@ class MainWindow(QMainWindow):
             return
 
         if self.task_controller.stop_task(task_id):
-            self.status_bar.set_status(self.tr("正在停止任务..."), "#e74c3c")
+            self.status_bar.set_status(self.tr("正在停止任务..."),
+                                       current_colors()["status_error"])
         else:
-            self.status_bar.set_status(self.tr("任务当前无法停止"), "#e74c3c")
+            self.status_bar.set_status(self.tr("任务当前无法停止"),
+                                       current_colors()["status_error"])
 
     @staticmethod
     def _settings_path():
