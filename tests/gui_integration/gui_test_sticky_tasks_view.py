@@ -155,6 +155,31 @@ class StickyTasksViewTests(unittest.TestCase):
         self.assertIn("t1", self._visible_ids())
         self.assertEqual(self._refresh_and_widget_names(), {"t1"})
 
+    def test_status_change_updates_existing_task_widgets_without_rebuilding(self):
+        task = _make_task(status=TaskStatus.COUNTDOWN)
+        task.countdown_remaining = 600
+        self.controller.tasks = {"t1": task}
+        self.view._refresh()
+        self.app.processEvents()
+
+        before = {
+            id(widget)
+            for widget in self.view.findChildren(TaskWidget)
+            if widget._task is task
+        }
+        self.assertTrue(before)
+
+        task.status = TaskStatus.PENDING
+        self.controller.task_status_changed.emit("t1", TaskStatus.PENDING)
+        self.app.processEvents()
+
+        after = {
+            id(widget)
+            for widget in self.view.findChildren(TaskWidget)
+            if widget._task is task
+        }
+        self.assertEqual(after, before)
+
     def test_queued_after_finish_shows_task_immediately(self):
         task = _make_task(status=TaskStatus.COMPLETED)
         self.controller.tasks = {"t1": task}

@@ -137,6 +137,17 @@ class TaskRunner:
     def update_config(self, new_config: TaskConfig):
         self.task_config = new_config
 
+    def _create_task_file_handler(self) -> Optional[logging.Handler]:
+        if not self.task_config.log_save_enabled:
+            return None
+
+        from ..utils.logger import create_task_log_handler
+        return create_task_log_handler(
+            self.task_config.task_name,
+            debug=self.task_config.debug,
+            log_dir=(self.task_config.log_save_path or "").strip() or None,
+        )
+
     # ------------------------------------------------------------------
     # 运行入口 (在独立线程执行)
     # ------------------------------------------------------------------
@@ -188,10 +199,9 @@ class TaskRunner:
                 lam.logger.addHandler(
                     self._create_queue_handler(debug=self.task_config.debug))
 
-                from ..utils.logger import create_task_log_handler
-                task_file_handler = create_task_log_handler(
-                    self.task_config.task_name, debug=self.task_config.debug)
-                lam.logger.addHandler(task_file_handler)
+                task_file_handler = self._create_task_file_handler()
+                if task_file_handler is not None:
+                    lam.logger.addHandler(task_file_handler)
 
                 if hasattr(lam, 'folder_list'):
                     folders = lam.folder_list

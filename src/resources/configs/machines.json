@@ -458,7 +458,7 @@
         "cleanup_depth": 4,
         "cleanup_blacklist": [],
         "log_save_enabled": true,
-        "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1"
+        "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1"
       }
     }
   }

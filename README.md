@@ -81,7 +81,7 @@ python src\main.py --name "任务名称"
 
 任务名称必须对应 GUI 中已保存的任务。命令行模式不打开主窗口；任务配置无效、源目录无效或模块参数不合法时会返回错误并退出。
 
-打包后的可执行文件位于 `dist/LogArchiveManager/LogArchiveManager.exe`：
+打包后的可执行文件位于 `dist/ArchiveFlowStudio/ArchiveFlowStudio.exe`：
 
 ```powershell
 python -m PyInstaller --clean --noconfirm LogArchiveManager.spec

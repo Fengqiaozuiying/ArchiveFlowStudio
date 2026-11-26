@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "task_id": "t_388a1924",
-  "task_name": "新建任务1",
+  "task_name": "TestAA",
   "schedule_time": 3600,
   "use_global_schedule": false,
   "debug": false,
   "max_runtime_seconds": 0,
   "machine_name": "Gen6.5 EOL",
-  "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
-  "list_depth": 6,
+  "directory": "C:\\Users\\tding1\\Downloads\\Logs\\AA2",
+  "list_depth": 5,
   "modules": {
     "Test_Module": {
-      "enabled": true,
+      "enabled": false,
       "tick_interval": 0.15,
       "force_result": "success",
       "scan_duration_seconds": 5.0,
@@ -20,14 +20,25 @@
       "simulate_error_count": 0,
       "on_failure": "continue"
     },
-    "File_Handler": {
-      "enabled": false,
+    "Image_Compressor": {
+      "enabled": true,
       "time_threshold": 10,
-      "markDepth": 0,
-      "task_lists": [],
+      "markDepth": 1,
+      "task_lists": [
+        {
+          "name": "CompressBMP",
+          "format": "jpg",
+          "remaining": 0,
+          "matchs": [
+            "",
+            "Test",
+            "([^\\s]+\\.bmp)$"
+          ]
+        }
+      ],
       "on_failure": "continue"
     },
-    "Image_Compressor": {
+    "File_Handler": {
       "enabled": false,
       "time_threshold": 10,
       "markDepth": 0,
@@ -52,15 +63,15 @@
   },
   "module_order": [
     "Test_Module",
-    "File_Handler",
     "Image_Compressor",
+    "File_Handler",
     "File_Archiver"
   ],
   "cleanup_enabled": true,
-  "cleanup_depth": 4,
+  "cleanup_depth": 3,
   "cleanup_blacklist": [],
   "log_save_enabled": true,
-  "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\LogFiles_Auto_CleanZip\\logs\\新建任务1",
+  "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\TestAA",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": null
+  "last_run_end_time": "2026-11-26T18:45:45.047061"
 }

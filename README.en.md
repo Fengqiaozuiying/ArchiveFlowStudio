@@ -87,7 +87,7 @@ Build the executable with:
 python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 ```
 
-The packaged application is written to `dist/LogArchiveManager/LogArchiveManager.exe`.
+The packaged application is written to `dist/ArchiveFlowStudio/ArchiveFlowStudio.exe`.
 
 ## Configuration and resources
 

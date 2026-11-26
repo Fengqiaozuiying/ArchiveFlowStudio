@@ -88,6 +88,25 @@ class TasksView(QWidget):
             # 任务重新开始运行/进入等待时必须立刻取消保留隐藏状态
             self._finished_since.pop(task_id, None)
             self._shown_finished.discard(task_id)
+
+        visible = self._get_visible_tasks()
+        self._shown_finished = {
+            tid
+            for tid, task in visible.items() if task.status.is_finished()
+        }
+        task = visible.get(task_id)
+        if task is not None:
+            widgets = [
+                widget for widget in self.findChildren(TaskWidget)
+                if widget._task is task
+            ]
+            if widgets and all(
+                    widget._group_id == task.config.group_id
+                    for widget in widgets):
+                for widget in widgets:
+                    widget.update_task(task, self._is_dark)
+                return
+
         self._refresh()
 
     def _on_task_removed(self, task_id: str):
@@ -385,6 +404,7 @@ class TaskWidget(QWidget):
     def __init__(self, task, is_dark: bool, parent=None):
         super().__init__(parent)
         self._task = task
+        self._group_id = task.config.group_id
         self._is_dark = is_dark
         self._breath_phase = 0.0
 
@@ -398,6 +418,7 @@ class TaskWidget(QWidget):
 
     def update_task(self, task, is_dark: bool):
         self._task = task
+        self._group_id = task.config.group_id
         self._is_dark = is_dark
         self.update()
 

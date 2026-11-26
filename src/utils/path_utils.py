@@ -198,13 +198,20 @@ def get_task_log_dir(task_name: str) -> Path:
     return task_dir
 
 
-def get_task_log_file(task_name: str) -> Path:
-    """获取指定任务当日日志文件路径"""
+def get_task_log_file(task_name: str,
+                      log_dir: Optional[str] = None) -> Path:
+    """获取指定任务当日日志文件路径，按年份和月份分目录。"""
     from .constants import DATE_FORMAT
     safe_name = task_name.replace('/', '_').replace('\\',
                                                     '_').replace(':', '_')
-    fname = f"{safe_name}_{time.strftime(DATE_FORMAT, time.localtime())}.log"
-    return get_task_log_dir(task_name) / fname
+    now = time.localtime()
+    year = time.strftime("%Y", now)
+    month = time.strftime("%m", now)
+    fname = f"{safe_name}_{time.strftime(DATE_FORMAT, now)}.log"
+    task_dir = Path(log_dir) if log_dir else get_task_log_dir(task_name)
+    month_dir = task_dir / year / month
+    month_dir.mkdir(parents=True, exist_ok=True)
+    return month_dir / fname
 
 
 def get_temp_dir() -> Path:

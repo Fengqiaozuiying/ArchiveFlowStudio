@@ -49,15 +49,18 @@ MODULE_TRANSLATIONS = {
 def convert_image(input_path: str, output_format: str = '.png') -> int:
     """转换图像文件。返回 0=成功, -1=不支持格式, -2=文件不存在, -3=转换异常。"""
     supported = ['.bmp', '.jpg', '.jpeg', '.png', '.tiff', '.webp']
-    if output_format.lower() not in supported:
+    output_ext = output_format.lower()
+    if not output_ext.startswith('.'):
+        output_ext = '.' + output_ext
+    if output_ext not in supported:
         return -1
     if not os.path.exists(input_path):
         return -2
 
     input_ext = os.path.splitext(input_path)[1].lower()
     base = os.path.splitext(input_path)[0]
-    output_path = base + output_format
-    save_format = output_format[1:].upper()
+    output_path = base + output_ext
+    save_format = output_ext[1:].upper()
     if save_format == 'JPG':
         save_format = 'JPEG'
 
@@ -66,8 +69,7 @@ def convert_image(input_path: str, output_format: str = '.png') -> int:
 
     try:
         with Image.open(input_path) as img:
-            if output_format.lower() in ['.jpg', '.jpeg'
-                                         ] and img.mode in ('RGBA', 'P'):
+            if output_ext in ['.jpg', '.jpeg'] and img.mode in ('RGBA', 'P'):
                 if img.mode == 'RGBA':
                     bg = Image.new('RGB', img.size, (255, 255, 255))
                     bg.paste(img, mask=img.split()[3])
@@ -473,7 +475,9 @@ class ImageCompress:
                 return False
             ret = convert_image(path, fmt)
             if ret == 0:
-                new_ext = '.' + fmt
+                new_ext = fmt.lower()
+                if not new_ext.startswith('.'):
+                    new_ext = '.' + new_ext
                 new_path = os.path.splitext(path)[0] + new_ext
                 self._record_log(action="Convert", msg=f"{path} -> {new_path}")
                 os.remove(path)
@@ -481,6 +485,7 @@ class ImageCompress:
             else:
                 self._record_log(action="ConvertFail",
                                  msg=f"{path}, code: {ret}")
+                return False
             return True
 
         except Exception as e:
@@ -624,4 +629,4 @@ class ImageCompress:
             self.ctx.log(f"运行错误: {e}", level='error')
             return self.ccd, self.skd, False
 
-        return self.ccd, self.skd, True
+        return self.ccd, self.skd, all(self.all_ccd.values())

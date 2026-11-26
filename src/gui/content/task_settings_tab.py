@@ -37,7 +37,7 @@ from ...controllers.task_controller import TaskController
 from ...models.task import TaskConfig
 from ...utils.validators import validate_task_name, validate_directory
 from ...utils.path_utils import (get_configs_dir, get_icons_dir,
-                                 is_program_directory)
+                                 get_task_log_dir, is_program_directory)
 from ...utils.icon_loader import get_icon_loader
 from ...core.core_Modules import (
     ModuleRegistry,
@@ -1098,12 +1098,13 @@ class TaskSettingsTab(QWidget):
         self.log_browse_btn.setEnabled(enabled)
         if enabled:
             path = self.log_save_path_edit.text().strip()
-            if not path:
-                task = self.controller.get_task(self.task_id)
-                if task:
-                    default_log_dir = get_configs_dir(
-                    ) / "logs" / task.config.task_name
-                    self.log_save_path_edit.setText(str(default_log_dir))
+            task = self.controller.get_task(self.task_id)
+            if task:
+                task_name = task.config.task_name
+                legacy_default = get_configs_dir() / "logs" / task_name
+                if not path or Path(path) == legacy_default:
+                    self.log_save_path_edit.setText(
+                        str(get_task_log_dir(task_name)))
 
     # ------------------------------------------------------------------ #
     # 设置加载 / 保存

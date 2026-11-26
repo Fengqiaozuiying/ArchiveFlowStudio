@@ -115,7 +115,7 @@ python tools/build_translations.py
 
 ## 3. 打包 exe 程序
 
-### 前置条件
+### 打包前置条件
 
 ```bash
 pip install pyinstaller pyside6
@@ -126,7 +126,7 @@ pip install pyinstaller pyside6
 项目根目录执行：
 
 ```bash
-python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
+python -m PyInstaller --clean --noconfirm ArchiveFlowStudio.spec
 ```
 
 ### spec 文件说明 (`LogArchiveManager.spec`)
@@ -143,8 +143,8 @@ python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 ### 打包产物
 
 ```text
-dist/LogArchiveManager/
-├── LogArchiveManager.exe      主程序
+dist/ArchiveFlowStudio/
+├── ArchiveFlowStudio.exe     主程序
 └── _internal/                 依赖目录
     ├── resources/
     │   ├── Modules/           用户安装模块位置
@@ -157,19 +157,19 @@ dist/LogArchiveManager/
 
 ### 内置模块 vs 用户模块
 
-| 类型 | 位置 | 打包方式 | 示例 |
-|------|------|----------|------|
-| **内置模块**|`src/core/core_Modules/` | 由 spec 动态扫描并打进 exe | `file_handler`, `file_archiver` |
-| **用户模块**|`resources/Modules/` | `.ygtpkg` 安装，不进 exe | `image_compressor`, `test_module` |
+|    类型     |          位置           |          打包方式         |             示例                |
+|-------------|-------------------------|---------------------------|---------------------------------|
+| **内置模块**|`src/core/core_Modules/` | 由 spec 动态扫描并打进 exe|`file_handler`, `file_archiver`  |
+| **用户模块**|`resources/Modules/`     |`.ygtpkg` 安装，不进 exe   |`image_compressor`, `test_module`|
 
 ### 新增内置模块
 
 如果要把某个用户模块升级为内置模块：
 
 1. 将 `.py` 放回 `src/core/core_Modules/`
-2. 重新打包：`python -m PyInstaller --clean --noconfirm LogArchiveManager.spec`
+2. 重新打包：`python -m PyInstaller --clean --noconfirm ArchiveFlowStudio.spec`
 
-`LogArchiveManager.spec` 会自动扫描顶层 `.py` 模块和含 `__init__.py` 的模块目录，无需手动维护 `hiddenimports` 列表。
+`ArchiveFlowStudio.spec` 会自动扫描顶层 `.py` 模块和含 `__init__.py` 的模块目录，无需手动维护 `hiddenimports` 列表。
 
 ### 新增用户模块
 

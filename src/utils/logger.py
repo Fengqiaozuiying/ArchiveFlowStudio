@@ -4,7 +4,7 @@
 
 架构:
     Root Logger              → 全局软件运行日志 (Logs/App_YYYY-MM-DD.log)
-    ArchiveManager Logger    → 任务运行日志 (Logs/Tasks/任务名/任务名_YYYY-MM-DD.log)
+    ArchiveManager Logger    → 任务运行日志 (Logs/Tasks/任务名/YYYY/MM/任务名_YYYY-MM-DD.log)
 
 Debug 开关 (settings.debug_mode):
     控制 Root Logger handler 级别 INFO/DEBUG,
@@ -141,14 +141,15 @@ def update_root_logging_level(debug: bool):
 
 
 def create_task_log_handler(task_name: str,
-                            debug: bool = False) -> logging.Handler:
+                            debug: bool = False,
+                            log_dir: Optional[str] = None) -> logging.Handler:
     """
     为 ArchiveManager Logger 创建一个任务日志文件 handler。
 
-    文件: Logs/Tasks/任务名/任务名_YYYY-MM-DD.log
+    文件: Logs/Tasks/任务名/YYYY/MM/任务名_YYYY-MM-DD.log
     返回的 handler 由调用方 (TaskRunner) 负责 addHandler / removeHandler。
     """
-    log_file = get_task_log_file(task_name)
+    log_file = get_task_log_file(task_name, log_dir)
 
     handler = _FlushRotatingFileHandler(log_file,
                                         maxBytes=LOG_MAX_BYTES,
