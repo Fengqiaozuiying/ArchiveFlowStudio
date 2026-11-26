@@ -384,7 +384,8 @@ QGroupBox {
 }
 
 QGroupBox::title {
-    color: @text@;
+    color: @accent@;
+    font-weight: bold;
     padding: 0 8px;
     subcontrol-origin: margin;
 }
@@ -559,6 +560,22 @@ QTextEdit#log_view {
 }
 
 /* ========== 设置面板 - 段落分组框 ========== */
+QGroupBox#settings_group {
+    background-color: @group_surface@;
+    border: 1px solid @border@;
+    border-radius: @panel_radius@;
+    margin-top: 8px;
+    padding: 14px 12px 12px 12px;
+}
+
+QGroupBox#settings_group::title {
+    color: @accent@;
+    font-weight: bold;
+    padding: 0 10px;
+    subcontrol-origin: margin;
+    left: 12px;
+}
+
 QGroupBox#section_group {
     background-color: @group_surface@;
     border: 1px solid @border@;
@@ -568,7 +585,8 @@ QGroupBox#section_group {
 }
 
 QGroupBox#section_group::title {
-    color: @text@;
+    color: @accent@;
+    font-weight: bold;
     padding: 0 10px;
     subcontrol-origin: margin;
     left: 12px;
@@ -584,7 +602,8 @@ QGroupBox#module_group {
 }
 
 QGroupBox#module_group::title {
-    color: @text@;
+    color: @accent@;
+    font-weight: bold;
     padding: 0 10px;
     subcontrol-origin: margin;
     left: 12px;
@@ -600,7 +619,8 @@ QGroupBox#sub_card {
 }
 
 QGroupBox#sub_card::title {
-    color: @text@;
+    color: @accent@;
+    font-weight: bold;
     padding: 0 8px;
     subcontrol-origin: margin;
     left: 10px;
@@ -657,6 +677,7 @@ QGroupBox#sub_card QDoubleSpinBox:disabled {
 }
 
 /* ========== 设置面板 - 分组框内标签 / 复选框 / 按钮 ========== */
+QGroupBox#settings_group QLabel,
 QGroupBox#section_group QLabel,
 QGroupBox#module_group QLabel,
 QGroupBox#sub_card QLabel {
@@ -664,6 +685,7 @@ QGroupBox#sub_card QLabel {
     background-color: transparent;
 }
 
+QGroupBox#settings_group QLabel:disabled,
 QGroupBox#section_group QLabel:disabled,
 QGroupBox#module_group QLabel:disabled,
 QGroupBox#sub_card QLabel:disabled {
@@ -754,7 +776,8 @@ QListWidget#settings_nav::item {
 
 QListWidget#settings_nav::item:selected {
     background-color: @selection_soft@;
-    color: @text@;
+    color: @accent@;
+    font-weight: bold;
 }
 
 QListWidget#settings_nav::item:hover {

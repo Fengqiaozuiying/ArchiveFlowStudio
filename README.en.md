@@ -1,6 +1,18 @@
 # Auto Archive Manager
 
-Auto Archive Manager walks configured log directories and processes files through an ordered module pipeline. It provides task management, recurring schedules, run logs, and encrypted LAN telemetry sharing.
+Auto Archive Manager is a Windows desktop tool for log archiving and file processing. It walks directories according to saved tasks, runs ordered module pipelines, and provides task grouping, recurring schedules, run logs, statistics, and encrypted LAN status sharing.
+
+## Features
+
+- Task management: create, duplicate, group, start, stop, and run saved archive tasks in loops.
+- File processing: copy, move, or delete files and folders using regular-expression rules and processing markers.
+- File archiving: create 7z or zip archives with age thresholds, save depth, renaming, and engine selection.
+- File transfer: built-in support for local targets, FTP, FTPS, and SFTP. Remote transfers use the bundled rclone executable.
+- Module extensions: use built-in modules or install and remove `.ygtpkg` extension packages.
+- Scheduling: configure per-task or global loop intervals and restore loop state after restart.
+- UI and logs: inspect task progress, module status, statistics, operation logs, and system-tray actions.
+- LAN sharing: discover machines and share runtime status over an encrypted LAN connection. The shared password provides authentication and encryption.
+- Localization and themes: Chinese and English, system/light/dark appearance, and accent-color settings.
 
 ## Architecture
 
@@ -44,7 +56,7 @@ In GUI mode, `TaskController` coordinates task components and `TaskRunner` execu
 
 ## Install and run
 
-Create a virtual environment and install the project dependencies. Windows PowerShell example:
+Requirements: Windows and a compatible Python environment (Python is not required for the packaged application). Windows PowerShell example:
 
 ```powershell
 py -m venv .venv
@@ -58,6 +70,8 @@ Start the GUI from the repository root:
 python src\main.py
 ```
 
+Starting with no arguments opens GUI mode and the application is restricted to one running instance.
+
 Run a saved task in command-line mode:
 
 ```powershell
@@ -65,7 +79,15 @@ python src\main.py --help
 python src\main.py --name "Task name"
 ```
 
-The task name must match a task saved in the GUI. Command-line mode does not open the main window.
+The task name must match a task saved in the GUI. Command-line mode does not open the main window and exits with an error for invalid task configuration, missing source directories, or invalid module settings.
+
+Build the executable with:
+
+```powershell
+python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
+```
+
+The packaged application is written to `dist/LogArchiveManager/LogArchiveManager.exe`.
 
 ## Configuration and resources
 
@@ -77,6 +99,8 @@ In development, resources are read from `src/resources/`. In packaged builds, th
 - `src/resources/configs/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.
 - `src/resources/configs/modules/`: Module defaults, module order, and statistics.
 - `src/core/core_Modules/`: Built-in modules. `src/resources/Modules/` contains installed extensions.
+- Built-in modules include file handling and file archiving. `ModuleRegistry` discovers modules automatically.
+- Create `.ygtpkg` module packages with `tools/module_packager.py`; they can be installed from the module-management UI.
 
 Use the application UI to edit configuration where possible. Avoid manually editing task or runtime-state files while the application is using them.
 
@@ -90,6 +114,14 @@ python tools\run_gui_tests.py
 ```
 
 The first command runs non-GUI unit tests. The second defaults to running GUI integration tests using Qt's offscreen platform. Manual GUI demos are in `tools/gui_demos/` and are not executed during test discovery.
+
+Direct unittest equivalents:
+
+```powershell
+python -m unittest discover -s tests -p "test_*.py"
+$env:QT_QPA_PLATFORM = "offscreen"
+python -m unittest discover -s tests/gui_integration -p "gui_test_*.py"
+```
 
 ## Dependencies
 

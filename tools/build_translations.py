@@ -137,12 +137,6 @@ EN_TRANSLATIONS = {
     "Machine template:",
     "保存模板":
     "Save Template",
-    "📋 通用":
-    "📋 General",
-    "🎯 开始":
-    "🎯 Start",
-    "🏁 结束":
-    "🏁 End",
     "当前机器名称 (将显示在 info 界面)":
     "Current machine name (shown on info page)",
     "使用全局设置":
@@ -199,6 +193,8 @@ EN_TRANSLATIONS = {
     "Source folder path cannot be empty",
     "源文件夹路径无效: %1":
     "Invalid source folder path: %1",
+    "源文件夹不能是程序所在目录":
+    "The source folder cannot be the program directory",
     "清理深度必须小于或等于文件索引深度":
     "Cleanup depth must be <= file index depth",
     "日志保存路径无效: %1":
@@ -491,8 +487,6 @@ EN_TRANSLATIONS = {
     "Name:",
     "循环时间:":
     "Loop interval:",
-    "⚙️ 处理":
-    "⚙️ Process",
     "📦 %1":
     "📦 %1",
     '暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务':
@@ -773,8 +767,8 @@ EN_TRANSLATIONS = {
     "Load all settings (source path, index depth, module configs, etc.) from the machine template into the current task.",
     "将当前任务的所有设置保存为机器模板，方便下次一键复用。":
     "Save all current task settings as a machine template for one-click reuse next time.",
-    "点击列表项可快速跳转到对应的设置分组，分组会短暂闪烁以提示位置。":
-    "Click list items to quickly jump to the corresponding settings group. The group will flash briefly to indicate its location.",
+    "点击列表项可快速跳转到对应的设置分组。":
+    "Click a list item to jump to the corresponding settings group.",
     "保存":
     "Save",
     "保存当前任务的所有设置。保存成功后任务将按照新配置运行。":

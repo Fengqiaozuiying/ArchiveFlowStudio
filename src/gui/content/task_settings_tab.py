@@ -173,7 +173,7 @@ class TaskSettingsTab(QWidget):
         self.nav_list.addItem(self.tr("处理"))
         self.nav_list.currentRowChanged.connect(self._navigate_to)
         self._register_hint(self.nav_list,
-                            self.tr("点击列表项可快速跳转到对应的设置分组，分组会短暂闪烁以提示位置。"))
+                            self.tr("点击列表项可快速跳转到对应的设置分组。"))
         left_layout.addWidget(self.nav_list)
 
         left_widget.setFixedWidth(180)
@@ -280,15 +280,16 @@ class TaskSettingsTab(QWidget):
         loader = get_icon_loader()
         color = loader.get_theme_color("normal")
 
-        nav_icon_names = [
-            "content/tasks_general.svg",
-            "content/tasks_start.svg",
-            "content/tasks_handling.svg",
-        ]
-        for i, svg_name in enumerate(nav_icon_names):
+        start_item = self.nav_list.item(1)
+        if start_item:
+            start_item.setIcon(
+                loader.get_colored_icon("content/tasks_start.svg", color, 18))
+
+        # 通用和处理不在导航中使用前置图标，保持文字整齐。
+        for i in (0, 2):
             item = self.nav_list.item(i)
             if item:
-                item.setIcon(loader.get_colored_icon(svg_name, color, 18))
+                item.setIcon(QIcon())
 
         sub_icon = loader.get_colored_icon("content/tasks_sub.svg", color, 16)
         for i in range(3, self.nav_list.count() - 1):
@@ -360,7 +361,7 @@ class TaskSettingsTab(QWidget):
     # 1. 通用
     # ------------------------------------------------------------------ #
     def _create_general_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("📋 通用"))
+        group = QGroupBox(self.tr("通用"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
@@ -441,7 +442,7 @@ class TaskSettingsTab(QWidget):
     # 2. 开始
     # ------------------------------------------------------------------ #
     def _create_start_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("🎯 开始"))
+        group = QGroupBox(self.tr("开始"))
         group.setObjectName("section_group")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
@@ -491,7 +492,7 @@ class TaskSettingsTab(QWidget):
     # 3. 处理
     # ------------------------------------------------------------------ #
     def _create_process_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("⚙️ 处理"))
+        group = QGroupBox(self.tr("处理"))
         group.setObjectName("section_group")
         self.process_hint_label = QLabel(
             self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
@@ -995,7 +996,7 @@ class TaskSettingsTab(QWidget):
     # 4. 结束
     # ------------------------------------------------------------------ #
     def _create_end_group(self) -> QGroupBox:
-        group = QGroupBox(self.tr("🏁 结束"))
+        group = QGroupBox(self.tr("结束"))
         group.setObjectName("section_group")
         layout = QVBoxLayout(group)
 
@@ -1665,8 +1666,6 @@ class TaskSettingsTab(QWidget):
             scrollbar = self.settings_scroll.verticalScrollBar()
             scrollbar.setValue(max(0, abs_y - 10))
 
-            self._flash_group(group)
-
             hint_texts = [
                 self.tr("通用: 配置名称、模式、循环时间及高级设置"),
                 self.tr("开始: 配置源文件夹及索引深度"),
@@ -1682,43 +1681,6 @@ class TaskSettingsTab(QWidget):
                 accent = current_colors()["accent"]
                 self.status_message.emit(
                     self.tr("已跳转到: %1", hint_texts[index]), accent)
-
-    def _flash_group(self, group: QGroupBox):
-        self._flash_group_ref = group
-        self._flash_count = 0
-        self._flash_target = 6
-        self._flash_timer = QTimer(self)
-        self._flash_timer.setInterval(120)
-        self._flash_timer.timeout.connect(self._do_flash_step)
-        self._flash_timer.start()
-
-    def _build_flash_style(self) -> str:
-        theme_manager = get_theme_manager()
-        accent = current_colors()["accent"]
-        return f"""
-            QGroupBox {{
-                border: 1px solid {accent};
-            }}
-            QGroupBox::title {{
-                color: {accent};
-            }}
-        """
-
-    def _do_flash_step(self):
-        if not hasattr(self,
-                       '_flash_group_ref') or self._flash_group_ref is None:
-            self._flash_timer.stop()
-            return
-        if self._flash_count >= self._flash_target:
-            self._flash_group_ref.setStyleSheet("")
-            self._flash_group_ref = None
-            self._flash_timer.stop()
-            return
-        if self._flash_count % 2 == 0:
-            self._flash_group_ref.setStyleSheet(self._build_flash_style())
-        else:
-            self._flash_group_ref.setStyleSheet("")
-        self._flash_count += 1
 
     def refresh(self):
         self._load_settings()

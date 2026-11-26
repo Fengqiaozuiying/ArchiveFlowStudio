@@ -94,7 +94,7 @@ python tools/build_translations.py
 
 ### 第三步：lrelease — 编译为 .qm
 
-将 `.ts` 编译为 `.qm` 二进制文件，输出到 `src/resources/i18n/`。
+将 `.ts` 编译为 `.qm` 二进制文件，输出到 `src/resources/locales/`。
 
 ### 新增翻译的正确姿势
 
@@ -135,10 +135,10 @@ python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 | -------- | ----- | ----- |
 | 入口 | `src/main.py` | 程序主入口 |
 | datas | `src/resources` → `resources` | 资源文件（图标、配置、翻译、模块安装目录） |
-| hiddenimports | `file_archiver`, `file_handler` | **内置模块必须显式声明**，PyInstaller 无法通过 `pkgutil` 动态发现 |
+| hiddenimports | 自动扫描 `src/core/core_Modules/*.py` 和包目录 | 内置模块无需逐个手动列入 |
 | console | `False` | 无控制台窗口 |
 | icon | `src/resources/icons/app_icon.ico` | 程序图标 |
-| upx | `True` | UPX 压缩（减小体积） |
+| upx | `False` | 当前配置不启用 UPX 压缩 |
 
 ### 打包产物
 
@@ -159,7 +159,7 @@ dist/LogArchiveManager/
 
 | 类型 | 位置 | 打包方式 | 示例 |
 |------|------|----------|------|
-| **内置模块**|`src/core/core_Modules/` | 通过 `hiddenimports` 打进 exe | `file_handler`, `file_archiver` |
+| **内置模块**|`src/core/core_Modules/` | 由 spec 动态扫描并打进 exe | `file_handler`, `file_archiver` |
 | **用户模块**|`resources/Modules/` | `.ygtpkg` 安装，不进 exe | `image_compressor`, `test_module` |
 
 ### 新增内置模块
@@ -167,14 +167,10 @@ dist/LogArchiveManager/
 如果要把某个用户模块升级为内置模块：
 
 1. 将 `.py` 放回 `src/core/core_Modules/`
-2. 在 `LogArchiveManager.spec` 的 `hiddenimports` 里加一行：
+2. 重新打包：`python -m PyInstaller --clean --noconfirm LogArchiveManager.spec`
 
-    ```python
-   hiddenimports=[..., 'src.core.core_Modules.my_new_builtin'],
-   ```
+`LogArchiveManager.spec` 会自动扫描顶层 `.py` 模块和含 `__init__.py` 的模块目录，无需手动维护 `hiddenimports` 列表。
 
-3. 重新打包：`python -m PyInstaller --clean --noconfirm LogArchiveManager.spec`
+### 新增用户模块
 
-### 新增用户模块python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
-
-直接用 `module_packager.py` 打包为 `.ygtpkg`，exe 端安装即可，无需重新打包。
+直接用 `module_packager.py` 打包为 `.ygtpkg`，在 exe 中通过模块管理界面安装即可，无需重新打包主程序。

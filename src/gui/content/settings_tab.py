@@ -190,7 +190,11 @@ class SettingsTab(QWidget):
 
     def _create_theme_group(self) -> QGroupBox:
         self.theme_group = QGroupBox(self.tr("主题设置"))
+        self.theme_group.setObjectName("settings_group")
         layout = QGridLayout(self.theme_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.theme_label = QLabel(self.tr("主题模式:"))
         layout.addWidget(self.theme_label, 0, 0)
@@ -274,7 +278,11 @@ class SettingsTab(QWidget):
 
     def _create_startup_group(self) -> QGroupBox:
         self.startup_group = QGroupBox(self.tr("启动设置"))
+        self.startup_group.setObjectName("settings_group")
         layout = QGridLayout(self.startup_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.startup_label = QLabel(self.tr("打开软件时进入:"))
         layout.addWidget(self.startup_label, 0, 0)
@@ -329,7 +337,11 @@ class SettingsTab(QWidget):
 
     def _create_language_group(self) -> QGroupBox:
         self.lang_group = QGroupBox(self.tr("语言设置"))
+        self.lang_group.setObjectName("settings_group")
         layout = QGridLayout(self.lang_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.lang_label = QLabel(self.tr("界面语言:"))
         layout.addWidget(self.lang_label, 0, 0)
@@ -349,7 +361,11 @@ class SettingsTab(QWidget):
 
     def _create_schedule_group(self) -> QGroupBox:
         self.schedule_group = QGroupBox(self.tr("全局定时设置"))
+        self.schedule_group.setObjectName("settings_group")
         layout = QGridLayout(self.schedule_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.schedule_label = QLabel(self.tr("全局定时时间 (秒):"))
         layout.addWidget(self.schedule_label, 0, 0)
@@ -368,7 +384,11 @@ class SettingsTab(QWidget):
 
     def _create_task_mgmt_group(self) -> QGroupBox:
         self.task_mgmt_group = QGroupBox(self.tr("任务管理"))
+        self.task_mgmt_group.setObjectName("settings_group")
         layout = QGridLayout(self.task_mgmt_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.max_parallel_label = QLabel(self.tr("同时运行的任务数量:"))
         layout.addWidget(self.max_parallel_label, 0, 0)
@@ -462,7 +482,11 @@ class SettingsTab(QWidget):
 
     def _create_advanced_group(self) -> QGroupBox:
         self.advanced_group = QGroupBox(self.tr("高级设置"))
+        self.advanced_group.setObjectName("settings_group")
         layout = QGridLayout(self.advanced_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
 
         self.debug_mode_check = SVGCheckBox(self.tr("启用 Debug 模式 (记录用户操作到日志)"))
         self.debug_mode_check.setChecked(False)

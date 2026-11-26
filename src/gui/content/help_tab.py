@@ -199,7 +199,7 @@ class HelpTab(QWidget):
     <li>{self.tr('在侧边栏顶部点击蓝色的 <b>「＋」</b> 按钮')}</li>
     <li>{self.tr('任务创建后会自动进入设置页，给任务起一个名字（例如"服务器日志清理"）')}</li>
     <li>{self.tr('在 <b>「源文件夹」</b> 中选择需要处理的根目录')}</li>
-    <li>{self.tr('勾选需要启用的模块（文件清理 / 归档压缩 / 图片处理等）')}</li>
+    <li>{self.tr('勾选需要启用的内置模块（文件处理 / 文件压缩）')}</li>
     <li>{self.tr('点击右下角的 <b>「保存」</b> 按钮完成创建')}</li>
 </ol>
 
@@ -228,7 +228,7 @@ class HelpTab(QWidget):
 <tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('图标')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('功能')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('说明')}</th></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">🏠</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('主页')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('包含欢迎 / 总览 / 统计 / 帮助四个子页面')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">📋</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('任务')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('管理所有任务，创建/运行/停止/分组/删除')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">🧩</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('模块')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('查看、安装和管理所有模块')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">🧩</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('模块')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('查看和管理已加载模块')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">⚙️</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('设置')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('全局主题/语言/定时/启动页/高级配置')}</td></tr>
 </table>
 
@@ -240,7 +240,7 @@ class HelpTab(QWidget):
     <li>{self.tr('主页模式下显示「欢迎 / 总览 / 统计 / 帮助」菜单项')}</li>
     <li>{self.tr('任务模式下显示任务树（分组 + 任务列表）')}</li>
     <li>{self.tr('设置模式下显示「主题 / 语言 / 定时 / 任务管理 / 性能 / 高级设置」快捷入口')}</li>
-    <li>{self.tr('模块模式下显示「已加载」和「编辑模块」两个页签')}</li>
+    <li>{self.tr('模块模式下显示内置模块及已加载模块信息')}</li>
 </ul>
 <p>{self.tr('再次点击当前选中的导航图标可以<b>折叠</b>侧边栏。')}</p>
 
@@ -321,11 +321,8 @@ class HelpTab(QWidget):
 <table style="border-collapse:collapse; width:100%; margin:10px 0;">
 <tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('模块')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('功能')}</th></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件处理')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按规则清理文件：复制 / 移动 / 删除，支持多种匹配条件')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件归档')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('将文件夹压缩归档，支持 7z/zip/tar 等格式，可配置压缩等级和密码')}</td></tr>
-<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片压缩')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('图片批量压缩，支持 BMP/JPG/PNG/TIFF/WebP 等格式，可调节质量')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件压缩')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按时间阈值压缩源文件夹，支持 7z/zip 格式，可配置保存深度、目标目录和归档名称')}</td></tr>
 </table>
-<p>{self.tr('你也可以从外部安装更多模块：进入「🧩 模块」→「编辑模块」→「📦 安装模块」，选择 .ygtpkg 格式的模块包即可。')}</p>
-<p>{self.tr('模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。')}</p>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('五、全局设置详解')}
@@ -354,7 +351,7 @@ class HelpTab(QWidget):
     {self.tr('5.3 高级设置')}
 </h3>
 <ul style="padding-left:22px;">
-    <li>{self.tr('启用密码管控：开启后所有保存操作（全局设置、任务配置、模块管理等）都需要密码验证')}</li>
+    <li>{self.tr('启用密码管控：开启后所有保存操作（全局设置、任务配置、模块参数等）都需要密码验证')}</li>
     <li>{self.tr('Debug 操作日志：记录你的关键操作到主日志文件，用于排查问题')}</li>
 </ul>
 
@@ -413,7 +410,7 @@ class HelpTab(QWidget):
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('💡 密码管控')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('管理员可开启密码管控，开启后所有涉及数据写入的操作（设置保存、任务配置、模块安装卸载等）都需要密码验证，防止误操作或未授权修改。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('管理员可开启密码管控，开启后涉及设置保存、任务配置或模块参数保存等数据写入操作都需要密码验证。')}</p>
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">

@@ -1,6 +1,18 @@
 # Auto Archive Manager
 
-Auto Archive Manager 按配置遍历日志目录，并通过模块流水线处理文件夹中的文件；支持任务管理、循环调度、运行日志和加密的局域网状态共享。
+Auto Archive Manager 是面向 Windows 的日志归档与文件处理桌面工具。它按任务配置遍历目录，通过可排序的模块流水线处理文件，并提供任务分组、循环调度、运行日志、统计和加密局域网状态共享。
+
+## 功能
+
+- 任务管理：创建、复制、分组、启停和循环运行保存的归档任务。
+- 文件处理：按正则规则复制、剪切或删除文件与文件夹，并记录处理标记。
+- 文件压缩：支持 7z / zip，具备时间阈值、保存深度、重命名和压缩引擎选择。
+- 文件传输：内置本地、FTP、FTPS 和 SFTP 目标支持，远程传输使用随包 rclone。
+- 模块扩展：内置模块可直接使用，第三方模块通过 `.ygtpkg` 安装或卸载。
+- 定时执行：支持任务级循环周期和全局循环周期，重启后可恢复循环状态。
+- 可视化与日志：提供任务进度、模块状态、统计、运行日志和系统托盘操作。
+- 系统共享：可在局域网中发现机器并加密共享运行状态；共享口令同时用于认证和加密。
+- 国际化与主题：支持中英文、跟随系统/浅色/深色主题和主题色设置。
 
 ## 架构
 
@@ -44,7 +56,7 @@ GUI 运行时由 `TaskController` 协调专用任务组件；实际归档由 `Ta
 
 ## 安装和启动
 
-需要 Python 和项目依赖。Windows PowerShell 示例：
+环境要求：Windows 和兼容的 Python 运行环境（打包产物不需要安装 Python）。Windows PowerShell 示例：
 
 ```powershell
 py -m venv .venv
@@ -58,6 +70,8 @@ python -m pip install -r requirements.txt
 python src\main.py
 ```
 
+双击启动时不会传入参数，因此会进入 GUI 模式；GUI 同时限制为单实例运行。
+
 命令行模式执行已保存的任务：
 
 ```powershell
@@ -65,7 +79,13 @@ python src\main.py --help
 python src\main.py --name "任务名称"
 ```
 
-任务名称必须对应 GUI 中已保存的任务。命令行模式不打开主窗口。
+任务名称必须对应 GUI 中已保存的任务。命令行模式不打开主窗口；任务配置无效、源目录无效或模块参数不合法时会返回错误并退出。
+
+打包后的可执行文件位于 `dist/LogArchiveManager/LogArchiveManager.exe`：
+
+```powershell
+python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
+```
 
 ## 配置与资源
 
@@ -77,6 +97,8 @@ python src\main.py --name "任务名称"
 - `src/resources/configs/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。
 - `src/resources/configs/modules/`：模块默认设置、模块顺序和统计数据。
 - `src/core/core_Modules/`：随程序提供的内置模块；`src/resources/Modules/`：安装的扩展模块。
+- 内置模块包括“文件处理模块”和“文件压缩模块”；模块通过 `ModuleRegistry` 自动发现。
+- `.ygtpkg` 模块包由 `tools/module_packager.py` 创建，可在应用的模块管理界面安装。
 
 通常应通过应用界面修改配置，不建议手动编辑正在使用的任务或运行状态文件。
 
@@ -90,6 +112,14 @@ python tools\run_gui_tests.py
 ```
 
 第一个入口运行非 GUI 单元测试；第二个入口默认在 offscreen Qt 平台运行 GUI 集成测试。GUI 手动演示位于 `tools/gui_demos/`，不会在测试发现时启动。
+
+也可以直接使用 Python unittest：
+
+```powershell
+python -m unittest discover -s tests -p "test_*.py"
+$env:QT_QPA_PLATFORM = "offscreen"
+python -m unittest discover -s tests/gui_integration -p "gui_test_*.py"
+```
 
 ## 依赖
 

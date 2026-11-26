@@ -114,7 +114,7 @@ class WelcomeTab(QWidget):
             {self.tr('软件简介')}
         </h2>
         <p style="line-height:1.8; margin-bottom:16px;">
-            {self.tr(APP_NAME + ' 是一款专业的日志与文件自动归档管理工具。它可以定时扫描指定目录下的文件夹，自动完成<b>清理</b>、<b>归档压缩</b>、<b>图片处理</b>、<b>日志记录</b>等一系列流水线操作，帮助你实现文件管理的全自动化。')}
+            {self.tr(APP_NAME + ' 是一款日志与文件自动归档管理工具。它可以定时扫描指定目录，通过内置模块流水线完成<b>文件处理</b>、<b>归档压缩</b>和<b>运行日志记录</b>。')}
         </p>
 
         <h3 style="font-size:15px; color:#2980b9; margin-top:20px; margin-bottom:8px;">
@@ -123,12 +123,11 @@ class WelcomeTab(QWidget):
         <ul style="line-height:2; padding-left:20px; margin-bottom:12px;">
             <li><b>{self.tr('📂 自动扫描')}</b> — {self.tr('递归扫描指定目录，按文件夹进行批量处理')}</li>
             <li><b>{self.tr('🧼 文件清理')}</b> — {self.tr('根据时间阈值自动清理过期文件 / 空文件')}</li>
-            <li><b>{self.tr('📦 归档压缩')}</b> — {self.tr('支持 7z / zip / tar / gz 等多种格式，可配置压缩等级')}</li>
-            <li><b>{self.tr('🖼️ 图片处理')}</b> — {self.tr('支持图片压缩 / 格式转换')}</li>
+            <li><b>{self.tr('📦 归档压缩')}</b> — {self.tr('支持 7z / zip 格式，可配置保存深度、时间阈值和归档名称')}</li>
             <li><b>{self.tr('⏰ 定时循环')}</b> — {self.tr('设置任务循环周期，全天候无人值守运行')}</li>
             <li><b>{self.tr('⏸️ 暂停 / 恢复 / 停止')}</b> — {self.tr('灵活控制任务运行状态')}</li>
             <li><b>{self.tr('📋 多任务管理')}</b> — {self.tr('支持任务分组、批量操作，互不干扰')}</li>
-            <li><b>{self.tr('🧩 模块化架构')}</b> — {self.tr('内置文件清理 / 归档 / 图片处理 等模块，可按需组合')}</li>
+            <li><b>{self.tr('🧩 内置模块')}</b> — {self.tr('内置文件处理和文件压缩模块，可按需启用、配置和排序')}</li>
             <li><b>{self.tr('🎨 主题切换')}</b> — {self.tr('主题模式与强调色可独立选择，支持五种强调色。')}</li>
             <li><b>{self.tr('🌐 多语言')}</b> — {self.tr('支持中文 / 英文界面')}</li>
         </ul>
