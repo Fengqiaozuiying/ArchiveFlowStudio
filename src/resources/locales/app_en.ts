@@ -3123,6 +3123,66 @@ Consider overwriting the template after configuration to keep it in sync with cu
         <source>主题模式与强调色可独立选择，支持五种强调色。</source>
         <translation>Choose a theme mode and accent color independently, with five accent colors available.</translation>
     </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>程序运行原理</source>
+        <translation>How the Program Works</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>1. 配置任务</source>
+        <translation>1. Configure a Task</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>选择源目录，设置运行周期，并启用需要的模块。</source>
+        <translation>Select a source folder, set a schedule, and enable the modules you need.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>2. 启动任务</source>
+        <translation>2. Start the Task</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>手动运行一次，或启动循环计划等待自动触发。</source>
+        <translation>Run it once manually, or start a loop schedule for automatic runs.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>3. 调度并发</source>
+        <translation>3. Schedule Concurrent Tasks</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>检查最大并行数；有空位立即运行，达到上限则进入队列。</source>
+        <translation>The scheduler starts tasks when a slot is available and queues them when the concurrency limit is reached.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>4. 扫描与处理</source>
+        <translation>4. Scan and Process</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>扫描源目录，按模块顺序逐个处理目标文件夹。</source>
+        <translation>The source folder is scanned, and target folders are processed in the configured module order.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>5. 查看运行结果</source>
+        <translation>5. Review the Results</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>界面持续显示进度和模块状态，并汇总任务统计与运行日志。</source>
+        <translation>The interface shows progress and module status, along with task statistics and run logs.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/welcome_tab.py" />
+        <source>循环任务会在本轮完成后等待下一次计划触发。</source>
+        <translation>Looping tasks wait for the next scheduled trigger after the current run completes.</translation>
+    </message>
 </context>
 <context>
     <name>ctx</name>
