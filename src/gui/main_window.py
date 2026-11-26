@@ -9,9 +9,12 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QGuiApplication, QIcon
 import json
+from typing import Optional
 
 from ..controllers.task_controller import TaskController
+from ..controllers.task_configuration_manager import TaskConfigurationManager
 from ..models.enums import TaskStatus
+from ..models.settings import GlobalSettings
 from ..network.lan_sharing import LanSharingService
 from ..utils.constants import APP_NAME, VERSION
 from ..utils.path_utils import get_resources_dir
@@ -28,7 +31,12 @@ from .system_tray import SystemTrayIcon
 class MainWindow(QMainWindow):
     """主窗口 - 三列布局"""
 
-    def __init__(self, config_path: str, global_settings=None):
+    def __init__(
+            self,
+            config_path: str,
+            global_settings: Optional[GlobalSettings] = None,
+            configuration_manager: Optional[
+                TaskConfigurationManager] = None):
         super().__init__()
 
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -37,8 +45,15 @@ class MainWindow(QMainWindow):
         self._apply_window_icon()
 
         self.config_path = config_path
-        self.task_controller = TaskController(config_path)
-        self._global_settings = global_settings
+        self._configuration_manager = (
+            configuration_manager
+            or TaskConfigurationManager(global_settings))
+        self._global_settings = (
+            global_settings
+            if global_settings is not None
+            else self._configuration_manager.current_global_settings)
+        self.task_controller = TaskController(
+            config_path, self._configuration_manager)
         self.drag_position = None
         self._current_theme = None
         self._current_mode = "home"
@@ -133,7 +148,8 @@ class MainWindow(QMainWindow):
         content_frame_layout.setContentsMargins(2, 2, 2, 2)
         content_frame_layout.setSpacing(0)
 
-        self.content = ContentWidget(self.task_controller)
+        self.content = ContentWidget(self.task_controller,
+                                     global_settings=self._global_settings)
         content_frame_layout.addWidget(self.content)
 
         inner_layout.addWidget(self.content_frame)

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QStackedWidget, QLabel)
 from PySide6.QtCore import Qt, Signal, QEvent
 
 from ...controllers.task_controller import TaskController
+from ...models.settings import GlobalSettings
 from ...utils.path_utils import get_icons_dir
 from ...utils.performance_profiler import profiler
 from .welcome_tab import WelcomeTab
@@ -64,10 +65,14 @@ class ContentWidget(QWidget):
         "module_defaults": 8,
     }
 
-    def __init__(self, task_controller: TaskController, parent=None):
+    def __init__(self,
+                 task_controller: TaskController,
+                 parent=None,
+                 global_settings: Optional[GlobalSettings] = None):
         super().__init__(parent)
 
         self.task_controller = task_controller
+        self._global_settings = global_settings
         self.current_task_id: Optional[str] = None
         self.task_views: dict[str, TaskView] = {}
         self._last_home_subpage: str = "overview"
@@ -101,7 +106,7 @@ class ContentWidget(QWidget):
         self.help_tab = HelpTab(bg_logo_path=shared_logo_path)
         self.stacked.addWidget(self.help_tab)
 
-        self.settings_tab = SettingsTab()
+        self.settings_tab = SettingsTab(global_settings=self._global_settings)
         self.settings_tab.settings_changed.connect(self._on_settings_changed)
         self.stacked.addWidget(self.settings_tab)
 

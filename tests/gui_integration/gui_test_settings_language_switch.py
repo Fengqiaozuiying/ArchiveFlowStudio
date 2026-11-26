@@ -11,7 +11,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication
 
 from src.gui.content.settings_tab import SettingsTab
-from src.models.settings import ThemeColor, ThemeMode
+from src.models.settings import GlobalSettings, ThemeColor, ThemeMode
 from src.utils.theme_palette import palette_for
 from src.utils.translator import get_current_language, set_language
 
@@ -37,6 +37,20 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
                           settings_tab.hint_group.styleSheet())
             self.assertNotEqual(colors["surface"], colors["selection_soft"])
             self.assertTrue(settings_tab.hint_label.alignment() & Qt.AlignTop)
+        finally:
+            settings_tab.close()
+
+    def test_injected_settings_snapshot_skips_file_reload(self):
+        settings = GlobalSettings(max_parallel_tasks=7)
+
+        with patch(
+                "src.gui.content.settings_tab.get_config_path",
+                side_effect=AssertionError("settings should not be reloaded")):
+            settings_tab = SettingsTab(global_settings=settings)
+
+        try:
+            self.assertIs(settings_tab.settings, settings)
+            self.assertEqual(settings_tab.max_parallel_spin.value(), 7)
         finally:
             settings_tab.close()
 

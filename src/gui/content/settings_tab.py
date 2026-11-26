@@ -4,7 +4,7 @@
 """
 
 import json
-from typing import Callable
+from typing import Callable, Optional
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QGroupBox, QGridLayout, QPushButton,
@@ -63,13 +63,16 @@ class SettingsTab(QWidget):
 
     settings_changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self,
+                 parent=None,
+                 global_settings: Optional[GlobalSettings] = None):
         super().__init__(parent)
 
-        self.settings = GlobalSettings()
+        self.settings = (global_settings
+                         if global_settings is not None else GlobalSettings())
         self._hint_map = {}
         self._setup_ui()
-        self._load_settings()
+        self._load_settings(global_settings)
 
         get_theme_manager().theme_changed.connect(self._on_app_theme_changed)
         self._update_save_btn_style()
@@ -531,16 +534,20 @@ class SettingsTab(QWidget):
     # 设置的加载 / 保存
     # ------------------------------------------------------------------
 
-    def _load_settings(self):
+    def _load_settings(
+            self, settings: Optional[GlobalSettings] = None):
         """加载设置"""
-        try:
-            settings_path = get_config_path("settings.json")
-            if settings_path.exists():
-                with open(settings_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    self.settings = GlobalSettings.from_dict(data)
-        except Exception as e:
-            print(f"加载设置失败: {e}")
+        if settings is not None:
+            self.settings = settings
+        else:
+            try:
+                settings_path = get_config_path("settings.json")
+                if settings_path.exists():
+                    with open(settings_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        self.settings = GlobalSettings.from_dict(data)
+            except Exception as e:
+                print(f"加载设置失败: {e}")
 
         theme_index = self._THEME_MODES.index(self.settings.theme) \
             if self.settings.theme in self._THEME_MODES else 0

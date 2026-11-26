@@ -60,7 +60,10 @@ class TaskController(QObject):
     group_renamed = Signal(str)
     group_collapsed_changed = Signal(str)
 
-    def __init__(self, config_path: str):
+    def __init__(
+            self,
+            config_path: str,
+            configuration_manager: Optional[TaskConfigurationManager] = None):
         super().__init__()
 
         self.config_path = config_path
@@ -68,7 +71,10 @@ class TaskController(QObject):
         self.runners: Dict[str, TaskRunner] = {}
         self._query_manager = TaskQueryManager(self.tasks)
         self._task_store = TaskStore()
-        self._configuration_manager = TaskConfigurationManager()
+        self._configuration_manager = (
+            configuration_manager or TaskConfigurationManager())
+        if configuration_manager is None:
+            self._configuration_manager.load_global_settings()
         self._run_reporter = TaskRunReporter(self.tasks, self)
         self._run_reporter.task_log_received.connect(
             self.task_log_received.emit)
@@ -127,7 +133,6 @@ class TaskController(QObject):
             self.task_status_changed.emit)
         self._lifecycle.tasks_finished.connect(
             self._maintenance.cleanup_old_completed_tasks)
-        self._configuration_manager.load_global_settings()
         self._load_groups()
         self._maintenance.load_saved_tasks()
         self._rebuild_group_task_orders()

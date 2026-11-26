@@ -17,13 +17,20 @@ _logger = logging.getLogger(__name__)
 class TaskConfigurationManager:
     """管理全局设置快照，并验证任务配置及其启用模块。"""
 
-    def __init__(self):
-        self._global_settings: Optional[GlobalSettings] = None
+    def __init__(self,
+                 global_settings: Optional[GlobalSettings] = None):
+        self._global_settings = global_settings
         self._last_load_error: Optional[str] = None
 
     @property
     def last_load_error(self) -> Optional[str]:
         return self._last_load_error
+
+    @property
+    def current_global_settings(self) -> GlobalSettings:
+        if self._global_settings is None:
+            return self.load_global_settings()
+        return self._global_settings
 
     def load_global_settings(self) -> GlobalSettings:
         self._last_load_error = None

@@ -459,14 +459,14 @@ GUI、任务控制、归档运行时、模型和扩展模块已有明确分层�
 
 ### 三、其他架构优化空间
 
-#### [低] 全局设置在启动时由多个对象分别加载
+#### ✅[低] 全局设置在启动时由多个对象分别加载
 
 - **位置**：`src/main.py` 启动初始化；`src/controllers/task_controller.py` 初始化 `TaskConfigurationManager`。
 - **观察**：GUI 启动阶段需要提前读取语言、主题和日志设置，任务控制器随后也维护设置快照。
-- **建议**：后续评估是否引入单一设置加载/校验入口并注入同一设置快照；避免只为减少一次文件读取而增加无职责的转发层。
+- **修复状态**：GUI bootstrap 创建并加载单一 `TaskConfigurationManager`，将同一管理器和设置快照注入主窗口、任务控制器及全局设置页；后续显式 `get_global_settings()` 仍保留原有重载行为。
 
-#### [低] `main.py` 同时承载多种启动职责
+#### ✅[低] `main.py` 同时承载多种启动职责
 
 - **位置**：`src/main.py`。
 - **观察**：命令行分派、GUI 初始化、崩溃诊断、单实例检查和启动预热集中在入口模块。
-- **建议**：只有启动流程继续增长或需要独立测试时，再拆分 GUI bootstrap 与 CLI runner；当前不需要为了拆分而拆分。
+- **修复状态**：GUI 启动编排移至 `src/gui/application.py`，进程崩溃/异常处理移至 `src/utils/crash_handlers.py`；`src/main.py` 只保留 CLI 入口与 GUI 的延迟分派，CLI 帮助仍不加载 Qt。

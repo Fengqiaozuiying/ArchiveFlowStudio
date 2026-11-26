@@ -12,6 +12,15 @@ from src.utils.path_utils import get_project_root
 
 class TaskConfigurationManagerTests(unittest.TestCase):
 
+    def test_initial_settings_snapshot_is_reused_without_loading(self):
+        settings = GlobalSettings()
+        manager = TaskConfigurationManager(settings)
+
+        with patch(
+                "src.controllers.task_configuration_manager.get_config_path",
+                side_effect=AssertionError("settings should not be reloaded")):
+            self.assertIs(manager.current_global_settings, settings)
+
     def test_global_settings_are_reloaded_from_config_file(self):
         manager = TaskConfigurationManager()
         with tempfile.TemporaryDirectory() as temp_dir:
