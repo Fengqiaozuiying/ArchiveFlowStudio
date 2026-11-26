@@ -10,36 +10,21 @@
   "directory": "C:/Users/Taoxi/Downloads/LogTest",
   "list_depth": 6,
   "modules": {
+    "Test_Module": {
+      "enabled": true,
+      "tick_interval": 0.15,
+      "force_result": "success",
+      "scan_duration_seconds": 5.0,
+      "scan_max_children": 20,
+      "process_duration_seconds": 10.0,
+      "simulate_error_count": 0,
+      "on_failure": "continue"
+    },
     "File_Handler": {
       "enabled": true,
-      "tasks": {
-        "markDepth": 1,
-        "task_lists": [
-          {
-            "name": "BigQuery",
-            "action": "copy",
-            "remaining": 36,
-            "matchs": [
-              "",
-              "([^\\s]+\\.csv)$"
-            ],
-            "targetDir": "C:/Users/Taoxi/Downloads/Target"
-          },
-          {
-            "name": "Test2",
-            "action": "copy",
-            "remaining": 0,
-            "matchs": [
-              "",
-              "",
-              "",
-              "([^\\s]+\\.png)$"
-            ],
-            "targetDir": "C:/Users/tding1/Desktop/123"
-          }
-        ]
-      },
       "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
       "on_failure": "continue"
     },
     "File_Archiver": {
@@ -54,34 +39,14 @@
       "compression_engine": "auto",
       "seven_zip_path": "",
       "name_separator": "_",
-      "name_include_timestamp": true,
       "name_timestamp_format": "%y%m%d%H%M%S",
-      "name_timestamp_separator": "-",
       "on_failure": "continue"
-    },
-    "Test_Module": {
-      "sep_general": null,
-      "tick_interval": "0.15",
-      "force_result": "success",
-      "sep_phase": null,
-      "scan_duration_seconds": 5,
-      "scan_max_children": 20,
-      "process_duration_seconds": 10,
-      "simulate_error_count": 0,
-      "enabled": false
-    },
-    "Image_Compressor": {
-      "time_threshold": 10,
-      "markDepth": 0,
-      "task_lists": [],
-      "enabled": false
     }
   },
   "module_order": [
-    "File_Handler",
-    "File_Archiver",
     "Test_Module",
-    "Image_Compressor"
+    "File_Handler",
+    "File_Archiver"
   ],
   "cleanup_enabled": true,
   "cleanup_depth": 4,
@@ -89,5 +54,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_3c633c0c",
-  "last_run_end_time": "2026-11-22T22:30:31.739420"
+  "last_run_end_time": "2026-11-26T22:31:59.339807"
 }

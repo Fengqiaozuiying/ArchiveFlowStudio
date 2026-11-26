@@ -8,7 +8,24 @@ import html
 import random
 from typing import List, Optional, Tuple
 
-from .theme_palette import runtime_accent
+from .theme_palette import current_palette, runtime_accent
+
+
+def _lighten(color: str) -> str:
+    """根据当前主题以不同程度向白色混合强调色。"""
+    value = (color or "").strip().lstrip("#")
+    if len(value) == 3:
+        value = "".join(ch * 2 for ch in value)
+    if len(value) != 6:
+        return color or "#007acc"
+    try:
+        rgb = [int(value[i:i + 2], 16) for i in (0, 2, 4)]
+    except ValueError:
+        return color or "#007acc"
+    amount = 0.30 if current_palette().is_dark else 0.10
+    blended = [round(ch + (255 - ch) * amount) for ch in rgb]
+    return "#" + "".join(f"{ch:02x}" for ch in blended)
+
 
 # 动画类型定义
 ANIMATE_TYPES = [
@@ -19,6 +36,8 @@ ANIMATE_TYPES = [
     (0, ["-", "\\(^o^)/", "/(-.-)\\"]),
     (0, ["/", "2", "B"]),
     (0, ["-", ">o<", "<->"]),
+    (0, [" ", "<(^_^)>", "<(^o^)>"]),
+    (0, ["-", "-<==>-", "-<++>-"]),
     (1, [" ", "^[o_o]^", "*[-_-]*"]),
     (1, [" ", "(*' v')", "('v '*)"]),
     (1, [" ", "~~(ToT)", "(ToT)~~"]),
@@ -26,9 +45,13 @@ ANIMATE_TYPES = [
     (1, [" ", "( `(00)`)", "(`(00)` )"]),
     (1, [" ", "'^( )^'", "'^( )^'"]),
     (1, [" ", "(@.@)", "(-.-)"]),
+    (1, [" ", "(*^_^*)", "(*^o^*)"]),
+    (1, [" ", "(^_^)/~", "(^o^)/~"]),
     (2, [" ", "><('>", "<')><"]),
     (2, [" ", ">----<>", "<>----<"]),
-    (2, ["_", "^^ ^", "^ ^^"])
+    (2, ["_", "^^ ^", "^ ^^"]),
+    (2, [" ", "><====>", "<====><"]),
+    (2, ["_", "_o_o_o_", "o_o_o__"])
 ]
 
 
@@ -177,10 +200,13 @@ class animate:
             elif (self.i - self.len2) % (2 * self.len2) == self.len2:
                 self.buf[0][0] = self.s[1]
 
-    def next2(self) -> str:
+    def next2(self, fill_color: Optional[str] = None) -> str:
         """
         生成辅助动画
         
+        Args:
+            fill_color: 基础主题色; 为 None 时使用当前主题强调色
+
         Returns:
             str: 动画字符串
         """
@@ -203,7 +229,16 @@ class animate:
                               b[k]) + b[k + 1:]
 
         self.i += 1
-        return b
+
+        if not self.html_mode:
+            return b
+
+        # 等宽字体保证动画字符更换时, HTML 文本宽度保持稳定。
+        fill_color = _lighten(fill_color or runtime_accent())
+        text = "".join(" " if ch == self.s[0] else ch for ch in b)
+        text = html.escape(text).replace(" ", "&nbsp;")
+        return (f'<span style="font-family:\'Courier New\';'
+                f'color:{fill_color};">{text}</span>')
 
     def timetake(self) -> str:
         """
@@ -233,15 +268,13 @@ class animate:
 
         if progress is not None:
             if self.html_mode:
-                mid = [
-                    self.next1(progress, fill_color),
-                    self.esc(self.next2())
-                ]
+                mid = [self.next1(progress, fill_color),
+                       self.next2(fill_color)]
             else:
                 mid = [self.next1(progress), self.next2()]
         else:
             if self.html_mode:
-                mid = [self.esc(self.next2())]
+                mid = [self.next2(fill_color)]
             else:
                 mid = [self.next2()]
 

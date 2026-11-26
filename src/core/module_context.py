@@ -61,7 +61,8 @@ class ModuleContext:
         if self._ani_started:
             return
         self._ani_started = True
-        self._ani = animate(self.backend == 'gui', 25, 12)
+        gui = self.backend == 'gui'
+        self._ani = animate(gui, 40 if gui else 25, 16 if gui else 12)
         self._ani.reset()
         self._ani_stop.clear()
         import threading as _threading
