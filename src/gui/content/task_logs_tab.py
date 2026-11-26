@@ -39,7 +39,7 @@ class TaskLogsTab(QWidget):
                （1px 边框 + 2px），同时把日志文字的顶部留白从 5px 拉回 7px。 */
             QTextEdit {{ background-color: {background}; border: 1px solid {border};
                 border-radius: 4px; color: {text}; padding: 2px 0px 2px 8px;
-                font-family: Consolas, "Courier New", monospace; font-size: 12px; }}
+                font-size: 12px; }}
             /* 滑槽不刷底色，否则日志框右侧会多出一条矩形色块、压住右上圆角 */
             /* 尺寸照抄任务设置页（QScrollArea#settings_scroll）：滑槽 14px、把手
                净宽 10px（靠 2px 左右外边距内缩）、圆角 4px、最小长度 30px */

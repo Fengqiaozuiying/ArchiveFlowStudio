@@ -114,7 +114,6 @@ class MessageDialog(QDialog):
                 background-color: @surface@;
                 border: 1px solid @soft_border@;
                 border-radius: @control_radius@;
-                font-family: Consolas, monospace;
                 font-size: 11px;
                 padding: 4px;
             }

@@ -5,8 +5,10 @@
 """
 
 import json
+import logging
 import re
 import sys
+import threading
 import time
 import psutil
 from collections import deque
@@ -156,6 +158,7 @@ class PerfMonitor(QObject):
     """周期性采集系统性能数据并发送信号"""
 
     data_updated = Signal(dict)
+    _partition_mapping_ready = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -186,6 +189,8 @@ class PerfMonitor(QObject):
         self._partition_to_drive: dict = {}
         self._target_drives: set = set()
         self._drive_label_map: dict = {}
+        self._mapping_pending = False
+        self._partition_mapping_ready.connect(self._apply_partition_mapping)
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
@@ -200,8 +205,27 @@ class PerfMonitor(QObject):
         self._rebuild_drive_mapping()
 
     def _rebuild_drive_mapping(self):
-        """仅在设置变更时调用一次，tick 中不重建"""
-        self._partition_to_drive = _build_partition_to_drive_map()
+        """后台解析物理磁盘映射，避免启动时同步等待系统命令。"""
+        if self._mapping_pending:
+            return
+        self._mapping_pending = True
+        threading.Thread(
+            target=self._load_partition_mapping,
+            daemon=True,
+        ).start()
+
+    def _load_partition_mapping(self):
+        try:
+            mapping = _build_partition_to_drive_map()
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Failed to build disk partition mapping")
+            mapping = {}
+        self._partition_mapping_ready.emit(mapping)
+
+    def _apply_partition_mapping(self, mapping: dict):
+        self._mapping_pending = False
+        self._partition_to_drive = mapping
         self._target_drives = set()
         for p in self._disk_paths:
             mount = _normalize_mount_label(p)

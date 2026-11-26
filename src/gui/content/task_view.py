@@ -137,7 +137,6 @@ class TaskView(QWidget):
                 background-color: {preview};
                 border: none;
                 color: {preview_text};
-                font-family: Consolas;
                 font-size: 11px;
                 padding: 4px 8px;
             }}
@@ -239,7 +238,6 @@ class TaskView(QWidget):
                 background-color: {bg};
                 border: none;
                 color: {fg};
-                font-family: Consolas;
                 font-size: 11px;
                 padding: 4px 8px;
             }}
@@ -253,7 +251,6 @@ class TaskView(QWidget):
                 background-color: {bg};
                 border: none;
                 color: {color};
-                font-family: Consolas;
                 font-size: 11px;
                 padding: 4px 8px;
             }}
@@ -268,7 +265,6 @@ class TaskView(QWidget):
                 background-color: {preview};
                 border: none;
                 color: {preview_text};
-                font-family: Consolas;
                 font-size: 11px;
                 padding: 4px 8px;
             }}

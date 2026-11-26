@@ -2,15 +2,21 @@
 
 import os
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from PySide6.QtCore import QCoreApplication  # noqa: E402
+import src.gui.sticky.perf_monitor as perf_monitor  # noqa: E402
 from src.gui.sticky.perf_monitor import (  # noqa: E402
+    PerfMonitor,
     _label_for_drive,
     _normalize_mount_label,
 )
@@ -51,6 +57,42 @@ class LabelForDriveTests(unittest.TestCase):
 
     def test_unknown_drive_without_index_keeps_id(self):
         self.assertEqual(_label_for_drive("ramdisk", {}), "ramdisk")
+
+
+class PerfMonitorMappingTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QCoreApplication.instance() or QCoreApplication([])
+
+    def test_partition_mapping_does_not_block_set_disk_paths(self):
+        started = threading.Event()
+        release = threading.Event()
+        monitor = PerfMonitor()
+
+        def delayed_mapping():
+            started.set()
+            release.wait(2)
+            return {"C:": "PhysicalDrive0"}
+
+        with patch.object(perf_monitor, "_build_partition_to_drive_map",
+                          side_effect=delayed_mapping):
+            start = time.monotonic()
+            monitor.set_disk_paths(["C:\\"])
+            elapsed = time.monotonic() - start
+
+            self.assertLess(elapsed, 0.2)
+            self.assertTrue(started.wait(1))
+            release.set()
+
+            deadline = time.monotonic() + 2
+            while monitor._mapping_pending and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.005)
+
+        self.assertFalse(monitor._mapping_pending)
+        self.assertEqual(monitor._target_drives, {"PhysicalDrive0"})
+        self.assertEqual(monitor._drive_label_map, {"PhysicalDrive0": "C:"})
 
 
 class SortKeyTests(unittest.TestCase):

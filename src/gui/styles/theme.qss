@@ -556,7 +556,6 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
 QTextEdit#log_view {
     background-color: @base@;
     color: @text@;
-    font-family: Consolas, monospace;
 }
 
 /* ========== 设置面板 - 段落分组框 ========== */

@@ -33,13 +33,11 @@ APP_USER_MODEL_ID = "Yingest.AutoArchiveManager.GUI"
 
 
 def _set_windows_app_user_model_id():
-    """声明进程的 AppUserModelID。
+    """声明已注册快捷方式对应的 Windows AppUserModelID。
 
-    这里必须先确认 shell 里真的存在这个 AUMID 的注册项（安装器建立的
-    开始菜单快捷方式，或 HKCU\\Software\\Classes\\AppUserModelId 键）。
-    否则一旦声明了自定义 AUMID，Windows 任务栏会把它归到一个"未知应用"，
-    找不到图标就用一张空白占位图 —— 表现为任务栏按钮图标时有时无。
-    没有注册项时直接跳过，让系统按进程/exe 自然分组，图标取窗口图标。
+    AUMID 用于任务栏分组，不负责直接加载图标；窗口图标仍由
+    QApplication/QWindow 提供，打包程序也可回退到 exe 图标。
+    未注册该 AUMID 时不声明，避免将开发进程归入未知应用分组。
     """
     if sys.platform != "win32":
         return
@@ -49,14 +47,6 @@ def _set_windows_app_user_model_id():
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path):
             pass
     except OSError:
-        try:
-            import logging
-            logging.getLogger().info(
-                "[System] AUMID %s 未在系统中注册，跳过声明"
-                "（任务栏将按 exe 自然分组，图标取窗口图标）",
-                APP_USER_MODEL_ID)
-        except Exception:
-            pass
         return
 
     try:
@@ -77,6 +67,29 @@ def _set_app_icon(app):
             icon = QIcon(str(ico_path))
             app.setWindowIcon(icon)
             app.setProperty("appIconPath", str(ico_path))
+    except Exception:
+        pass
+
+
+def _set_app_font(app):
+    """设置应用默认字体，避免继承 Windows 失效的 Fixedsys 系统字体。"""
+    if sys.platform != "win32":
+        return
+
+    try:
+        from PySide6.QtGui import QFont, QFontDatabase
+
+        families = set(QFontDatabase.families())
+        preferred = next(
+            (name for name in ("Microsoft YaHei", "Microsoft YaHei UI",
+                               "Segoe UI", "Noto Sans CJK SC")
+             if name in families),
+            "Segoe UI",
+        )
+        font = QFont(preferred)
+        font.setPointSize(9)
+        font.setStyleStrategy(QFont.PreferDefault)
+        app.setFont(font)
     except Exception:
         pass
 
@@ -261,6 +274,7 @@ def run_gui_mode():
     app.setApplicationName("Auto Archive Manager")
     app.setOrganizationName("Yingest")
     app.setStyle("Fusion")
+    _set_app_font(app)
 
     _set_app_icon(app)
 

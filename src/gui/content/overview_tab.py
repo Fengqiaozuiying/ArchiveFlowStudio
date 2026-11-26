@@ -275,7 +275,7 @@ class _TaskRow(QFrame):
             QLabel {{ font-size: 14px; font-weight: bold; color: {name_color}; background: transparent; }}
         """)
         self._sub.setStyleSheet(f"""
-            QLabel {{ font-family: "Source Code Pro", "Lucida Console", Consolas, monospace; font-size: 11px; color: {sub_color}; background: transparent; }}
+            QLabel {{ font-size: 11px; color: {sub_color}; background: transparent; }}
         """)
         self._status.setStyleSheet(f"""
             QLabel {{ font-size: 12px; font-weight: 600; background: transparent; }}

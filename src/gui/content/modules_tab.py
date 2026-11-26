@@ -238,7 +238,6 @@ class ModuleEditPage(_ModulePageBase):
         self._info_label.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._info_label.setFrameShape(QFrame.NoFrame)
         info_font = self._info_label.font()
-        info_font.setFamily("Consolas")
         info_font.setPixelSize(12)
         self._info_label.setFont(info_font)
         self._info_label.document().setDocumentMargin(0)
