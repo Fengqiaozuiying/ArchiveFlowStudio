@@ -37,6 +37,7 @@ ACCENT_BAR = QColor(0x00, 0xD4, 0xAA)
 PROGRESS_BG = QColor(0x38, 0x38, 0x3D, 180)
 
 _LOGO_TARGET_SIZE = 160
+_CORNER_RADIUS = 18
 
 
 class SplashScreen(QWidget):
@@ -56,7 +57,8 @@ class SplashScreen(QWidget):
         self.setWindowFlags(Qt.FramelessWindowHint
                             | Qt.WindowStaysOnTopHint
                             | Qt.Tool)
-        self.setAttribute(Qt.WA_TranslucentBackground, False)
+        # 透明背景：圆角之外的区域透出桌面，不留直角方块
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_DeleteOnClose, False)
 
         self.setFixedSize(640, 400)
@@ -93,15 +95,30 @@ class SplashScreen(QWidget):
 
         self._draw_background(painter, w, h)
         self._draw_accent_glow(painter, w, h)
+        self._draw_border(painter, w, h)
         self._draw_logo_and_title(painter, w, h)
         self._draw_progress_area(painter, w, h)
         self._draw_footer(painter, w, h)
+
+    def _rounded_path(self, w: int, h: int) -> QPainterPath:
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(0, 0, w, h), _CORNER_RADIUS,
+                             _CORNER_RADIUS)
+        return path
 
     def _draw_background(self, p: QPainter, w: int, h: int):
         grad = QLinearGradient(0, 0, 0, h)
         grad.setColorAt(0, BG_DARK_TOP)
         grad.setColorAt(1, BG_DARK_BOTTOM)
-        p.fillRect(self.rect(), grad)
+        p.setPen(Qt.NoPen)
+        p.fillPath(self._rounded_path(w, h), grad)
+
+    def _draw_border(self, p: QPainter, w: int, h: int):
+        pen = QPen(QColor(0xFF, 0xFF, 0xFF, 28))
+        pen.setWidth(1)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(self._rounded_path(w, h))
 
     def _draw_accent_glow(self, p: QPainter, w: int, h: int):
         cx, cy = int(w * 0.15), int(h * 0.45)
@@ -112,9 +129,12 @@ class SplashScreen(QWidget):
         grad.setColorAt(0.5, QColor(0x00, 0x80, 0x90, 40))
         grad.setColorAt(1, ACCENT_END)
 
+        p.save()
+        p.setClipPath(self._rounded_path(w, h))
         p.setPen(Qt.NoPen)
         p.setBrush(grad)
         p.drawRect(self.rect())
+        p.restore()
 
     def _draw_logo_and_title(self, p: QPainter, w: int, h: int):
         logo_size = _LOGO_TARGET_SIZE
