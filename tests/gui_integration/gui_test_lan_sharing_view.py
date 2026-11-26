@@ -33,6 +33,8 @@ class _TaskControllerStub(QObject):
     task_removed = Signal(str)
     task_settings_updated = Signal(str)
     task_status_changed = Signal(str, TaskStatus)
+    task_progress_updated = Signal(str, int, str)
+    task_module_progress = Signal(str, str, int)
     countdown_tick = Signal(str, int)
     groups_changed = Signal()
     group_renamed = Signal(str)
@@ -45,6 +47,9 @@ class _TaskControllerStub(QObject):
 
     def get_all_tasks(self):
         return self.tasks
+
+    def get_all_groups(self):
+        return self.groups
 
     def get_task_order_in_group(self, _group_id):
         return []
@@ -99,6 +104,53 @@ class LanSharingViewTests(unittest.TestCase):
         self.assertEqual(selected, [True])
         self.app.processEvents()
         nav.close()
+
+    def test_nav_button_restyles_when_theme_color_changes(self):
+        """主题颜色切换后，选中态不变的导航按钮也要立即重算背景/图标。"""
+        from src.gui.theme import get_theme_manager
+        from src.models.settings import ThemeColor, ThemeMode
+        from src.utils.theme_palette import current_colors
+
+        mgr = get_theme_manager()
+        mgr.set_theme(ThemeMode.DARK, ThemeColor.NONE)
+        nav = StickyNav()
+        btn = nav.tasks_btn  # 默认选中
+        self.assertTrue(btn._selected)
+
+        try:
+            mgr.set_theme(ThemeMode.DARK, ThemeColor.YING)
+            self.assertIn(current_colors()["selection"], btn.styleSheet())
+
+            mgr.set_theme(ThemeMode.DARK, ThemeColor.CORAL)
+            self.assertIn(current_colors()["selection"], btn.styleSheet())
+        finally:
+            mgr.set_theme(ThemeMode.DARK, ThemeColor.NONE)
+            self.app.processEvents()
+            nav.close()
+
+    def test_sticky_minichrome_refreshes_content_background_on_theme_change(self):
+        """迷你模式下切换主题颜色，内容区背景也要立即跟随，不能等悬停。"""
+        from src.gui.theme import get_theme_manager
+        from src.models.settings import ThemeColor, ThemeMode
+        from src.utils.theme_palette import current_colors
+
+        mgr = get_theme_manager()
+        mgr.set_theme(ThemeMode.DARK, ThemeColor.NONE)
+        win = StickyWindow(_TaskControllerStub(), GlobalSettings())
+        try:
+            win._on_toggle_mini_mode()
+            mgr.set_theme(ThemeMode.DARK, ThemeColor.YING)
+            self.app.processEvents()
+
+            expect = current_colors()["sidebar"]
+            self.assertIn(expect, win._content_frame.styleSheet())
+            # 迷你模式容器保持透明背景
+            self.assertIn("transparent", win._container.styleSheet())
+        finally:
+            mgr.set_theme(ThemeMode.DARK, ThemeColor.NONE)
+            win._perf_monitor.stop()
+            self.app.processEvents()
+            win.close()
 
     def test_global_settings_sidebar_does_not_show_data_sharing(self):
         sidebar = SidebarWidget(_TaskControllerStub())

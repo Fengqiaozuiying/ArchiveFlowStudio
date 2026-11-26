@@ -573,13 +573,13 @@ class StickyWindow(QWidget):
     def _apply_mini_chrome(self):
         self._title_bar.setGraphicsEffect(self._title_bar_opacity)
         self._nav.setGraphicsEffect(self._nav_opacity)
-        self._title_bar_opacity.setOpacity(0.05)
-        self._nav_opacity.setOpacity(0.05)
+        self._title_bar_opacity.setOpacity(0.0)
+        self._nav_opacity.setOpacity(0.0)
 
         if self._is_dark:
-            faint_border = "rgba(60, 60, 60, 30)"
+            faint_border = "rgba(60, 60, 60, 0)"
         else:
-            faint_border = "rgba(208, 208, 208, 30)"
+            faint_border = "rgba(208, 208, 208, 0)"
 
         self._container.setStyleSheet(f"""
             QFrame#sticky_container {{
@@ -631,10 +631,11 @@ class StickyWindow(QWidget):
     def _on_theme_changed(self, theme: ThemeMode):
         self._is_dark = theme.is_dark
         self._sharing_view._on_theme_changed(theme)
+        # 先按新调色板刷新容器/内容区/标题栏底色与文字色；
+        # 迷你模式再叠加透明背景、弱边框与透明度效果。
+        self._apply_border_style()
         if self._mini_mode and not self._mini_hover:
             self._apply_mini_chrome()
-        else:
-            self._apply_border_style()
         if hasattr(self, '_logo_opacity'):
             self._logo_opacity.setOpacity(0.5 if self._is_dark else 0.7)
         icon_loader = get_icon_loader()

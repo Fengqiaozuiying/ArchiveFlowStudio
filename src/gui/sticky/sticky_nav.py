@@ -197,6 +197,10 @@ class StickyNavButton(QPushButton):
 
     def set_theme(self, is_dark: bool):
         self._is_dark = is_dark
+        # 主题颜色切换后选中态通常不变，set_selected 会直接返回，
+        # 因此这里必须主动重算样式背景并重载图标，避免沿用旧调色板。
+        self._apply_style()
+        self._load_icon()
 
     def set_selected(self, selected: bool):
         self._selected = selected
