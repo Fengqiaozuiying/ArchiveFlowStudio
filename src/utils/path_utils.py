@@ -6,6 +6,7 @@
 """
 
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -77,10 +78,39 @@ def get_resources_dir() -> Path:
 
 
 def get_configs_dir() -> Path:
-    """获取配置文件目录"""
-    config_dir = get_resources_dir() / "configs"
+    """获取配置文件目录。
+
+    开发环境使用源码资源目录；冻结版本将可变配置放在 exe 旁，
+    避免发布更新覆盖用户数据。
+    """
+    if getattr(sys, "frozen", False):
+        config_dir = Path(sys.executable).parent / "config"
+        config_dir.mkdir(parents=True, exist_ok=True)
+        _migrate_legacy_configs(config_dir)
+    else:
+        config_dir = get_resources_dir() / "configs"
     config_dir.mkdir(parents=True, exist_ok=True)
     return config_dir
+
+
+def _migrate_legacy_configs(config_dir: Path) -> None:
+    """Copy configs from the packaged resource locations once."""
+    migration_marker = config_dir / ".legacy-config-migrated"
+    if migration_marker.exists():
+        return
+
+    executable_dir = Path(sys.executable).parent
+    legacy_dirs = (
+        executable_dir / "resources" / "configs",
+        executable_dir / "_internal" / "resources" / "configs",
+        executable_dir / "src" / "resources" / "configs",
+    )
+    for legacy_dir in legacy_dirs:
+        if legacy_dir.is_dir():
+            shutil.copytree(legacy_dir, config_dir, dirs_exist_ok=True)
+            break
+
+    migration_marker.touch()
 
 
 def get_config_path(filename: str) -> Path:
@@ -99,7 +129,7 @@ def get_config_path(filename: str) -> Path:
 
 
 def get_tasks_dir() -> Path:
-    """获取任务保存目录 (resources/configs/tasks/)"""
+    """获取任务保存目录（config/tasks/）。"""
     tasks_dir = get_configs_dir() / "tasks"
     tasks_dir.mkdir(parents=True, exist_ok=True)
     return tasks_dir

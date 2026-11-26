@@ -3,9 +3,9 @@
 配置文件包
 """
 
-from pathlib import Path
+from ...utils.path_utils import get_configs_dir
 
-CONFIGS_DIR = Path(__file__).parent
+CONFIGS_DIR = get_configs_dir()
 
 MACHINES_CONFIG = CONFIGS_DIR / "machines.yaml"
 TASKS_CONFIG = CONFIGS_DIR / "tasks.yaml"

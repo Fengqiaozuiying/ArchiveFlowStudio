@@ -89,13 +89,15 @@ python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 
 ## 配置与资源
 
-开发环境默认从 `src/resources/` 读取资源；打包环境由统一路径解析器依次检查可执行文件旁的 `resources/`、`_internal/resources/` 和 `src/resources/`。
+开发环境默认从 `src/resources/` 读取只读资源，配置保存在 `src/resources/configs/`。打包环境的只读资源由统一路径解析器从可执行文件旁的 `resources/`、`_internal/resources/` 或 `src/resources/` 查找；可变配置独立保存在 exe 同级的 `config/`。
 
-- `src/resources/configs/settings.json`：应用设置，包括语言、主题模式（系统/浅色/深色）、主题颜色（无/绛红/珊瑚/琥珀/苔绿/青岚）、并发数和数据共享选项。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
-- `src/resources/configs/machines.json`：机器模板，由模板管理界面维护。
-- `src/resources/configs/tasks/*.json`：已保存任务；任务配置包含 `schema_version`，无版本号的旧配置会按旧版格式读取并在保存时升级。
-- `src/resources/configs/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。
-- `src/resources/configs/modules/`：模块默认设置、模块顺序和统计数据。
+- `config/settings.json`：应用设置，包括语言、主题模式（系统/浅色/深色）、主题颜色（无/绛红/珊瑚/琥珀/苔绿/青岚）、并发数和数据共享选项。开发环境对应 `src/resources/configs/settings.json`。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
+- `config/machines.json`：机器模板，由模板管理界面维护。
+- `config/tasks/*.json`：已保存任务；任务配置包含 `schema_version`，无版本号的旧配置会按旧版格式读取并在保存时升级。
+- `config/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。
+- `config/modules/`：模块默认设置、模块顺序和统计数据。
+- 首次启动会将随程序打包的默认配置复制到 `config/`；从旧版升级时，也会从原 `resources/configs/`（或 `_internal/resources/configs/`）迁移配置。
+- 更新打包版时保留 exe 同级的 `config/`，只替换程序文件和 `_internal/` 内容。
 - `src/core/core_Modules/`：随程序提供的内置模块；`src/resources/Modules/`：安装的扩展模块。
 - 内置模块包括“文件处理模块”和“文件压缩模块”；模块通过 `ModuleRegistry` 自动发现。
 - `.ygtpkg` 模块包由 `tools/module_packager.py` 创建，可在应用的模块管理界面安装。

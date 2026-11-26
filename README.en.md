@@ -91,13 +91,15 @@ The packaged application is written to `dist/LogArchiveManager/LogArchiveManager
 
 ## Configuration and resources
 
-In development, resources are read from `src/resources/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable.
+In development, read-only resources are loaded from `src/resources/` and mutable configuration is stored in `src/resources/configs/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable; mutable configuration is stored separately in `config/` beside the executable.
 
-- `src/resources/configs/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
-- `src/resources/configs/machines.json`: Machine templates managed by the template UI.
-- `src/resources/configs/tasks/*.json`: Saved tasks. Task files include `schema_version`; older unversioned files are loaded as the legacy format and upgraded when saved.
-- `src/resources/configs/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.
-- `src/resources/configs/modules/`: Module defaults, module order, and statistics.
+- `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
+- `config/machines.json`: Machine templates managed by the template UI.
+- `config/tasks/*.json`: Saved tasks. Task files include `schema_version`; older unversioned files are loaded as the legacy format and upgraded when saved.
+- `config/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.
+- `config/modules/`: Module defaults, module order, and statistics.
+- On first launch, packaged defaults are copied to `config/`; when upgrading, existing configuration is migrated from the former `resources/configs/` (or `_internal/resources/configs/`) location.
+- When updating a packaged build, keep the executable's sibling `config/` directory and replace only the program files and `_internal/` contents.
 - `src/core/core_Modules/`: Built-in modules. `src/resources/Modules/` contains installed extensions.
 - Built-in modules include file handling and file archiving. `ModuleRegistry` discovers modules automatically.
 - Create `.ygtpkg` module packages with `tools/module_packager.py`; they can be installed from the module-management UI.
