@@ -1,6 +1,6 @@
-# Auto Archive Manager
+# ArchiveFlow Studio
 
-Auto Archive Manager 是面向 Windows 的日志归档与文件处理桌面工具。它按任务配置遍历目录，通过可排序的模块流水线处理文件，并提供任务分组、循环调度、运行日志、统计和加密局域网状态共享。
+ArchiveFlow Studio 是面向 Windows 的日志归档与文件处理桌面工具。它按任务配置遍历目录，通过可排序的模块流水线处理文件，并提供任务分组、循环调度、运行日志、统计和加密局域网状态共享。
 
 ## 功能
 

@@ -1,6 +1,6 @@
 # src/__init__.py
 """
-Auto Archive Manager - 主包
+ArchiveFlow Studio - 主包
 
 此文件在任何 `import src.xxx` 时被触发，会自动将插件依赖目录
 （resources/Lib、resources/Modules）及其子包加入 sys.path，

@@ -1,6 +1,6 @@
 ﻿# src/main.py
 """
-Auto Archive Manager - 主入口
+ArchiveFlow Studio - 主入口
 
 统一启动器 - 支持命令行模式和GUI模式
 - 命令行模式: -n <任务名称> 执行已保存的任务
@@ -54,7 +54,7 @@ def run_command_line_mode(task_name: str):
     """
     print("""
     -<-<-<-<                                >->->->-  
-  ->->->->    Auto Archive Tool is RUNNING    <-<-<-<-
+  ->->->->    ArchiveFlow Studio is RUNNING    <-<-<-<-
     -<-<-<-<                  -- by Yingest >->->->-
     """)
 
@@ -98,7 +98,7 @@ def run_gui_mode():
 
 def parse_arguments():
     parser = argparse.ArgumentParser(
-        description="Auto Archive Manager - 文件压缩与清理工具", add_help=False)
+        description="ArchiveFlow Studio - 文件归档与处理工具", add_help=False)
     parser.add_argument("-n", "--name", help="已保存的任务名称")
     parser.add_argument("-h", "--help", action="store_true", help="显示帮助信息")
     return parser.parse_args()
@@ -114,7 +114,7 @@ def main():
 
             if args.help or (not args.name):
                 print("""
-Auto Archive Manager - 命令行模式
+ArchiveFlow Studio - 命令行模式
 
 用法:
     python main.py -n"任务名称"

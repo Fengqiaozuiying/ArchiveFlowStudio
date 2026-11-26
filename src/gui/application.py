@@ -5,6 +5,7 @@ import os
 import sys
 
 from src.utils.crash_handlers import install_fault_handlers
+from src.utils.constants import APP_NAME
 from src.utils.path_utils import MACHINES_CONFIG_PATH, get_resources_dir
 
 APP_USER_MODEL_ID = "Yingest.AutoArchiveManager.GUI"
@@ -91,7 +92,7 @@ def run_gui_application():
     _set_windows_app_user_model_id()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Auto Archive Manager")
+    app.setApplicationName(APP_NAME)
     app.setOrganizationName("Yingest")
     app.setStyle("Fusion")
     _set_app_font(app)

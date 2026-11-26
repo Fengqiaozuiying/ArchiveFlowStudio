@@ -111,8 +111,8 @@ class LocalizationManager:
         """创建默认语言文件"""
         default_data = {
             # ============ 应用通用 ============
-            "AppName": "Auto Archive Manager",
-            "AppTitle": "Auto Archive Manager - v2.0",
+            "AppName": "ArchiveFlow Studio",
+            "AppTitle": "ArchiveFlow Studio - v2.0",
             "AppVersion": "2.0.0",
 
             # ============ 状态 ============
@@ -166,11 +166,11 @@ class LocalizationManager:
             # ============ 锁文件 ============
             "Lock_File": ".processinglock.By_Yingest.txt",
             "Lock_Content":
-            "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
+            "This folder is being processed by ArchiveFlow Studio.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
             "LogA_ConflictErr": "检测到冲突: 文件夹正在被其他进程处理",
 
             # ============ 日志 ============
-            "LogA_Start": "Auto Archive Tool 已启动",
+            "LogA_Start": "ArchiveFlow Studio 已启动",
             "LogA_Done": "任务完成",
             "LogA_DoneIssue": "任务完成 (有错误)",
             "LogA_DoneWait": "等待 %d 秒后退出...",

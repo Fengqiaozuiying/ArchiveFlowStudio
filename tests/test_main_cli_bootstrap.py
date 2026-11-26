@@ -22,7 +22,7 @@ class MainCliBootstrapTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Auto Archive Manager - 命令行模式", result.stdout)
+        self.assertIn("ArchiveFlow Studio - 命令行模式", result.stdout)
         self.assertIn("PYSIDE_LOADED=False", result.stdout)
 
 

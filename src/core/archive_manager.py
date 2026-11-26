@@ -74,7 +74,7 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "FolderList": "待处理文件夹列表",
     "Lock_File": ".processinglock.By_Yingest.txt",
     "Lock_Content":
-    "This folder is being processed by Auto Archive Manager.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
+    "This folder is being processed by ArchiveFlow Studio.\nPlease do not modify or delete files in this folder.\nIf you see this message and the program is not running,\nyou can safely delete this file.",
     "CleanEmpty": "开始清理空文件夹",
     "LockConflictErr": "锁文件冲突，另一行程进行中, 请在其完成后重试！",
     "SrcDirInvalid": "源目录无效，无法创建锁文件",
@@ -149,7 +149,7 @@ class LogArchiveManager:
 
         # 控制台标题
         if sys.platform == 'win32' and self.module_context.backend == 'cli':
-            title = f"Auto Archive Tool - {task_config.task_name} - {task_config.directory}"
+            title = f"ArchiveFlow Studio - {task_config.task_name} - {task_config.directory}"
             _set_windows_console_title(title, self.logger)
 
         self.lockTXT = ""

@@ -1,6 +1,6 @@
-# Auto Archive Manager
+# ArchiveFlow Studio
 
-Auto Archive Manager is a Windows desktop tool for log archiving and file processing. It walks directories according to saved tasks, runs ordered module pipelines, and provides task grouping, recurring schedules, run logs, statistics, and encrypted LAN status sharing.
+ArchiveFlow Studio is a Windows desktop tool for log archiving and file processing. It walks directories according to saved tasks, runs ordered module pipelines, and provides task grouping, recurring schedules, run logs, statistics, and encrypted LAN status sharing.
 
 ## Features
 

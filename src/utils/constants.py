@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 # ============ 应用信息 ============
-APP_NAME = "Auto Archive Manager"
+APP_NAME = "ArchiveFlow Studio"
 VERSION = "2.0.0"
 AUTHOR = "Yingest"
 COPYRIGHT = f"Copyright (c) 2026 {AUTHOR}"

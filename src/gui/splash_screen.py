@@ -19,7 +19,6 @@ from PySide6.QtGui import (
     QFont,
     QFontDatabase,
     QPainterPath,
-    QPen,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QWidget
@@ -95,7 +94,6 @@ class SplashScreen(QWidget):
 
         self._draw_background(painter, w, h)
         self._draw_accent_glow(painter, w, h)
-        self._draw_border(painter, w, h)
         self._draw_logo_and_title(painter, w, h)
         self._draw_progress_area(painter, w, h)
         self._draw_footer(painter, w, h)
@@ -112,13 +110,6 @@ class SplashScreen(QWidget):
         grad.setColorAt(1, BG_DARK_BOTTOM)
         p.setPen(Qt.NoPen)
         p.fillPath(self._rounded_path(w, h), grad)
-
-    def _draw_border(self, p: QPainter, w: int, h: int):
-        pen = QPen(QColor(0xFF, 0xFF, 0xFF, 28))
-        pen.setWidth(1)
-        p.setPen(pen)
-        p.setBrush(Qt.NoBrush)
-        p.drawPath(self._rounded_path(w, h))
 
     def _draw_accent_glow(self, p: QPainter, w: int, h: int):
         cx, cy = int(w * 0.15), int(h * 0.45)
