@@ -45,6 +45,13 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                              "Source folder path *:")
             self.assertEqual(settings_tab.list_depth_hint_label.text(),
                              "(Max depth for recursive subdirectory scan)")
+            self.assertEqual(settings_tab.max_scan_folders_spin.value(), 100)
+            self.assertEqual(settings_tab.max_scan_folders_label.text(),
+                             "Maximum folders to scan:")
+            self.assertEqual(
+                settings_tab.max_scan_folders_hint_label.text(),
+                "(Stop scanning when the limit is exceeded)",
+            )
             self.assertEqual(settings_tab.cleanup_depth_label.text(),
                              "Cleanup depth:")
             self.assertEqual(settings_tab.log_save_path_label.text(),

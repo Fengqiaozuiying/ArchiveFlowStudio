@@ -9,6 +9,7 @@
   "machine_name": "Gen6.5 EOL",
   "directory": "C:\\Users\\tding1\\Downloads\\Logs\\AA2",
   "list_depth": 5,
+  "max_scan_folders": 100,
   "modules": {
     "Test_Module": {
       "enabled": false,

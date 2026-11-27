@@ -57,6 +57,10 @@ LRELEASE = str(BASE / ".venv" / "Lib" / "site-packages" / "PySide6" /
                "lrelease.exe")
 
 EN_TRANSLATIONS = {
+    "扫描文件夹数量上限:":
+    "Maximum folders to scan:",
+    "(超过上限时提前结束扫描)":
+    "(Stop scanning when the limit is exceeded)",
     "请保存当前任务后继续":
     "Please save the current task first",
     "就绪":

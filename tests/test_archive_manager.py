@@ -17,6 +17,45 @@ from src.models.task import TaskConfig
 from src.utils.path_utils import get_project_root
 
 
+class ArchiveManagerLoggerIsolationTests(unittest.TestCase):
+
+    def test_task_managers_route_logs_to_isolated_loggers(self):
+        class CaptureHandler(logging.Handler):
+
+            def __init__(self):
+                super().__init__()
+                self.messages = []
+
+            def emit(self, record):
+                self.messages.append(record.getMessage())
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            managers = [
+                LogArchiveManager(
+                    TaskConfig(task_id=task_id,
+                               task_name=task_id,
+                               directory=temp_dir),
+                    module_context=ModuleContext(logger=None, backend="gui"),
+                ) for task_id in ("task-one", "task-two")
+            ]
+            handlers = [CaptureHandler(), CaptureHandler()]
+
+            try:
+                for manager, handler in zip(managers, handlers):
+                    manager.logger.setLevel(logging.INFO)
+                    manager.logger.addHandler(handler)
+
+                managers[0].logger.info("EOL1")
+                managers[1].logger.info("EOL2")
+
+                self.assertEqual(handlers[0].messages, ["EOL1"])
+                self.assertEqual(handlers[1].messages, ["EOL2"])
+            finally:
+                for manager, handler in zip(managers, handlers):
+                    manager.logger.removeHandler(handler)
+                    handler.close()
+
+
 class SetWindowsConsoleTitleTests(unittest.TestCase):
 
     def test_stop_does_not_block_caller(self):

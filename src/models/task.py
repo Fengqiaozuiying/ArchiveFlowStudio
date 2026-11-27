@@ -52,7 +52,7 @@ class TaskConfig:
 
     结构分四段：
         通用     task_name / debug ...
-        开始     directory / list_depth
+        开始     directory / list_depth / max_scan_folders
         模块     modules / module_order  （各模块自行解析）
         结束     cleanup_* / log_save_*
 
@@ -72,6 +72,7 @@ class TaskConfig:
     # ========== 开始 ==========
     directory: str = ""
     list_depth: int = 3
+    max_scan_folders: int = 100
 
     # ========== 模块 ==========
     modules: Dict[str, Dict[str, Any]] = field(default_factory=dict)
@@ -139,6 +140,7 @@ class TaskConfig:
             'machine_name': self.machine_name,
             'directory': self.directory,
             'list_depth': self.list_depth,
+            'max_scan_folders': self.max_scan_folders,
             'modules': self.modules,
             'module_order': self.module_order,
             'cleanup_enabled': self.cleanup_enabled,
@@ -166,6 +168,7 @@ class TaskConfig:
             machine_name=data.get('machine_name', ''),
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
+            max_scan_folders=data.get('max_scan_folders', 100),
             modules=modules,
             module_order=module_order,
             cleanup_enabled=data.get('cleanup_enabled', False),

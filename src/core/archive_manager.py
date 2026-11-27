@@ -80,6 +80,7 @@ ARCHIVE_MANAGER_TRANSLATIONS = {
     "SrcDirInvalid": "源目录无效，无法创建锁文件",
     "SrcDirIsProgramDir": "源目录不能是程序所在目录，请选择真实的日志目录",
     "NoFolder": "完成扫描：无待处理文件夹！",
+    "ScanFolderLimit": "扫描文件夹数量超过上限 %d，已提前结束扫描",
     "ModuleDone": "模块[%s]执行完成",
     "ModuleSkip": "跳过模块[%s]: %s",
     "ModuleError": "模块[%s]执行错误: %s",
@@ -137,7 +138,9 @@ class LogArchiveManager:
         self._debug = task_config.debug
 
         # ---- 日志 ----
-        self.logger = logging.getLogger('ArchiveManager')
+        logger_name = (f"ArchiveManager.{task_config.task_id}"
+                       if task_config.task_id else "ArchiveManager")
+        self.logger = logging.getLogger(logger_name)
         self.logger.propagate = False
 
         # ---- 模块上下文 (tick / log / tr / progress) ----
@@ -220,6 +223,10 @@ class LogArchiveManager:
 
         self.folder_list = self._file_traversal.get_all_folders()
         self.folder_len = len(self.folder_list)
+        if self._file_traversal.scan_limit_reached:
+            message = (self._mtr('ScanFolderLimit') %
+                       self.task_config.max_scan_folders)
+            self._logWarn(message, True)
         if self.folder_len == 0:
             self._logInfo(self._mtr('NoFolder'), True)
             self._directory_lock.release(self.locker)

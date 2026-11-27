@@ -81,6 +81,10 @@ class ArchiveFileTraversal:
                                                                         None]):
         self._directory = Path(task_config.directory)
         self._list_depth = task_config.list_depth
+        self._max_scan_folders = task_config.max_scan_folders
+        if self._max_scan_folders < 1:
+            raise ValueError("max_scan_folders 必须大于 0")
+        self.scan_limit_reached = False
         self._cleanup_depth = task_config.cleanup_depth
         self._check_started = check_started
         self._is_interrupted = is_interrupted
@@ -92,24 +96,35 @@ class ArchiveFileTraversal:
                         depth: int = 1) -> List[LogFolderDir]:
         if rel_path is None:
             rel_path = []
-        if depth > self._list_depth:
-            return []
-
-        base_dir = working_dir if depth > 1 else str(self._directory)
-        folders = sorted(os.listdir(base_dir))
         folder_list = []
 
-        for folder in folders:
-            re_path_add = rel_path + [folder]
-            root_add_folder = os.path.join(base_dir, folder)
-            if os.path.isfile(root_add_folder):
-                continue
-            if depth < self._list_depth:
-                folder_list.extend(
-                    self.get_all_folders(root_add_folder, re_path_add,
-                                         depth + 1))
-            else:
-                folder_list.append(LogFolderDir(self._directory, re_path_add))
+        def scan(base_dir: str, current_rel_path: List[str],
+                 current_depth: int) -> bool:
+            if current_depth > self._list_depth:
+                return False
+
+            folders = sorted(os.listdir(base_dir))
+            for folder in folders:
+                relative_path = current_rel_path + [folder]
+                folder_path = os.path.join(base_dir, folder)
+                if os.path.isfile(folder_path):
+                    continue
+                if current_depth < self._list_depth:
+                    if scan(folder_path, relative_path, current_depth + 1):
+                        return True
+                    continue
+
+                if len(folder_list) >= self._max_scan_folders:
+                    self.scan_limit_reached = True
+                    return True
+                folder_list.append(LogFolderDir(self._directory,
+                                                relative_path))
+
+            return False
+
+        base_dir = working_dir if depth > 1 else str(self._directory)
+        self.scan_limit_reached = False
+        scan(base_dir, rel_path, depth)
 
         return folder_list
 

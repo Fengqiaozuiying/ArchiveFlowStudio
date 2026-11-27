@@ -486,6 +486,16 @@ class TaskSettingsTab(QWidget):
         self.list_depth_hint_label = QLabel(self.tr("(递归扫描子目录的最大层数)"))
         layout.addWidget(self.list_depth_hint_label, 1, 2, 1, 2)
 
+        self.max_scan_folders_label = QLabel(self.tr("扫描文件夹数量上限:"))
+        layout.addWidget(self.max_scan_folders_label, 2, 0)
+        self.max_scan_folders_spin = NoWheelSpinBox()
+        self.max_scan_folders_spin.setRange(1, 1000000)
+        self.max_scan_folders_spin.setValue(100)
+        layout.addWidget(self.max_scan_folders_spin, 2, 1)
+        self.max_scan_folders_hint_label = QLabel(
+            self.tr("(超过上限时提前结束扫描)"))
+        layout.addWidget(self.max_scan_folders_hint_label, 2, 2, 1, 2)
+
         return group
 
     # ------------------------------------------------------------------ #
@@ -1133,6 +1143,7 @@ class TaskSettingsTab(QWidget):
         # 开始
         self.source_dir_edit.setText(config.directory)
         self.list_depth_spin.setValue(config.list_depth)
+        self.max_scan_folders_spin.setValue(config.max_scan_folders)
 
         # 处理（模块）：先按最新注册表同步分组（安装/卸载后即时刷新）
         self._sync_module_groups()
@@ -1188,6 +1199,7 @@ class TaskSettingsTab(QWidget):
         # 开始
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
+        config.max_scan_folders = self.max_scan_folders_spin.value()
 
         # 处理
         self._collect_module_settings(config)
@@ -1551,9 +1563,11 @@ class TaskSettingsTab(QWidget):
 
         self.source_dir_edit.setText(start.get("directory", ""))
         self.list_depth_spin.setValue(start.get("list_depth", 3))
+        self.max_scan_folders_spin.setValue(start.get("max_scan_folders", 100))
         self.machine_name_edit.setText(start.get("machine", name))
         config.directory = start.get("directory", "")
         config.list_depth = start.get("list_depth", 3)
+        config.max_scan_folders = start.get("max_scan_folders", 100)
 
         config.modules = merged
         config.module_order = list(current.keys())
@@ -1646,6 +1660,7 @@ class TaskSettingsTab(QWidget):
     def _collect_settings(self, config):
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
+        config.max_scan_folders = self.max_scan_folders_spin.value()
         config.debug = self.debug_check.isChecked()
         config.max_runtime_seconds = self.max_runtime_spin.value()
         config.cleanup_enabled = self.cleanup_check.isChecked()
@@ -1724,6 +1739,9 @@ class TaskSettingsTab(QWidget):
         self.browse_source_btn.setText(self.tr("浏览..."))
         self.list_depth_label.setText(self.tr("文件索引深度:"))
         self.list_depth_hint_label.setText(self.tr("(递归扫描子目录的最大层数)"))
+        self.max_scan_folders_label.setText(self.tr("扫描文件夹数量上限:"))
+        self.max_scan_folders_hint_label.setText(
+            self.tr("(超过上限时提前结束扫描)"))
 
         self.process_group.setTitle(self.tr("处理"))
         self.process_hint_label.setText(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
