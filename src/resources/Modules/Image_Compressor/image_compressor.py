@@ -381,6 +381,8 @@ class ImageCompress:
         self.all_processed = True
         self.error_message = ""
         self.error_count = 0
+        self.time_skip_message = ""
+        self.time_skip_count = 0
         self.done: List[str] = []
         self.history: List[str] = []
         self._history_keys: set = set()
@@ -394,9 +396,25 @@ class ImageCompress:
             self.error_message = message
 
     def error_summary(self) -> str:
-        if self.error_count <= 1:
-            return self.error_message
-        return f"{self.error_message}（另有 {self.error_count - 1} 项错误）"
+        details = []
+        if self.error_message:
+            error_detail = self.error_message
+            if self.error_count > 1:
+                error_detail += f"（另有 {self.error_count - 1} 项错误）"
+            details.append(error_detail)
+        if self.time_skip_message:
+            time_detail = self.time_skip_message
+            if self.time_skip_count > 1:
+                time_detail += (
+                    f"（另有 {self.time_skip_count - 1} 个文件未满足时间条件）")
+            details.append(time_detail)
+        return "；".join(details)
+
+    def _record_time_skip(self, message: str):
+        self.time_skip_count += 1
+        if not self.time_skip_message:
+            self.time_skip_message = message
+        self.ctx.log(message, level='warning')
 
     # ------------------------------------------------------------------
     # mark file 检查 / 更新
@@ -604,6 +622,12 @@ class ImageCompress:
                                 continue
 
                             if current_time - file_time < timing:
+                                elapsed = current_time - file_time
+                                remaining = timing - elapsed
+                                self._record_time_skip(
+                                    f"压缩前置时间条件未满足：文件 {file_name}，"
+                                    f"已静置 {elapsed} 秒，要求至少 {timing} 秒，"
+                                    f"还需等待 {remaining} 秒")
                                 self.all_ccd[name] = False
                                 self.skd += 1
                                 self.all_processed = False
@@ -687,6 +711,8 @@ class ImageCompress:
         self.all_processed = True
         self.error_message = ""
         self.error_count = 0
+        self.time_skip_message = ""
+        self.time_skip_count = 0
 
         self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 

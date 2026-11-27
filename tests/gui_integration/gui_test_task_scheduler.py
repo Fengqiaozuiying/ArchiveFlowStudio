@@ -27,9 +27,12 @@ class TaskSchedulerTests(unittest.TestCase):
         self.assertFalse(self.scheduler.enqueue("first"))
         self.assertTrue(self.scheduler.enqueue("second"))
 
+        self.assertEqual(self.scheduler.queued_task_ids(),
+                         ["first", "second"])
         self.assertEqual(self.scheduler.peek_queued(), "first")
         self.assertFalse(self.scheduler.pop_queued("second"))
         self.assertTrue(self.scheduler.pop_queued("first"))
+        self.assertEqual(self.scheduler.queued_task_ids(), ["second"])
         self.assertEqual(self.scheduler.peek_queued(), "second")
         self.assertTrue(self.scheduler.remove_queued("second"))
         self.assertIsNone(self.scheduler.peek_queued())

@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtCore import Qt
 
+from ..models.enums import TaskStatus
 from .path_utils import get_icons_dir
 from .theme_palette import palette_for, status_color
 
@@ -84,7 +85,8 @@ class IconLoader:
     def _get_colored_pixmap(self,
                             svg_path_or_ref,
                             color: str,
-                            size: int = 20) -> QPixmap:
+                            size: int = 20,
+                            ring_color: str = None) -> QPixmap:
         """
         获取带颜色的 SVG 渲染为 QPixmap（带底层缓存）
         
@@ -93,11 +95,12 @@ class IconLoader:
         """
         if isinstance(svg_path_or_ref, str):
             svg_path, fragment_id = self._resolve_svg_path(svg_path_or_ref)
-            cache_key = f"{svg_path}#{fragment_id}#{color}#{size}"
+            cache_key = (
+                f"{svg_path}#{fragment_id}#{color}#{ring_color}#{size}")
         else:
             svg_path = svg_path_or_ref
             fragment_id = None
-            cache_key = f"{svg_path}#{color}#{size}"
+            cache_key = f"{svg_path}#{color}#{ring_color}#{size}"
 
         if cache_key in self._pixmap_cache:
             return self._pixmap_cache[cache_key]
@@ -119,6 +122,8 @@ class IconLoader:
             svg_content = self._extract_fragment_svg(svg_content, fragment_id)
 
         svg_content = svg_content.replace('currentColor', color)
+        if ring_color:
+            svg_content = svg_content.replace('currentRing', ring_color)
 
         renderer = QSvgRenderer(svg_content.encode('utf-8'))
         pixmap = QPixmap(size, size)
@@ -206,11 +211,16 @@ class IconLoader:
         }
         svg_ref = icon_map.get(status, "sidebar/tasks_status_idle.svg")
 
-        status_color = self.get_status_color(status)
+        try:
+            icon_color = TaskStatus(status).dot_color()
+        except ValueError:
+            icon_color = TaskStatus.IDLE.dot_color()
+        ring_color = self.get_theme_color("normal")
 
         icon = QIcon()
 
-        normal_pixmap = self._get_colored_pixmap(svg_ref, status_color, size)
+        normal_pixmap = self._get_colored_pixmap(svg_ref, icon_color, size,
+                                                 ring_color)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.On)
         icon.addPixmap(normal_pixmap, QIcon.Normal, QIcon.Off)
 

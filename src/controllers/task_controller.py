@@ -246,6 +246,9 @@ class TaskController(QObject):
     def get_countdown_tasks(self) -> Dict[str, TaskInfo]:
         return self._query_manager.get_countdown_tasks()
 
+    def get_queued_task_ids(self) -> List[str]:
+        return self._scheduler.queued_task_ids()
+
     def get_running_tasks(self) -> Dict[str, TaskInfo]:
         return self._query_manager.get_running_tasks()
 

@@ -259,8 +259,11 @@ class SidebarWidget(QWidget):
                             task_id=tid,
                             show_status_dot=False,
                         )
-                        titem._status = task.status
-                        titem.set_task_status(task.status)
+                        if task.status.is_active():
+                            titem.set_runtime_seconds(
+                                int(task.duration or 0))
+                        if task.status == TaskStatus.COUNTDOWN:
+                            titem.set_countdown(task.countdown_remaining)
                         titem.set_indent(1)
                         titem.clicked.connect(
                             lambda _tid=tid: self._on_task_clicked(_tid))
@@ -280,6 +283,16 @@ class SidebarWidget(QWidget):
             self._update_group_dots(gid)
 
         self.content_layout.addStretch()
+        self._refresh_queue_positions()
+
+    def _refresh_queue_positions(self):
+        positions = {
+            task_id: position
+            for position, task_id in enumerate(
+                self.task_controller.get_queued_task_ids(), 1)
+        }
+        for task_id, item in self.task_items.items():
+            item.set_queue_position(positions.get(task_id, 0))
 
     def _clear_all_spacers(self):
         i = self.content_layout.count() - 1
@@ -491,6 +504,9 @@ class SidebarWidget(QWidget):
         titem = self.task_items.get(task_id)
         if titem:
             titem.set_task_status(status)
+            task = self.task_controller.get_task(task_id)
+            if task and status.is_active():
+                titem.set_runtime_seconds(int(task.duration or 0))
             if self._selected_kind == "task" and self._selected_id == task_id:
                 self._update_action_bar_state()
             elif self._selected_kind == "group" and self._selected_group_id:
@@ -498,6 +514,7 @@ class SidebarWidget(QWidget):
                 has_stoppable = self._group_has_stoppable_tasks(
                     self._selected_group_id)
                 self.action_bar.set_group_context(has_idle, has_stoppable)
+        self._refresh_queue_positions()
         self._update_all_group_dots()
 
     def _on_countdown_tick(self, task_id: str, remaining: int):

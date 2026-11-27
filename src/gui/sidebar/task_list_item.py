@@ -78,7 +78,7 @@ _EDIT_ERROR_QSS = """
     }
 """
 
-_COUNTDOWN_QSS = "color: @status_countdown@; font-size: 11px; font-weight: bold;"
+_STATUS_INFO_QSS = "font-size: 11px; font-weight: bold;"
 
 _FALLBACK_ICON_QSS = "font-size: 14px; color: @muted@;"
 
@@ -161,6 +161,8 @@ class TaskListItem(QWidget):
         self._status = TaskStatus.IDLE
         self._title = title
         self._is_editing = False
+        self._runtime_seconds = 0
+        self._queue_position = 0
 
         self._blink_timer = QTimer(self)
         self._blink_timer.timeout.connect(self._toggle_blink_dot)
@@ -173,6 +175,10 @@ class TaskListItem(QWidget):
         self._icon_blink_on = True
         self._icon_blink_effect = None
         self._current_pixmap = None
+
+        self._runtime_timer = QTimer(self)
+        self._runtime_timer.setInterval(1000)
+        self._runtime_timer.timeout.connect(self._tick_runtime)
 
         self.setObjectName("task_list_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -228,7 +234,7 @@ class TaskListItem(QWidget):
 
         self.countdown_label = QLabel()
         self.countdown_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        apply_style(self.countdown_label, _COUNTDOWN_QSS)
+        apply_style(self.countdown_label, _STATUS_INFO_QSS)
         self.countdown_label.setFixedWidth(56)
         self.countdown_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.countdown_label.setVisible(False)
@@ -250,12 +256,19 @@ class TaskListItem(QWidget):
     # ------------------------------------------------------------------
 
     def _apply_status(self, status: TaskStatus):
+        was_active = self._status.is_active()
         self._status = status
+        if status.is_active():
+            if not was_active:
+                self._runtime_seconds = 0
+            self._runtime_timer.start()
+        else:
+            self._runtime_timer.stop()
         self._update_icon()
         self._update_dot_color()
         self._update_dot_blink()
         self._update_icon_blink()
-        self._update_countdown()
+        self._update_status_info()
 
     def _update_icon(self):
         loader = get_icon_loader()
@@ -386,23 +399,48 @@ class TaskListItem(QWidget):
                    STATUS_BLINK_DIM_OPACITY)
         self._icon_blink_effect.setOpacity(opacity)
 
-    def _update_countdown(self):
-        should_show = (self._status == TaskStatus.COUNTDOWN
-                       and self._countdown_seconds > 0)
-        self.countdown_label.setVisible(should_show and not self._is_editing
+    def _update_status_info(self):
+        text = ""
+        if (self._status == TaskStatus.COUNTDOWN
+                and self._countdown_seconds > 0):
+            hours, remainder = divmod(self._countdown_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            text = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        elif self._status == TaskStatus.QUEUED and self._queue_position > 0:
+            text = f"#{self._queue_position}"
+        elif self._status.is_active():
+            hours, remainder = divmod(self._runtime_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            text = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+        self.countdown_label.setText(text)
+        color = self._status.dot_color()
+        self.countdown_label.setStyleSheet(
+            f"color: {color}; {_STATUS_INFO_QSS}")
+        self.countdown_label.setVisible(bool(text) and not self._is_editing
                                         and self._text_visible)
-        if should_show:
-            h = self._countdown_seconds // 3600
-            m = (self._countdown_seconds % 3600) // 60
-            s = self._countdown_seconds % 60
-            self.countdown_label.setText(f"{h:02d}:{m:02d}:{s:02d}")
+
+    def _tick_runtime(self):
+        if not self._status.is_active():
+            self._runtime_timer.stop()
+            return
+        self._runtime_seconds += 1
+        self._update_status_info()
 
     def set_task_status(self, status: TaskStatus):
         self._apply_status(status)
 
     def set_countdown(self, seconds: int):
         self._countdown_seconds = max(0, seconds)
-        self._update_countdown()
+        self._update_status_info()
+
+    def set_runtime_seconds(self, seconds: int):
+        self._runtime_seconds = max(0, seconds)
+        self._update_status_info()
+
+    def set_queue_position(self, position: int):
+        self._queue_position = max(0, position)
+        self._update_status_info()
 
     # ------------------------------------------------------------------
     # 编辑 / 选中 / 主题 (原有)
@@ -443,7 +481,7 @@ class TaskListItem(QWidget):
         self.title_edit.setVisible(False)
         self.confirm_btn.setVisible(False)
         self.cancel_btn.setVisible(False)
-        self._update_countdown()
+        self._update_status_info()
         self._update_dot_color()
         self.title_edit.setStyleSheet("")
         self._update_selected_style()
@@ -505,7 +543,7 @@ class TaskListItem(QWidget):
         self._text_visible = visible
         if not self._is_editing:
             self.title_label.setVisible(visible)
-        self._update_countdown()
+        self._update_status_info()
         self._update_dot_color()
 
     def set_indent(self, level: int):
@@ -517,6 +555,7 @@ class TaskListItem(QWidget):
 
     def refresh_icon(self):
         self._update_icon()
+        self._update_status_info()
 
     def _on_icon_press(self, event):
         if event.button() == Qt.LeftButton:

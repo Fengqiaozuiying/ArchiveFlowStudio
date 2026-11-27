@@ -41,6 +41,10 @@ class TaskScheduler(QObject):
         with self._queue_lock:
             return self._queue[0] if self._queue else None
 
+    def queued_task_ids(self) -> List[str]:
+        with self._queue_lock:
+            return list(self._queue)
+
     def pop_queued(self, task_id: str) -> bool:
         with self._queue_lock:
             if not self._queue or self._queue[0] != task_id:

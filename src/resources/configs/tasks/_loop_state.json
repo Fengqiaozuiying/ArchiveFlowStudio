@@ -1,1 +1,6 @@
-{}
+{
+  "TestAA": {
+    "enabled": true,
+    "interval": 3600
+  }
+}

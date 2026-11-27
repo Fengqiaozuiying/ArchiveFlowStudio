@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -153,14 +154,27 @@ class ImageCompressorExecutionTests(unittest.TestCase):
             bmp_path = Path(temp_dir) / "sample.bmp"
             Image.new("RGB", (4, 4), (255, 0, 0)).save(
                 bmp_path, format="BMP")
-            compressor = ImageCompress(temp_dir, [], Mock())
+            os.utime(bmp_path, (950, 950))
+            context = Mock()
+            compressor = ImageCompress(temp_dir, [], context)
 
-            _compressed, skipped, all_ok = compressor.run(
-                [("CompressBMP", "jpg", 3600, [r".*"])], 0)
+            with patch(
+                    "src.resources.Modules.Image_Compressor.image_compressor.time.time",
+                    return_value=1000):
+                _compressed, skipped, all_ok = compressor.run(
+                    [("CompressBMP", "jpg", 60, [r".*"])], 0)
 
             self.assertEqual(skipped, 1)
             self.assertTrue(all_ok)
             self.assertFalse(compressor.all_processed)
+            self.assertIn("已静置 50 秒", compressor.error_summary())
+            self.assertIn("要求至少 60 秒", compressor.error_summary())
+            self.assertIn("还需等待 10 秒", compressor.error_summary())
+            context.log.assert_any_call(
+                "压缩前置时间条件未满足：文件 sample.bmp，已静置 50 秒，"
+                "要求至少 60 秒，还需等待 10 秒",
+                level="warning",
+            )
 
 
 if __name__ == "__main__":

@@ -57,7 +57,8 @@ class ModuleDependencyResolverTests(unittest.TestCase):
             folder.set_module_status("previous",
                                      success=False,
                                      all_done=False,
-                                     all_processed=False)
+                                     all_processed=False,
+                                     error_message="sample.bmp 还需等待 10 秒")
 
             skip, reason = self.resolver.should_skip(
                 folder, self.current,
@@ -65,6 +66,22 @@ class ModuleDependencyResolverTests(unittest.TestCase):
 
             self.assertTrue(skip)
             self.assertIn("符合条件的文件未处理", reason)
+            self.assertIn("sample.bmp 还需等待 10 秒", reason)
+
+    def test_success_requirement_includes_failure_details(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            folder.set_module_status("previous",
+                                     success=False,
+                                     error_message="OSError: disk is unavailable")
+
+            skip, reason = self.resolver.should_skip(
+                folder, self.current,
+                {"require_success_from": ["previous"]}, self.modules)
+
+            self.assertTrue(skip)
+            self.assertIn("执行报错或中止", reason)
+            self.assertIn("OSError: disk is unavailable", reason)
 
     def test_completion_requirement_ignores_processing_result(self):
         with tempfile.TemporaryDirectory() as temp_dir:

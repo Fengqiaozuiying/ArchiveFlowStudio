@@ -54,6 +54,9 @@ class _TaskControllerStub(QObject):
     def get_task_order_in_group(self, _group_id):
         return []
 
+    def get_queued_task_ids(self):
+        return []
+
 
 class LanSharingViewTests(unittest.TestCase):
 
