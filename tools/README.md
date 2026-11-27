@@ -5,8 +5,21 @@
 ```text
 tools/
 ├── module_packager.py      .ygtpkg 模块打包工具
-└── build_translations.py  翻译构建工具
+├── build_translations.py  翻译构建工具
+└── gui_demos/             手动 GUI 演示脚本
 ```
+
+---
+
+## GUI 演示
+
+从项目根目录运行 next2 HTML 动画预览窗口：
+
+```powershell
+.\.venv\Scripts\python.exe tools\gui_demos\animate_next2_preview.py
+```
+
+窗口按顺序展示每个 HTML next2 动画，每种持续 5 秒；两侧红色竖线用于观察宽度变化，下方显示生成的 HTML 片段。
 
 ---
 

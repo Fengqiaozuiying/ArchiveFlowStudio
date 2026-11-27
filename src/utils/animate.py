@@ -27,6 +27,13 @@ def _lighten(color: str) -> str:
     return "#" + "".join(f"{ch:02x}" for ch in blended)
 
 
+def _max_expression_length(animations: List[Tuple[int, List[str]]],
+                           animation_type: int) -> int:
+    return max((max(len(expressions[1]), len(expressions[2]))
+                for kind, expressions in animations if kind == animation_type),
+               default=0)
+
+
 # 动画类型定义
 ANIMATE_TYPES = [
     # (type, [base_char, char1, char2])
@@ -35,24 +42,49 @@ ANIMATE_TYPES = [
     (0, ["_", "_.--._", "_.-*-._"]),
     (0, ["-", "\\(^o^)/", "/(-.-)\\"]),
     (0, ["/", "2", "B"]),
-    (0, ["-", ">o<", "<->"]),
-    (0, [" ", "<(^_^)>", "<(^o^)>"]),
-    (0, ["-", "-<==>-", "-<++>-"]),
-    (1, [" ", "^[o_o]^", "*[-_-]*"]),
-    (1, [" ", "(*' v')", "('v '*)"]),
-    (1, [" ", "~~(ToT)", "(ToT)~~"]),
-    (1, [" ", "(๑´ڡ`๑)", "(๑´ڡ`๑)"]),
-    (1, [" ", "( `(00)`)", "(`(00)` )"]),
-    (1, [" ", "'^( )^'", "'^( )^'"]),
-    (1, [" ", "(@.@)", "(-.-)"]),
-    (1, [" ", "(*^_^*)", "(*^o^*)"]),
-    (1, [" ", "(^_^)/~", "(^o^)/~"]),
-    (2, [" ", "><('>", "<')><"]),
-    (2, [" ", ">----<>", "<>----<"]),
-    (2, ["_", "^^ ^", "^ ^^"]),
-    (2, [" ", "><====>", "<====><"]),
-    (2, ["_", "_o_o_o_", "o_o_o__"])
+    (0, ["_", "@/\"", "(((●<"]),
+    (0, [" ", "(=^ ^=)", "/(*w*)\\"]),
+    (0, ["-", "8< ", ""]),
+    (0, [" ", "<(^_^)>", ">(^o^)<"]),
+    (0, [" ", "GG", "Nice!!"]),
+    (0, [" ", "YING", "YING"]),
+    (1, [" ", "HELLO World!", "Hello to ME!!"]),
+    (1, [" ", "Now you see me!", "HA!!"]),
+    (1, [" ", "To be, or not to be.", "The die is cast."]),
+    (1, [" ", "I think, therefore I am.", "Know thyself."]),
+    (1, [" ", "All that glitters is not gold.", "Carpe diem."]),
+    (2, [" ", "^[o_o]^", "*[-_-]*"]),
+    (2, [" ", "(*' v')", "('v '*)"]),
+    (2, [" ", "(๑´ڡ`๑)", "(๑´ڡ`๑)"]),
+    (2, [" ", "( `(00)`)", "(`(00)` )"]),
+    (2, [" ", "'^( )^'", "'^( )^'"]),
+    (2, [" ", "(@.@)", "(-.-)"]),
+    (2, [" ", "(*^_^*)", "(*^o^*)"]),
+    (2, [" ", "(^_^)/~", "(^o^)/~"]),
+    (3, [" ", "><('>", "<')><"]),
+    (3, [" ", ">----<>", "<>----<"]),
+    (3, ["_", "^^ ^", "^ ^^"]),
+    (3, [" ", "><====>", "<====><"]),
+    (3, ["_", "_o_o_o_", "o_o_o__"]),
+    (3, [" ", "(((●<", ">●)))"]),
+    (3, [" ", ">>> >> >", "< << <<<"]),
 ]
+
+# 仅在 GUI (HTML) 模式中使用的 Unicode 动画表情。
+HTML_ANIMATE_TYPES = [
+    (0, [" ", "ʕ ᵔᴥᵔ ʔ", "ʕ•ᴥ•ʔ"]),
+    (0, [" ", "*~(^.^)~*", "\"~(*.*)~\""]),
+    (1, ["_", "Hello World!", "Nice!!"]),
+    (2, [" ", "⚆_⚆", "⚈ᴥ⚈"]),
+    (2, [" ", "( `(00)`)", "(´(00)´ )"]),
+    (2, [" ", "ʕᵔᴥᵔʔ", "ʕ•ᴥ•ʔ"]),
+    (2, [" ", "~\\(^_^)", "(^o^)/~"]),
+    (2, [" ", "(◠ܫ◠)", "(◡ܫ◡)"]),
+    (2, [" ", "( •̀ᴗ•)", "(•̀ᴗ• )"]),
+    (2, [" ", "( ´◔ ‸◔`)", "(´◕‸ ◕` )"]),
+]
+
+#( ´•̥×•̥` )
 
 
 class animate:
@@ -73,10 +105,10 @@ class animate:
             len1: 进度条长度
             len2: 辅助动画长度
         """
-        # 随机选择动画类型
-        ty = random.randint(0, len(ANIMATE_TYPES) - 1)
-
         self.html_mode = html_mode
+        self._animation_types = (ANIMATE_TYPES + HTML_ANIMATE_TYPES
+                                 if self.html_mode else ANIMATE_TYPES)
+
         if self.html_mode:
             self.esc = lambda s: html.escape(s, quote=False).replace(
                 ' ', '&nbsp;')
@@ -87,14 +119,34 @@ class animate:
         self.len1 = len1
 
         # 辅助动画参数
-        self.type, self.s = ANIMATE_TYPES[ty]
-        self.len2 = len2
+        self._type2_max_length = _max_expression_length(
+            self._animation_types, 2)
+        self._type3_max_length = _max_expression_length(
+            self._animation_types, 3)
+        self.len2 = max(len2, self._type2_max_length, self._type3_max_length)
+        self._select_animation()
 
-        # 重置状态
-        self.reset()
+        self._reset_state()
+
+    def _select_animation(self, avoid_current: bool = False):
+        animation_types = self._animation_types
+        if avoid_current:
+            alternatives = [
+                animation for animation in animation_types
+                if animation != (self.type, self.s)
+            ]
+            if alternatives:
+                animation_types = alternatives
+
+        ty = random.randint(0, len(animation_types) - 1)
+        self.type, self.s = animation_types[ty]
 
     def reset(self):
-        """重置动画状态"""
+        """切换到另一种随机动画并重置状态。"""
+        self._select_animation(avoid_current=True)
+        self._reset_state()
+
+    def _reset_state(self):
         self.zipstartT = time.perf_counter()
 
         # 进度条参数
@@ -103,15 +155,18 @@ class animate:
 
         # 辅助动画参数
         self.i = 0
-        self.trig = random.randint(len(self.s) + 4, self.len2)
+        self.trig = 1  #默认为1 后续会改
 
         if self.type == 0:
             self.dire2 = [1]
             self.buf = [["", ""]]
         elif self.type == 1:
+            self.dire2 = [-1]
+            self.buf = [["", ""]]
+        elif self.type == 2:
             self.dire2 = [1]
             self.buf = [[self.s[1], ""]]
-        elif self.type == 2:
+        elif self.type == 3:
             self.dire2 = [1, -1]
             self.buf = [[self.s[1], ""], ["", ""]]
 
@@ -178,12 +233,22 @@ class animate:
                 self.buf[0][0] = self.s[1] if random.randint(
                     0, 1) == 0 else self.s[2]
                 self.i = 0
-                self.trig = random.randint(
-                    max(len(self.s[1]), len(self.s[2])) + 4, self.len2)
-
+                min_trig = len(self.buf[0][0]) + 4
+                self.trig = random.randint(min(min_trig, self.len2),
+                                           max(min_trig, self.len2))
         elif self.type == 1:
-            if self.i >= self.len2 and (self.i - self.len2) % (
-                    self.len2 - len(self.s[1])) == 0:
+            if self.i % self.trig == 0:
+                self.buf[0][1] = self.s[1] if random.randint(
+                    0, 1) == 0 else self.s[2]
+                self.i = 0
+                self.trig = random.randint(
+                    min(len(self.buf[0][1]) + 4, self.len2),
+                    max(len(self.buf[0][1]) + 4, self.len2),
+                )
+
+        elif self.type == 2:
+            period = max(1, self.len2 - len(self.s[1]))
+            if self.i >= self.len2 and (self.i - self.len2) % period == 0:
                 if self.dire2[0] == 1:
                     self.bb = [
                         self.s[0] * (self.len2 - len(self.s[2])) + self.s[2]
@@ -194,7 +259,7 @@ class animate:
                     ]
                 self.dire2[0] *= -1
 
-        elif self.type == 2:
+        elif self.type == 3:
             if (self.i - self.len2) % (2 * self.len2) == 0:
                 self.buf[1][1] = self.s[2]
             elif (self.i - self.len2) % (2 * self.len2) == self.len2:
@@ -235,8 +300,7 @@ class animate:
 
         # 等宽字体保证动画字符更换时, HTML 文本宽度保持稳定。
         fill_color = _lighten(fill_color or runtime_accent())
-        text = "".join(" " if ch == self.s[0] else ch for ch in b)
-        text = html.escape(text).replace(" ", "&nbsp;")
+        text = html.escape(b).replace(" ", "&nbsp;")
         return (f'<span style="font-family:\'Courier New\';'
                 f'color:{fill_color};">{text}</span>')
 
@@ -268,8 +332,10 @@ class animate:
 
         if progress is not None:
             if self.html_mode:
-                mid = [self.next1(progress, fill_color),
-                       self.next2(fill_color)]
+                mid = [
+                    self.next1(progress, fill_color),
+                    self.next2(fill_color)
+                ]
             else:
                 mid = [self.next1(progress), self.next2()]
         else:

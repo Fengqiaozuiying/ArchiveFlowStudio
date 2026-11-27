@@ -399,7 +399,15 @@ class TaskFilesTab(QWidget):
 
         item = QTreeWidgetItem(values)
         self._set_item_style(item, folder, module_names, colors)
+        self._set_module_tooltips(item, folder, module_names)
         self.tree.addTopLevelItem(item)
+
+    @staticmethod
+    def _set_module_tooltips(item: QTreeWidgetItem, folder,
+                             module_names: list):
+        for col_idx, (mod_name, _, _) in enumerate(module_names, start=3):
+            mod_info = folder.module_statuses.get(mod_name)
+            item.setToolTip(col_idx, mod_info.error_message if mod_info else "")
 
     # 模块状态 -> (背景 token, 前景 token)；背景为 None 表示只改文字色
     _CELL_STATUS_STYLE = {
@@ -511,6 +519,7 @@ class TaskFilesTab(QWidget):
                                                        state))
 
         self._set_item_style(item, folder, module_names)
+        self._set_module_tooltips(item, folder, module_names)
         self._update_stats()
 
         if folder.overall_status == FolderOverallStatus.RUNNING:

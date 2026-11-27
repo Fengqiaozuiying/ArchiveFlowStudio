@@ -54,14 +54,66 @@ class ModuleDependencyResolverTests(unittest.TestCase):
     def test_requires_complete_processing_from_preceding_module(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             folder = self._folder(temp_dir)
-            folder.set_module_status("previous", all_done=False)
+            folder.set_module_status("previous",
+                                     success=False,
+                                     all_done=False,
+                                     all_processed=False)
 
             skip, reason = self.resolver.should_skip(
                 folder, self.current,
                 {"require_completion_from": ["previous"]}, self.modules)
 
             self.assertTrue(skip)
-            self.assertIn("未全部完成", reason)
+            self.assertIn("符合条件的文件未处理", reason)
+
+    def test_completion_requirement_ignores_processing_result(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            folder.set_module_status("previous",
+                                     success=False,
+                                     all_done=False,
+                                     all_processed=True)
+
+            skip, reason = self.resolver.should_skip(
+                folder, self.current,
+                {"require_completion_from": ["previous"]}, self.modules)
+
+            self.assertFalse(skip)
+            self.assertEqual(reason, "")
+
+    def test_success_and_completion_requirements_are_independent(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            folder.set_module_status("previous",
+                                     success=False,
+                                     all_done=False,
+                                     all_processed=True)
+
+            skip, reason = self.resolver.should_skip(
+                folder, self.current, {
+                    "require_success_from": ["previous"],
+                    "require_completion_from": ["previous"],
+                }, self.modules)
+
+            self.assertTrue(skip)
+            self.assertIn("执行报错或中止", reason)
+
+    def test_completion_requirement_still_applies_after_success(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            folder.set_module_status("previous",
+                                     success=True,
+                                     all_done=False,
+                                     all_processed=False)
+
+            skip, reason = self.resolver.should_skip(
+                folder, self.current, {
+                    "require_success_from": ["previous"],
+                    "require_completion_from": ["previous"],
+                }, self.modules)
+
+            self.assertTrue(skip)
+            self.assertIn("符合条件的文件未处理", reason)
 
     def test_freshness_requirement_skips_when_timestamp_is_missing_or_stale(
             self):
@@ -72,7 +124,7 @@ class ModuleDependencyResolverTests(unittest.TestCase):
             skip, reason = self.resolver.should_skip(folder, self.current,
                                                      settings, self.modules)
             self.assertTrue(skip)
-            self.assertIn("未记录完成时间", reason)
+            self.assertIn("未记录结束时间", reason)
 
             with patch("src.core.archive_file_traversal.time.time",
                        return_value=100):
@@ -83,7 +135,38 @@ class ModuleDependencyResolverTests(unittest.TestCase):
                     folder, self.current, settings, self.modules)
 
             self.assertTrue(skip)
-            self.assertIn("文件夹有更新", reason)
+            self.assertIn("文件夹有变动", reason)
+
+    def test_freshness_check_is_independent_of_module_success(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            settings = {"require_freshness_from": ["previous"]}
+            with patch("src.core.archive_file_traversal.time.time",
+                       return_value=100):
+                folder.set_module_status("previous",
+                                         success=False,
+                                         all_done=False,
+                                         all_processed=True)
+            with patch("src.core.module_dependency_resolver.os.stat") as stat:
+                stat.return_value = SimpleNamespace(st_mtime=101)
+                skip, reason = self.resolver.should_skip(
+                    folder, self.current, settings, self.modules)
+
+            self.assertFalse(skip)
+            self.assertEqual(reason, "")
+
+    def test_freshness_check_skips_if_folder_stat_fails(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = self._folder(temp_dir)
+            folder.set_module_status("previous")
+            with patch("src.core.module_dependency_resolver.os.stat",
+                       side_effect=OSError("permission denied")):
+                skip, reason = self.resolver.should_skip(
+                    folder, self.current,
+                    {"require_freshness_from": ["previous"]}, self.modules)
+
+            self.assertTrue(skip)
+            self.assertIn("无法检查", reason)
 
 
 if __name__ == "__main__":

@@ -63,7 +63,6 @@ class ModuleContext:
         self._ani_started = True
         gui = self.backend == 'gui'
         self._ani = animate(gui, 40 if gui else 25, 16 if gui else 12)
-        self._ani.reset()
         self._ani_stop.clear()
         import threading as _threading
         self._ani_thread = _threading.Thread(target=self._ani_loop,
@@ -71,12 +70,13 @@ class ModuleContext:
         self._ani_thread.start()
 
     def _ani_loop(self):
-        ani = self._ani
         is_cli = self.backend == 'cli'
 
         flash = ""
         while not self._ani_stop.is_set():
-            output = self._build_frame(ani)
+            with self._tick_lock:
+                ani = self._ani
+                output = self._build_frame(ani) if ani is not None else None
             if output is None:
                 self._ani_stop.wait(0.15)
                 continue
@@ -94,8 +94,7 @@ class ModuleContext:
 
     def _build_frame(self, ani: animate) -> Optional[str]:
         """拼一帧完整字符串。tick_meta 为空返回 None (不输出)"""
-        with self._tick_lock:
-            meta = dict(self._tick_meta)
+        meta = dict(self._tick_meta)
         if not meta:
             return None
 
@@ -231,13 +230,14 @@ class ModuleContext:
 
     def tick_action(self, action: str, msg: str):
         """薄包装 — 等价于 tick(action=action, filename=msg),而且会重置计时状态"""
+        self._ensure_ani_running()
         if len(msg) > 25:
             msg = ".." + msg[-25:]
         with self._tick_lock:
             self._tick_meta['action'] = action
             self._tick_meta['filename'] = msg
-        self._ensure_ani_running()
-        self._ani.reset()
+            if self._ani is not None:
+                self._ani.reset()
 
     def tick_done(self):
         """停止动画线程, 清空 tick 元数据, 通知 GUI 动画结束"""

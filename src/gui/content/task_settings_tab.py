@@ -607,9 +607,9 @@ class TaskSettingsTab(QWidget):
                 table.setObjectName("precondition_table")
                 table.setHorizontalHeaderLabels([
                     self.tr("模块执行前置条件是以下模块 ->"),
-                    self.tr("必须成功完成"),
-                    self.tr("必须全部完成"),
-                    self.tr("完成新鲜度检查"),
+                    self.tr("全部匹配文件已处理"),
+                    self.tr("前置模块无错误"),
+                    self.tr("处理后无文件变动"),
                 ])
                 table.verticalHeader().setVisible(False)
                 table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -640,27 +640,32 @@ class TaskSettingsTab(QWidget):
                     cb_succ = SVGCheckBox()
                     cb_succ.setProperty("class", "dep_cb")
                     self._register_hint(
-                        cb_succ, self.tr("若 %1 执行失败则跳过本模块", pm.display_name))
-                    table.setCellWidget(i, 1, _center_widget(cb_succ))
+                        cb_succ,
+                        self.tr("若 %1 执行报错或中止则跳过本模块；因文件未达到时间阈值而正常跳过不视为失败",
+                                pm.display_name))
+                    table.setCellWidget(i, 2, _center_widget(cb_succ))
                     dep_success_map[pm.name] = cb_succ
 
                     cb_comp = SVGCheckBox()
                     cb_comp.setProperty("class", "dep_cb")
                     self._register_hint(
-                        cb_comp, self.tr("若 %1 未全部完成则跳过本模块", pm.display_name))
-                    table.setCellWidget(i, 2, _center_widget(cb_comp))
+                        cb_comp,
+                        self.tr("要求 %1 中所有符合匹配条件且达到时间阈值的文件均已尝试处理；处理结果不影响此条件",
+                                pm.display_name))
+                    table.setCellWidget(i, 1, _center_widget(cb_comp))
                     dep_completion_map[pm.name] = cb_comp
 
                     cb_fresh = SVGCheckBox()
                     cb_fresh.setProperty("class", "dep_cb")
                     self._register_hint(
                         cb_fresh,
-                        self.tr("若 %1 完成后有新文件变更则跳过本模块", pm.display_name))
+                        self.tr("若 %1 执行结束后文件夹有新增或变更则跳过本模块",
+                                pm.display_name))
                     table.setCellWidget(i, 3, _center_widget(cb_fresh))
                     dep_freshness_map[pm.name] = cb_fresh
 
                     table_row_cbs.append(
-                        (pm.name, name_item, [cb_succ, cb_comp, cb_fresh]))
+                        (pm.name, name_item, [cb_comp, cb_succ, cb_fresh]))
 
                 table.resizeRowsToContents()
                 table.setProperty("_module_enabled", "true")

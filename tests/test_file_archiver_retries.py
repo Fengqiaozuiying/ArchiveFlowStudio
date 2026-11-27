@@ -1,0 +1,173 @@
+import logging
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from src.core.core_Modules.file_archiver import FileArchiver
+from src.core.module_context import ModuleContext
+
+
+class FileArchiverRetryTests(unittest.TestCase):
+
+    @staticmethod
+    def _archiver():
+        class DummyFolder:
+            relative_path = ["source"]
+            orig_path = "source"
+
+        context = ModuleContext(logging.getLogger(__name__), backend="gui")
+        with patch.object(FileArchiver, "_find_7zip", return_value=""):
+            return FileArchiver(DummyFolder(), [], "", context)
+
+    def test_safe_remove_retries_after_transient_os_error(self):
+        archiver = self._archiver()
+        original_remove = os.remove
+        attempts = 0
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "locked.txt"
+            path.write_text("data", encoding="utf-8")
+
+            def remove_once_then_succeed(target):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 1:
+                    raise PermissionError("file is locked")
+                return original_remove(target)
+
+            with patch(
+                    "src.core.core_Modules.file_archiver.os.remove",
+                    side_effect=remove_once_then_succeed) as remove, patch(
+                                     "src.core.core_Modules.file_archiver.time.sleep"
+                                 ), patch.object(archiver.ctx, "log"):
+                removed = archiver._safe_remove(
+                    str(path), max_retries=2, delay=0)
+
+            self.assertTrue(removed)
+            self.assertEqual(remove.call_count, 2)
+            self.assertFalse(path.exists())
+
+    def test_safe_rename_retries_after_transient_os_error(self):
+        archiver = self._archiver()
+        original_rename = os.rename
+        attempts = 0
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "source"
+            target = Path(temp_dir) / "target"
+            source.write_text("data", encoding="utf-8")
+
+            def rename_once_then_succeed(src, dst):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 1:
+                    raise PermissionError("file is locked")
+                return original_rename(src, dst)
+
+            with patch(
+                    "src.core.core_Modules.file_archiver.os.rename",
+                    side_effect=rename_once_then_succeed) as rename, patch(
+                                     "src.core.core_Modules.file_archiver.time.sleep"
+                                 ), patch.object(archiver.ctx, "log"):
+                renamed = archiver._safe_rename(
+                    str(source), str(target), max_retries=2, delay=0)
+
+            self.assertTrue(renamed)
+            self.assertEqual(rename.call_count, 2)
+            self.assertFalse(source.exists())
+            self.assertEqual(target.read_text(encoding="utf-8"), "data")
+
+    def test_merge_retries_replace_and_move_operations(self):
+        archiver = self._archiver()
+        original_replace = os.replace
+        original_move = shutil.move
+        replace_attempts = 0
+        move_attempts = 0
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "source"
+            target = Path(temp_dir) / "target"
+            source.mkdir()
+            target.mkdir()
+            (source / "replace.txt").write_text("new", encoding="utf-8")
+            (source / "move.txt").write_text("moved", encoding="utf-8")
+            (target / "replace.txt").write_text("old", encoding="utf-8")
+
+            def replace_once_then_succeed(src, dst):
+                nonlocal replace_attempts
+                replace_attempts += 1
+                if replace_attempts == 1:
+                    raise PermissionError("file is locked")
+                return original_replace(src, dst)
+
+            def move_once_then_succeed(src, dst):
+                nonlocal move_attempts
+                move_attempts += 1
+                if move_attempts == 1:
+                    raise PermissionError("file is locked")
+                return original_move(src, dst)
+
+            with patch(
+                    "src.core.core_Modules.file_archiver.os.replace",
+                    side_effect=replace_once_then_succeed) as replace, patch(
+                                     "src.core.core_Modules.file_archiver.shutil.move",
+                                     side_effect=move_once_then_succeed) as move, patch(
+                                         "src.core.core_Modules.file_archiver.time.sleep"
+                                     ), patch.object(archiver.ctx, "log"):
+                merged = archiver._merge_folders(
+                    str(source), str(target))
+
+            self.assertTrue(merged)
+            self.assertEqual(replace.call_count, 2)
+            self.assertEqual(move.call_count, 2)
+            self.assertFalse((source / "replace.txt").exists())
+            self.assertFalse((source / "move.txt").exists())
+            self.assertEqual((target / "replace.txt").read_text(
+                encoding="utf-8"), "new")
+            self.assertEqual((target / "move.txt").read_text(
+                encoding="utf-8"), "moved")
+
+    def test_directory_move_resumes_after_partial_cross_volume_move(self):
+        archiver = self._archiver()
+        original_move = shutil.move
+        first_attempt = True
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "source"
+            target = Path(temp_dir) / "target"
+            source.mkdir()
+            (source / "first.txt").write_text("first", encoding="utf-8")
+            (source / "second.txt").write_text("second", encoding="utf-8")
+
+            def partially_move_then_fail(src, dst):
+                nonlocal first_attempt
+                if first_attempt and Path(src) == source:
+                    first_attempt = False
+                    Path(dst).mkdir()
+                    (Path(dst) / "first.txt").write_text(
+                        "partial", encoding="utf-8")
+                    raise PermissionError("temporary copy failure")
+                return original_move(src, dst)
+
+            with patch(
+                    "src.core.core_Modules.file_archiver.shutil.move",
+                    side_effect=partially_move_then_fail) as move, patch(
+                        "src.core.core_Modules.file_archiver.time.sleep"
+                    ), patch.object(archiver.ctx, "log"):
+                moved = archiver._safe_move(
+                    str(source), str(target), max_retries=2, delay=0)
+
+            self.assertTrue(moved)
+            self.assertEqual(move.call_count, 2)
+            self.assertFalse(source.exists())
+            self.assertEqual((target / "first.txt").read_text(
+                encoding="utf-8"), "first")
+            self.assertEqual((target / "second.txt").read_text(
+                encoding="utf-8"), "second")
+
+
+if __name__ == "__main__":
+    unittest.main()

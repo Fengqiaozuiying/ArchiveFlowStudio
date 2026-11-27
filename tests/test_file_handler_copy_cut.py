@@ -122,6 +122,37 @@ class FileHandlerCopyCutTests(unittest.TestCase):
             self.assertEqual((copied, skipped), (6, 0))
             self.assertGreater(max_active, 1)
 
+    def test_time_threshold_skip_is_successful_but_not_fully_processed(self):
+        with tempfile.TemporaryDirectory() as source, \
+                tempfile.TemporaryDirectory() as target:
+            with open(os.path.join(source, "sample.txt"), "w") as file:
+                file.write("data")
+            handler = self._handler(source)
+            task = ("copy-task", "copy", 3600, [r".*"], target, {
+                "protocol": "local"
+            })
+
+            _copied, skipped, succeeded = handler.run([task], 0)
+
+            self.assertTrue(succeeded)
+            self.assertEqual(skipped, 1)
+            self.assertFalse(handler.all_processed)
+
+    def test_action_error_is_unsuccessful_but_fully_processed(self):
+        with tempfile.TemporaryDirectory() as source, \
+                tempfile.TemporaryDirectory() as target:
+            with open(os.path.join(source, "sample.txt"), "w") as file:
+                file.write("data")
+            handler = self._handler(source)
+
+            with patch.object(handler, "_fh_action", return_value=False):
+                _copied, skipped, succeeded = handler.run(
+                    [self._task("copy", target, protocol="local")], 0)
+
+            self.assertFalse(succeeded)
+            self.assertEqual(skipped, 1)
+            self.assertTrue(handler.all_processed)
+
     def test_sftp_requires_a_known_hosts_file(self):
         errors = paraCheck(
             MODULE,

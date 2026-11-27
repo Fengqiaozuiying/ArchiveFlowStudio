@@ -3,8 +3,8 @@
 <context>
     <name>ContentWidget</name>
     <message>
-        <location filename="../../gui/content/content_widget.py" line="113" />
-        <location filename="../../gui/content/content_widget.py" line="293" />
+        <location filename="../../gui/content/content_widget.py" line="118" />
+        <location filename="../../gui/content/content_widget.py" line="298" />
         <source>暂无任务
 
 请点击侧边栏顶部的"＋"按钮添加任务</source>
@@ -41,6 +41,14 @@ Click the "+" button at the top of the sidebar to add a task</translation>
         <location filename="../../gui/content/help_tab.py" line="465" />
         <source>操作文档</source>
         <translation>Documentation</translation>
+    </message>
+    <message>
+        <source>💡 关于模块前置条件</source>
+        <translation>💡 About module prerequisites</translation>
+    </message>
+    <message>
+        <source>前置条件可分别要求前置模块无错误、所有匹配且达到时间阈值的文件均已尝试处理（处理结果不影响此条件），或检查模块结束后文件夹是否有新增或变更。多个条件同时勾选时必须全部满足。</source>
+        <translation>Prerequisites can require the preceding module to finish without errors, every matching file that meets its time threshold to be attempted (regardless of outcome), or the folder to remain unchanged after the module finishes. All selected conditions must be met.</translation>
     </message>
     <message>
         <source>模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。</source>
@@ -121,26 +129,26 @@ Click the "+" button at the top of the sidebar to add a task</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../../main.py" line="321" />
+        <location filename="../../gui/application.py" line="151" />
         <source>程序已在运行</source>
         <translation>Already Running</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="322" />
+        <location filename="../../gui/application.py" line="152" />
         <source>检测到该软件正在运行。
 本程序不支持多开，请先关闭已运行的程序。</source>
         <translation>Another instance is already running.
 Multiple instances are not supported. Please close the running instance first.</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="330" />
+        <location filename="../../gui/application.py" line="160" />
         <source>无法创建单实例锁 (错误码: %1)。
 如果程序确实未运行，请尝试删除残留的锁文件或重启电脑。</source>
         <translation>Cannot create single-instance lock (error code: %1).
 If no instance is actually running, try deleting the residual lock file or restart your computer.</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="336" />
+        <location filename="../../gui/application.py" line="166" />
         <source>启动失败</source>
         <translation>Startup Failed</translation>
     </message>
@@ -148,48 +156,48 @@ If no instance is actually running, try deleting the residual lock file or resta
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../../gui/main_window.py" line="333" />
-        <location filename="../../gui/main_window.py" line="367" />
+        <location filename="../../gui/main_window.py" line="331" />
+        <location filename="../../gui/main_window.py" line="365" />
         <source>请保存当前任务后继续</source>
         <translation>Please save the current task first</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="347" />
+        <location filename="../../gui/main_window.py" line="345" />
         <source>就绪</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="506" />
+        <location filename="../../gui/main_window.py" line="504" />
         <source>任务 '%1' 已创建</source>
         <translation>Task '%1' created</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="688" />
+        <location filename="../../gui/main_window.py" line="689" />
         <source>任务 '%1' 已进入循环倒计时</source>
         <translation>Task '%1' entered loop countdown</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="692" />
+        <location filename="../../gui/main_window.py" line="693" />
         <source>任务 '%1' 无法启动循环</source>
         <translation>Task '%1' cannot start loop</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="703" />
+        <location filename="../../gui/main_window.py" line="704" />
         <source>单次任务 '%1' 已开始</source>
         <translation>One-time task '%1' started</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="523" />
+        <location filename="../../gui/main_window.py" line="524" />
         <source>任务 '%1': %2</source>
         <translation>Task '%1': %2</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="605" />
+        <location filename="../../gui/main_window.py" line="606" />
         <source>确认退出</source>
         <translation>Confirm Exit</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="606" />
+        <location filename="../../gui/main_window.py" line="607" />
         <source>还有 %1 个任务正在运行，
 关闭窗口不会停止这些任务。
 
@@ -200,74 +208,74 @@ Closing the window will not stop them.
 Are you sure you want to exit?</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="707" />
+        <location filename="../../gui/main_window.py" line="708" />
         <source>任务 '%1' 配置无效或无法启动</source>
         <translation>Task '%1' is misconfigured or cannot start</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="713" />
+        <location filename="../../gui/main_window.py" line="715" />
         <source>暂停请求已发出</source>
         <translation>Pause request issued</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="715" />
+        <location filename="../../gui/main_window.py" line="718" />
         <source>当前无法暂停</source>
         <translation>Cannot pause right now</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="720" />
+        <location filename="../../gui/main_window.py" line="725" />
         <source>任务已继续执行</source>
         <translation>Task resumed</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="722" />
+        <location filename="../../gui/main_window.py" line="728" />
         <source>当前无法继续</source>
         <translation>Cannot resume right now</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="727" />
+        <location filename="../../gui/main_window.py" line="735" />
         <source>已取消暂停, 任务继续运行</source>
         <translation>Pause cancelled, task continues</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="729" />
+        <location filename="../../gui/main_window.py" line="738" />
         <source>当前无法取消暂停</source>
         <translation>Cannot cancel pause right now</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="739" />
+        <location filename="../../gui/main_window.py" line="749" />
         <source>循环任务 '%1' 已停止</source>
         <translation>Loop task '%1' stopped</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="750" />
+        <location filename="../../gui/main_window.py" line="761" />
         <source>确认停止</source>
         <translation>Confirm Stop</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="751" />
+        <location filename="../../gui/main_window.py" line="762" />
         <source>确定要强制停止任务 '%1' 吗？
 当前模块将被立即中止。</source>
         <translation>Force stop task '%1'?
 Current module will be aborted immediately.</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="757" />
+        <location filename="../../gui/main_window.py" line="768" />
         <source>正在停止任务...</source>
         <translation>Stopping task...</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="759" />
+        <location filename="../../gui/main_window.py" line="771" />
         <source>任务当前无法停止</source>
         <translation>Task cannot be stopped right now</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="1026" />
+        <location filename="../../gui/main_window.py" line="1039" />
         <source>接收监听已启动，端口 %1</source>
         <translation>Listening for shared data on port %1</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="1030" />
+        <location filename="../../gui/main_window.py" line="1043" />
         <source>监听端口 %1 已启动；请设置共享口令以接收数据</source>
         <translation>Listening on port %1; set a shared password to receive data</translation>
     </message>
@@ -276,57 +284,57 @@ Current module will be aborted immediately.</translation>
     <name>MessageDialog</name>
     <message>
         <location filename="../../gui/dialogs/message_dialog.py" line="105" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="306" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="305" />
         <source>详细信息:</source>
         <translation>Details:</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="140" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="302" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="139" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="301" />
         <source>确定</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="145" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="303" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="144" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="302" />
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="151" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="304" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="150" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="303" />
         <source>是</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="157" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="305" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="156" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="304" />
         <source>否</source>
         <translation>No</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="235" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="242" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="234" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="241" />
         <source>提示</source>
         <translation>Hint</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="236" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="235" />
         <source>警告</source>
         <translation>Warning</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="237" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="236" />
         <source>错误</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="238" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="237" />
         <source>询问</source>
         <translation>Question</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="239" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="238" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
@@ -334,37 +342,37 @@ Current module will be aborted immediately.</translation>
 <context>
     <name>ModuleDefaultsPage</name>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="735" />
+        <location filename="../../gui/content/modules_tab.py" line="734" />
         <source>模块默认配置</source>
         <translation>Module Default Config</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="739" />
+        <location filename="../../gui/content/modules_tab.py" line="738" />
         <source>以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。</source>
         <translation>Default configurations for loaded modules below. These values are auto-loaded when creating new tasks. Click Save to apply changes.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="759" />
+        <location filename="../../gui/content/modules_tab.py" line="758" />
         <source>保存默认配置</source>
         <translation>Save Default Config</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="781" />
+        <location filename="../../gui/content/modules_tab.py" line="780" />
         <source>暂无已加载模块，请先在「编辑模块」页添加。</source>
         <translation>No modules loaded yet. Please add modules on the "Edit Modules" page first.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="874" />
+        <location filename="../../gui/content/modules_tab.py" line="873" />
         <source>保存模块默认配置需要身份验证。</source>
         <translation>Authentication required to save module default config.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="897" />
+        <location filename="../../gui/content/modules_tab.py" line="896" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="898" />
+        <location filename="../../gui/content/modules_tab.py" line="897" />
         <source>已保存 %1 个模块的默认配置。</source>
         <translation>Saved default config for %1 module(s).</translation>
     </message>
@@ -387,79 +395,79 @@ Current module will be aborted immediately.</translation>
         <translation>Module Info</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="280" />
+        <location filename="../../gui/content/modules_tab.py" line="279" />
         <source>已加载（执行顺序）</source>
         <translation>Loaded (execution order)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="389" />
+        <location filename="../../gui/content/modules_tab.py" line="388" />
         <source>选中左侧的模块查看详情</source>
         <translation>Select a module on the left to view details</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="396" />
+        <location filename="../../gui/content/modules_tab.py" line="395" />
         <source>名称: %1</source>
         <translation>Name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="397" />
+        <location filename="../../gui/content/modules_tab.py" line="396" />
         <source>显示名: %1</source>
         <translation>Display name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="398" />
+        <location filename="../../gui/content/modules_tab.py" line="397" />
         <source>版本: v%1</source>
         <translation>Version: v%1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="400" />
+        <location filename="../../gui/content/modules_tab.py" line="399" />
         <source>作者: %1</source>
         <translation>Author: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="406" />
+        <location filename="../../gui/content/modules_tab.py" line="405" />
         <source>★ 用户安装模块</source>
         <translation>★ User-installed module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="408" />
+        <location filename="../../gui/content/modules_tab.py" line="407" />
         <source>安装时间: %1</source>
         <translation>Installed: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="479" />
+        <location filename="../../gui/content/modules_tab.py" line="478" />
         <source>保存模块设置需要身份验证。</source>
         <translation>Authentication required to save module settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="488" />
-        <location filename="../../gui/content/modules_tab.py" line="677" />
-        <location filename="../../gui/content/modules_tab.py" line="681" />
+        <location filename="../../gui/content/modules_tab.py" line="487" />
+        <location filename="../../gui/content/modules_tab.py" line="676" />
+        <location filename="../../gui/content/modules_tab.py" line="680" />
         <source>提示</source>
         <translation>Hint</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="488" />
+        <location filename="../../gui/content/modules_tab.py" line="487" />
         <source>模块设置未变更。</source>
         <translation>Module settings unchanged.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="501" />
+        <location filename="../../gui/content/modules_tab.py" line="500" />
         <source>无法保存</source>
         <translation>Cannot Save</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="502" />
+        <location filename="../../gui/content/modules_tab.py" line="501" />
         <source>存在正在运行或倒计时中的任务，请先停止所有任务后再保存模块设置。</source>
         <translation>There are running or countdown tasks. Please stop all tasks before saving module settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="512" />
+        <location filename="../../gui/content/modules_tab.py" line="511" />
         <source>确认移除模块</source>
         <translation>Confirm Remove Module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="514" />
+        <location filename="../../gui/content/modules_tab.py" line="513" />
         <source>以下模块将被移除：
   %1
 
@@ -474,50 +482,50 @@ This will remove the module config from all tasks and cannot be undone even by r
 Continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="524" />
+        <location filename="../../gui/content/modules_tab.py" line="523" />
         <source>再次确认</source>
         <translation>Please Confirm Again</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="525" />
+        <location filename="../../gui/content/modules_tab.py" line="524" />
         <source>移除后该模块的配置将永久丢失。
 确定要继续吗？</source>
         <translation>The module config will be permanently lost after removal.
 Are you sure you want to continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="536" />
-        <location filename="../../gui/content/modules_tab.py" line="695" />
+        <location filename="../../gui/content/modules_tab.py" line="535" />
+        <location filename="../../gui/content/modules_tab.py" line="694" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="537" />
+        <location filename="../../gui/content/modules_tab.py" line="536" />
         <source>模块设置已保存，新的配置将在下次打开任务设置时生效。</source>
         <translation>Module settings saved. The new config will take effect the next time you open task settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="609" />
+        <location filename="../../gui/content/modules_tab.py" line="608" />
         <source>安装模块需要身份验证。</source>
         <translation>Authentication required to install module.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="615" />
+        <location filename="../../gui/content/modules_tab.py" line="614" />
         <source>选择模块安装包</source>
         <translation>Select Module Package</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="616" />
+        <location filename="../../gui/content/modules_tab.py" line="615" />
         <source>模块安装包 (*.ygtpkg);;所有文件 (*)</source>
         <translation>Module Install Package (*.ygtpkg);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="622" />
+        <location filename="../../gui/content/modules_tab.py" line="621" />
         <source>信任插件代码</source>
         <translation>Trust Plugin Code</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="624" />
+        <location filename="../../gui/content/modules_tab.py" line="623" />
         <source>该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。
 
 请仅安装来自可信来源的模块。是否继续？</source>
@@ -526,17 +534,17 @@ Are you sure you want to continue?</translation>
 Install modules only from sources you trust. Continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="653" />
+        <location filename="../../gui/content/modules_tab.py" line="652" />
         <source>安装成功</source>
         <translation>Installation successful</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="660" />
+        <location filename="../../gui/content/modules_tab.py" line="659" />
         <source>安装失败</source>
         <translation>Installation failed</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="652" />
+        <location filename="../../gui/content/modules_tab.py" line="651" />
         <source>安装成功。</source>
         <translation>Installation successful.</translation>
     </message>
@@ -551,42 +559,42 @@ Install modules only from sources you trust. Continue?</translation>
         <translation>Uninstall Module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="667" />
+        <location filename="../../gui/content/modules_tab.py" line="666" />
         <source>卸载模块需要身份验证。</source>
         <translation>Authentication required to uninstall module.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="677" />
+        <location filename="../../gui/content/modules_tab.py" line="676" />
         <source>内置模块无法卸载。</source>
         <translation>Built-in modules cannot be uninstalled.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="682" />
+        <location filename="../../gui/content/modules_tab.py" line="681" />
         <source>该模块当前已加载，请先移除以卸载。</source>
         <translation>This module is currently loaded. Please remove it from the loaded list first.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="687" />
+        <location filename="../../gui/content/modules_tab.py" line="686" />
         <source>确认卸载</source>
         <translation>Confirm Uninstall</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="688" />
+        <location filename="../../gui/content/modules_tab.py" line="687" />
         <source>确定要卸载模块「%1」吗？此操作不可恢复。</source>
         <translation>Uninstall module "%1"? This action cannot be undone.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="695" />
+        <location filename="../../gui/content/modules_tab.py" line="694" />
         <source>模块已卸载。</source>
         <translation>Module uninstalled.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="702" />
+        <location filename="../../gui/content/modules_tab.py" line="701" />
         <source>失败</source>
         <translation>Failed</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="702" />
+        <location filename="../../gui/content/modules_tab.py" line="701" />
         <source>卸载失败。</source>
         <translation>Uninstall failed.</translation>
     </message>
@@ -863,362 +871,362 @@ Install modules only from sources you trust. Continue?</translation>
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="83" />
-        <location filename="../../gui/content/settings_tab.py" line="155" />
-        <location filename="../../gui/content/settings_tab.py" line="840" />
+        <location filename="../../gui/content/settings_tab.py" line="92" />
+        <location filename="../../gui/content/settings_tab.py" line="164" />
+        <location filename="../../gui/content/settings_tab.py" line="827" />
         <source>将鼠标悬停在设置项上方以获取提示</source>
         <translation>Hover over settings for hints</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="172" />
-        <location filename="../../gui/content/settings_tab.py" line="841" />
+        <location filename="../../gui/content/settings_tab.py" line="181" />
+        <location filename="../../gui/content/settings_tab.py" line="828" />
         <source>保存设置</source>
         <translation>Save Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="192" />
-        <location filename="../../gui/content/settings_tab.py" line="844" />
+        <location filename="../../gui/content/settings_tab.py" line="201" />
+        <location filename="../../gui/content/settings_tab.py" line="831" />
         <source>主题设置</source>
         <translation>Theme Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="199" />
-        <location filename="../../gui/content/settings_tab.py" line="845" />
+        <location filename="../../gui/content/settings_tab.py" line="208" />
+        <location filename="../../gui/content/settings_tab.py" line="832" />
         <source>主题模式:</source>
         <translation>Theme mode:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="203" />
-        <location filename="../../gui/content/settings_tab.py" line="211" />
+        <location filename="../../gui/content/settings_tab.py" line="212" />
+        <location filename="../../gui/content/settings_tab.py" line="220" />
         <source>选择界面主题样式。跟随系统会自动读取 Windows 当前的浅色/深色设置。</source>
         <translation>Select the interface theme. Follow System reads the current Windows light/dark setting automatically.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="213" />
-        <location filename="../../gui/content/settings_tab.py" line="846" />
+        <location filename="../../gui/content/settings_tab.py" line="222" />
+        <location filename="../../gui/content/settings_tab.py" line="833" />
         <source>主题颜色:</source>
         <translation>Theme color:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="216" />
-        <location filename="../../gui/content/settings_tab.py" line="224" />
+        <location filename="../../gui/content/settings_tab.py" line="225" />
+        <location filename="../../gui/content/settings_tab.py" line="233" />
         <source>选择强调色；选择“无”时使用标准浅色或深色配色。</source>
         <translation>Choose an accent color, or use the standard light/dark palette with None.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="227" />
-        <location filename="../../gui/content/settings_tab.py" line="851" />
+        <location filename="../../gui/content/settings_tab.py" line="236" />
+        <location filename="../../gui/content/settings_tab.py" line="838" />
         <source>侧边栏显示 GIF Logo</source>
         <translation>Show GIF logo in sidebar</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="232" />
+        <location filename="../../gui/content/settings_tab.py" line="241" />
         <source>勾选后主窗口侧边栏右下角将显示 Yingest 品牌 GIF Logo。悬浮窗口的 Logo 始终显示。</source>
         <translation>When enabled, the Yingest brand GIF logo will appear at the bottom-right of the main window sidebar. The floating window logo is always shown.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="238" />
+        <location filename="../../gui/content/settings_tab.py" line="247" />
         <source>跟随系统</source>
         <translation>Follow System</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="239" />
+        <location filename="../../gui/content/settings_tab.py" line="248" />
         <source>浅色 (Light)</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="240" />
+        <location filename="../../gui/content/settings_tab.py" line="249" />
         <source>深色 (Dark)</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="245" />
+        <location filename="../../gui/content/settings_tab.py" line="254" />
         <source>无</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="246" />
+        <location filename="../../gui/content/settings_tab.py" line="255" />
         <source>绛红</source>
         <translation>Garnet</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="247" />
+        <location filename="../../gui/content/settings_tab.py" line="256" />
         <source>珊瑚</source>
         <translation>Coral</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="248" />
+        <location filename="../../gui/content/settings_tab.py" line="257" />
         <source>琥珀</source>
         <translation>Amber</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="249" />
+        <location filename="../../gui/content/settings_tab.py" line="258" />
         <source>苔绿</source>
         <translation>Moss</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="250" />
+        <location filename="../../gui/content/settings_tab.py" line="259" />
         <source>青岚</source>
         <translation>Ying</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="280" />
-        <location filename="../../gui/content/settings_tab.py" line="853" />
-        <location filename="../../gui/content/settings_tab.py" line="887" />
+        <location filename="../../gui/content/settings_tab.py" line="281" />
+        <location filename="../../gui/content/settings_tab.py" line="840" />
+        <location filename="../../gui/content/settings_tab.py" line="874" />
         <source>启动设置</source>
         <translation>Startup Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="287" />
-        <location filename="../../gui/content/settings_tab.py" line="854" />
+        <location filename="../../gui/content/settings_tab.py" line="288" />
+        <location filename="../../gui/content/settings_tab.py" line="841" />
         <source>打开软件时进入:</source>
         <translation>Open at startup:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="291" />
-        <location filename="../../gui/content/settings_tab.py" line="307" />
+        <location filename="../../gui/content/settings_tab.py" line="292" />
+        <location filename="../../gui/content/settings_tab.py" line="308" />
         <source>决定软件启动时默认打开哪个页面。选择「上次打开的页面」会自动记住并恢复上一次关闭前停留的页面。</source>
         <translation>Decides which page opens by default at startup. "Last opened page" automatically remembers and restores the page you were on before closing.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="295" />
-        <location filename="../../gui/content/settings_tab.py" line="855" />
+        <location filename="../../gui/content/settings_tab.py" line="296" />
+        <location filename="../../gui/content/settings_tab.py" line="842" />
         <source>上次打开的页面</source>
         <translation>Last opened page</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="296" />
-        <location filename="../../gui/content/settings_tab.py" line="856" />
+        <location filename="../../gui/content/settings_tab.py" line="297" />
+        <location filename="../../gui/content/settings_tab.py" line="843" />
         <source>主页 - 总览</source>
         <translation>Home - Overview</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="297" />
-        <location filename="../../gui/content/settings_tab.py" line="857" />
+        <location filename="../../gui/content/settings_tab.py" line="298" />
+        <location filename="../../gui/content/settings_tab.py" line="844" />
         <source>主页 - 统计</source>
         <translation>Home - Statistics</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="298" />
-        <location filename="../../gui/content/settings_tab.py" line="858" />
+        <location filename="../../gui/content/settings_tab.py" line="299" />
+        <location filename="../../gui/content/settings_tab.py" line="845" />
         <source>信息 - 关于</source>
         <translation>Info - About</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="299" />
-        <location filename="../../gui/content/settings_tab.py" line="859" />
+        <location filename="../../gui/content/settings_tab.py" line="300" />
+        <location filename="../../gui/content/settings_tab.py" line="846" />
         <source>信息 - 帮助</source>
         <translation>Info - Help</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="300" />
-        <location filename="../../gui/content/settings_tab.py" line="860" />
+        <location filename="../../gui/content/settings_tab.py" line="301" />
+        <location filename="../../gui/content/settings_tab.py" line="847" />
         <source>任务界面</source>
         <translation>Tasks page</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="301" />
-        <location filename="../../gui/content/settings_tab.py" line="861" />
+        <location filename="../../gui/content/settings_tab.py" line="302" />
+        <location filename="../../gui/content/settings_tab.py" line="848" />
         <source>模组界面</source>
         <translation>Modules page</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="302" />
-        <location filename="../../gui/content/settings_tab.py" line="862" />
+        <location filename="../../gui/content/settings_tab.py" line="303" />
+        <location filename="../../gui/content/settings_tab.py" line="849" />
         <source>设置界面</source>
         <translation>Settings page</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="309" />
-        <location filename="../../gui/content/settings_tab.py" line="863" />
-        <location filename="../../gui/content/settings_tab.py" line="888" />
+        <location filename="../../gui/content/settings_tab.py" line="310" />
+        <location filename="../../gui/content/settings_tab.py" line="850" />
+        <location filename="../../gui/content/settings_tab.py" line="875" />
         <source>关闭按钮最小化到系统托盘</source>
         <translation>Minimize to system tray on close</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="313" />
+        <location filename="../../gui/content/settings_tab.py" line="314" />
         <source>勾选后点击窗口关闭按钮只会隐藏界面，软件继续在托盘后台运行。托盘右键菜单可随时打开主窗口或完全退出。</source>
         <translation>When enabled, clicking the window close button only hides the window; the app continues running in the tray. Right-click the tray icon to open the main window or fully exit.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="316" />
-        <location filename="../../gui/content/settings_tab.py" line="889" />
+        <location filename="../../gui/content/settings_tab.py" line="317" />
+        <location filename="../../gui/content/settings_tab.py" line="876" />
         <source>打开软件后最小化到系统托盘</source>
         <translation>Minimize to system tray on startup</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="320" />
+        <location filename="../../gui/content/settings_tab.py" line="321" />
         <source>勾选后启动软件时主窗口不会显示，直接最小化到系统托盘后台运行。托盘右键菜单或双击托盘图标可随时打开主窗口。</source>
         <translation>When enabled, the main window will not appear on startup; the app minimizes directly to the system tray. Right-click or double-click the tray icon to open the main window.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="323" />
-        <location filename="../../gui/content/settings_tab.py" line="890" />
+        <location filename="../../gui/content/settings_tab.py" line="324" />
+        <location filename="../../gui/content/settings_tab.py" line="877" />
         <source>打开软件后自动打开悬浮窗口</source>
         <translation>Open floating window automatically on startup</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="327" />
+        <location filename="../../gui/content/settings_tab.py" line="328" />
         <source>勾选后启动软件时自动显示悬浮窗口（系统仪表盘），无需手动点击标题栏的悬浮窗按钮。</source>
         <translation>When enabled, the floating window (system dashboard) opens automatically on startup without needing to click the floating window button on the title bar.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="329" />
-        <location filename="../../gui/content/settings_tab.py" line="891" />
+        <location filename="../../gui/content/settings_tab.py" line="330" />
+        <location filename="../../gui/content/settings_tab.py" line="878" />
         <source>开机自动启动软件</source>
         <translation>Auto-start software on boot</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="334" />
+        <location filename="../../gui/content/settings_tab.py" line="335" />
         <source>勾选后 Windows 开机时将自动启动本软件（最小化到后台）。保存设置后生效，不需要管理员权限。</source>
         <translation>When enabled, this software will auto-start at Windows boot (minimized to background). Takes effect after saving. No admin privileges needed.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="339" />
-        <location filename="../../gui/content/settings_tab.py" line="865" />
+        <location filename="../../gui/content/settings_tab.py" line="340" />
+        <location filename="../../gui/content/settings_tab.py" line="852" />
         <source>语言设置</source>
         <translation>Language Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="346" />
-        <location filename="../../gui/content/settings_tab.py" line="866" />
+        <location filename="../../gui/content/settings_tab.py" line="347" />
+        <location filename="../../gui/content/settings_tab.py" line="853" />
         <source>界面语言:</source>
         <translation>Interface language:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="349" />
-        <location filename="../../gui/content/settings_tab.py" line="358" />
+        <location filename="../../gui/content/settings_tab.py" line="350" />
+        <location filename="../../gui/content/settings_tab.py" line="359" />
         <source>选择界面语言后，点击保存设置以应用。</source>
         <translation>Choose an interface language, then click Save Settings to apply it.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="353" />
-        <location filename="../../gui/content/settings_tab.py" line="867" />
+        <location filename="../../gui/content/settings_tab.py" line="354" />
+        <location filename="../../gui/content/settings_tab.py" line="854" />
         <source>中文 (zh_cn)</source>
         <translation>中文 (zh_cn)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="354" />
-        <location filename="../../gui/content/settings_tab.py" line="868" />
+        <location filename="../../gui/content/settings_tab.py" line="355" />
+        <location filename="../../gui/content/settings_tab.py" line="855" />
         <source>English (en_us)</source>
         <translation>English (en_us)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="363" />
-        <location filename="../../gui/content/settings_tab.py" line="870" />
+        <location filename="../../gui/content/settings_tab.py" line="364" />
+        <location filename="../../gui/content/settings_tab.py" line="857" />
         <source>全局定时设置</source>
         <translation>Global Schedule Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="393" />
-        <location filename="../../gui/content/settings_tab.py" line="875" />
+        <location filename="../../gui/content/settings_tab.py" line="394" />
+        <location filename="../../gui/content/settings_tab.py" line="862" />
         <source>同时运行的任务数量:</source>
         <translation>Max concurrent tasks:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="397" />
-        <location filename="../../gui/content/settings_tab.py" line="404" />
+        <location filename="../../gui/content/settings_tab.py" line="398" />
+        <location filename="../../gui/content/settings_tab.py" line="405" />
         <source>允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。</source>
         <translation>Number of tasks allowed to run in parallel. New tasks beyond this limit will enter a queue and run automatically after previous ones finish. Default: 1 (serial execution).</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="424" />
-        <location filename="../../gui/content/settings_tab.py" line="432" />
+        <location filename="../../gui/content/settings_tab.py" line="425" />
+        <location filename="../../gui/content/settings_tab.py" line="433" />
         <source>运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。</source>
         <translation>Automatically deletes the oldest entries when the log exceeds max lines to prevent unbounded growth. Range: 50 ~ 50000 lines.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="681" />
+        <location filename="../../gui/content/settings_tab.py" line="686" />
         <source>设置文件格式无效。</source>
         <translation>The settings file format is invalid.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="484" />
-        <location filename="../../gui/content/settings_tab.py" line="880" />
+        <location filename="../../gui/content/settings_tab.py" line="485" />
+        <location filename="../../gui/content/settings_tab.py" line="867" />
         <source>高级设置</source>
         <translation>Advanced</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="370" />
-        <location filename="../../gui/content/settings_tab.py" line="871" />
+        <location filename="../../gui/content/settings_tab.py" line="371" />
+        <location filename="../../gui/content/settings_tab.py" line="858" />
         <source>全局定时时间 (秒):</source>
         <translation>Global schedule (seconds):</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="374" />
-        <location filename="../../gui/content/settings_tab.py" line="381" />
+        <location filename="../../gui/content/settings_tab.py" line="375" />
+        <location filename="../../gui/content/settings_tab.py" line="382" />
         <source>此时间作为全局默认值，每个任务可在自身设置中勾选"使用全局设置"来引用此处的时间。范围 60 ~ 86400 秒。</source>
         <translation>This is the global default. Each task can check "Use global settings" in its own settings to reference this value. Range: 60 ~ 86400 seconds.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="386" />
-        <location filename="../../gui/content/settings_tab.py" line="874" />
-        <location filename="../../gui/content/settings_tab.py" line="893" />
+        <location filename="../../gui/content/settings_tab.py" line="387" />
+        <location filename="../../gui/content/settings_tab.py" line="861" />
+        <location filename="../../gui/content/settings_tab.py" line="880" />
         <source>任务管理</source>
         <translation>Task Management</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="406" />
-        <location filename="../../gui/content/settings_tab.py" line="876" />
+        <location filename="../../gui/content/settings_tab.py" line="407" />
+        <location filename="../../gui/content/settings_tab.py" line="863" />
         <source>文件列表留存上限:</source>
         <translation>File list retention limit:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="410" />
-        <location filename="../../gui/content/settings_tab.py" line="418" />
+        <location filename="../../gui/content/settings_tab.py" line="411" />
+        <location filename="../../gui/content/settings_tab.py" line="419" />
         <source>超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。</source>
         <translation>Auto-clean oldest completed tasks beyond this limit; each task's folder list is also trimmed to this limit at each run start. 0 means unlimited.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="414" />
-        <location filename="../../gui/content/settings_tab.py" line="877" />
+        <location filename="../../gui/content/settings_tab.py" line="415" />
+        <location filename="../../gui/content/settings_tab.py" line="864" />
         <source>0 = 不限制</source>
         <translation>0 = unlimited</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="420" />
-        <location filename="../../gui/content/settings_tab.py" line="878" />
+        <location filename="../../gui/content/settings_tab.py" line="421" />
+        <location filename="../../gui/content/settings_tab.py" line="865" />
         <source>运行日志最大行数:</source>
         <translation>Max log lines:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="148" />
-        <location filename="../../gui/content/settings_tab.py" line="842" />
+        <location filename="../../gui/content/settings_tab.py" line="157" />
+        <location filename="../../gui/content/settings_tab.py" line="829" />
         <source>提示</source>
         <translation>Hint</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="434" />
-        <location filename="../../gui/content/settings_tab.py" line="894" />
+        <location filename="../../gui/content/settings_tab.py" line="435" />
+        <location filename="../../gui/content/settings_tab.py" line="881" />
         <source>日志保存目录:</source>
         <translation>Log save directory:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="438" />
-        <location filename="../../gui/content/settings_tab.py" line="472" />
+        <location filename="../../gui/content/settings_tab.py" line="439" />
+        <location filename="../../gui/content/settings_tab.py" line="473" />
         <source>指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。
 留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。</source>
         <translation>Specifies where all runtime logs are saved (global + per-task). Leave empty to use the Logs/ folder next to the app. Takes effect immediately.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="443" />
-        <location filename="../../gui/content/settings_tab.py" line="895" />
+        <location filename="../../gui/content/settings_tab.py" line="444" />
+        <location filename="../../gui/content/settings_tab.py" line="882" />
         <source>默认（软件同目录 Logs/）</source>
         <translation>Default (Logs/ next to app)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="478" />
+        <location filename="../../gui/content/settings_tab.py" line="479" />
         <source>选择日志保存目录</source>
         <translation>Select Log Save Directory</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="491" />
-        <location filename="../../gui/content/settings_tab.py" line="881" />
+        <location filename="../../gui/content/settings_tab.py" line="492" />
+        <location filename="../../gui/content/settings_tab.py" line="868" />
         <source>启用 Debug 模式 (记录用户操作到日志)</source>
         <translation>Enable Debug mode (log user operations to file)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="496" />
+        <location filename="../../gui/content/settings_tab.py" line="497" />
         <source>开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。
 
 用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。</source>
@@ -1227,13 +1235,13 @@ Install modules only from sources you trust. Continue?</translation>
 Used to track app behavior for troubleshooting. Takes effect immediately after saving, no restart needed.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="499" />
-        <location filename="../../gui/content/settings_tab.py" line="882" />
+        <location filename="../../gui/content/settings_tab.py" line="500" />
+        <location filename="../../gui/content/settings_tab.py" line="869" />
         <source>启用密码管控 (所有保存操作需输入密码)</source>
         <translation>Enable password protection (password required for all save operations)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="504" />
+        <location filename="../../gui/content/settings_tab.py" line="505" />
         <source>启用密码管控后，所有涉及数据写入的操作（全局设置保存、任务保存、模块保存/安装/卸载等）都需要输入管理员密码。
 
 密码请询问管理员。保存设置后立即生效。</source>
@@ -1242,23 +1250,23 @@ Used to track app behavior for troubleshooting. Takes effect immediately after s
 Ask your administrator for the password. Takes effect immediately after saving.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="509" />
-        <location filename="../../gui/content/settings_tab.py" line="885" />
+        <location filename="../../gui/content/settings_tab.py" line="510" />
+        <location filename="../../gui/content/settings_tab.py" line="872" />
         <source>💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。</source>
         <translation>💡 Takes effect immediately on enable, stops recording immediately on disable. Logs are saved to the main log file in the app's Logs directory, marked with [OP] prefix.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="619" />
+        <location filename="../../gui/content/settings_tab.py" line="624" />
         <source>保存全局设置需要身份验证。</source>
         <translation>Authentication required to save global settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="728" />
+        <location filename="../../gui/content/settings_tab.py" line="715" />
         <source>应用主题</source>
         <translation>Apply Theme</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="729" />
+        <location filename="../../gui/content/settings_tab.py" line="716" />
         <source>主题切换可能耗时较长，是否立即生效？
 
 • 立即使用 — 应用新主题（可能卡顿几秒）
@@ -1269,30 +1277,30 @@ Ask your administrator for the password. Takes effect immediately after saving.<
 • Apply on Next Launch — Auto-apply on next startup</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="756" />
-        <location filename="../../gui/content/settings_tab.py" line="760" />
+        <location filename="../../gui/content/settings_tab.py" line="743" />
+        <location filename="../../gui/content/settings_tab.py" line="747" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="757" />
+        <location filename="../../gui/content/settings_tab.py" line="744" />
         <source>设置已保存
 主题将在下次启动时生效</source>
         <translation>Settings saved
 Theme will apply on next startup</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="760" />
+        <location filename="../../gui/content/settings_tab.py" line="747" />
         <source>设置已保存</source>
         <translation>Settings saved</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="763" />
+        <location filename="../../gui/content/settings_tab.py" line="750" />
         <source>错误</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="764" />
+        <location filename="../../gui/content/settings_tab.py" line="751" />
         <source>保存失败: %1</source>
         <translation>Failed to save: %1</translation>
     </message>
@@ -1566,7 +1574,7 @@ Theme will apply on next startup</translation>
 <context>
     <name>SplashScreen</name>
     <message>
-        <location filename="../../gui/splash_screen.py" line="173" />
+        <location filename="../../gui/splash_screen.py" line="164" />
         <source>Log Compression &amp; Cleanup Utility</source>
         <translation>Log Compression &amp; Cleanup Utility</translation>
     </message>
@@ -2320,32 +2328,32 @@ All running tasks will be stopped.</translation>
         <translation>Task resumed</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="156" />
+        <location filename="../../controllers/task_runner.py" line="167" />
         <source>任务启动中...</source>
         <translation>Task starting...</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="160" />
+        <location filename="../../controllers/task_runner.py" line="171" />
         <source>任务 [%1] 开始执行</source>
         <translation>Task [%1] started</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="340" />
+        <location filename="../../controllers/task_runner.py" line="350" />
         <source>当前模块完成, 任务暂停</source>
         <translation>Current module done, task paused</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="422" />
+        <location filename="../../controllers/task_runner.py" line="432" />
         <source>任务被强制中止</source>
         <translation>Task forcefully aborted</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="424" />
+        <location filename="../../controllers/task_runner.py" line="434" />
         <source>任务被用户强制中止</source>
         <translation>Task forcefully aborted by user</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="246" />
+        <location filename="../../controllers/task_runner.py" line="256" />
         <source>任务完成</source>
         <translation>Task completed</translation>
     </message>
@@ -2355,12 +2363,12 @@ All running tasks will be stopped.</translation>
         <translation>Warning: Cooperative stop timed out (%1s). Thread still alive. Status forcefully marked; thread will be cleaned up in background.</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="250" />
+        <location filename="../../controllers/task_runner.py" line="260" />
         <source>任务 [%1] 执行完成</source>
         <translation>Task [%1] completed</translation>
     </message>
     <message>
-        <location filename="../../controllers/task_runner.py" line="258" />
+        <location filename="../../controllers/task_runner.py" line="268" />
         <source>任务执行失败: %1</source>
         <translation>Task failed: %1</translation>
     </message>
@@ -2369,25 +2377,25 @@ All running tasks will be stopped.</translation>
     <name>TaskSettingsTab</name>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="114" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1689" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1695" />
         <source>机器模板:</source>
         <translation>Machine template:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1683" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1689" />
         <source>已跳转到: %1</source>
         <translation>Jumped to: %1</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="139" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1691" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1697" />
         <source>保存模板</source>
         <translation>Save Template</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="98" />
         <location filename="../../gui/content/task_settings_tab.py" line="235" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1700" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1706" />
         <source>将鼠标悬停在设置项或按钮上方以获取提示</source>
         <translation>Hover over settings or buttons for hints</translation>
     </message>
@@ -2399,7 +2407,7 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="131" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1690" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1696" />
         <source>载入</source>
         <translation>Load</translation>
     </message>
@@ -2415,13 +2423,13 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="228" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1699" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1705" />
         <source>提示</source>
         <translation>Hint</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="251" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1692" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1698" />
         <source>保存</source>
         <translation>Save</translation>
     </message>
@@ -2438,49 +2446,49 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="370" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1703" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1709" />
         <source>名称:</source>
         <translation>Name:</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="399" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1706" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1712" />
         <source>循环时间:</source>
         <translation>Loop interval:</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="413" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1707" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1713" />
         <source>使用全局设置</source>
         <translation>Use global settings</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="421" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1708" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1714" />
         <source>(秒)</source>
         <translation>(sec)</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="424" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1709" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1715" />
         <source>高级设置:</source>
         <translation>Advanced:</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="430" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1710" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1716" />
         <source>调试模式</source>
         <translation>Debug mode</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="431" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1711" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1717" />
         <source>启用详细的调试日志</source>
         <translation>Enable detailed debug logging</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="392" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1713" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1719" />
         <source>不限制</source>
         <translation>Unlimited</translation>
     </message>
@@ -2507,7 +2515,7 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="451" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1716" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1722" />
         <source>源文件夹路径 *:</source>
         <translation>Source folder path *:</translation>
     </message>
@@ -2519,15 +2527,15 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="458" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1717" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1723" />
         <source>选择需要处理的源文件夹</source>
         <translation>Select the source folder to process</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="464" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1076" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1718" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1751" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1081" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1724" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1757" />
         <source>浏览...</source>
         <translation>Browse...</translation>
     </message>
@@ -2538,7 +2546,7 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="472" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1719" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1725" />
         <source>文件索引深度:</source>
         <translation>File index depth:</translation>
     </message>
@@ -2550,13 +2558,13 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="486" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1720" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1726" />
         <source>(递归扫描子目录的最大层数)</source>
         <translation>(Max depth for recursive subdirectory scan)</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="498" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1723" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1729" />
         <source>以下为当前已注册的处理模块，每个模块可独立启用并配置。</source>
         <translation>Registered process modules below. Each can be enabled and configured independently.</translation>
     </message>
@@ -2567,7 +2575,7 @@ All running tasks will be stopped.</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="576" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1735" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1741" />
         <source>启用模块</source>
         <translation>Enable module</translation>
     </message>
@@ -2580,16 +2588,6 @@ All running tasks will be stopped.</translation>
         <location filename="../../gui/content/task_settings_tab.py" line="584" />
         <source>如果失败则：</source>
         <translation>On failure:</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="643" />
-        <source>若 %1 执行失败则跳过本模块</source>
-        <translation>Skip this module if %1 fails</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="650" />
-        <source>若 %1 未全部完成则跳过本模块</source>
-        <translation>Skip this module if %1 is not fully complete</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="589" />
@@ -2617,131 +2615,161 @@ All running tasks will be stopped.</translation>
         <translation>Module prerequisites:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1003" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1738" />
+        <location filename="../../gui/content/task_settings_tab.py" line="610" />
+        <source>全部匹配文件已处理</source>
+        <translation>All matching files processed</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="611" />
+        <source>前置模块无错误</source>
+        <translation>No errors in prerequisite module</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="612" />
+        <source>处理后无文件变动</source>
+        <translation>No folder changes afterward</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="644" />
+        <source>若 %1 执行报错或中止则跳过本模块；因文件未达到时间阈值而正常跳过不视为失败</source>
+        <translation>Skip this module if %1 errors or is aborted; files skipped because they have not met the time threshold do not count as a failure</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="653" />
+        <source>要求 %1 中所有符合匹配条件且达到时间阈值的文件均已尝试处理；处理结果不影响此条件</source>
+        <translation>Require every matching file in %1 that meets the time threshold to be attempted; the result does not affect this condition</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="662" />
+        <source>若 %1 执行结束后文件夹有新增或变更则跳过本模块</source>
+        <translation>Skip this module if the folder has new or changed files after %1 finishes</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/task_settings_tab.py" line="1008" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1744" />
         <source>清理空文件夹</source>
         <translation>Clean up empty folders</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1004" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1739" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1009" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1745" />
         <source>完成所有任务后清理空的文件夹</source>
         <translation>Clean empty folders after all tasks complete</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1008" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1013" />
         <source>所有模块执行完毕后，自动清理扫描过程中产生的空文件夹。常用于文件归档后清理遗留空目录。</source>
         <translation>After all modules finish, automatically clean empty folders produced during scanning. Often used to clean up empty directories left after archiving.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1011" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1740" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1016" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1746" />
         <source>清理空文件夹设置</source>
         <translation>Empty folder cleanup settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1017" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1741" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1022" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1747" />
         <source>清理深度:</source>
         <translation>Cleanup depth:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1021" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1029" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1026" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1034" />
         <source>清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。</source>
         <translation>Maximum upward recursion depth for empty folder cleanup. Must be less than or equal to the file index depth. Range: 1 ~ 10.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1031" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1742" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1036" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1748" />
         <source>文件夹黑名单 (跳过):</source>
         <translation>Folder blacklist (skip):</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1035" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1043" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1040" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1048" />
         <source>包含在黑名单中的文件夹将跳过清理。多个名称用英文逗号分隔，如 .git, cache, temp。</source>
         <translation>Folders in the blacklist will be skipped during cleanup. Multiple names separated by commas, e.g. .git, cache, temp.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1039" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1744" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1044" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1750" />
         <source>多个名称用逗号分隔, 如 .git, cache, temp</source>
         <translation>Comma-separated, e.g. .git, cache, temp</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1047" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1745" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1052" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1751" />
         <source>保存日志到文件</source>
         <translation>Save logs to file</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1048" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1746" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1053" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1752" />
         <source>勾选后任务日志将保存到指定路径</source>
         <translation>Task logs will be saved to the specified path</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1052" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1057" />
         <source>勾选后每次运行的完整日志将保存到文件，方便事后排查问题。日志文件名会自动带时间戳。</source>
         <translation>When checked, the full run log will be saved to a file for later troubleshooting. The log filename automatically includes a timestamp.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1055" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1747" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1060" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1753" />
         <source>日志保存设置</source>
         <translation>Log save settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1061" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1748" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1066" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1754" />
         <source>保存路径:</source>
         <translation>Save path:</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1065" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1074" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1070" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1079" />
         <source>日志文件的保存目录。留空则自动使用全局日志路径下的「任务名」子目录。</source>
         <translation>Directory where log files are saved. Leave empty to automatically use the "task name" subfolder under the global log path.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1069" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1750" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1074" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1756" />
         <source>留空使用默认路径 (全局log路径\任务名\)</source>
         <translation>Leave empty for default path (global log dir\task name\)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1083" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1088" />
         <source>打开文件夹选择对话框，自定义日志保存位置。</source>
         <translation>Opens a folder selection dialog to customize the log save location.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1203" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1209" />
         <source>✅ 设置已保存</source>
         <translation>✅ Settings saved</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1219" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1225" />
         <source>源文件夹路径不能为空</source>
         <translation>Source folder path cannot be empty</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1221" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1227" />
         <source>源文件夹路径无效: %1</source>
         <translation>Invalid source folder path: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1227" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1233" />
         <source>清理深度必须小于或等于文件索引深度</source>
         <translation>Cleanup depth must be &lt;= file index depth</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1232" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1238" />
         <source>日志保存路径无效: %1</source>
         <translation>Invalid log save path: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1418" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1424" />
         <source>发现以下问题:
 
 </source>
@@ -2750,43 +2778,43 @@ All running tasks will be stopped.</translation>
 </translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1417" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1423" />
         <source>验证失败</source>
         <translation>Validation failed</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="171" />
         <location filename="../../gui/content/task_settings_tab.py" line="364" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1694" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1702" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1700" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1708" />
         <source>通用</source>
         <translation>General</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="172" />
         <location filename="../../gui/content/task_settings_tab.py" line="445" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1695" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1715" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1701" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1721" />
         <source>开始</source>
         <translation>Start</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="173" />
         <location filename="../../gui/content/task_settings_tab.py" line="495" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1696" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1722" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1702" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1728" />
         <source>处理</source>
         <translation>Process</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="378" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1705" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1711" />
         <source>当前机器名称 (将显示在 info 界面)</source>
         <translation>Current machine name (shown on info page)</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_settings_tab.py" line="384" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1712" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1718" />
         <source>单次运行时间上限(秒):</source>
         <translation>Max runtime per run (seconds):</translation>
     </message>
@@ -2797,97 +2825,77 @@ All running tasks will be stopped.</translation>
         <translation>Max duration per run in seconds. Safe exit when limit reached. 0 = unlimited.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="610" />
-        <source>必须成功完成</source>
-        <translation>Must Complete Successfully</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="611" />
-        <source>必须全部完成</source>
-        <translation>All Must Complete</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="612" />
-        <source>完成新鲜度检查</source>
-        <translation>Freshness Check on Completion</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="658" />
-        <source>若 %1 完成后有新文件变更则跳过本模块</source>
-        <translation>Skip this module if new files have changed after %1 completes</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1157" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1163" />
         <source>保存任务设置需要身份验证。</source>
         <translation>Authentication required to save task settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1223" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1229" />
         <source>源文件夹不能是程序所在目录</source>
         <translation>The source folder cannot be the program directory</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1428" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1434" />
         <source>源文件夹</source>
         <translation>Source folder</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1431" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1437" />
         <source>清理深度</source>
         <translation>Cleanup depth</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1434" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1440" />
         <source>日志保存路径</source>
         <translation>Log save path</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1465" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1471" />
         <source>选择目录</source>
         <translation>Select Directory</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1473" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1479" />
         <source>模板不存在</source>
         <translation>Template not found</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1474" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1480" />
         <source>未找到机器模板：%1</source>
         <translation>Machine template not found: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1476" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1482" />
         <source>确认载入</source>
         <translation>Confirm Load</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1477" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1483" />
         <source>载入模板「%1」将覆盖当前设置，是否继续？</source>
         <translation>Loading template '%1' will overwrite current settings. Continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1506" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1512" />
         <source>📦 %1 / %2: 版本不匹配（模板 v%3，当前 v%4）</source>
         <translation>📦 %1 / %2: version mismatch (template v%3, current v%4)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1521" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1527" />
         <source>📦 %1 / %2: enabled 应为 bool，实际 %3</source>
         <translation>📦 %1 / %2: enabled should be bool, got %3</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1530" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1536" />
         <source>📦 %1 / %2.%3: 应为 %4，实际 %5</source>
         <translation>📦 %1 / %2.%3: expected %4, got %5</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1541" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1547" />
         <source>📦 %1: 模板中存在但当前系统未注册该模块，已跳过</source>
         <translation>📦 %1: in template but not registered, skipped</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1574" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1580" />
         <source>模板载入完成，以下模块已被跳过：
 
 </source>
@@ -2896,7 +2904,7 @@ All running tasks will be stopped.</translation>
 </translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1576" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1582" />
         <source>
 
 建议配置完成后覆盖保存该模板，使其与当前模块版本同步。</source>
@@ -2905,96 +2913,96 @@ All running tasks will be stopped.</translation>
 Consider overwriting the template after configuration to keep it in sync with current module versions.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1577" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1583" />
         <source>模板部分跳过</source>
         <translation>Template Partially Skipped</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1580" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1586" />
         <source>✅ 已载入机器模板%1</source>
         <translation>✅ Machine template loaded%1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1581" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1587" />
         <source>（部分跳过）</source>
         <translation> (partially skipped)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1610" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1616" />
         <source>保存机器模板需要身份验证。</source>
         <translation>Authentication required to save machine template.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1618" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1624" />
         <source>请填写机器名称后再保存模板</source>
         <translation>Please fill in machine name before saving template</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1619" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1625" />
         <source>无法保存</source>
         <translation>Cannot Save</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1619" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1625" />
         <source>机器名称不能为空</source>
         <translation>Machine name cannot be empty</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1628" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1634" />
         <source>模板已存在</source>
         <translation>Template Exists</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1629" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1635" />
         <source>模板「%1」已存在，是否覆盖？</source>
         <translation>Template '%1' already exists. Overwrite?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1636" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1642" />
         <source>✅ 机器模板已保存</source>
         <translation>✅ Machine template saved</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1638" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1644" />
         <source>保存机器模板失败</source>
         <translation>Failed to save machine template</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1670" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1676" />
         <source>通用: 配置名称、模式、循环时间及高级设置</source>
         <translation>General: name, mode, schedule, advanced settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1671" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1677" />
         <source>开始: 配置源文件夹及索引深度</source>
         <translation>Start: source folder and index depth</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1672" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1678" />
         <source>处理: 配置各个处理模块的详细参数</source>
         <translation>Process: detailed params for each module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1675" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1681" />
         <source>%1: 配置模块参数</source>
         <translation>%1: configure module params</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1676" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1682" />
         <source>结束: 配置清理空文件夹及日志保存</source>
         <translation>End: empty folder cleanup and log saving</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="1679" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1685" />
         <source>💡 %1</source>
         <translation>💡 %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/task_settings_tab.py" line="877" />
-        <location filename="../../gui/content/task_settings_tab.py" line="999" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1697" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1737" />
-        <location filename="../../gui/content/task_settings_tab.py" line="1764" />
+        <location filename="../../gui/content/task_settings_tab.py" line="882" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1004" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1703" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1743" />
+        <location filename="../../gui/content/task_settings_tab.py" line="1770" />
         <source>结束</source>
         <translation>End</translation>
     </message>
@@ -3003,19 +3011,19 @@ Consider overwriting the template after configuration to keep it in sync with cu
     <name>TaskView</name>
     <message>
         <location filename="../../gui/content/task_view.py" line="70" />
-        <location filename="../../gui/content/task_view.py" line="322" />
+        <location filename="../../gui/content/task_view.py" line="318" />
         <source>文件列表</source>
         <translation>File List</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_view.py" line="74" />
-        <location filename="../../gui/content/task_view.py" line="323" />
+        <location filename="../../gui/content/task_view.py" line="319" />
         <source>运行日志</source>
         <translation>Run Log</translation>
     </message>
     <message>
         <location filename="../../gui/content/task_view.py" line="78" />
-        <location filename="../../gui/content/task_view.py" line="324" />
+        <location filename="../../gui/content/task_view.py" line="320" />
         <source>任务设置</source>
         <translation>Task Settings</translation>
     </message>
@@ -3023,27 +3031,27 @@ Consider overwriting the template after configuration to keep it in sync with cu
 <context>
     <name>TaskWidget</name>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="584" />
+        <location filename="../../gui/sticky/tasks_view.py" line="605" />
         <source>队列等待中</source>
         <translation>Queued</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="586" />
+        <location filename="../../gui/sticky/tasks_view.py" line="607" />
         <source>待执行</source>
         <translation>Pending</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="602" />
+        <location filename="../../gui/sticky/tasks_view.py" line="623" />
         <source>运行中</source>
         <translation>Running</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="604" />
+        <location filename="../../gui/sticky/tasks_view.py" line="625" />
         <source>已完成</source>
         <translation>Completed</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="606" />
+        <location filename="../../gui/sticky/tasks_view.py" line="627" />
         <source>已结束</source>
         <translation>Ended</translation>
     </message>
@@ -3051,18 +3059,18 @@ Consider overwriting the template after configuration to keep it in sync with cu
 <context>
     <name>TasksView</name>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="163" />
+        <location filename="../../gui/sticky/tasks_view.py" line="182" />
         <source>暂无激活中的任务</source>
         <translation>No active tasks</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="170" />
         <location filename="../../gui/sticky/tasks_view.py" line="189" />
+        <location filename="../../gui/sticky/tasks_view.py" line="208" />
         <source>全部</source>
         <translation>All</translation>
     </message>
     <message>
-        <location filename="../../gui/sticky/tasks_view.py" line="183" />
+        <location filename="../../gui/sticky/tasks_view.py" line="202" />
         <source>默认组</source>
         <translation>Default Group</translation>
     </message>
@@ -3114,74 +3122,14 @@ Consider overwriting the template after configuration to keep it in sync with cu
 <context>
     <name>WelcomeTab</name>
     <message>
-        <location filename="../../gui/content/welcome_tab.py" line="48" />
-        <location filename="../../gui/content/welcome_tab.py" line="157" />
+        <location filename="../../gui/content/welcome_tab.py" line="43" />
+        <location filename="../../gui/content/welcome_tab.py" line="193" />
         <source>版本 %1  |  作者: %2</source>
         <translation>Version %1  |  Author: %2</translation>
     </message>
     <message>
         <source>主题模式与强调色可独立选择，支持五种强调色。</source>
         <translation>Choose a theme mode and accent color independently, with five accent colors available.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>程序运行原理</source>
-        <translation>How the Program Works</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>1. 配置任务</source>
-        <translation>1. Configure a Task</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>选择源目录，设置运行周期，并启用需要的模块。</source>
-        <translation>Select a source folder, set a schedule, and enable the modules you need.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>2. 启动任务</source>
-        <translation>2. Start the Task</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>手动运行一次，或启动循环计划等待自动触发。</source>
-        <translation>Run it once manually, or start a loop schedule for automatic runs.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>3. 调度并发</source>
-        <translation>3. Schedule Concurrent Tasks</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>检查最大并行数；有空位立即运行，达到上限则进入队列。</source>
-        <translation>The scheduler starts tasks when a slot is available and queues them when the concurrency limit is reached.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>4. 扫描与处理</source>
-        <translation>4. Scan and Process</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>扫描源目录，按模块顺序逐个处理目标文件夹。</source>
-        <translation>The source folder is scanned, and target folders are processed in the configured module order.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>5. 查看运行结果</source>
-        <translation>5. Review the Results</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>界面持续显示进度和模块状态，并汇总任务统计与运行日志。</source>
-        <translation>The interface shows progress and module status, along with task statistics and run logs.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/welcome_tab.py" />
-        <source>循环任务会在本轮完成后等待下一次计划触发。</source>
-        <translation>Looping tasks wait for the next scheduled trigger after the current run completes.</translation>
     </message>
 </context>
 <context>
@@ -3252,57 +3200,57 @@ Consider overwriting the template after configuration to keep it in sync with cu
 <context>
     <name>self.ctx</name>
     <message>
-        <location filename="../../core/core_Modules/file_archiver.py" line="1087" />
+        <location filename="../../core/core_Modules/file_archiver.py" line="1088" />
         <source>ContinueDel</source>
         <translation>ContinueDel</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_archiver.py" line="1164" />
+        <location filename="../../core/core_Modules/file_archiver.py" line="1165" />
         <source>TarExist</source>
         <translation>TarExist</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="781" />
+        <location filename="../../core/core_Modules/file_handler.py" line="785" />
         <source>Action_Error</source>
         <translation>Action_Error</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="900" />
+        <location filename="../../core/core_Modules/file_handler.py" line="909" />
         <source>InvidPath</source>
         <translation>InvidPath</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="838" />
+        <location filename="../../core/core_Modules/file_handler.py" line="843" />
         <source>OSError</source>
         <translation>OSError</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="526" />
+        <location filename="../../core/core_Modules/file_handler.py" line="529" />
         <source>Symlink_Skip</source>
         <translation>Symlink_Skip</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="946" />
+        <location filename="../../core/core_Modules/file_handler.py" line="956" />
         <source>Lookup_Error</source>
         <translation>Lookup_Error</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="961" />
+        <location filename="../../core/core_Modules/file_handler.py" line="974" />
         <source>Update_Mark_File_Failed</source>
         <translation>Update_Mark_File_Failed</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="964" />
+        <location filename="../../core/core_Modules/file_handler.py" line="977" />
         <source>Write_Mark_File_Failed</source>
         <translation>Write_Mark_File_Failed</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="1019" />
+        <location filename="../../core/core_Modules/file_handler.py" line="1036" />
         <source>Start</source>
         <translation>Start</translation>
     </message>
     <message>
-        <location filename="../../core/core_Modules/file_handler.py" line="1027" />
+        <location filename="../../core/core_Modules/file_handler.py" line="1044" />
         <source>Keyboard_Interrupt</source>
         <translation>Keyboard_Interrupt</translation>
     </message>

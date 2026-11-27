@@ -27,16 +27,20 @@ class LogFolderDir:
                           success: bool = True,
                           completion: float = 100.0,
                           all_done: bool = True,
+                          all_processed: Optional[bool] = None,
                           skipped_due_to_time: bool = False,
-                          error_message: str = ""):
+                          error_message: str = "",
+                          execution_finished: bool = True):
         """记录某个模块对本文件夹的处理结果。"""
         self.module_status[module_name] = {
             "success": bool(success),
             "completion": float(completion),
             "all_done": bool(all_done),
+            "all_processed": bool(all_done if all_processed is None else
+                                  all_processed),
             "skipped_due_to_time": bool(skipped_due_to_time),
             "error_message": error_message,
-            "completed_at": time.time() if (success and all_done) else None,
+            "completed_at": time.time() if execution_finished else None,
         }
 
     def get_module_status(self, module_name: str) -> Dict[str, Any]:
@@ -46,6 +50,7 @@ class LogFolderDir:
                 "success": True,
                 "completion": 100.0,
                 "all_done": True,
+                "all_processed": True,
                 "skipped_due_to_time": False,
                 "error_message": "",
                 "completed_at": None,
@@ -59,6 +64,9 @@ class LogFolderDir:
 
     def module_all_done(self, module_name: str) -> bool:
         return self.get_module_status(module_name)["all_done"]
+
+    def module_all_processed(self, module_name: str) -> bool:
+        return self.get_module_status(module_name)["all_processed"]
 
     def module_completed_at(self, module_name: str) -> Optional[float]:
         return self.get_module_status(module_name).get("completed_at")

@@ -16,7 +16,7 @@
       "force_result": "failure",
       "scan_duration_seconds": 5.0,
       "scan_max_children": 20,
-      "process_duration_seconds": 10.0,
+      "process_duration_seconds": 5.0,
       "simulate_error_count": 0,
       "on_failure": "continue"
     },
@@ -89,5 +89,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-25T17:50:16.769662"
+  "last_run_end_time": "2026-11-27T12:43:17.906037"
 }

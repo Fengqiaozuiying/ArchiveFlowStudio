@@ -311,7 +311,7 @@ class HelpTab(QWidget):
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:14px 0; border-radius:4px;">
     <b>{self.tr('💡 关于模块前置条件')}</b>
-    <p style="margin:6px 0 0 0;">{self.tr('每个模块可以配置「模块执行前置条件」—— 勾选的前置模块若失败或未全部完成，当前模块将被自动跳过。这在需要多阶段处理的场景下非常有用，例如：先归档成功后再清理源文件。')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('前置条件可分别要求前置模块无错误、所有匹配且达到时间阈值的文件均已尝试处理（处理结果不影响此条件），或检查模块结束后文件夹是否有新增或变更。多个条件同时勾选时必须全部满足。')}</p>
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">

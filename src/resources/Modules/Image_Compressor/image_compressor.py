@@ -41,21 +41,30 @@ MODULE_TRANSLATIONS = {
     "NotAllDone": "部分文件未处理完成",
 }
 
+CONVERT_MAX_ATTEMPTS = 3
+CONVERT_RETRY_DELAY = 0.1
+
 # ======================================================================
 # 图像转换 (自包含)
 # ======================================================================
 
 
 def convert_image(input_path: str, output_format: str = '.png') -> int:
-    """转换图像文件。返回 0=成功, -1=不支持格式, -2=文件不存在, -3=转换异常。"""
+    """返回兼容状态码：0 成功，-1 格式不支持，-2 文件缺失，-3 转换失败。"""
+    return convert_image_with_error(input_path, output_format)[0]
+
+
+def convert_image_with_error(input_path: str,
+                             output_format: str = '.png') -> Tuple[int, str]:
+    """转换图像并返回 (状态码, 失败原因)。"""
     supported = ['.bmp', '.jpg', '.jpeg', '.png', '.tiff', '.webp']
     output_ext = output_format.lower()
     if not output_ext.startswith('.'):
         output_ext = '.' + output_ext
     if output_ext not in supported:
-        return -1
+        return -1, f"不支持的输出格式: {output_ext}"
     if not os.path.exists(input_path):
-        return -2
+        return -2, f"输入文件不存在: {input_path}"
 
     input_ext = os.path.splitext(input_path)[1].lower()
     base = os.path.splitext(input_path)[0]
@@ -77,24 +86,29 @@ def convert_image(input_path: str, output_format: str = '.png') -> int:
                 else:
                     img = img.convert('RGB')
             img.save(output_path, format=save_format)
-            return 0
-    except Exception:
-        return -3
+            return 0, ""
+    except Exception as exc:
+        detail = str(exc).strip()
+        reason = f"{type(exc).__name__}: {detail}" if detail else type(
+            exc).__name__
+        return -3, reason
 
 
-def _convert_bin(input_path: str, output_path: str, save_format: str) -> int:
-    size_map = [(1920, 1536), (3840, 2160)]
-    file_size = os.path.getsize(input_path)
-    width = height = None
-    for w, h in size_map:
-        if file_size == w * h * 2:
-            width, height = w, h
-            break
-    if width is None or height is None:
-        return -2
-
-    import cv2
+def _convert_bin(input_path: str, output_path: str,
+                 save_format: str) -> Tuple[int, str]:
     try:
+        size_map = [(1920, 1536), (3840, 2160)]
+        file_size = os.path.getsize(input_path)
+        width = height = None
+        for w, h in size_map:
+            if file_size == w * h * 2:
+                width, height = w, h
+                break
+        if width is None or height is None:
+            return -2, f"不支持的 BIN 文件大小: {file_size} 字节"
+
+        import cv2
+
         with open(input_path, mode='rb') as f:
             pixel = np.fromfile(f, dtype=">u2", count=width * height)
         mn, mx = np.min(pixel), np.max(pixel)
@@ -102,9 +116,12 @@ def _convert_bin(input_path: str, output_path: str, save_format: str) -> int:
             (height, width))
         rgb = cv2.cvtColor(arr, cv2.COLOR_BayerGB2RGB)
         Image.fromarray(rgb).save(output_path, format=save_format)
-        return 0
-    except Exception:
-        return -3
+        return 0, ""
+    except Exception as exc:
+        detail = str(exc).strip()
+        reason = f"{type(exc).__name__}: {detail}" if detail else type(
+            exc).__name__
+        return -3, reason
 
 
 # ======================================================================
@@ -269,7 +286,9 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         success=all_ok,
         completion=completion,
         all_done=(sk_count == 0 and all_ok),
+        all_processed=handler.all_processed,
         skipped_due_to_time=(sk_count > 0),
+        error_message=handler.error_summary(),
     )
 
 
@@ -280,7 +299,7 @@ MODULE = ModuleDefinition(
     settings=[
         SettingDefinition(
             "time_threshold",
-            "全局时长阈值(S)",
+            "全局时阈(S)",
             "integer",
             10,
             description=
@@ -288,10 +307,10 @@ MODULE = ModuleDefinition(
             grid=(2, 1)),
         SettingDefinition(
             "markDepth",
-            "标记文件位置深度",
+            "标记位置深度",
             "integer",
             0,
-            description="标记文件存放的目录层级。0 表示放在源目录根路径，1 表示放在第一级子目录内。范围 0 ~ 10。",
+            description="标记文件存放的目录层级。0 表示放在木匾文件夹根路径，1 表示放在第一级子目录内。范围 0 ~ 10。",
             grid=(2, 2)),
         SettingDefinition(
             "task_lists",
@@ -358,11 +377,26 @@ class ImageCompress:
         self.ccd = 0
         self.skd = 0
         self.all_ccd: Dict[str, bool] = {}
+        self.processing_success = True
+        self.all_processed = True
+        self.error_message = ""
+        self.error_count = 0
         self.done: List[str] = []
         self.history: List[str] = []
         self._history_keys: set = set()
         self.mark_path = ''
         self.markDir = ''
+
+    def _record_error(self, message: str):
+        self.processing_success = False
+        self.error_count += 1
+        if not self.error_message:
+            self.error_message = message
+
+    def error_summary(self) -> str:
+        if self.error_count <= 1:
+            return self.error_message
+        return f"{self.error_message}（另有 {self.error_count - 1} 项错误）"
 
     # ------------------------------------------------------------------
     # mark file 检查 / 更新
@@ -408,6 +442,7 @@ class ImageCompress:
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
+                self._record_error(f"读取标记文件失败：{type(e).__name__}: {e}")
                 self.history = []
                 self._history_keys = set()
 
@@ -473,7 +508,20 @@ class ImageCompress:
                 return False
             if not os.path.isfile(path):
                 return False
-            ret = convert_image(path, fmt)
+            ret = -3
+            reason = ""
+            attempts = 0
+            while attempts < CONVERT_MAX_ATTEMPTS:
+                attempts += 1
+                ret, reason = convert_image_with_error(path, fmt)
+                if ret != -3 or attempts == CONVERT_MAX_ATTEMPTS:
+                    break
+                self.ctx.log(
+                    f"转换暂时失败，第 {attempts} 次尝试，将重试："
+                    f"{os.path.basename(path)}：{reason}",
+                    level='warning')
+                time.sleep(CONVERT_RETRY_DELAY * attempts)
+
             if ret == 0:
                 new_ext = fmt.lower()
                 if not new_ext.startswith('.'):
@@ -483,14 +531,22 @@ class ImageCompress:
                 os.remove(path)
                 self._record_log(action="Delete", msg=f"{path}")
             else:
-                self._record_log(action="ConvertFail",
-                                 msg=f"{path}, code: {ret}")
+                retry_detail = (f"，重试 {attempts - 1} 次仍失败"
+                                if attempts > 1 else "")
+                detail = reason or "转换器未提供错误详情"
+                error_message = (f"{detail}（code {ret}{retry_detail}；文件："
+                                 f"{os.path.basename(path)}）")
+                self._record_error(error_message)
+                self.ctx.log(f"[CC] [ERROR] {error_message}", level='error')
+                self._record_log(action="ConvertFail", msg=error_message)
                 return False
             return True
 
         except Exception as e:
             self.ctx.log(self.ctx.tr('Action_Error') % ("convert", path, e),
                          level='error')
+            self._record_error(
+                f"{type(e).__name__}: {e}（文件：{os.path.basename(path)}）")
             return False
         return False
 
@@ -510,6 +566,7 @@ class ImageCompress:
 
         if not os.path.exists(ab_ph):
             self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
+            self.all_processed = False
             return
 
         if mark_level == 0:
@@ -539,12 +596,17 @@ class ImageCompress:
                                              level='error')
                                 self.skd += 1
                                 self.all_ccd[name] = False
+                                self._record_error(
+                                    f"读取文件信息失败：{type(e).__name__}: {e}"
+                                    f"（文件：{os.path.basename(file_abph)}）")
+                                self.all_processed = False
                                 self._tick_log('[ERROR]', file_name)
                                 continue
 
                             if current_time - file_time < timing:
                                 self.all_ccd[name] = False
                                 self.skd += 1
+                                self.all_processed = False
                                 self._tick_log('[SKIP]', file_name)
                                 continue
                             if self._history_key(file_name,
@@ -577,6 +639,8 @@ class ImageCompress:
         except Exception as e:
             self.ctx.log(self.ctx.tr('Lookup_Error') % (ab_ph, e),
                          level='error')
+            self._record_error(f"目录遍历失败：{type(e).__name__}: {e}（目录：{ab_ph}）")
+            self.all_processed = False
 
         if mark_level == 0:
             try:
@@ -586,6 +650,7 @@ class ImageCompress:
                 if not self._update_mark_file():
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
+                    self._record_error("更新图片处理标记文件失败")
                     self.ctx.log(self.ctx.tr('Update_Mark_File_Failed'),
                                  level='error')
             except Exception as e:
@@ -593,6 +658,7 @@ class ImageCompress:
                              level='error')
                 for key in self.all_ccd:
                     self.all_ccd[key] = False
+                self._record_error(f"写入标记文件失败：{type(e).__name__}: {e}")
 
     # ------------------------------------------------------------------
     # 辅助
@@ -617,6 +683,10 @@ class ImageCompress:
         self.ccd = 0
         self.skd = 0
         self.all_ccd = {}
+        self.processing_success = True
+        self.all_processed = True
+        self.error_message = ""
+        self.error_count = 0
 
         self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
 
@@ -624,9 +694,13 @@ class ImageCompress:
             self._ic_lookup(tasks, mark_level)
         except KeyboardInterrupt:
             self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
+            self._record_error("图片处理被键盘中断")
+            self.all_processed = False
             return self.ccd, self.skd, False
         except Exception as e:
             self.ctx.log(f"运行错误: {e}", level='error')
+            self._record_error(f"处理异常：{type(e).__name__}: {e}")
+            self.all_processed = False
             return self.ccd, self.skd, False
 
-        return self.ccd, self.skd, all(self.all_ccd.values())
+        return self.ccd, self.skd, self.processing_success

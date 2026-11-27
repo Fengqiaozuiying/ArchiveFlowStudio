@@ -299,6 +299,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  success=False,
                                  completion=0.0,
                                  all_done=False,
+                                 all_processed=True,
                                  error_message=f"压缩错误: {result}")
     return
 
@@ -605,46 +606,102 @@ class FileArchiver:
     # ------------------------------------------------------------------
     # 安全文件操作
     # ------------------------------------------------------------------
+    def _retry_file_operation(self,
+                              action: str,
+                              operation: Callable[[], None],
+                              max_retries: int = 5,
+                              delay: int = 2) -> bool:
+        if max_retries < 1:
+            raise ValueError("max_retries must be at least 1")
+        if delay < 0:
+            raise ValueError("delay must not be negative")
+
+        last_error: Optional[OSError] = None
+        for attempt in range(max_retries):
+            try:
+                operation()
+                return True
+            except OSError as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    self.ctx.log(
+                        f"{action}尝试 {attempt + 1}/{max_retries} 失败: {e}",
+                        level='warning')
+                    time.sleep(delay)
+
+        self.ctx.log(
+            f"{action}失败（尝试 {max_retries} 次）: {last_error}",
+            level='error')
+        return False
+
     def _safe_rename(self,
                      src: str,
                      dst: str,
                      max_retries: int = 5,
                      delay: int = 2) -> bool:
-        for attempt in range(max_retries):
-            try:
-                if os.path.exists(dst):
-                    if os.path.isdir(dst):
-                        shutil.rmtree(dst)
-                    else:
-                        os.remove(dst)
-                os.rename(src, dst)
-                return True
-            except (OSError, PermissionError) as e:
-                if attempt < max_retries - 1:
-                    self.ctx.log(f"重命名尝试 {attempt + 1} 失败: {e}",
-                                 level='warning')
-                    time.sleep(delay)
-        self.ctx.log(f"重命名失败 {src} -> {dst}", level='error')
-        return False
+        def rename():
+            if os.path.lexists(dst):
+                if os.path.isdir(dst) and not os.path.islink(dst):
+                    shutil.rmtree(dst)
+                else:
+                    os.remove(dst)
+            os.rename(src, dst)
+
+        return self._retry_file_operation(
+            f"重命名 {src} -> {dst}", rename, max_retries, delay)
 
     def _safe_remove(self,
                      path: str,
                      max_retries: int = 5,
                      delay: int = 2) -> bool:
-        for attempt in range(max_retries):
-            try:
-                if os.path.isfile(path):
-                    os.remove(path)
-                else:
-                    shutil.rmtree(path)
-                return True
-            except (OSError, PermissionError) as e:
-                if attempt < max_retries - 1:
-                    self.ctx.log(f"删除尝试 {attempt + 1} 失败: {e}",
-                                 level='warning')
-                    time.sleep(delay)
-        self.ctx.log(f"删除失败 {path}", level='error')
-        return False
+        def remove():
+            if not os.path.lexists(path):
+                return
+            if os.path.isfile(path) or os.path.islink(path):
+                os.remove(path)
+            else:
+                shutil.rmtree(path)
+
+        return self._retry_file_operation(
+            f"删除 {path}", remove, max_retries, delay)
+
+    def _safe_replace(self,
+                      src: str,
+                      dst: str,
+                      max_retries: int = 5,
+                      delay: int = 2) -> bool:
+        def replace():
+            os.replace(src, dst)
+
+        return self._retry_file_operation(
+            f"替换 {src} -> {dst}", replace, max_retries, delay)
+
+    def _safe_move(self,
+                   src: str,
+                   dst: str,
+                   max_retries: int = 5,
+                   delay: int = 2) -> bool:
+        source_existed = os.path.lexists(src)
+        is_directory = os.path.isdir(src)
+        previous_attempt = False
+
+        def move():
+            nonlocal previous_attempt
+            if previous_attempt and source_existed:
+                if not os.path.lexists(src) and os.path.lexists(dst):
+                    return
+                if is_directory and os.path.isdir(src) and os.path.isdir(dst):
+                    # Resume a cross-volume move that left a partial destination.
+                    if not self._merge_folders(src, dst):
+                        raise OSError(f"恢复目录移动失败: {src} -> {dst}")
+                    if not self._safe_remove(src):
+                        raise OSError(f"删除已合并目录失败: {src}")
+                    return
+            previous_attempt = True
+            shutil.move(src, dst)
+
+        return self._retry_file_operation(
+            f"移动 {src} -> {dst}", move, max_retries, delay)
 
     _MARKER_NAME = ".del_pending.json"
     _MARKER_TOLERANCE = 5.0
@@ -688,11 +745,7 @@ class FileArchiver:
 
     def _clear_delete_marker(self, workpath: str) -> None:
         marker_path = os.path.join(workpath, self._MARKER_NAME)
-        if os.path.exists(marker_path):
-            try:
-                os.remove(marker_path)
-            except Exception:
-                pass
+        self._safe_remove(marker_path)
 
     def _merge_folders(self, src: str, dst: str) -> bool:
         try:
@@ -705,9 +758,11 @@ class FileArchiver:
                         if not self._merge_folders(s, d):
                             return False
                     else:
-                        os.replace(s, d)
+                        if not self._safe_replace(s, d):
+                            return False
                 else:
-                    shutil.move(s, d)
+                    if not self._safe_move(s, d):
+                        return False
             return True
         except Exception as e:
             self.ctx.log(f"合并文件夹失败 {src} -> {dst}: {e}", level='error')
@@ -1042,13 +1097,13 @@ class FileArchiver:
         for i in range(2, max_renames + 2):
             candidate = f"{workpath}_{i}"
             if not os.path.exists(candidate):
-                try:
-                    os.rename(workpath, candidate)
+                if self._safe_rename(workpath,
+                                     candidate,
+                                     max_retries=2,
+                                     delay=1):
                     self.ctx.log(f"workpath 被占用无法删除，已改名为 {candidate}",
                                  level='warning')
                     return True
-                except Exception as e:
-                    self.ctx.log(f"改名 workpath 失败: {e}", level='warning')
         self.ctx.log(f"workpath 无法删除也无法改名让开", level='error')
         return False
 
@@ -1205,11 +1260,11 @@ class FileArchiver:
                 if should_restore and os.path.exists(workpath) \
                         and not os.path.exists(original_path):
                     self.ctx.log(f"恢复原始文件夹: {original_path}")
-                    try:
-                        os.rename(workpath, original_path)
+                    if self._safe_rename(workpath, original_path):
                         self.ctx.log("文件夹恢复成功")
-                    except Exception as e:
-                        self.ctx.log(f"恢复文件夹失败: {e}", level='error')
+                    else:
+                        self.ctx.log(f"恢复文件夹失败: {original_path}",
+                                     level='error')
 
             if self.interrupted:
                 self.ctx.log("压缩任务被中断")

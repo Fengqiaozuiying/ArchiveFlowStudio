@@ -791,10 +791,12 @@ EN_TRANSLATIONS = {
     "Maximum depth for recursive subdirectory scanning. 1 = scan only the source folder itself, 2 = include first-level subfolders, and so on. Range: 1 ~ 10.",
     "勾选后该模块将在任务运行时执行。取消勾选则跳过此模块。":
     "When checked, this module will execute during task runs. Uncheck to skip this module.",
-    "若 %1 执行失败则跳过本模块":
-    "Skip this module if %1 fails",
-    "若 %1 未全部完成则跳过本模块":
-    "Skip this module if %1 is not fully complete",
+    "若 %1 执行报错或中止则跳过本模块；因文件未达到时间阈值而正常跳过不视为失败":
+    "Skip this module if %1 errors or is aborted; files skipped because they have not met the time threshold do not count as a failure",
+    "要求 %1 中所有符合匹配条件且达到时间阈值的文件均已尝试处理；处理结果不影响此条件":
+    "Require every matching file in %1 that meets the time threshold to be attempted; the result does not affect this condition",
+    "若 %1 执行结束后文件夹有新增或变更则跳过本模块":
+    "Skip this module if the folder has new or changed files after %1 finishes",
     "继续下一个模块":
     "Continue to next module",
     "跳过该文件剩余模块":
@@ -1035,14 +1037,16 @@ EN_TRANSLATIONS = {
     "Module Install Package (*.ygtpkg);;All Files (*)",
     "请先完成当前任务设置":
     "Please finish the current task setup first",
-    "必须成功完成":
-    "Must Complete Successfully",
-    "必须全部完成":
-    "All Must Complete",
-    "完成新鲜度检查":
-    "Freshness Check on Completion",
-    "若 %1 完成后有新文件变更则跳过本模块":
-    "Skip this module if new files have changed after %1 completes",
+    "全部匹配文件已处理":
+    "All matching files processed",
+    "前置模块无错误":
+    "No errors in prerequisite module",
+    "处理后无文件变动":
+    "No folder changes afterward",
+    "前置条件可分别要求前置模块无错误、所有匹配且达到时间阈值的文件均已尝试处理（处理结果不影响此条件），或检查模块结束后文件夹是否有新增或变更。多个条件同时勾选时必须全部满足。":
+    "Prerequisites can require the preceding module to finish without errors, every matching file that meets its time threshold to be attempted (regardless of outcome), or the folder to remain unchanged after the module finishes. All selected conditions must be met.",
+    "💡 关于模块前置条件":
+    "💡 About module prerequisites",
     "启用 Debug 模式 (记录用户操作到日志)":
     "Enable Debug mode (log user operations to file)",
     "开启后，程序将自动记录你的关键操作到日志文件，例如：主题/语言切换、任务创建/删除/编辑、手动触发任务、定时自动触发、设置变更等。\n\n用于排查问题时追踪软件行为。保存设置后立即生效，无需重启。":
@@ -1134,6 +1138,8 @@ EN_TRANSLATIONS = {
 MANUAL_TRANSLATION_SOURCES = {
     "WelcomeTab": ("主题模式与强调色可独立选择，支持五种强调色。", ),
     "HelpTab": (
+        "💡 关于模块前置条件",
+        "前置条件可分别要求前置模块无错误、所有匹配且达到时间阈值的文件均已尝试处理（处理结果不影响此条件），或检查模块结束后文件夹是否有新增或变更。多个条件同时勾选时必须全部满足。",
         "模块包包含可执行代码，会在应用进程内运行并拥有当前用户权限。应用不提供沙箱隔离，请仅安装来自可信来源的模块。",
         "六、局域网数据共享",
         "启用后，本机每秒通过局域网发送 CPU、内存和所选硬盘数据。关闭发送时仍会继续接收其他电脑的数据。",

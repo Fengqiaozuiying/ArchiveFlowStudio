@@ -98,7 +98,8 @@ class ArchiveFolderExecutor:
                                          success=False,
                                          completion=0.0,
                                          all_done=False,
-                                         error_message=reason)
+                                         error_message=reason,
+                                         execution_finished=False)
                 folder_fully_done = False
                 host._mark_finished(folder_idx, module.name)
                 continue
@@ -174,7 +175,8 @@ class ArchiveFolderExecutor:
                             success=False,
                             completion=0.0,
                             all_done=False,
-                            error_message=host._mtr('ModuleSkipStatus'))
+                            error_message=host._mtr('ModuleSkipStatus'),
+                            execution_finished=False)
                         host._mark_finished(folder_idx, remaining.name)
                     folder_fully_done = False
                     host._mark_finished(folder_idx, module.name)

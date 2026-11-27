@@ -27,16 +27,16 @@ class ModuleDependencyResolver:
             for previous_module in previous_modules:
                 if previous_module.name == dependency_name:
                     if not folder.module_success(dependency_name):
-                        return True, (f"前置模块 [{dependency_name}] 执行失败，"
-                                      f"已配置为必须成功，跳过当前模块")
+                        return True, (f"前置模块 [{dependency_name}] 执行报错或中止，"
+                                      f"已配置为必须无错误完成，跳过当前模块")
                     break
 
         for dependency_name in require_completion:
             for previous_module in previous_modules:
                 if previous_module.name == dependency_name:
-                    if not folder.module_all_done(dependency_name):
-                        return True, (f"前置模块 [{dependency_name}] 未全部完成，"
-                                      f"已配置为必须全部完成，跳过当前模块")
+                    if not folder.module_all_processed(dependency_name):
+                        return True, (f"前置模块 [{dependency_name}] 尚有符合条件的文件未处理，"
+                                      f"已配置为全部处理，跳过当前模块")
                     break
 
         for dependency_name in require_freshness:
@@ -44,15 +44,16 @@ class ModuleDependencyResolver:
                 if previous_module.name == dependency_name:
                     completed_at = folder.module_completed_at(dependency_name)
                     if completed_at is None:
-                        return True, (f"前置模块 [{dependency_name}] 未记录完成时间，"
-                                      f"无法确认文件新鲜度，跳过当前模块")
+                        return True, (f"前置模块 [{dependency_name}] 未记录结束时间，"
+                                      f"无法检查文件夹变动，跳过当前模块")
                     try:
                         current_mtime = os.stat(folder.orig_path).st_mtime
-                    except OSError:
-                        current_mtime = 0
+                    except OSError as exc:
+                        return True, (f"无法检查前置模块 [{dependency_name}] "
+                                      f"结束后的文件夹变动：{exc}，跳过当前模块")
                     if current_mtime - completed_at > 5:
-                        return True, (f"前置模块 [{dependency_name}] 完成后文件夹有更新，"
-                                      f"检测到新文件变更，跳过当前模块")
+                        return True, (f"前置模块 [{dependency_name}] 结束后文件夹有变动，"
+                                      f"检测到新增或修改，跳过当前模块")
                     break
 
         return False, ""

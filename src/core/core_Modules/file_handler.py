@@ -337,6 +337,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         success=all_ok,
         completion=completion,
         all_done=(sk_count == 0 and all_ok),
+        all_processed=handler.all_processed,
         skipped_due_to_time=(sk_count > 0),
     )
 
@@ -504,6 +505,8 @@ class FileHandler:
         self._state_lock = threading.Lock()
         self._executor: Optional[ThreadPoolExecutor] = None
         self._futures = []
+        self.processing_success = True
+        self.all_processed = True
         self.mark_path = ''
         self.markDir = ''
 
@@ -579,6 +582,7 @@ class FileHandler:
             except Exception as e:
                 self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
                              level='error')
+                self.processing_success = False
                 self.history = []
                 self._history_keys = set()
 
@@ -829,6 +833,7 @@ class FileHandler:
             with self._state_lock:
                 self.skd += 1
                 self.all_ccd[name] = False
+                self.all_processed = False
             self._tick_log('[SKIP]', file_name)
             return
 
@@ -840,6 +845,8 @@ class FileHandler:
             with self._state_lock:
                 self.skd += 1
                 self.all_ccd[name] = False
+                self.processing_success = False
+                self.all_processed = False
             self._tick_log('[ERROR]', file_name)
             return
 
@@ -847,6 +854,7 @@ class FileHandler:
             with self._state_lock:
                 self.all_ccd[name] = False
                 self.skd += 1
+                self.all_processed = False
             self._tick_log('[SKIP]', file_name)
             return
 
@@ -876,6 +884,7 @@ class FileHandler:
                 self._pending_history_keys.discard(key)
                 self.skd += 1
                 self.all_ccd[name] = False
+                self.processing_success = False
             self._tick_log('[ERROR]', file_name)
 
     # ------------------------------------------------------------------
@@ -898,6 +907,7 @@ class FileHandler:
 
         if not os.path.exists(ab_ph):
             self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
+            self.all_processed = False
             return
 
         if mark_level == 0:
@@ -945,6 +955,8 @@ class FileHandler:
         except Exception as e:
             self.ctx.log(self.ctx.tr('Lookup_Error') % (ab_ph, e),
                          level='error')
+            self.processing_success = False
+            self.all_processed = False
 
         if mark_level == 0:
             self._wait_for_transfers()
@@ -958,6 +970,7 @@ class FileHandler:
                     with self._state_lock:
                         for key in self.all_ccd:
                             self.all_ccd[key] = False
+                        self.processing_success = False
                     self.ctx.log(self.ctx.tr('Update_Mark_File_Failed'),
                                  level='error')
             except Exception as e:
@@ -966,6 +979,7 @@ class FileHandler:
                 with self._state_lock:
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
+                    self.processing_success = False
 
     def _wait_for_transfers(self, first_completed: bool = False):
         if not self._futures:
@@ -983,6 +997,8 @@ class FileHandler:
                 self.ctx.log(f"并行文件操作失败: {exc}", level="error")
                 with self._state_lock:
                     self.skd += 1
+                    self.processing_success = False
+                    self.all_processed = False
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
         self._futures = [
@@ -1013,6 +1029,8 @@ class FileHandler:
         self.ccd = 0
         self.skd = 0
         self.all_ccd = {}
+        self.processing_success = True
+        self.all_processed = True
         self._pending_history_keys = set()
 
         # 启动一个空动画帧, 让 tick 机制有持续输出
@@ -1025,13 +1043,17 @@ class FileHandler:
             self._fh_lookup(tasks, mark_level)
         except KeyboardInterrupt:
             self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
+            self.processing_success = False
+            self.all_processed = False
             all_ok = False
         except Exception as e:
             self.ctx.log(f"运行错误: {e}", level='error')
+            self.processing_success = False
+            self.all_processed = False
             all_ok = False
         finally:
             self._wait_for_transfers()
             self._executor.shutdown(wait=True)
             self._executor = None
 
-        return self.ccd, self.skd, all_ok
+        return self.ccd, self.skd, all_ok and self.processing_success
