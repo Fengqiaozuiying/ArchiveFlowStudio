@@ -99,6 +99,20 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
             tab._sync_module_groups()
         self.assertEqual(tab.module_controls, {})
 
+    def test_process_navigation_item_has_icon(self):
+        tab = self._make_tab()
+
+        tab._refresh_content_icons()
+
+        self.assertFalse(tab.nav_list.item(2).icon().isNull())
+
+    def test_general_navigation_item_has_icon(self):
+        tab = self._make_tab()
+
+        tab._refresh_content_icons()
+
+        self.assertFalse(tab.nav_list.item(0).icon().isNull())
+
 
 if __name__ == "__main__":
     unittest.main()

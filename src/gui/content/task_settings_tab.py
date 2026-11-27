@@ -172,8 +172,7 @@ class TaskSettingsTab(QWidget):
         self.nav_list.addItem(self.tr("开始"))
         self.nav_list.addItem(self.tr("处理"))
         self.nav_list.currentRowChanged.connect(self._navigate_to)
-        self._register_hint(self.nav_list,
-                            self.tr("点击列表项可快速跳转到对应的设置分组。"))
+        self._register_hint(self.nav_list, self.tr("点击列表项可快速跳转到对应的设置分组。"))
         left_layout.addWidget(self.nav_list)
 
         left_widget.setFixedWidth(180)
@@ -280,16 +279,21 @@ class TaskSettingsTab(QWidget):
         loader = get_icon_loader()
         color = loader.get_theme_color("normal")
 
+        general_item = self.nav_list.item(0)
+        if general_item:
+            general_item.setIcon(
+                loader.get_colored_icon("content/tasks_general.svg", color,
+                                        18))
         start_item = self.nav_list.item(1)
         if start_item:
             start_item.setIcon(
                 loader.get_colored_icon("content/tasks_start.svg", color, 18))
 
-        # 通用和处理不在导航中使用前置图标，保持文字整齐。
-        for i in (0, 2):
-            item = self.nav_list.item(i)
-            if item:
-                item.setIcon(QIcon())
+        process_item = self.nav_list.item(2)
+        if process_item:
+            process_item.setIcon(
+                loader.get_colored_icon("content/tasks_handling.svg", color,
+                                        18))
 
         sub_icon = loader.get_colored_icon("content/tasks_sub.svg", color, 16)
         for i in range(3, self.nav_list.count() - 1):
@@ -659,8 +663,7 @@ class TaskSettingsTab(QWidget):
                     cb_fresh.setProperty("class", "dep_cb")
                     self._register_hint(
                         cb_fresh,
-                        self.tr("若 %1 执行结束后文件夹有新增或变更则跳过本模块",
-                                pm.display_name))
+                        self.tr("若 %1 执行结束后文件夹有新增或变更则跳过本模块", pm.display_name))
                     table.setCellWidget(i, 3, _center_widget(cb_fresh))
                     dep_freshness_map[pm.name] = cb_fresh
 

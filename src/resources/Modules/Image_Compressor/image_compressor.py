@@ -405,8 +405,7 @@ class ImageCompress:
         if self.time_skip_message:
             time_detail = self.time_skip_message
             if self.time_skip_count > 1:
-                time_detail += (
-                    f"（另有 {self.time_skip_count - 1} 个文件未满足时间条件）")
+                time_detail += (f"（另有 {self.time_skip_count - 1} 个文件未满足时间条件）")
             details.append(time_detail)
         return "；".join(details)
 
@@ -522,7 +521,7 @@ class ImageCompress:
 
         try:
             if not path.lower().endswith(('.bin', '.bmp')):
-                self.ctx.log(f"[CC] [SKIP] 非图像文件: {path}", level='warning')
+                self.ctx.log(f"[SKIP] InvalidImage: {path}", level='warning')
                 return False
             if not os.path.isfile(path):
                 return False
@@ -555,7 +554,7 @@ class ImageCompress:
                 error_message = (f"{detail}（code {ret}{retry_detail}；文件："
                                  f"{os.path.basename(path)}）")
                 self._record_error(error_message)
-                self.ctx.log(f"[CC] [ERROR] {error_message}", level='error')
+                self.ctx.log(f"[ERROR] {error_message}", level='error')
                 self._record_log(action="ConvertFail", msg=error_message)
                 return False
             return True
