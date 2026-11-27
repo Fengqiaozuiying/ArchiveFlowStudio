@@ -18,6 +18,7 @@
     "ArchiveManager.CLDoneWait": ">>> Window will close in %s seconds...",
     "ArchiveManager.CLInterrupt": "Keyboard interrupt signal received, program terminated!",
     "ArchiveManager.NoFolder": "Scan completed: No folders to process!",
+    "ArchiveManager.ScanFolderLimit": "Folder count exceeded the limit of %d; scanning stopped early",
     "ArchiveManager.ModuleDone": "Module [%s] completed",
     "ArchiveManager.ModuleSkip": "Skip module [%s]: %s",
     "ArchiveManager.ModuleError": "Module [%s] error: %s",

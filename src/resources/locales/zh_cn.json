@@ -18,6 +18,7 @@
     "ArchiveManager.CLDoneWait": ">>> 窗口将在%s秒后关闭...",
     "ArchiveManager.CLInterrupt": "收到键盘终止信号，程序结束！",
     "ArchiveManager.NoFolder": "完成扫描：无待处理文件夹！",
+    "ArchiveManager.ScanFolderLimit": "扫描文件夹数量超过上限 %d，已提前结束扫描",
     "ArchiveManager.ModuleDone": "模块[%s]执行完成",
     "ArchiveManager.ModuleSkip": "跳过模块[%s]: %s",
     "ArchiveManager.ModuleError": "模块[%s]执行错误: %s",

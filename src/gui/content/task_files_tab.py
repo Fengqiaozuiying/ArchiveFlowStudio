@@ -11,7 +11,8 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
-from ...models.enums import ModuleExecStatus, FolderOverallStatus
+from ...models.enums import (FolderOverallStatus, ModuleExecStatus,
+                             TaskStatus)
 from ..widgets.spinbox import NoWheelComboBox
 from ...utils.theme_palette import current_colors
 
@@ -526,7 +527,11 @@ class TaskFilesTab(QWidget):
             self.tree.scrollToItem(item, QAbstractItemView.PositionAtCenter)
 
     def _on_task_changed(self, task_id: str, status):
-        if task_id == self.task_id:
+        if task_id != self.task_id:
+            return
+        if status == TaskStatus.PENDING:
+            self.refresh()
+        else:
             self._update_stats()
 
     def _on_settings_changed(self, task_id: str):

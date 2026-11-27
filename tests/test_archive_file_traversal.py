@@ -8,6 +8,14 @@ from src.models.task import TaskConfig
 
 class ArchiveFileTraversalTests(unittest.TestCase):
 
+    def test_scan_folder_limit_config_defaults_and_round_trips(self):
+        config = TaskConfig.from_dict({"directory": "C:\\logs"})
+
+        self.assertEqual(config.max_scan_folders, 100)
+        config.max_scan_folders = 25
+        restored = TaskConfig.from_dict(config.to_dict())
+        self.assertEqual(restored.max_scan_folders, 25)
+
     def test_scans_directories_to_configured_depth_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -29,6 +37,50 @@ class ArchiveFileTraversalTests(unittest.TestCase):
                 [folder.relative_path for folder in folders],
                 [["alpha", "nested"], ["zeta", "nested"]],
             )
+            self.assertFalse(traversal.scan_limit_reached)
+
+    def test_stops_scanning_after_folder_limit_is_exceeded(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            for name in ("alpha", "bravo", "charlie", "delta"):
+                (root / name / "nested").mkdir(parents=True)
+
+            traversal = ArchiveFileTraversal(
+                TaskConfig(directory=str(root),
+                           list_depth=2,
+                           max_scan_folders=2),
+                check_started=lambda: None,
+                is_interrupted=lambda: False,
+                log_info=lambda _message: None,
+            )
+
+            folders = traversal.get_all_folders()
+
+            self.assertEqual(
+                [folder.relative_path for folder in folders],
+                [["alpha", "nested"], ["bravo", "nested"]],
+            )
+            self.assertTrue(traversal.scan_limit_reached)
+
+    def test_exact_folder_limit_does_not_report_truncated_scan(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            for name in ("alpha", "bravo"):
+                (root / name / "nested").mkdir(parents=True)
+
+            traversal = ArchiveFileTraversal(
+                TaskConfig(directory=str(root),
+                           list_depth=2,
+                           max_scan_folders=2),
+                check_started=lambda: None,
+                is_interrupted=lambda: False,
+                log_info=lambda _message: None,
+            )
+
+            folders = traversal.get_all_folders()
+
+            self.assertEqual(len(folders), 2)
+            self.assertFalse(traversal.scan_limit_reached)
 
     def test_removes_only_empty_directories_beyond_cleanup_depth(self):
         with tempfile.TemporaryDirectory() as temp_dir:

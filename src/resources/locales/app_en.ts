@@ -2563,6 +2563,14 @@ All running tasks will be stopped.</translation>
         <translation>(Max depth for recursive subdirectory scan)</translation>
     </message>
     <message>
+        <source>扫描文件夹数量上限:</source>
+        <translation>Maximum folders to scan:</translation>
+    </message>
+    <message>
+        <source>(超过上限时提前结束扫描)</source>
+        <translation>(Stop scanning when the limit is exceeded)</translation>
+    </message>
+    <message>
         <location filename="../../gui/content/task_settings_tab.py" line="498" />
         <location filename="../../gui/content/task_settings_tab.py" line="1729" />
         <source>以下为当前已注册的处理模块，每个模块可独立启用并配置。</source>

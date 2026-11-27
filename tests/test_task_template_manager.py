@@ -38,6 +38,7 @@ class TaskTemplateManagerTests(unittest.TestCase):
             config = TaskConfig(
                 directory="C:\\Logs",
                 list_depth=4,
+                max_scan_folders=50,
                 modules={"clean": {"enabled": True}},
                 module_order=["clean"],
             )
@@ -65,6 +66,9 @@ class TaskTemplateManagerTests(unittest.TestCase):
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(saved["templates"]["Office"]["start"]["list_depth"],
                              4)
+            self.assertEqual(
+                saved["templates"]["Office"]["start"]["max_scan_folders"],
+                50)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,7 @@ class TaskTemplateManager:
             "start": {
                 "directory": config.directory,
                 "list_depth": config.list_depth,
+                "max_scan_folders": config.max_scan_folders,
             },
             "modules": serialized_modules,
             "module_order": config.module_order,
