@@ -3,7 +3,7 @@
     "module_name": "Image_Compressor",
     "trusted": true,
     "author": "",
-    "install_time": "2026-11-25T12:09:56",
+    "install_time": "2026-11-28T13:04:49",
     "version": "1.0",
     "dependencies": [
       "Pillow",
@@ -20,7 +20,7 @@
     "module_name": "Test_Module",
     "trusted": true,
     "author": "Template by Yingest",
-    "install_time": "2026-11-25T12:10:04",
+    "install_time": "2026-11-28T13:04:53",
     "version": "3.0",
     "dependencies": [],
     "installed_libs": []
