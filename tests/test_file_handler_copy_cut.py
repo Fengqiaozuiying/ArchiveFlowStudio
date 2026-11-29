@@ -171,6 +171,30 @@ class FileHandlerCopyCutTests(unittest.TestCase):
         self.assertIn("task_lists[0].remoteKnownHosts",
                       [error.key for error in errors])
 
+    def test_mark_depth_validation_uses_parsed_integer(self):
+        task = {
+            "name": "delete",
+            "action": "delete",
+            "matchs": [r".*"],
+        }
+
+        for value, expected_error in (
+                (1, True),
+                ("1", True),
+                ("0", False),
+                (None, False),
+                ("invalid", True),
+        ):
+            with self.subTest(markDepth=value):
+                errors = paraCheck(MODULE, {
+                    "markDepth": value,
+                    "task_lists": [task],
+                })
+                self.assertEqual(
+                    "markDepth" in [error.key for error in errors],
+                    expected_error,
+                )
+
     def test_empty_task_name_is_reported(self):
         for bad_name in ("", "   "):
             errors = paraCheck(

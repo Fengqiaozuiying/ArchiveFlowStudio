@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from ..models.settings import ThemeColor, ThemeMode
 from ..utils.icon_loader import get_icon_loader
 from ..utils.theme_palette import (palette_for, set_current_palette,
-                                  set_runtime_accent)
+                                   set_runtime_accent)
 from .styles import load_style
 
 
@@ -78,7 +78,7 @@ class ThemeManager(QObject):
         self._current_theme_color = theme_color
 
         app = QApplication.instance()
-        if not app:
+        if not app or not isinstance(app, QApplication):
             return
 
         started = time.perf_counter()
@@ -110,8 +110,8 @@ class ThemeManager(QObject):
 
     def toggle_theme(self):
         """在浅色 / 深色之间切换。"""
-        target = (ThemeMode.DARK if self._current_theme == ThemeMode.LIGHT
-                  else ThemeMode.LIGHT)
+        target = (ThemeMode.DARK if self._current_theme == ThemeMode.LIGHT else
+                  ThemeMode.LIGHT)
         self.set_theme(target, self._current_theme_color)
 
     # ------------------------------------------------------------------
@@ -126,16 +126,19 @@ class ThemeManager(QObject):
         qpalette.setColor(QPalette.WindowText, QColor(colors["text"]))
         qpalette.setColor(QPalette.Button, QColor(colors["button_surface"]))
         qpalette.setColor(QPalette.ButtonText, QColor(colors["text"]))
-        qpalette.setColor(QPalette.Highlight, QColor(colors["native_highlight"]))
-        qpalette.setColor(QPalette.HighlightedText,
-                          QColor(colors.get("native_selection_text",
-                                            colors["selection_text"])))
+        qpalette.setColor(QPalette.Highlight,
+                          QColor(colors["native_highlight"]))
+        qpalette.setColor(
+            QPalette.HighlightedText,
+            QColor(
+                colors.get("native_selection_text", colors["selection_text"])))
         qpalette.setColor(QPalette.Text, QColor(colors["text"]))
         qpalette.setColor(QPalette.Base, QColor(colors["base"]))
         qpalette.setColor(QPalette.AlternateBase,
                           QColor(colors["palette_alternate"]))
-        qpalette.setColor(QPalette.ToolTipBase,
-                          QColor(colors["surface" if palette.is_dark else "base"]))
+        qpalette.setColor(
+            QPalette.ToolTipBase,
+            QColor(colors["surface" if palette.is_dark else "base"]))
         qpalette.setColor(QPalette.ToolTipText, QColor(colors["text"]))
         qpalette.setColor(QPalette.Link, QColor(colors["accent"]))
         qpalette.setColor(QPalette.LinkVisited, QColor(colors["accent"]))

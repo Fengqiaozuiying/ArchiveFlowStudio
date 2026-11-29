@@ -4,6 +4,7 @@
 """
 
 from pathlib import Path
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QLineEdit, QSpinBox, QDoubleSpinBox,
@@ -84,7 +85,7 @@ class TaskSettingsTab(QWidget):
         self._update_save_btn_style()
         self._update_template_btns_icons()
 
-    def _register_hint(self, widget, text: str):
+    def _register_hint(self, widget, text: str | Callable[[], str]):
         self._hint_map[widget] = text
         widget.installEventFilter(self)
 
@@ -496,8 +497,7 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_spin.setRange(1, 1000000)
         self.max_scan_folders_spin.setValue(100)
         layout.addWidget(self.max_scan_folders_spin, 2, 1)
-        self.max_scan_folders_hint_label = QLabel(
-            self.tr("(超过上限时提前结束扫描)"))
+        self.max_scan_folders_hint_label = QLabel(self.tr("(超过上限时提前结束扫描)"))
         layout.addWidget(self.max_scan_folders_hint_label, 2, 2, 1, 2)
 
         return group
@@ -1743,8 +1743,7 @@ class TaskSettingsTab(QWidget):
         self.list_depth_label.setText(self.tr("文件索引深度:"))
         self.list_depth_hint_label.setText(self.tr("(递归扫描子目录的最大层数)"))
         self.max_scan_folders_label.setText(self.tr("扫描文件夹数量上限:"))
-        self.max_scan_folders_hint_label.setText(
-            self.tr("(超过上限时提前结束扫描)"))
+        self.max_scan_folders_hint_label.setText(self.tr("(超过上限时提前结束扫描)"))
 
         self.process_group.setTitle(self.tr("处理"))
         self.process_hint_label.setText(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))

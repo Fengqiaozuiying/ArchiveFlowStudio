@@ -64,6 +64,7 @@ from .path_utils import (
     TASKS_CONFIG_PATH,
     SETTINGS_CONFIG_PATH,
 )
+from .icon_loader import IconLoader, get_icon_loader
 
 __all__ = [
     # 日志
@@ -83,8 +84,6 @@ __all__ = [
     "VERSION",
     "AUTHOR",
     "COPYRIGHT",
-    "CONFIG_DIR",
-    "CONFIG_FILE",
     "DEFAULT_PORT",
     "DEFAULT_HOST",
     "DEFAULT_LANGUAGE",

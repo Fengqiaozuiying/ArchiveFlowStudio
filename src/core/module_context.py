@@ -29,9 +29,10 @@ class ModuleContext:
     """
 
     def __init__(self,
-                 logger: logging.Logger,
+                 logger: logging.Logger | None = None,
                  backend: str = 'cli',
-                 tick_callback: Optional[Callable[[str, str], None]] = None,
+                 tick_callback: Optional[Callable[[str, str, str],
+                                                  None]] = None,
                  debug: bool = False):
         import threading as _threading
         self.logger = logger
@@ -53,8 +54,9 @@ class ModuleContext:
             try:
                 self._tick_cb(msg_type, text, color)
             except Exception as exc:
-                self.logger.warning(f"tick_callback 调用失败: {exc}",
-                                    extra={'category': 'Manager'})
+                if self.logger is not None:
+                    self.logger.warning(f"tick_callback 调用失败: {exc}",
+                                        extra={'category': 'Manager'})
 
     def _ensure_ani_running(self):
         """第一次 tick 到来时惰性启动动画线程 (CLI+GUI 通用)"""
@@ -101,7 +103,8 @@ class ModuleContext:
         sep = "&nbsp;" if ani.html_mode else " "
         parts = []
         progress = meta.get('progress')
-        bar = ani.mergeBar_next(progress)
+        bar = ani.mergeBar_next(
+            int(progress)) if progress is not None else ani.mergeBar_next(0)
 
         parts.append(bar)
 

@@ -362,6 +362,8 @@ class LogArchiveManager:
                        folder_idx: int,
                        module_name: str,
                        report_progress: bool = True):
+        current: int = 0
+        total: int = 0
         with self._state_lock:
             self._finished_pairs.add((folder_idx, module_name))
             if report_progress:

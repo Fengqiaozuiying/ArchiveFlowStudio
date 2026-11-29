@@ -26,8 +26,8 @@ class _DnDHelper:
 
     @staticmethod
     def make_drag(widget: QWidget,
-                  mime_task: str = None,
-                  mime_group: str = None):
+                  mime_task: str | None = None,
+                  mime_group: str | None = None):
         drag = QDrag(widget)
         mime = QMimeData()
         if mime_task:
@@ -260,8 +260,7 @@ class SidebarWidget(QWidget):
                             show_status_dot=False,
                         )
                         if task.status.is_active():
-                            titem.set_runtime_seconds(
-                                int(task.duration or 0))
+                            titem.set_runtime_seconds(int(task.duration or 0))
                         if task.status == TaskStatus.COUNTDOWN:
                             titem.set_countdown(task.countdown_remaining)
                         titem.set_indent(1)
@@ -325,9 +324,8 @@ class SidebarWidget(QWidget):
         from ...utils.icon_loader import get_icon_loader
         loader = get_icon_loader()
         items = [
-            (loader.get_sidebar_home_icon("Dashboard",
-                                          20), self.tr("总览"), "overview",
-             loader.icons_dir / "sidebar" / "home_Dashboard.svg"),
+            (loader.get_sidebar_home_icon("Dashboard", 20), self.tr("总览"),
+             "overview", loader.icons_dir / "sidebar" / "home_Dashboard.svg"),
             (loader.get_sidebar_home_icon("Statistics",
                                           20), self.tr("统计"), "statistics",
              loader.icons_dir / "sidebar" / "home_Statistics.svg"),
@@ -688,8 +686,9 @@ class SidebarWidget(QWidget):
             ]
             if name in existing_names:
                 item.show_edit_error(self.tr("任务名称已存在"))
-                self.status_message_requested.emit(self.tr("新建名称重复：%1", name),
-                                                   current_colors()["status_error"])
+                self.status_message_requested.emit(
+                    self.tr("新建名称重复：%1", name),
+                    current_colors()["status_error"])
                 return
 
             task = self.task_controller.get_task(self._editing_task_id)
@@ -1075,8 +1074,8 @@ class SidebarWidget(QWidget):
         for collection in (self.task_items, self.group_items, self.home_items,
                            self.settings_items, self.module_items,
                            self.info_items):
-            items = (collection.values() if isinstance(collection, dict)
-                     else collection)
+            items = (collection.values()
+                     if isinstance(collection, dict) else collection)
             for item in items:
                 item._update_theme_style(self._is_dark)
 
@@ -1312,12 +1311,11 @@ class SidebarItem(QPushButton):
     """
 
     def _apply_style(self):
-        apply_style(self, self._SELECTED_QSS if self._selected
-                    else self._IDLE_QSS)
+        apply_style(self,
+                    self._SELECTED_QSS if self._selected else self._IDLE_QSS)
         apply_style(
-            self.text_label,
-            self._TEXT_QSS % ("@selection_text@" if self._selected else
-                             "@text@"))
+            self.text_label, self._TEXT_QSS %
+            ("@selection_text@" if self._selected else "@text@"))
 
     def _update_theme_style(self, is_dark: bool = None):
         """重刷选中态与图标颜色（is_dark 参数为兼容旧调用保留）。"""
@@ -1331,10 +1329,10 @@ class SidebarItem(QPushButton):
         if not svg_path or not svg_path.exists():
             return
         from ...utils.icon_loader import get_icon_loader
-        color = current_colors()["icon_selected" if self._selected else
-                                "icon_normal"]
-        self.icon_label.setPixmap(
-            get_icon_loader()._get_colored_pixmap(svg_path, color, 20))
+        color = current_colors()["icon_selected" if self.
+                                 _selected else "icon_normal"]
+        self.icon_label.setPixmap(get_icon_loader()._get_colored_pixmap(
+            svg_path, color, 20))
 
     def refresh_icon(self):
         """主题切换后重新着色（主题管理器递归调用）。"""

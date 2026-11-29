@@ -93,7 +93,7 @@ class TaskTemplateManager:
                 f"机器模板保存成功 — name={name}, overwrite={overwrite}")
             return "ok"
         except Exception as e:
-            operation_logger.log_error(f"机器模板保存失败 — name={name}", e)
+            operation_logger.log_error(f"机器模板保存失败 — name={name}", exc=e)
             return "invalid"
 
     def get_machine_names(self) -> List[str]:

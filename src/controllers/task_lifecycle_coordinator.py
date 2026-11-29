@@ -21,7 +21,6 @@ from .task_run_reporter import TaskRunReporter
 from .task_scheduler import TaskScheduler
 from .task_store import TaskStore
 
-
 # 整轮被跳过的模块状态：前置/超时跳过、前置失败跳过、中止后跳过
 _FULLY_SKIPPED_STATES = {
     ModuleExecStatus.SKIPPED,
@@ -430,7 +429,7 @@ class TaskLifecycleCoordinator(QObject):
                 f"循环状态已保存 — {len(state)} 个循环任务, "
                 f"path={os.path.basename(self._loop_state_path)}")
         except Exception as e:
-            operation_logger.log_error("循环状态保存失败", e)
+            operation_logger.log_error("循环状态保存失败", exc=e)
 
     def cleanup(self):
         self._scheduler.shutdown()

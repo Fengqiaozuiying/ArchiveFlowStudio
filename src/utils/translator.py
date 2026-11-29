@@ -26,7 +26,7 @@ from PySide6.QtCore import QCoreApplication, QObject, QTranslator
 
 from .path_utils import get_locales_dir
 
-_INSTANCE: QTranslator = None
+_INSTANCE: QTranslator | None = None
 _CURRENT_LANG: str = "zh_cn"
 _TRANSLATIONS = {}
 

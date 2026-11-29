@@ -7,4 +7,4 @@ from .sidebar_widget import SidebarWidget
 from .task_list_item import TaskListItem
 from .task_group_item import TaskGroupItem
 
-__all__ = ["SidebarWidget", "TaskListItem", "TaskGroupItem", "AddTaskItem"]
+__all__ = ["SidebarWidget", "TaskListItem", "TaskGroupItem"]

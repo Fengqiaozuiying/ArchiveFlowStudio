@@ -44,7 +44,6 @@ _NAME_SELECTED_QSS = """
 
 _SUMMARY_QSS = "color: @muted@; font-size: 12px; font-weight: bold;"
 
-
 COLLAPSE_ICON_SIZE = 14
 INDENT_WIDTH = COLLAPSE_ICON_SIZE + 6
 
@@ -84,7 +83,7 @@ _STATUS_DETAIL_ORDER = [
 
 def _make_arrow_icon(collapsed: bool,
                      size: int = COLLAPSE_ICON_SIZE,
-                     color: str = None) -> QIcon:
+                     color: str | None = None) -> QIcon:
     from PySide6.QtGui import QPixmap
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)

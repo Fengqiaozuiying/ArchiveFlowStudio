@@ -43,7 +43,7 @@ class SettingDefinition:
     item_label: str = ""
     add_label: str = "+ 添加"
     path_mode: str = "directory"
-    grid: Optional[Tuple[int, int]] = None
+    grid: Optional[Tuple[int, ...]] = None
     visible_when: Optional[Tuple[str, Any]] = None
 
 
@@ -68,7 +68,7 @@ class ModuleDefinition:
     display_name: str
     description: str
     settings: List[SettingDefinition]
-    execute: Callable[[Any, Dict[str, Any]], Any]
+    execute: Callable[[Any, Any, Dict[str, Any]], Any]
     order: int = 100
     version: str = "1.0"
     author: str = ""
@@ -226,7 +226,7 @@ class ModuleRegistry:
     _global_loaded: Optional[List[str]] = None
     _cache_lock = threading.RLock()
 
-    def __init__(self, package_name: str = __package__):
+    def __init__(self, package_name: str = __package__ or ""):
         self.package_name = package_name
         self._modules: Dict[str, ModuleDefinition] = {}
         self._loaded_order: List[str] = []
@@ -498,8 +498,12 @@ class ModuleRegistry:
                     init_file if init_file.exists() else main_file,
                     submodule_search_locations=[str(entry)],
                 )
+                if spec is None:
+                    continue
                 loader_module = importlib.util.module_from_spec(spec)
                 sys.modules[mod_name] = loader_module
+                if spec.loader is None:
+                    continue
                 spec.loader.exec_module(loader_module)
 
                 definition = getattr(loader_module, "MODULE", None)
@@ -768,6 +772,12 @@ class ModuleRegistry:
 
             module_name = module_meta.get("name", "")
             entry_dir_name = manifest.get("entry_dir", "")
+            if not isinstance(module_name, str):
+                return fail("manifest.json 中的 module.name 无效。")
+            if entry_dir_name is None:
+                entry_dir_name = ""
+            elif not isinstance(entry_dir_name, str):
+                return fail("manifest.json 中的 entry_dir 无效。")
             if not self._is_safe_path_component(module_name):
                 return fail("manifest.json 中的 module.name 无效。")
             if entry_dir_name and not self._is_safe_path_component(
@@ -825,7 +835,7 @@ class ModuleRegistry:
                 shutil.copytree(str(module_src), str(existing_dir))
                 created_target = True
             except Exception:
-                if existing_dir.exists(
+                if existing_dir is not None and existing_dir.exists(
                 ) and not self._is_symlink_or_junction(existing_dir):
                     if existing_dir.is_dir():
                         shutil.rmtree(str(existing_dir), ignore_errors=True)
@@ -1090,8 +1100,7 @@ class ModuleRegistry:
         for item in children:
             if (self._is_symlink_or_junction(item)
                     or not self._is_path_within(lib_root, item)
-                    or not item.is_dir()
-                    or item.name.endswith(".dist-info")):
+                    or not item.is_dir() or item.name.endswith(".dist-info")):
                 continue
             try:
                 entries.append(str(item.resolve()))

@@ -23,7 +23,7 @@ class LocalizationManager:
     """
 
     def __init__(self,
-                 folder_path: str = None,
+                 folder_path: str | None = None,
                  language: str = DEFAULT_LANGUAGE):
         """
         初始化本地化管理器
@@ -84,7 +84,7 @@ class LocalizationManager:
         """获取本地化字符串"""
         return self._data.get(key, key)
 
-    def get(self, key: str, default: str = None) -> str:
+    def get(self, key: str, default: str | None = None) -> str:
         """获取本地化字符串，带默认值"""
         return self._data.get(key, default or key)
 

@@ -116,7 +116,7 @@ def _resolve_system_7z_path(custom_path: str = "") -> str:
             return p
 
     path_exe = shutil.which("7z")
-    if _is_valid_7z(path_exe):
+    if path_exe is not None and _is_valid_7z(path_exe):
         return path_exe
 
     return ""
@@ -451,7 +451,7 @@ class FileArchiver:
                  zip_opts: List[str],
                  target_path: str,
                  ctx: ModuleContext,
-                 settings: dict = None,
+                 settings: dict | None = None,
                  delete: bool = True,
                  control=None,
                  progress_reporter: Optional[Callable[[float], None]] = None):
@@ -505,9 +505,8 @@ class FileArchiver:
                 return bundled
             found = _resolve_system_7z_path(custom)
             if found:
-                self.ctx.log(
-                    f"自带 7-Zip 不可用，回退到系统 7-Zip: {found}",
-                    level='warning')
+                self.ctx.log(f"自带 7-Zip 不可用，回退到系统 7-Zip: {found}",
+                             level='warning')
                 self._log_7z_version(found)
                 return found
             self.ctx.log("自带 7-Zip 与系统 7-Zip 均不可用", level='error')
@@ -541,12 +540,11 @@ class FileArchiver:
         if not self.ctx.debug or not exe_path or not os.path.isfile(exe_path):
             return
         try:
-            result = subprocess.run(
-                [exe_path],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                **hidden_process_kwargs())
+            result = subprocess.run([exe_path],
+                                    capture_output=True,
+                                    text=True,
+                                    timeout=5,
+                                    **hidden_process_kwargs())
             first_line = ""
             for line in (result.stdout or "").splitlines():
                 if line.strip():
@@ -629,9 +627,8 @@ class FileArchiver:
                         level='warning')
                     time.sleep(delay)
 
-        self.ctx.log(
-            f"{action}失败（尝试 {max_retries} 次）: {last_error}",
-            level='error')
+        self.ctx.log(f"{action}失败（尝试 {max_retries} 次）: {last_error}",
+                     level='error')
         return False
 
     def _safe_rename(self,
@@ -639,6 +636,7 @@ class FileArchiver:
                      dst: str,
                      max_retries: int = 5,
                      delay: int = 2) -> bool:
+
         def rename():
             if os.path.lexists(dst):
                 if os.path.isdir(dst) and not os.path.islink(dst):
@@ -647,13 +645,14 @@ class FileArchiver:
                     os.remove(dst)
             os.rename(src, dst)
 
-        return self._retry_file_operation(
-            f"重命名 {src} -> {dst}", rename, max_retries, delay)
+        return self._retry_file_operation(f"重命名 {src} -> {dst}", rename,
+                                          max_retries, delay)
 
     def _safe_remove(self,
                      path: str,
                      max_retries: int = 5,
                      delay: int = 2) -> bool:
+
         def remove():
             if not os.path.lexists(path):
                 return
@@ -662,19 +661,20 @@ class FileArchiver:
             else:
                 shutil.rmtree(path)
 
-        return self._retry_file_operation(
-            f"删除 {path}", remove, max_retries, delay)
+        return self._retry_file_operation(f"删除 {path}", remove, max_retries,
+                                          delay)
 
     def _safe_replace(self,
                       src: str,
                       dst: str,
                       max_retries: int = 5,
                       delay: int = 2) -> bool:
+
         def replace():
             os.replace(src, dst)
 
-        return self._retry_file_operation(
-            f"替换 {src} -> {dst}", replace, max_retries, delay)
+        return self._retry_file_operation(f"替换 {src} -> {dst}", replace,
+                                          max_retries, delay)
 
     def _safe_move(self,
                    src: str,
@@ -700,8 +700,8 @@ class FileArchiver:
             previous_attempt = True
             shutil.move(src, dst)
 
-        return self._retry_file_operation(
-            f"移动 {src} -> {dst}", move, max_retries, delay)
+        return self._retry_file_operation(f"移动 {src} -> {dst}", move,
+                                          max_retries, delay)
 
     _MARKER_NAME = ".del_pending.json"
     _MARKER_TOLERANCE = 5.0
@@ -818,12 +818,13 @@ class FileArchiver:
                     bufsize=1,
                     **hidden_process_kwargs(),
             ) as proc:
-                _q: "queue.Queue[str]" = queue.Queue()
+                _q: "queue.Queue[str | None]" = queue.Queue()
 
                 def _reader():
                     try:
-                        for ln in proc.stdout:
-                            _q.put(ln)
+                        if proc.stdout is not None:
+                            for ln in proc.stdout:
+                                _q.put(ln)
                     except Exception:
                         pass
                     finally:
@@ -1000,17 +1001,20 @@ class FileArchiver:
 
     @staticmethod
     def _human_size(n: int) -> str:
+        size = float(n)
         for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
-            if abs(n) < 1024:
-                return f"{n:.1f} {unit}" if unit != 'B' else f"{n} {unit}"
-            n /= 1024
-        return f"{n:.1f} PiB"
+            if abs(size) < 1024:
+                return f"{size:.1f} {unit}" if unit != 'B' else f"{int(size)} {unit}"
+            size /= 1024
+        return f"{size:.1f} PiB"
 
     def _do_compress_and_delete(self, workpath: str) -> int:
-        if not self.executable_path or not os.path.isfile(self.executable_path):
+        if not self.executable_path or not os.path.isfile(
+                self.executable_path):
             self.ctx.log(
                 f"未找到可用的 7-Zip 可执行文件（当前: {self.executable_path!r}），"
-                f"压缩中止: {workpath}", level='error')
+                f"压缩中止: {workpath}",
+                level='error')
             return -73
         self.ctx.tick_action("compressing", os.path.basename(workpath))
         list_txt = os.path.join(workpath, "Files List_by Yingest.txt")

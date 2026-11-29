@@ -72,9 +72,11 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                 ))
 
     mark_depth = values.get("markDepth")
+    parsed_mark_depth: Optional[int] = None
     if mark_depth is not None and mark_depth != "":
         try:
             d = int(mark_depth)
+            parsed_mark_depth = d
             if d < 0 or d > 10:
                 errors.append(
                     ValidationError(
@@ -92,7 +94,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     if not isinstance(task_lists, list):
         return errors
 
-    min_depth = None
+    min_depth: int | None = None
     for idx, task in enumerate(task_lists):
         if not isinstance(task, dict):
             continue
@@ -119,8 +121,8 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
 
         if action in ("copy", "cut"):
             protocol = str(task.get("targetProtocol", "本地") or "本地")
-            if protocol not in ("本地", "SFTP", "FTP", "FTPS",
-                                "local", "sftp", "ftp", "ftps"):
+            if protocol not in ("本地", "SFTP", "FTP", "FTPS", "local", "sftp",
+                                "ftp", "ftps"):
                 errors.append(
                     ValidationError(
                         key=f"{scope}.targetProtocol",
@@ -132,7 +134,8 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                     errors.append(
                         ValidationError(
                             key=f"{scope}.targetDir",
-                            message=f"任务 \"{name or idx}\" 选择了 {action}，目标文件夹不能为空",
+                            message=
+                            f"任务 \"{name or idx}\" 选择了 {action}，目标文件夹不能为空",
                         ))
                 else:
                     p = Path(target_dir)
@@ -171,8 +174,8 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                                 message="远程设置不能包含换行符",
                             ))
                 if protocol in ("SFTP", "sftp"):
-                    known_hosts = str(
-                        task.get("remoteKnownHosts", "") or "").strip()
+                    known_hosts = str(task.get("remoteKnownHosts", "")
+                                      or "").strip()
                     if not known_hosts or not Path(
                             known_hosts).expanduser().is_file():
                         errors.append(
@@ -213,11 +216,12 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                         ))
             min_depth = len(matchs) if min_depth is None else min(
                 min_depth, len(matchs))
-    if min_depth is not None and min_depth <= mark_depth:
+    if min_depth is not None and parsed_mark_depth is not None and \
+            min_depth <= parsed_mark_depth:
         errors.append(
             ValidationError(
                 key="markDepth",
-                message=f"标记文件位置深度 {mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
+                message=f"标记文件位置深度 {parsed_mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
             ))
 
     return errors
@@ -260,16 +264,15 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         threshold = l_threshold if l_threshold > 0 else g_threshold
         protocol = str(task.get("targetProtocol", "本地") or "本地")
         transfer = None
-        if task.get("action") in ("copy", "cut") and protocol not in (
-                "本地", "local"):
+        if task.get("action") in ("copy", "cut") and protocol not in ("本地",
+                                                                      "local"):
             transfer = RcloneTransfer(
                 protocol=protocol,
                 host=str(task.get("remoteHost", "") or "").strip(),
                 port=task.get("remotePort", 0),
                 user=str(task.get("remoteUser", "") or ""),
                 password=str(task.get("remotePassword", "") or ""),
-                known_hosts_file=str(
-                    task.get("remoteKnownHosts", "") or ""),
+                known_hosts_file=str(task.get("remoteKnownHosts", "") or ""),
             )
             transfer_clients.append(transfer)
         options = {
@@ -278,15 +281,15 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             "port": task.get("remotePort", 0),
             "user": str(task.get("remoteUser", "") or ""),
             "password": str(task.get("remotePassword", "") or ""),
-            "known_hosts_file": str(
-                task.get("remoteKnownHosts", "") or ""),
+            "known_hosts_file": str(task.get("remoteKnownHosts", "") or ""),
             "remotePath": str(task.get("remotePath", "") or ""),
             "verify": bool(task.get("verify", True)),
             "transfer": transfer,
         }
         prepared_tasks.append([
             name,
-            task.get('action', ''), threshold,
+            task.get('action', ''),
+            threshold,
             task.get('matchs', []),
             task.get('targetDir', ''),
             options,
@@ -307,9 +310,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     try:
         ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
-        handler = FileHandler(
-            folder.orig_path, folder.relative_path, ctx,
-            progress_reporter=manager.report_module_progress)
+        handler = FileHandler(folder.orig_path,
+                              folder.relative_path,
+                              ctx,
+                              progress_reporter=manager.report_module_progress)
         ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
     finally:
         for transfer in transfer_clients:
@@ -414,17 +418,16 @@ MODULE = ModuleDefinition(
                     "目标目录路径",
                     "path",
                     "",
-                    description=
-                    "复制或剪切操作的本地目标文件夹路径。仅当目标协议为本地时使用。",
+                    description="复制或剪切操作的本地目标文件夹路径。仅当目标协议为本地时使用。",
                     path_mode="directory",
                     visible_when=("targetProtocol", "本地")),
-                SettingDefinition(
-                    "remoteHost",
-                    "远程主机",
-                    "string",
-                    "",
-                    description="SFTP/FTP/FTPS 服务器地址或 IP。",
-                    visible_when=("targetProtocol", ["SFTP", "FTP", "FTPS"])),
+                SettingDefinition("remoteHost",
+                                  "远程主机",
+                                  "string",
+                                  "",
+                                  description="SFTP/FTP/FTPS 服务器地址或 IP。",
+                                  visible_when=("targetProtocol",
+                                                ["SFTP", "FTP", "FTPS"])),
                 SettingDefinition(
                     "remotePort",
                     "远程端口",
@@ -432,36 +435,36 @@ MODULE = ModuleDefinition(
                     0,
                     description="0 表示使用协议默认端口（SFTP 22，FTP/FTPS 21）。",
                     visible_when=("targetProtocol", ["SFTP", "FTP", "FTPS"])),
-                SettingDefinition(
-                    "remoteUser",
-                    "远程用户名",
-                    "string",
-                    "",
-                    visible_when=("targetProtocol", ["SFTP", "FTP", "FTPS"])),
-                SettingDefinition(
-                    "remotePassword",
-                    "远程密码",
-                    "password",
-                    "",
-                    description="密码会保存在当前任务配置文件中。",
-                    visible_when=("targetProtocol", ["SFTP", "FTP", "FTPS"])),
+                SettingDefinition("remoteUser",
+                                  "远程用户名",
+                                  "string",
+                                  "",
+                                  visible_when=("targetProtocol",
+                                                ["SFTP", "FTP", "FTPS"])),
+                SettingDefinition("remotePassword",
+                                  "远程密码",
+                                  "password",
+                                  "",
+                                  description="密码会保存在当前任务配置文件中。",
+                                  visible_when=("targetProtocol",
+                                                ["SFTP", "FTP", "FTPS"])),
                 SettingDefinition(
                     "remoteKnownHosts",
                     "SSH known_hosts 文件",
                     "path",
-                    str(Path.home() / ".ssh" / "known_hosts")
-                    if (Path.home() / ".ssh" / "known_hosts").is_file()
-                    else "",
+                    str(Path.home() / ".ssh" /
+                        "known_hosts") if (Path.home() / ".ssh" /
+                                           "known_hosts").is_file() else "",
                     description="SFTP 必填：使用已验证服务器密钥的 OpenSSH known_hosts 文件。",
                     path_mode="file",
                     visible_when=("targetProtocol", "SFTP")),
-                SettingDefinition(
-                    "remotePath",
-                    "远程目标路径",
-                    "string",
-                    "",
-                    description="留空表示远程根目录；路径分隔符使用 /。",
-                    visible_when=("targetProtocol", ["SFTP", "FTP", "FTPS"])),
+                SettingDefinition("remotePath",
+                                  "远程目标路径",
+                                  "string",
+                                  "",
+                                  description="留空表示远程根目录；路径分隔符使用 /。",
+                                  visible_when=("targetProtocol",
+                                                ["SFTP", "FTP", "FTPS"])),
                 SettingDefinition(
                     "verify",
                     "启用哈希校验",
@@ -487,7 +490,9 @@ class FileHandler:
     MARK_PREFIX = 'FileHandlerTasks'
     MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
 
-    def __init__(self, path: str, relative_path: List[str],
+    def __init__(self,
+                 path: str,
+                 relative_path: List[str],
                  ctx: ModuleContext,
                  progress_reporter: Optional[Callable[[float], None]] = None):
         self.path = os.path.realpath(path)
@@ -662,8 +667,8 @@ class FileHandler:
 
     def _verify_local_copy(self, source: str, destination: str) -> bool:
         if os.path.isfile(source):
-            return (os.path.isfile(destination)
-                    and self._file_hash(source) == self._file_hash(destination))
+            return (os.path.isfile(destination) and self._file_hash(source)
+                    == self._file_hash(destination))
 
         source_files = {}
         destination_files = {}
@@ -675,8 +680,8 @@ class FileHandler:
             for name in files:
                 source_path = os.path.join(root, name)
                 if self._is_safe_source_path(source_path):
-                    source_files[os.path.relpath(source_path, source)] = (
-                        self._file_hash(source_path))
+                    source_files[os.path.relpath(
+                        source_path, source)] = (self._file_hash(source_path))
         for root, _dirs, files in os.walk(destination, followlinks=False):
             for name in files:
                 destination_path = os.path.join(root, name)
@@ -684,8 +689,9 @@ class FileHandler:
                     continue
                 relative = os.path.relpath(destination_path, destination)
                 destination_files[relative] = self._file_hash(destination_path)
-        return all(destination_files.get(name) == digest
-                   for name, digest in source_files.items())
+        return all(
+            destination_files.get(name) == digest
+            for name, digest in source_files.items())
 
     @staticmethod
     def _task_options(task: Tuple) -> dict:
@@ -745,17 +751,20 @@ class FileHandler:
                             known_hosts_file=options.get(
                                 "known_hosts_file", ""),
                         )
+
                     def _on_rclone_progress(pct: float, detail: str):
-                        self.ctx.tick(
-                            action="COPY",
-                            filename=os.path.basename(path),
-                            progress=pct,
-                            data=[detail])
+                        self.ctx.tick(action="COPY",
+                                      filename=os.path.basename(path),
+                                      progress=pct,
+                                      data=[detail])
                         if self._progress_reporter:
                             self._progress_reporter(pct)
 
                     try:
-                        transfer.copy(path, target_path, is_directory, verify,
+                        transfer.copy(path,
+                                      target_path,
+                                      is_directory,
+                                      verify,
                                       progress_callback=_on_rclone_progress)
                     finally:
                         if options.get("transfer") is None:
@@ -766,11 +775,11 @@ class FileHandler:
                         shutil.rmtree(path)
                     else:
                         os.remove(path)
-                    self._record_log(
-                        action="[CUT]", msg=f"{path} -> {target_path}")
+                    self._record_log(action="[CUT]",
+                                     msg=f"{path} -> {target_path}")
                 else:
-                    self._record_log(
-                        action="COPY", msg=f"{path} -> {target_path}")
+                    self._record_log(action="COPY",
+                                     msg=f"{path} -> {target_path}")
                 return True
 
             if action in ['delete']:
@@ -816,8 +825,7 @@ class FileHandler:
             if len(match_str) == 1:
                 leaf_matches.append(task)
             else:
-                deeper_tasks.append(
-                    (*task[:3], match_str[1:], *task[4:]))
+                deeper_tasks.append((*task[:3], match_str[1:], *task[4:]))
         return leaf_matches, deeper_tasks
 
     # ------------------------------------------------------------------
@@ -894,7 +902,7 @@ class FileHandler:
     def _fh_lookup(self,
                    tasks: List[Tuple],
                    mark_level: int,
-                   re_ph: List[str] = None):
+                   re_ph: List[str] | None = None):
         if re_ph is None:
             re_ph = []
 
@@ -930,8 +938,7 @@ class FileHandler:
                 leaf_matches, deeper_tasks = self._match_tasks(
                     file_name, tasks)
 
-                if os.path.isdir(file_abph) and (leaf_matches
-                                                 or deeper_tasks):
+                if os.path.isdir(file_abph) and (leaf_matches or deeper_tasks):
                     self._wait_for_transfers()
 
                 for task in leaf_matches:
@@ -939,9 +946,9 @@ class FileHandler:
                             and os.path.isfile(file_abph)
                             and task[1] in ("copy", "cut")):
                         self._futures.append(
-                            self._executor.submit(self._apply_match,
-                                                  file_abph, file_name, re_ph,
-                                                  task, current_time))
+                            self._executor.submit(self._apply_match, file_abph,
+                                                  file_name, re_ph, task,
+                                                  current_time))
                         if len(self._futures) >= 16:
                             self._wait_for_transfers(first_completed=True)
                     else:
@@ -986,8 +993,7 @@ class FileHandler:
             return
         futures = list(self._futures)
         if first_completed:
-            completed, _pending = wait(futures,
-                                       return_when=FIRST_COMPLETED)
+            completed, _pending = wait(futures, return_when=FIRST_COMPLETED)
         else:
             completed = set(futures)
         for future in completed:

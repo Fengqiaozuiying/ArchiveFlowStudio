@@ -11,10 +11,10 @@ import weakref
 from pathlib import Path
 from typing import Optional
 
-from ...models.settings import ThemeColor
+from ...models.settings import ThemeColor, ThemeMode
 from ...utils.path_utils import get_icons_dir
 from ...utils.theme_palette import (ThemePalette, current_palette, palette_for,
-                                   resolve_stylesheet)
+                                    resolve_stylesheet)
 
 
 def _resolve_styles_dir() -> Path:
@@ -59,7 +59,8 @@ def _asset_tokens(palette: ThemePalette) -> dict:
     }
 
 
-def resolve_style(template: str, palette: Optional[ThemePalette] = None,
+def resolve_style(template: str,
+                  palette: Optional[ThemePalette] = None,
                   strict: bool = True) -> str:
     """把样式模板解析成当前主题的具体 QSS。"""
     palette = palette or current_palette()
@@ -69,7 +70,7 @@ def resolve_style(template: str, palette: Optional[ThemePalette] = None,
                               strict=strict)
 
 
-def load_style(theme: str = "light",
+def load_style(theme: str | ThemeMode = "light",
                theme_color: ThemeColor = ThemeColor.NONE) -> str:
     """读取全局样式模板并解析成指定主题的 QSS。"""
     palette = palette_for(theme, theme_color)
@@ -83,11 +84,11 @@ def _apply_resolved(widget, template: str) -> None:
         widget.setStyleSheet(resolve_style(template))
     except ValueError as exc:  # 令牌拼错：开发期立刻可见，运行期降级不炸界面
         print(f"[WARN] 控件样式模板解析失败: {exc}")
-        widget.setStyleSheet(resolve_stylesheet(template,
-                                                current_palette(),
-                                                extra=_asset_tokens(
-                                                    current_palette()),
-                                                strict=False))
+        widget.setStyleSheet(
+            resolve_stylesheet(template,
+                               current_palette(),
+                               extra=_asset_tokens(current_palette()),
+                               strict=False))
 
 
 def apply_style(widget, template: str) -> None:

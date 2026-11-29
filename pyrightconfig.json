@@ -1,0 +1,29 @@
+{
+    "include": ["src"],
+    "exclude": [
+        "src/resources/Lib",
+        "src/resources/Modules",
+        "**/__pycache__",
+        ".venv"
+    ],
+    "pythonVersion": "3.13",
+    "pythonPlatform": "Windows",
+    "typeCheckingMode": "basic",
+    "reportAttributeAccessIssue": "information",
+    "reportOptionalMemberAccess": "information",
+    "reportOptionalCall": "error",
+    "reportOptionalSubscript": "error",
+    "reportOptionalIterable": "error",
+    "reportOptionalOperand": "error",
+    "reportArgumentType": "information",
+    "reportAssignmentType": "error",
+    "reportCallIssue": "information",
+    "reportReturnType": "error",
+    "reportPossiblyUnboundVariable": "error",
+    "reportUndefinedVariable": "error",
+    "reportMissingImports": "warning",
+    "reportOperatorIssue": "error",
+    "reportIncompatibleMethodOverride": "information",
+    "reportFunctionMemberAccess": "error",
+    "reportGeneralTypeIssues": "error"
+}

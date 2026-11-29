@@ -14,7 +14,6 @@ from typing import Callable, List, Optional
 from ...utils.path_utils import get_resources_dir
 from ...utils.subprocess_utils import hidden_process_kwargs
 
-
 _PROTOCOLS = {
     "SFTP": ("sftp", 22),
     "FTP": ("ftp", 21),
@@ -25,8 +24,7 @@ _PROTOCOLS = {
 _RE_RCLONE_PREFIX = re.compile(
     r"^\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\w+\s*:\s?")
 # --stats-one-line 统计行: "3.125 MiB / 10 MiB, 31%, 0 B/s, ETA - (xfr#10/40)"
-_RE_STATS = re.compile(
-    r"[\d.]+\s*\S+\s*/\s*[\d.]+\s*\S+\s*,\s*(?P<pct>\d+)%")
+_RE_STATS = re.compile(r"[\d.]+\s*\S+\s*/\s*[\d.]+\s*\S+\s*,\s*(?P<pct>\d+)%")
 # 单文件成功提示，属于噪音，不计入失败详情
 _RE_SUCCESS_LINE = re.compile(
     r":\s*(?:Copied|Modified|Hashes equal|Waiting for deletes|"
@@ -83,8 +81,8 @@ class RcloneTransfer:
     @staticmethod
     def executable_path() -> Path:
         resources = get_resources_dir()
-        names = ("rclone.exe", "rclone") if os.name == "nt" else (
-            "rclone", "rclone.exe")
+        names = ("rclone.exe", "rclone") if os.name == "nt" else ("rclone",
+                                                                  "rclone.exe")
         for name in names:
             path = resources / "bin" / "rclone" / name
             if path.is_file():
@@ -126,8 +124,8 @@ class RcloneTransfer:
                 )
                 if obscure.returncode != 0:
                     raise RuntimeError(
-                        "rclone could not prepare the remote password: "
-                        + obscure.stderr.strip())
+                        "rclone could not prepare the remote password: " +
+                        obscure.stderr.strip())
                 config["destination"]["pass"] = obscure.stdout.strip()
             if self.protocol == "SFTP":
                 config["destination"][
@@ -146,13 +144,14 @@ class RcloneTransfer:
             self._config_path = path
             return path
 
-    def copy(self,
-             source: str,
-             destination: str,
-             is_directory: bool,
-             verify: bool = True,
-             progress_callback: Optional[Callable[[float, str], None]] = None
-             ) -> None:
+    def copy(
+        self,
+        source: str,
+        destination: str,
+        is_directory: bool,
+        verify: bool = True,
+        progress_callback: Optional[Callable[[float, str],
+                                             None]] = None) -> None:
         executable = self.executable_path()
         config_path = self._ensure_config(executable)
 
@@ -208,13 +207,12 @@ class RcloneTransfer:
             details = result.stdout.strip()
             if self.password and details:
                 details = details.replace(self.password, "<redacted>")
-            raise RuntimeError(
-                f"rclone exited with code {result.returncode}"
-                + (f": {details[-3000:]}" if details else ""))
+            raise RuntimeError(f"rclone exited with code {result.returncode}" +
+                               (f": {details[-3000:]}" if details else ""))
 
-    def _copy_streaming(self, command: List[str],
-                        progress_callback: Callable[[float, str], None]
-                        ) -> None:
+    def _copy_streaming(
+            self, command: List[str],
+            progress_callback: Callable[[float, str], None]) -> None:
         """逐行读取 rclone 输出，解析统计行并回调实时进度。"""
         error_lines: "deque[str]" = deque(maxlen=200)
         with subprocess.Popen(
@@ -227,6 +225,8 @@ class RcloneTransfer:
                 bufsize=1,
                 **hidden_process_kwargs(),
         ) as proc:
+            if proc.stdout is None:
+                return
             for raw in proc.stdout:
                 line = raw.rstrip()
                 if not line.strip():
@@ -250,9 +250,8 @@ class RcloneTransfer:
             details = "\n".join(error_lines).strip()
             if self.password and details:
                 details = details.replace(self.password, "<redacted>")
-            raise RuntimeError(
-                f"rclone exited with code {proc.returncode}"
-                + (f": {details[-3000:]}" if details else ""))
+            raise RuntimeError(f"rclone exited with code {proc.returncode}" +
+                               (f": {details[-3000:]}" if details else ""))
 
     def close(self) -> None:
         if self._config_path is None:

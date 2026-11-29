@@ -71,8 +71,8 @@ class TaskController(QObject):
         self.runners: Dict[str, TaskRunner] = {}
         self._query_manager = TaskQueryManager(self.tasks)
         self._task_store = TaskStore()
-        self._configuration_manager = (
-            configuration_manager or TaskConfigurationManager())
+        self._configuration_manager = (configuration_manager
+                                       or TaskConfigurationManager())
         if configuration_manager is None:
             self._configuration_manager.load_global_settings()
         self._run_reporter = TaskRunReporter(self.tasks, self)
@@ -107,7 +107,8 @@ class TaskController(QObject):
             scheduler=self._scheduler,
             task_store=self._task_store,
             run_reporter=self._run_reporter,
-            get_global_settings=self._configuration_manager.get_global_settings,
+            get_global_settings=self._configuration_manager.
+            get_global_settings,
             validate_task_config=(
                 self._configuration_manager.validate_task_config),
             parent=self,
@@ -141,7 +142,7 @@ class TaskController(QObject):
     # 任务增删
     # ==================================================================
 
-    def add_task(self, config: TaskConfig, group_id: str = None) -> str:
+    def add_task(self, config: TaskConfig, group_id: str | None = None) -> str:
         tid = self._maintenance.add_task(config, group_id)
         self._maintenance.cleanup_old_completed_tasks()
         return tid

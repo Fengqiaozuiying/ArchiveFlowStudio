@@ -198,8 +198,7 @@ def get_task_log_dir(task_name: str) -> Path:
     return task_dir
 
 
-def get_task_log_file(task_name: str,
-                      log_dir: Optional[str] = None) -> Path:
+def get_task_log_file(task_name: str, log_dir: Optional[str] = None) -> Path:
     """获取指定任务当日日志文件路径，按年份和月份分目录。"""
     from .constants import DATE_FORMAT
     safe_name = task_name.replace('/', '_').replace('\\',
@@ -227,7 +226,8 @@ def ensure_dir(path: Path) -> Path:
     return path
 
 
-def find_file(filename: str, search_dirs: list = None) -> Optional[Path]:
+def find_file(filename: str,
+              search_dirs: list | None = None) -> Optional[Path]:
     """
     在多个目录中查找文件
     

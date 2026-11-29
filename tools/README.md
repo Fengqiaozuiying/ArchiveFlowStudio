@@ -187,3 +187,12 @@ dist/ArchiveFlowStudio/
 ### 新增用户模块
 
 直接用 `module_packager.py` 打包为 `.ygtpkg`，在 exe 中通过模块管理界面安装即可，无需重新打包主程序。
+
+## 4. 排查类型错误命令
+
+确保 `pyright` 可从 `PATH` 调用，然后在仓库根目录运行：
+
+```powershell
+pyright
+pyright --outputjson | Out-File .\pyright_report.json -Encoding utf8
+```

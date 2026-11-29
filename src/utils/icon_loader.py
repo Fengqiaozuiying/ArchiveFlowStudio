@@ -10,6 +10,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtCore import Qt
 
 from ..models.enums import TaskStatus
+from ..models.settings import ThemeColor
 from .path_utils import get_icons_dir
 from .theme_palette import palette_for, status_color
 
@@ -31,10 +32,10 @@ class IconLoader:
         self._cache = {}
         self._pixmap_cache = {}
         self._svg_text_cache = {}
-        self._current_theme = "dark"
-        self._current_theme_color = "none"
+        self._current_theme: str = "dark"
+        self._current_theme_color: ThemeColor = ThemeColor.NONE
 
-    def set_theme(self, theme: str, theme_color: str = "none"):
+    def set_theme(self, theme: str, theme_color: ThemeColor = ThemeColor.NONE):
         """设置当前主题"""
         if (self._current_theme != theme
                 or self._current_theme_color != theme_color):
@@ -86,7 +87,7 @@ class IconLoader:
                             svg_path_or_ref,
                             color: str,
                             size: int = 20,
-                            ring_color: str = None) -> QPixmap:
+                            ring_color: str | None = None) -> QPixmap:
         """
         获取带颜色的 SVG 渲染为 QPixmap（带底层缓存）
         

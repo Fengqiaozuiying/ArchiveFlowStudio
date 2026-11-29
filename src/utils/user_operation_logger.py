@@ -92,7 +92,10 @@ class UserOperationLogger:
             msg += f" — {detail}"
         self._logger.info(msg)
 
-    def log_error(self, action: str, detail: str = "", exc: Exception = None):
+    def log_error(self,
+                  action: str,
+                  detail: str = "",
+                  exc: Exception | None = None):
         """记录错误信息 (即使 debug 关闭也会记)"""
         msg = f"[System] {action}"
         if detail:

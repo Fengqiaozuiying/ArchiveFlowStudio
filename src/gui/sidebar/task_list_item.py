@@ -140,7 +140,7 @@ class TaskListItem(QWidget):
                  icon_name: str = "idle",
                  title: str = "",
                  status: str = "idle",
-                 task_id: str = None,
+                 task_id: str | None = None,
                  is_home: bool = False,
                  is_settings: bool = False,
                  is_icon_clickable: bool = False,
@@ -386,8 +386,8 @@ class TaskListItem(QWidget):
         if self._dot_blink_on:
             color = self._dot_color
         else:
-            color = self._hex_to_rgba(
-                self._dot_color, STATUS_BLINK_DIM_OPACITY)
+            color = self._hex_to_rgba(self._dot_color,
+                                      STATUS_BLINK_DIM_OPACITY)
         self.status_dot.setText(symbol)
         self.status_dot.setStyleSheet(f"color: {color}; font-size: 12px;")
 
@@ -395,8 +395,7 @@ class TaskListItem(QWidget):
         if self._icon_blink_effect is None:
             return
         self._icon_blink_on = not self._icon_blink_on
-        opacity = (1.0 if self._icon_blink_on else
-                   STATUS_BLINK_DIM_OPACITY)
+        opacity = (1.0 if self._icon_blink_on else STATUS_BLINK_DIM_OPACITY)
         self._icon_blink_effect.setOpacity(opacity)
 
     def _update_status_info(self):
@@ -417,8 +416,8 @@ class TaskListItem(QWidget):
         color = self._status.dot_color()
         self.countdown_label.setStyleSheet(
             f"color: {color}; {_STATUS_INFO_QSS}")
-        self.countdown_label.setVisible(bool(text) and not self._is_editing
-                                        and self._text_visible)
+        self.countdown_label.setVisible(
+            bool(text) and not self._is_editing and self._text_visible)
 
     def _tick_runtime(self):
         if not self._status.is_active():

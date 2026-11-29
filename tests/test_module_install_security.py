@@ -87,6 +87,33 @@ class ModuleInstallSecurityTests(unittest.TestCase):
         self.assertFalse((self.resources / "Modules" /
                           "demo_plugin").exists())
 
+    def test_install_rejects_non_string_manifest_components(self):
+        for field, value, expected_message in (
+                ("name", 42, "module.name 无效"),
+                ("entry_dir", 42, "entry_dir 无效"),
+        ):
+            with self.subTest(field=field):
+                manifest = {
+                    "module": {"name": "demo_plugin"},
+                    "entry_dir": "demo_plugin",
+                }
+                if field == "name":
+                    manifest["module"]["name"] = value
+                else:
+                    manifest["entry_dir"] = value
+
+                archive = self._write_package({
+                    "manifest.json": json.dumps(manifest),
+                    "module/demo_plugin/__init__.py": "MODULE = None",
+                })
+                result = self.registry.install_module(
+                    str(archive), trusted=True)
+
+                self.assertFalse(result[0])
+                self.assertIn(expected_message, result[1])
+                self.assertFalse((self.resources / "Modules" /
+                                  "demo_plugin").exists())
+
     def test_install_rejects_oversized_package(self):
         archive = self._write_package({
             "manifest.json": self._manifest(),

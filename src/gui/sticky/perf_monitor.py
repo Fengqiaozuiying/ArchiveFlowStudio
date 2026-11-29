@@ -33,14 +33,15 @@ def _windows_partition_drive_map() -> dict:
 
     try:
         import subprocess
-        result = subprocess.run(
-            ['powershell', '-NoProfile', '-NonInteractive', '-Command',
-             'Get-Partition | Where-Object DriveLetter | '
-             'Select-Object DiskNumber,DriveLetter | ConvertTo-Json -Compress'],
-            capture_output=True,
-            text=True,
-            timeout=8,
-            **hidden_process_kwargs())
+        result = subprocess.run([
+            'powershell', '-NoProfile', '-NonInteractive', '-Command',
+            'Get-Partition | Where-Object DriveLetter | '
+            'Select-Object DiskNumber,DriveLetter | ConvertTo-Json -Compress'
+        ],
+                                capture_output=True,
+                                text=True,
+                                timeout=8,
+                                **hidden_process_kwargs())
         if result.returncode == 0 and result.stdout.strip():
             data = json.loads(result.stdout)
             if isinstance(data, dict):
@@ -83,10 +84,14 @@ def _windows_partition_drive_map() -> dict:
     return mapping
 
 
+_PARTITION_TO_DRIVE_CACHE: dict | None = None
+
+
 def _build_partition_to_drive_map():
     """建立 挂载点 -> 物理磁盘标识 的映射（仅首次调用，结果永久缓存）"""
-    if _build_partition_to_drive_map._cache is not None:
-        return _build_partition_to_drive_map._cache
+    global _PARTITION_TO_DRIVE_CACHE
+    if _PARTITION_TO_DRIVE_CACHE is not None:
+        return _PARTITION_TO_DRIVE_CACHE
 
     mapping = {}
 
@@ -120,7 +125,6 @@ def _build_partition_to_drive_map():
     except Exception:
         pass
 
-    # Windows: psutil 的 device 通常只是盘符, 需借助系统命令补全映射
     if sys.platform.startswith('win'):
         for mount, drive_id in _windows_partition_drive_map().items():
             mapping.setdefault(mount, drive_id)
@@ -135,11 +139,8 @@ def _build_partition_to_drive_map():
         except Exception:
             pass
 
-    _build_partition_to_drive_map._cache = mapping
+    _PARTITION_TO_DRIVE_CACHE = mapping
     return mapping
-
-
-_build_partition_to_drive_map._cache = None
 
 
 def _label_for_drive(drive_id: str, mount_map: dict) -> str:

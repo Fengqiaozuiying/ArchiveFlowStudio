@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                                QFileDialog)
 
 from ...core.core_Modules import SettingDefinition
+from ...utils.theme_palette import current_colors
 from ..theme import get_nested_colors
 from .spinbox import NoWheelSpinBox, NoWheelDoubleSpinBox, NoWheelComboBox
 from .checkbox import SVGCheckBox
@@ -568,22 +569,23 @@ class _StructForm(QWidget):
         for sdef in schema:
             if not sdef.visible_when:
                 continue
-            dependency_key = sdef.visible_when[0]
+            dependency_key: str = sdef.visible_when[0]
+            visible_values = sdef.visible_when[1]
             dependency = self.controls.get(dependency_key)
             if not isinstance(dependency, QComboBox):
                 continue
 
             def update_visibility(_value=None,
-                                 definition=sdef,
-                                 source=dependency):
+                                  source=dependency,
+                                  values=visible_values,
+                                  key=sdef.key):
                 current = source.currentText()
-                visible_values = definition.visible_when[1]
-                if isinstance(visible_values, (list, tuple, set)):
-                    visible = current in visible_values
+                if isinstance(values, (list, tuple, set)):
+                    visible = current in values
                 else:
-                    visible = current == visible_values
-                self.controls[definition.key].setVisible(visible)
-                self._labels[definition.key].setVisible(visible)
+                    visible = current == values
+                self.controls[key].setVisible(visible)
+                self._labels[key].setVisible(visible)
 
             dependency.currentTextChanged.connect(update_visibility)
             update_visibility()

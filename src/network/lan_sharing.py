@@ -101,8 +101,7 @@ class LanSharingService(QObject):
                 return False, self.tr("共享口令长度不能超过 1024 个字符。")
             cipher = _derive_fernet(config.secret)
         except (AttributeError, TypeError, ValueError, UnicodeError) as exc:
-            return False, self.tr("共享设置无效：%1").replace(
-                "%1", str(exc))
+            return False, self.tr("共享设置无效：%1").replace("%1", str(exc))
 
         with self._lock:
             old_config = self._config
@@ -118,8 +117,9 @@ class LanSharingService(QObject):
                         self._peers.clear()
                         self.peers_changed.emit({})
                     self.status_changed.emit(
-                        True, self.tr("正在接收，端口 %1").replace(
-                            "%1", str(self._bound_port)))
+                        True,
+                        self.tr("正在接收，端口 %1").replace("%1",
+                                                      str(self._bound_port)))
                     return True, ""
 
         try:
@@ -148,8 +148,8 @@ class LanSharingService(QObject):
             worker.start()
         self.peers_changed.emit({})
         self.status_changed.emit(
-            True, self.tr("正在接收，端口 %1").replace(
-                "%1", str(self._bound_port)))
+            True,
+            self.tr("正在接收，端口 %1").replace("%1", str(self._bound_port)))
         return True, ""
 
     @staticmethod
@@ -190,8 +190,7 @@ class LanSharingService(QObject):
             return {
                 node_id: {
                     key: value
-                    for key, value in peer.items()
-                    if key != "_last_received"
+                    for key, value in peer.items() if key != "_last_received"
                 }
                 for node_id, peer in self._peers.items()
             }
@@ -244,8 +243,10 @@ class LanSharingService(QObject):
                 path.rstrip("\\/").casefold()
                 for path in config.sticky_drives
             }
-            chosen = [drive for drive in drives
-                      if not selected or drive["device"].casefold() in selected]
+            chosen = [
+                drive for drive in drives
+                if not selected or drive["device"].casefold() in selected
+            ]
         else:
             chosen = [
                 drive for drive in drives
@@ -271,30 +272,30 @@ class LanSharingService(QObject):
                 try:
                     data = self._collect_data(config)
                     self._sequence += 1
-                    payload = cipher.encrypt(json.dumps(
-                        data, ensure_ascii=False,
-                        separators=(",", ":")).encode("utf-8"))
+                    payload = cipher.encrypt(
+                        json.dumps(data,
+                                   ensure_ascii=False,
+                                   separators=(",", ":")).encode("utf-8"))
                     if len(payload) <= _MAX_DATAGRAM_SIZE:
                         udp_socket.sendto(
                             payload, ("255.255.255.255", self._bound_port))
                     else:
                         _LOG.warning(
-                            "Skipping LAN update: encrypted payload exceeds the datagram limit")
+                            "Skipping LAN update: encrypted payload exceeds the datagram limit"
+                        )
                 except (psutil.Error, OSError, ValueError, TypeError) as exc:
                     _LOG.warning("Could not send LAN telemetry: %s", exc)
                 next_send = now + 1.0
 
             try:
-                payload, address = udp_socket.recvfrom(
-                    _MAX_DATAGRAM_SIZE + 1)
+                payload, address = udp_socket.recvfrom(_MAX_DATAGRAM_SIZE + 1)
             except socket.timeout:
                 self._expire_peers(time.monotonic())
                 continue
             except OSError:
                 if not stop_event.is_set():
                     _LOG.exception("LAN sharing socket failed")
-                    self.status_changed.emit(
-                        False, self.tr("共享网络连接中断"))
+                    self.status_changed.emit(False, self.tr("共享网络连接中断"))
                 break
 
             if len(payload) > _MAX_DATAGRAM_SIZE:
@@ -338,12 +339,16 @@ class LanSharingService(QObject):
     def _validate_payload(data: Any, source_ip: str) -> Optional[dict]:
         if not isinstance(data, dict) or data.get("version") != 1:
             return None
-        node_id = data.get("node_id")
-        boot_id = data.get("boot_id")
-        name = data.get("name")
-        if not all(isinstance(value, str) and value for value in
-                   (node_id, boot_id, name)):
+        node_id_raw = data.get("node_id")
+        boot_id_raw = data.get("boot_id")
+        name_raw = data.get("name")
+        if not (isinstance(node_id_raw, str) and node_id_raw
+                and isinstance(boot_id_raw, str) and boot_id_raw
+                and isinstance(name_raw, str) and name_raw):
             return None
+        node_id: str = node_id_raw
+        boot_id: str = boot_id_raw
+        name: str = name_raw
         name = "".join(char for char in name if char.isprintable()).strip()
         if not name:
             return None
@@ -355,8 +360,8 @@ class LanSharingService(QObject):
             sent_at = float(sent_at)
         except (OverflowError, ValueError):
             return None
-        if (not math.isfinite(sent_at)
-                or abs(time.time() - sent_at) > 30 or sequence < 0):
+        if (not math.isfinite(sent_at) or abs(time.time() - sent_at) > 30
+                or sequence < 0):
             return None
 
         def percent(key: str) -> float:
@@ -383,10 +388,8 @@ class LanSharingService(QObject):
             used = drive.get("used")
             if (not isinstance(device, str) or len(device) > 64
                     or not all(char.isprintable() for char in device)
-                    or type(total) is not int or total < 0
-                    or total > 2**63 - 1
-                    or type(used) is not int or used < 0
-                    or used > 2**63 - 1):
+                    or type(total) is not int or total < 0 or total > 2**63 - 1
+                    or type(used) is not int or used < 0 or used > 2**63 - 1):
                 continue
             drives.append({
                 "device": device,
@@ -421,9 +424,8 @@ class LanSharingService(QObject):
     def _expire_peers(self, now: float):
         with self._lock:
             expired = [
-                node_id for node_id, peer in self._peers.items()
-                if now - peer.get("_last_received", now)
-                > _PEER_TIMEOUT_SECONDS
+                node_id for node_id, peer in self._peers.items() if now -
+                peer.get("_last_received", now) > _PEER_TIMEOUT_SECONDS
             ]
             for node_id in expired:
                 self._peers.pop(node_id, None)
