@@ -1,3 +1,4 @@
+# src/controllers/task_query_manager.py
 """任务运行信息查询。"""
 
 from typing import Dict, Optional

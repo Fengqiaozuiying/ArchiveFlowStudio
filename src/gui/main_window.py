@@ -191,6 +191,8 @@ class MainWindow(QMainWindow):
 
         self.task_controller.task_added.connect(self._on_task_added)
         self.task_controller.task_removed.connect(self._on_task_removed)
+        self.task_controller.task_notification_requested.connect(
+            self._show_task_notification)
 
         if hasattr(self.content, 'settings_tab') and self.content.settings_tab:
             self.content.settings_tab.settings_changed.connect(
@@ -1069,15 +1071,22 @@ class MainWindow(QMainWindow):
         """初始化系统托盘图标 (常驻)"""
         if not QSystemTrayIcon.isSystemTrayAvailable():
             self._tray = None
+            self.task_controller.set_notifications_enabled(False)
             return
 
         icon = self._load_app_icon()
         self._tray = SystemTrayIcon(icon, self)
+        self.task_controller.set_notifications_enabled(True)
         self._tray.set_task_controller(self.task_controller)
         self._tray.request_show_window.connect(self.show_from_tray)
         self._tray.request_show_sticky.connect(self._show_sticky_window)
         self._tray.request_quit.connect(self._quit_via_tray)
         self._tray.start()
+
+    def _show_task_notification(self, title: str, message: str):
+        if self._tray is not None:
+            self._tray.showMessage(
+                title, message, QSystemTrayIcon.Information, 5000)
 
     def _load_app_icon(self) -> QIcon:
         """加载应用图标 - 优先使用 resources/icons/app_icon.ico"""

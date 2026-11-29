@@ -213,6 +213,7 @@ class TaskLifecycleCoordinator(QObject):
             module_callback=reporter._runner_module_progress.emit,
             tick_callback=reporter._runner_tick_message.emit,
             stats_callback=reporter._runner_stats.emit,
+            notification_callback=reporter.notify_from_runner,
         )
         self.runners[task_id] = runner
         threading.Thread(target=runner.run, daemon=True).start()

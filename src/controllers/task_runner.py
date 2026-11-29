@@ -39,7 +39,9 @@ class TaskRunner:
                  progress_callback: Callable,
                  module_callback: Callable,
                  tick_callback: Optional[Callable] = None,
-                 stats_callback: Optional[Callable] = None):
+                 stats_callback: Optional[Callable] = None,
+                 notification_callback: Optional[Callable[[str, str],
+                                                          bool]] = None):
         self.task_config = task_config
         self.task_id = task_id
         self.status_callback = status_callback
@@ -49,6 +51,7 @@ class TaskRunner:
         self.module_callback = module_callback
         self.tick_callback = tick_callback
         self.stats_callback = stats_callback
+        self.notification_callback = notification_callback
 
         self._control = ControlEvent()
         self._lam = None
@@ -177,7 +180,9 @@ class TaskRunner:
                 gui_ctx = ModuleContext(logger=None,
                                         backend='gui',
                                         tick_callback=lambda t, x, c="": _tick(
-                                            self.task_id, t, x, c))
+                                            self.task_id, t, x, c),
+                                        notification_callback=(
+                                            self.notification_callback))
 
             with LogArchiveManager(
                     self.task_config,

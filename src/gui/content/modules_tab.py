@@ -809,7 +809,11 @@ class ModuleDefaultsPage(_ModulePageBase):
                         continue
                     value = saved_settings.get(setting.key, setting.default)
                     ctrl = create_control(setting, value)
-                    form.addRow(QLabel(setting.label), ctrl)
+                    if setting.value_type in ("boolean", "bool"):
+                        ctrl.setText(setting.label)
+                        form.addRow("", ctrl)
+                    else:
+                        form.addRow(QLabel(setting.label), ctrl)
                     controls[setting.key] = ctrl
                     if setting.description:
                         hint = QLabel(setting.description)
@@ -839,10 +843,15 @@ class ModuleDefaultsPage(_ModulePageBase):
                             value = saved_settings.get(setting.key,
                                                        setting.default)
                             ctrl = create_control(setting, value)
-                            lbl = QLabel(setting.label)
-                            lbl.setFixedWidth(100)
-                            lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                            col_layout.addRow(lbl, ctrl)
+                            if setting.value_type in ("boolean", "bool"):
+                                ctrl.setText(setting.label)
+                                col_layout.addRow("", ctrl)
+                            else:
+                                lbl = QLabel(setting.label)
+                                lbl.setFixedWidth(100)
+                                lbl.setAlignment(Qt.AlignRight
+                                                 | Qt.AlignVCenter)
+                                col_layout.addRow(lbl, ctrl)
                             controls[setting.key] = ctrl
                             if setting.description:
                                 hint = QLabel(setting.description)

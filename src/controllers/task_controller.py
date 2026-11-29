@@ -45,6 +45,7 @@ class TaskController(QObject):
     task_progress_updated = Signal(str, int, int)
     task_log_received = Signal(str, str)
     task_tick_message = Signal(str, str, str, str)
+    task_notification_requested = Signal(str, str)
     folder_added = Signal(str, dict)
     folder_updated = Signal(str, dict)
     task_settings_updated = Signal(str)
@@ -80,6 +81,8 @@ class TaskController(QObject):
             self.task_log_received.emit)
         self._run_reporter.task_tick_message.connect(
             self.task_tick_message.emit)
+        self._run_reporter.task_notification_requested.connect(
+            self.task_notification_requested.emit)
         self._run_reporter.folder_added.connect(self.folder_added.emit)
         self._run_reporter.folder_updated.connect(self.folder_updated.emit)
         self._run_reporter.task_progress_updated.connect(
@@ -137,6 +140,9 @@ class TaskController(QObject):
         self._load_groups()
         self._maintenance.load_saved_tasks()
         self._rebuild_group_task_orders()
+
+    def set_notifications_enabled(self, enabled: bool):
+        self._run_reporter.set_notifications_enabled(enabled)
 
     # ==================================================================
     # 任务增删

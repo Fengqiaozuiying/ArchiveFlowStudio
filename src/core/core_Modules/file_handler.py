@@ -7,52 +7,44 @@
 
 import os
 import re
-import json
 import time
 import shutil
 import hashlib
-import logging
-import threading
 from pathlib import Path
 from pathlib import PurePosixPath
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from typing import List, Tuple, Dict, Any, Callable, Optional
+from typing import List, Tuple, Optional
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
+from .file_processing_base import (BASE_MODULE_TRANSLATIONS,
+                                   FileProcessingBase, PermanentActionError,
+                                   retry_setting_definitions,
+                                   validate_retry_settings)
 from .rclone_transfer import RcloneTransfer
 from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
+    **BASE_MODULE_TRANSLATIONS,
     "Start": "开始处理文件..",
     "Task_Interrupt": "File_Handler任务被中断",
     "Task_Disabled": "File_Handler任务 %s 已禁用",
-    "No_Tasks_Configured": "没有可执行任务",
     "Tasks_Start": "[>>>>] 已加载 %d 个文件处理任务, 处理任务开始执行...",
-    "Keyboard_Interrupt": "收到键盘中断信号，程序终止！",
-    "Done": "已处理 %d 个文件，目录: %s",
-    "InvidPath": "无效目录: %s",
-    "OSError": "无法获取文件状态 %s: %s",
-    "Action_Error": "执行 [%s] %s操作失败: %s",
-    "Lookup_Error": "遍历目录时出错 %s: %s",
-    "Symlink_Skip": "跳过符号链接或越界路径: %s",
-    "Update_Mark_File_Failed": "更新标记文件失败",
-    "Write_Mark_File_Failed": "写入标记文件失败: %s",
-    "Skip": "跳过 %d 个文件",
-    "AllDone": "所有文件处理完成",
-    "Zero": "没有文件需要处理",
-    "NotAllDone": "部分文件未处理完成",
+    "Failure_Notification_Title": "文件处理失败",
+    "Failure_Subject": "文件操作",
     "File_TargetExist": "目标文件已存在: %s",
     "File_MergeFail": "合并文件夹失败: %s -> %s",
     "File_RenameErr": "重命名失败: %s",
     "File_DelStart": "删除源文件: %s",
     "File_DelErr": "删除源文件失败: %s",
+    "Converter_No_Detail": "转换器未提供错误详情",
+    "Rclone_Cleanup_Failed": "清理 rclone 临时配置失败",
 }
 
 
 def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     errors = []
+    validate_retry_settings(values, errors)
 
     g_threshold = values.get("time_threshold")
     if g_threshold is not None and g_threshold != "":
@@ -216,12 +208,14 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                         ))
             min_depth = len(matchs) if min_depth is None else min(
                 min_depth, len(matchs))
+
     if min_depth is not None and parsed_mark_depth is not None and \
             min_depth <= parsed_mark_depth:
         errors.append(
             ValidationError(
                 key="markDepth",
-                message=f"标记文件位置深度 {parsed_mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
+                message=
+                f"标记文件位置深度 {parsed_mark_depth} 应小于所有任务中最小匹配数组长度 {min_depth}",
             ))
 
     return errors
@@ -310,10 +304,16 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     try:
         ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
-        handler = FileHandler(folder.orig_path,
-                              folder.relative_path,
-                              ctx,
-                              progress_reporter=manager.report_module_progress)
+        handler = FileHandler(
+            folder.orig_path,
+            folder.relative_path,
+            ctx,
+            progress_reporter=manager.report_module_progress,
+            retry_count=settings.get("retry_count", 3),
+            retry_delay=settings.get("retry_delay", 0.1),
+            force_mark_success=settings.get("force_mark_success", False),
+            delete_on_failure=settings.get("delete_on_failure", False),
+            windows_notification=settings.get("windows_notification", False))
         ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
     finally:
         for transfer in transfer_clients:
@@ -342,7 +342,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         completion=completion,
         all_done=(sk_count == 0 and all_ok),
         all_processed=handler.all_processed,
-        skipped_due_to_time=(sk_count > 0),
+        skipped_due_to_time=(handler.time_skip_count > 0),
+        error_message=handler.error_summary(),
     )
 
 
@@ -473,6 +474,7 @@ MODULE = ModuleDefinition(
                     description="启用后使用 rclone 支持的哈希校验；是否可校验取决于目标服务端能力，校验会增加耗时。",
                     visible_when=("action", ["copy", "cut"])),
             ]),
+        *retry_setting_definitions(),
     ],
     execute=execute,
     order=10,
@@ -485,176 +487,22 @@ MODULE = ModuleDefinition(
 # ======================================================================
 
 
-class FileHandler:
-    """文件处理核心类 — 并行执行独立文件操作并报告进度。"""
+class FileHandler(FileProcessingBase):
+    """文件处理器；共享遍历与状态逻辑由 FileProcessingBase 提供。"""
     MARK_PREFIX = 'FileHandlerTasks'
     MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
+    PARALLEL_ACTIONS = {"copy", "cut"}
 
-    def __init__(self,
-                 path: str,
-                 relative_path: List[str],
-                 ctx: ModuleContext,
-                 progress_reporter: Optional[Callable[[float], None]] = None):
-        self.path = os.path.realpath(path)
-        self._root_path = os.path.normcase(self.path)
-        self.relative = relative_path
-        self.ctx = ctx
-        self._progress_reporter = progress_reporter
-        self.ccd = 0
-        self.skd = 0
-        self.all_ccd: Dict[str, bool] = {}
-        self.done: List[str] = []
-        self.history: List[str] = []
-        self._history_keys: set = set()
-        self._pending_history_keys: set = set()
-        self._state_lock = threading.Lock()
-        self._executor: Optional[ThreadPoolExecutor] = None
-        self._futures = []
-        self.processing_success = True
-        self.all_processed = True
-        self.mark_path = ''
-        self.markDir = ''
+    def _failure_action_label(self, task: Tuple) -> str:
+        return str(task[1])
 
     @staticmethod
-    def _is_symlink_or_junction(path: str) -> bool:
-        if os.path.islink(path):
-            return True
-        isjunction = getattr(os.path, 'isjunction', None)
-        return bool(isjunction and isjunction(path))
-
-    def _is_within_root(self, path: str) -> bool:
-        try:
-            resolved_path = os.path.normcase(os.path.realpath(path))
-            return os.path.commonpath(
-                (self._root_path, resolved_path)) == self._root_path
-        except (OSError, ValueError):
-            return False
-
-    def _log_skipped_link(self, path: str):
-        self.ctx.log(self.ctx.tr('Symlink_Skip') % path, level='warning')
-
-    def _is_safe_source_path(self, path: str) -> bool:
-        return (self._is_within_root(path)
-                and not self._is_symlink_or_junction(path))
-
-    # ------------------------------------------------------------------
-    # mark file 检查 / 更新
-    # ------------------------------------------------------------------
-
-    def _fh_check(self, tasks: List[Tuple], path: str) -> List[Tuple]:
-        self.done = []
-        self.history: List[str] = []
-        self._history_keys: set = set()
-        self.mark_path = ''
-        self.markDir = path
-
-        for file in Path(path).iterdir():
-            if not self._is_safe_source_path(str(file)):
-                self._log_skipped_link(str(file))
-                continue
-            if file.is_file():
-                m = self.MARK_PATTERN.match(file.name)
-                if m:
-                    self.mark_path = str(file)
-                    if m.group(1) is None or m.group(2) is None:
-                        self.done = []
-                    else:
-                        newT = os.path.getmtime(self.markDir)
-                        oldT = int(m.group(2))
-                        if abs(newT - oldT) < 2:
-                            self.done = m.group(1).split('-')
-                    break
-
-        pending = [t for t in tasks if t[0] not in self.done]
-
-        if pending and self.mark_path:
-            try:
-                if not self._is_safe_source_path(self.mark_path):
-                    self._log_skipped_link(self.mark_path)
-                    return pending
-                with open(self.mark_path, 'r', encoding='utf-8') as f:
-                    content = f.read().strip()
-                if content:
-                    mark = json.loads(content)
-                    raw_history = mark.get('history') if isinstance(
-                        mark, dict) else None
-                    if isinstance(raw_history, list):
-                        self.history = list(raw_history)
-                        self._history_keys = {
-                            item.split('|', 1)[1]
-                            for item in raw_history if '|' in item
-                        }
-            except Exception as e:
-                self.ctx.log(f"读取标记文件失败 {self.mark_path}: {str(e)}",
-                             level='error')
-                self.processing_success = False
-                self.history = []
-                self._history_keys = set()
-
-        return pending
-
-    @staticmethod
-    def _history_key(action: str, file_name: str) -> str:
+    def _history_key(kind: str, file_name: str) -> str:
+        action = kind
         return f"{action}|{file_name}"
 
-    def _update_mark_file(self) -> bool:
-        try:
-            if (not self._is_within_root(self.markDir)
-                    or self._is_symlink_or_junction(self.markDir)):
-                raise OSError(f"Invalid mark directory: {self.markDir}")
-            if self.mark_path and (not self._is_within_root(self.mark_path)
-                                   or self._is_symlink_or_junction(
-                                       self.mark_path)):
-                raise OSError(f"Invalid mark path: {self.mark_path}")
-
-            if self.mark_path and os.path.exists(self.mark_path):
-                if self.done:
-                    tmp = os.path.join(self.markDir,
-                                       f'{self.MARK_PREFIX}_Saving.mark')
-                    if (not self._is_within_root(tmp)
-                            or self._is_symlink_or_junction(tmp)):
-                        raise OSError(f"Invalid temporary mark path: {tmp}")
-                    os.rename(self.mark_path, tmp)
-                    mtime = int(os.path.getmtime(self.markDir))
-                    done_str = '-'.join(self.done)
-                    new_path = os.path.join(
-                        self.markDir,
-                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
-                    if (not self._is_within_root(new_path)
-                            or self._is_symlink_or_junction(new_path)):
-                        raise OSError(f"Invalid mark path: {new_path}")
-                    os.rename(tmp, new_path)
-                    self.mark_path = new_path
-            else:
-                mtime = int(os.path.getmtime(self.markDir))
-                done_str = '-'.join(self.done) if self.done else ''
-                if self.done:
-                    self.mark_path = os.path.join(
-                        self.markDir,
-                        f'{self.MARK_PREFIX}[{done_str}]_{mtime}.mark')
-                else:
-                    self.mark_path = os.path.join(self.markDir,
-                                                  f'{self.MARK_PREFIX}.mark')
-
-            if (not self._is_within_root(self.mark_path)
-                    or self._is_symlink_or_junction(self.mark_path)):
-                raise OSError(f"Invalid mark path: {self.mark_path}")
-            os.makedirs(os.path.dirname(self.mark_path), exist_ok=True)
-            with open(self.mark_path, 'w', encoding='utf-8') as f:
-                json.dump({
-                    'done': self.done,
-                    'history': self.history
-                },
-                          f,
-                          ensure_ascii=False,
-                          indent=2)
-            return True
-        except Exception as e:
-            self.ctx.log(f"写入标记文件失败 {self.mark_path}: {str(e)}", level='error')
-            return False
-
     # ------------------------------------------------------------------
-    # 单个文件动作
+    # 文件支持
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -713,89 +561,6 @@ class FileHandler:
             result = "/" + result
         return "" if result == "." else result
 
-    def _fh_action(self, path: str, task: Tuple, target_path: str) -> bool:
-        action = task[1]
-
-        try:
-            if not self._is_safe_source_path(path):
-                self._log_skipped_link(path)
-                return False
-
-            if action in ("copy", "cut"):
-                options = self._task_options(task)
-                protocol = str(options.get("protocol", "本地")).lower()
-                verify = bool(options.get("verify", True))
-                is_directory = os.path.isdir(path)
-                if protocol in ("本地", "local"):
-                    if not is_directory:
-                        os.makedirs(os.path.dirname(target_path),
-                                    exist_ok=True)
-                        shutil.copyfile(path, target_path)
-                    else:
-                        shutil.copytree(path,
-                                        target_path,
-                                        dirs_exist_ok=True,
-                                        ignore=self._ignore_links)
-                    if verify and not self._verify_local_copy(
-                            path, target_path):
-                        raise OSError("复制后的哈希校验失败")
-                else:
-                    transfer = options.get("transfer")
-                    if transfer is None:
-                        transfer = RcloneTransfer(
-                            protocol=options.get("protocol", ""),
-                            host=options.get("host", ""),
-                            port=options.get("port", 0),
-                            user=options.get("user", ""),
-                            password=options.get("password", ""),
-                            known_hosts_file=options.get(
-                                "known_hosts_file", ""),
-                        )
-
-                    def _on_rclone_progress(pct: float, detail: str):
-                        self.ctx.tick(action="COPY",
-                                      filename=os.path.basename(path),
-                                      progress=pct,
-                                      data=[detail])
-                        if self._progress_reporter:
-                            self._progress_reporter(pct)
-
-                    try:
-                        transfer.copy(path,
-                                      target_path,
-                                      is_directory,
-                                      verify,
-                                      progress_callback=_on_rclone_progress)
-                    finally:
-                        if options.get("transfer") is None:
-                            transfer.close()
-
-                if action == "cut":
-                    if is_directory:
-                        shutil.rmtree(path)
-                    else:
-                        os.remove(path)
-                    self._record_log(action="[CUT]",
-                                     msg=f"{path} -> {target_path}")
-                else:
-                    self._record_log(action="COPY",
-                                     msg=f"{path} -> {target_path}")
-                return True
-
-            if action in ['delete']:
-                if os.path.isfile(path):
-                    os.remove(path)
-                else:
-                    shutil.rmtree(path)
-                self._record_log(action="[DELETE]", msg=f"{path}")
-                return True
-
-        except Exception as e:
-            self.ctx.log(self.ctx.tr('Action_Error') % (action, path, e),
-                         level='error')
-            return False
-        return False
-
     def _ignore_links(self, directory: str, names: List[str]) -> List[str]:
         ignored = []
         for name in names:
@@ -806,260 +571,78 @@ class FileHandler:
         return ignored
 
     # ------------------------------------------------------------------
-    # 任务匹配：对单路径匹配所有任务，分流叶子匹配和深层任务
+    # 单个文件动作
     # ------------------------------------------------------------------
 
-    def _match_tasks(self, file_name: str,
-                     tasks: List[Tuple]) -> Tuple[List[Tuple], List[Tuple]]:
-        """
-        Returns:
-            leaf_matches:  匹配且 match_level==1 的任务 (执行)
-            deeper_tasks:  匹配但 match_level>1 的任务 (递归, match_str 已截取)
-        """
-        leaf_matches = []
-        deeper_tasks = []
-        for task in tasks:
-            name, action, timing, match_str = task[:4]
-            if not re.search(match_str[0], file_name):
-                continue
-            if len(match_str) == 1:
-                leaf_matches.append(task)
+    def _perform_action(self, path: str, task: Tuple,
+                        relative_parts: List[str], file_name: str):
+        action = task[1]
+        if action in ("copy", "cut"):
+            options = self._task_options(task)
+            target_path = self._build_target_path(task, relative_parts,
+                                                  file_name)
+            protocol = str(options.get("protocol", "本地")).lower()
+            verify = bool(options.get("verify", True))
+            is_directory = os.path.isdir(path)
+            if protocol in ("本地", "local"):
+                if not is_directory:
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                    shutil.copyfile(path, target_path)
+                else:
+                    shutil.copytree(path,
+                                    target_path,
+                                    dirs_exist_ok=True,
+                                    ignore=self._ignore_links)
+                if verify and not self._verify_local_copy(path, target_path):
+                    raise OSError(self.ctx.tr("Hash_Check_Failed"))
             else:
-                deeper_tasks.append((*task[:3], match_str[1:], *task[4:]))
-        return leaf_matches, deeper_tasks
+                transfer = options.get("transfer")
+                if transfer is None:
+                    transfer = RcloneTransfer(
+                        protocol=options.get("protocol", ""),
+                        host=options.get("host", ""),
+                        port=options.get("port", 0),
+                        user=options.get("user", ""),
+                        password=options.get("password", ""),
+                        known_hosts_file=options.get("known_hosts_file", ""),
+                    )
 
-    # ------------------------------------------------------------------
-    # 叶子匹配处理：时间检查 → 历史检查 → 执行动作 → 更新 mark
-    # ------------------------------------------------------------------
+                def _on_rclone_progress(pct: float, detail: str):
+                    self.ctx.tick(action="COPY",
+                                  filename=os.path.basename(path),
+                                  progress=pct,
+                                  data=[detail])
+                    if self._progress_reporter:
+                        self._progress_reporter(pct)
 
-    def _apply_match(self, file_abph: str, file_name: str, re_ph: List[str],
-                     task: Tuple, current_time: int):
-        name, action, timing = task[:3]
+                try:
+                    transfer.copy(path,
+                                  target_path,
+                                  is_directory,
+                                  verify,
+                                  progress_callback=_on_rclone_progress)
+                finally:
+                    if options.get("transfer") is None:
+                        transfer.close()
 
-        if not self._is_safe_source_path(file_abph):
-            self._log_skipped_link(file_abph)
-            with self._state_lock:
-                self.skd += 1
-                self.all_ccd[name] = False
-                self.all_processed = False
-            self._tick_log('[SKIP]', file_name)
-            return
-
-        try:
-            file_time = int(os.stat(file_abph).st_mtime)
-        except OSError as e:
-            self.ctx.log(self.ctx.tr('OSError') % (file_abph, e),
-                         level='error')
-            with self._state_lock:
-                self.skd += 1
-                self.all_ccd[name] = False
-                self.processing_success = False
-                self.all_processed = False
-            self._tick_log('[ERROR]', file_name)
-            return
-
-        if current_time - file_time < timing:
-            with self._state_lock:
-                self.all_ccd[name] = False
-                self.skd += 1
-                self.all_processed = False
-            self._tick_log('[SKIP]', file_name)
-            return
-
-        key = self._history_key(action, file_name)
-        with self._state_lock:
-            if (key in self._history_keys
-                    or key in self._pending_history_keys):
-                already_done = True
+            if action == "cut":
+                if is_directory:
+                    shutil.rmtree(path)
+                else:
+                    os.remove(path)
+                self._record_log(action="[CUT]",
+                                 msg=f"{path} -> {target_path}")
             else:
-                already_done = False
-                self._pending_history_keys.add(key)
-        if already_done:
-            self._tick_log('[DONE]', file_name)
+                self._record_log(action="COPY", msg=f"{path} -> {target_path}")
             return
 
-        target_path = self._build_target_path(task, re_ph, file_name)
-        if self._fh_action(file_abph, task, target_path):
-            with self._state_lock:
-                self.ccd += 1
-                self._pending_history_keys.discard(key)
-                ts = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
-                self.history.append(f"{ts}|{key}")
-                self._history_keys.add(key)
-            self._tick_log(f"[{action.upper()}] ", file_name)
-        else:
-            with self._state_lock:
-                self._pending_history_keys.discard(key)
-                self.skd += 1
-                self.all_ccd[name] = False
-                self.processing_success = False
-            self._tick_log('[ERROR]', file_name)
-
-    # ------------------------------------------------------------------
-    # 递归遍历
-    # ------------------------------------------------------------------
-
-    def _fh_lookup(self,
-                   tasks: List[Tuple],
-                   mark_level: int,
-                   re_ph: List[str] | None = None):
-        if re_ph is None:
-            re_ph = []
-
-        current_time = int(time.time())
-        ab_ph = os.path.join(self.path, *re_ph)
-
-        if re_ph and not self._is_safe_source_path(ab_ph):
-            self._log_skipped_link(ab_ph)
+        if action == "delete":
+            if os.path.isfile(path):
+                os.remove(path)
+            else:
+                shutil.rmtree(path)
+            self._record_log(action="[DELETE]", msg=path)
             return
 
-        if not os.path.exists(ab_ph):
-            self.ctx.log(self.ctx.tr('InvidPath') % ab_ph, level='warning')
-            self.all_processed = False
-            return
-
-        if mark_level == 0:
-            tasks = self._fh_check(tasks, ab_ph)
-            with self._state_lock:
-                for task in tasks:
-                    self.all_ccd[task[0]] = True
-
-        if not tasks:
-            return
-
-        try:
-            for file_name in os.listdir(ab_ph):
-                file_abph = os.path.join(ab_ph, file_name)
-
-                if not self._is_safe_source_path(file_abph):
-                    self._log_skipped_link(file_abph)
-                    continue
-
-                leaf_matches, deeper_tasks = self._match_tasks(
-                    file_name, tasks)
-
-                if os.path.isdir(file_abph) and (leaf_matches or deeper_tasks):
-                    self._wait_for_transfers()
-
-                for task in leaf_matches:
-                    if (self._executor is not None
-                            and os.path.isfile(file_abph)
-                            and task[1] in ("copy", "cut")):
-                        self._futures.append(
-                            self._executor.submit(self._apply_match, file_abph,
-                                                  file_name, re_ph, task,
-                                                  current_time))
-                        if len(self._futures) >= 16:
-                            self._wait_for_transfers(first_completed=True)
-                    else:
-                        self._apply_match(file_abph, file_name, re_ph, task,
-                                          current_time)
-
-                if os.path.isdir(file_abph) and deeper_tasks:
-                    self._fh_lookup(deeper_tasks, mark_level - 1,
-                                    [*re_ph, file_name])
-
-        except Exception as e:
-            self.ctx.log(self.ctx.tr('Lookup_Error') % (ab_ph, e),
-                         level='error')
-            self.processing_success = False
-            self.all_processed = False
-
-        if mark_level == 0:
-            self._wait_for_transfers()
-            try:
-                with self._state_lock:
-                    for key in self.all_ccd:
-                        if (self.all_ccd.get(key, False)
-                                and key not in self.done):
-                            self.done.append(key)
-                if not self._update_mark_file():
-                    with self._state_lock:
-                        for key in self.all_ccd:
-                            self.all_ccd[key] = False
-                        self.processing_success = False
-                    self.ctx.log(self.ctx.tr('Update_Mark_File_Failed'),
-                                 level='error')
-            except Exception as e:
-                self.ctx.log(self.ctx.tr('Write_Mark_File_Failed') % e,
-                             level='error')
-                with self._state_lock:
-                    for key in self.all_ccd:
-                        self.all_ccd[key] = False
-                    self.processing_success = False
-
-    def _wait_for_transfers(self, first_completed: bool = False):
-        if not self._futures:
-            return
-        futures = list(self._futures)
-        if first_completed:
-            completed, _pending = wait(futures, return_when=FIRST_COMPLETED)
-        else:
-            completed = set(futures)
-        for future in completed:
-            try:
-                future.result()
-            except Exception as exc:
-                self.ctx.log(f"并行文件操作失败: {exc}", level="error")
-                with self._state_lock:
-                    self.skd += 1
-                    self.processing_success = False
-                    self.all_processed = False
-                    for key in self.all_ccd:
-                        self.all_ccd[key] = False
-        self._futures = [
-            future for future in self._futures if future not in completed
-        ]
-
-    # ------------------------------------------------------------------
-    # 辅助
-    # ------------------------------------------------------------------
-
-    def _record_log(self, action: str, msg: str):
-        self.ctx.store_log(action=action, msg=msg)
-
-    def _tick_log(self, action: str, filename: str):
-        with self._state_lock:
-            data = [
-                "✓" + str(self.ccd), "✗" + str(self.skd),
-                "✔" + str(len(self.all_ccd))
-            ]
-        self.ctx.tick(action=action, filename=filename, data=data)
-
-    # ------------------------------------------------------------------
-    # 同步 run — 替代原有的线程+msg_q模型
-    # ------------------------------------------------------------------
-
-    def run(self, tasks: List[Tuple],
-            mark_level: int) -> Tuple[int, int, bool]:
-        self.ccd = 0
-        self.skd = 0
-        self.all_ccd = {}
-        self.processing_success = True
-        self.all_processed = True
-        self._pending_history_keys = set()
-
-        # 启动一个空动画帧, 让 tick 机制有持续输出
-        self.ctx.tick(action="..", filename=self.ctx.tr('Start'))
-
-        all_ok = True
-        self._executor = ThreadPoolExecutor(
-            max_workers=4, thread_name_prefix="file-handler-copy")
-        try:
-            self._fh_lookup(tasks, mark_level)
-        except KeyboardInterrupt:
-            self.ctx.log(self.ctx.tr('Keyboard_Interrupt'))
-            self.processing_success = False
-            self.all_processed = False
-            all_ok = False
-        except Exception as e:
-            self.ctx.log(f"运行错误: {e}", level='error')
-            self.processing_success = False
-            self.all_processed = False
-            all_ok = False
-        finally:
-            self._wait_for_transfers()
-            self._executor.shutdown(wait=True)
-            self._executor = None
-
-        return self.ccd, self.skd, all_ok and self.processing_success
+        raise PermanentActionError(
+            f"{self.ctx.tr('Invalid_Action')}: {action}")

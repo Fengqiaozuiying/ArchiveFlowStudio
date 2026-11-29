@@ -20,6 +20,7 @@ class TaskRunReporter(QObject):
     task_progress_updated = Signal(str, int, int)
     task_module_progress = Signal(str, int, int)
     statistics_updated = Signal()
+    task_notification_requested = Signal(str, str)
 
     _runner_log_message = Signal(str, str)
     _runner_folder_update = Signal(str, object)
@@ -27,12 +28,14 @@ class TaskRunReporter(QObject):
     _runner_module_progress = Signal(str, object)
     _runner_tick_message = Signal(str, str, str, str)
     _runner_stats = Signal(str, object)
+    _runner_notification = Signal(str, str)
 
     def __init__(self,
                  tasks: Dict[str, TaskInfo],
                  parent: Optional[QObject] = None):
         super().__init__(parent)
         self.tasks = tasks
+        self._notifications_enabled = False
         self._runner_log_message.connect(self._on_log_received,
                                          Qt.ConnectionType.QueuedConnection)
         self._runner_folder_update.connect(self._on_folder_info,
@@ -45,6 +48,22 @@ class TaskRunReporter(QObject):
                                           Qt.ConnectionType.QueuedConnection)
         self._runner_stats.connect(self._on_task_stats,
                                    Qt.ConnectionType.QueuedConnection)
+        self._runner_notification.connect(
+            self._on_notification_requested,
+            Qt.ConnectionType.QueuedConnection)
+
+    def set_notifications_enabled(self, enabled: bool):
+        self._notifications_enabled = enabled
+
+    def notify_from_runner(self, title: str, message: str) -> bool:
+        if not self._notifications_enabled:
+            return False
+        self._runner_notification.emit(title, message)
+        return True
+
+    def _on_notification_requested(self, title: str, message: str):
+        if self._notifications_enabled:
+            self.task_notification_requested.emit(title, message)
 
     def _on_log_received(self, task_id: str, message: str):
         if task_id in self.tasks:

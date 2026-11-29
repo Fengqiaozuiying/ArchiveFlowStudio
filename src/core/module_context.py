@@ -1,3 +1,4 @@
+# src/core/module_context.py
 """模块执行上下文：统一日志、动画 tick、进度和翻译接口。"""
 
 import logging
@@ -33,11 +34,14 @@ class ModuleContext:
                  backend: str = 'cli',
                  tick_callback: Optional[Callable[[str, str, str],
                                                   None]] = None,
+                 notification_callback: Optional[Callable[[str, str],
+                                                          bool]] = None,
                  debug: bool = False):
         import threading as _threading
         self.logger = logger
         self.backend = backend
         self._tick_cb = tick_callback
+        self._notification_cb = notification_callback
         self._current_module: Optional[str] = None
         self.debug = debug
 
@@ -261,3 +265,10 @@ class ModuleContext:
             print(text)
         else:
             self._cb('static', text, color)
+
+    def notify(self, title: str, message: str) -> bool:
+        """请求桌面通知；返回 False 表示当前没有可用通知接收器。"""
+        if self._notification_cb is None:
+            return False
+        self._notification_cb(title, message)
+        return True

@@ -715,28 +715,43 @@ class TaskSettingsTab(QWidget):
                         layout.addWidget(sep_lbl)
                         disable_widgets.append(sep_lbl)
                         continue
-                    row_widget = QWidget()
-                    inner = QHBoxLayout(row_widget)
-                    inner.setContentsMargins(0, 0, 0, 0)
-                    inner.setSpacing(INNER_SPACING)
-                    lbl = QLabel(setting.label + " :")
-                    lbl.setFixedWidth(LABEL_W)
-                    lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     hint_text = setting.description or setting.label
-                    self._register_hint(lbl, hint_text)
-                    disable_widgets.append(lbl)
                     control = create_control(setting, level=2)
-                    if isinstance(control,
-                                  (QSpinBox, QDoubleSpinBox, QComboBox)):
-                        control.setFocusPolicy(Qt.StrongFocus)
-                    self._register_hint(control, hint_text)
-                    disable_widgets.append(control)
-                    controls[setting.key] = control
-                    self._register_nested_hints(setting, control)
-                    inner.addWidget(lbl)
-                    inner.addWidget(control, 1)
-                    layout.addWidget(row_widget)
-                    disable_widgets.append(row_widget)
+                    if isinstance(control, SVGCheckBox):
+                        control.setText(setting.label)
+                        self._register_hint(control, hint_text)
+                        disable_widgets.append(control)
+                        controls[setting.key] = control
+                        self._register_nested_hints(setting, control)
+                        row_widget = QWidget()
+                        inner = QHBoxLayout(row_widget)
+                        inner.setContentsMargins(0, 0, 0, 0)
+                        inner.setSpacing(INNER_SPACING)
+                        inner.addWidget(control)
+                        inner.addStretch()
+                        layout.addWidget(row_widget)
+                        disable_widgets.append(row_widget)
+                    else:
+                        row_widget = QWidget()
+                        inner = QHBoxLayout(row_widget)
+                        inner.setContentsMargins(0, 0, 0, 0)
+                        inner.setSpacing(INNER_SPACING)
+                        lbl = QLabel(setting.label + " :")
+                        lbl.setFixedWidth(LABEL_W)
+                        lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                        self._register_hint(lbl, hint_text)
+                        disable_widgets.append(lbl)
+                        if isinstance(control,
+                                      (QSpinBox, QDoubleSpinBox, QComboBox)):
+                            control.setFocusPolicy(Qt.StrongFocus)
+                        self._register_hint(control, hint_text)
+                        disable_widgets.append(control)
+                        controls[setting.key] = control
+                        self._register_nested_hints(setting, control)
+                        inner.addWidget(lbl)
+                        inner.addWidget(control, 1)
+                        layout.addWidget(row_widget)
+                        disable_widgets.append(row_widget)
                 else:
                     row_widget = QWidget()
                     row_layout = QGridLayout(row_widget)
@@ -753,33 +768,49 @@ class TaskSettingsTab(QWidget):
                         entry = col_map.get(c)
                         if isinstance(entry, tuple):
                             setting, tc, ci, sp = entry
-                            col_widget = QWidget()
-                            inner = QHBoxLayout(col_widget)
-                            inner.setContentsMargins(0, 0, 0, 0)
-                            inner.setSpacing(INNER_SPACING)
-                            lbl = QLabel(setting.label + " :")
-                            lbl.setFixedWidth(LABEL_W)
-                            lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                             hint_text = setting.description or setting.label
-                            self._register_hint(lbl, hint_text)
-                            disable_widgets.append(lbl)
                             control = create_control(setting, level=2)
-                            if isinstance(
-                                    control,
-                                (QSpinBox, QDoubleSpinBox, QComboBox)):
-                                control.setFocusPolicy(Qt.StrongFocus)
-                                control.setMinimumWidth(control_min)
-                                control.setSizePolicy(
-                                    QSizePolicy.Ignored,
-                                    control.sizePolicy().verticalPolicy())
-                            self._register_hint(control, hint_text)
-                            disable_widgets.append(control)
-                            controls[setting.key] = control
-                            self._register_nested_hints(setting, control)
-                            inner.addWidget(lbl)
-                            inner.addWidget(control, 1)
-                            row_layout.addWidget(col_widget, 0, c, 1, sp)
-                            disable_widgets.append(col_widget)
+                            if isinstance(control, SVGCheckBox):
+                                control.setText(setting.label)
+                                self._register_hint(control, hint_text)
+                                disable_widgets.append(control)
+                                controls[setting.key] = control
+                                self._register_nested_hints(setting, control)
+                                col_widget = QWidget()
+                                inner = QHBoxLayout(col_widget)
+                                inner.setContentsMargins(0, 0, 0, 0)
+                                inner.setSpacing(INNER_SPACING)
+                                inner.addWidget(control)
+                                inner.addStretch()
+                                row_layout.addWidget(col_widget, 0, c, 1, sp)
+                                disable_widgets.append(col_widget)
+                            else:
+                                col_widget = QWidget()
+                                inner = QHBoxLayout(col_widget)
+                                inner.setContentsMargins(0, 0, 0, 0)
+                                inner.setSpacing(INNER_SPACING)
+                                lbl = QLabel(setting.label + " :")
+                                lbl.setFixedWidth(LABEL_W)
+                                lbl.setAlignment(Qt.AlignRight
+                                                 | Qt.AlignVCenter)
+                                self._register_hint(lbl, hint_text)
+                                disable_widgets.append(lbl)
+                                if isinstance(
+                                        control,
+                                    (QSpinBox, QDoubleSpinBox, QComboBox)):
+                                    control.setFocusPolicy(Qt.StrongFocus)
+                                    control.setMinimumWidth(control_min)
+                                    control.setSizePolicy(
+                                        QSizePolicy.Ignored,
+                                        control.sizePolicy().verticalPolicy())
+                                self._register_hint(control, hint_text)
+                                disable_widgets.append(control)
+                                controls[setting.key] = control
+                                self._register_nested_hints(setting, control)
+                                inner.addWidget(lbl)
+                                inner.addWidget(control, 1)
+                                row_layout.addWidget(col_widget, 0, c, 1, sp)
+                                disable_widgets.append(col_widget)
                             for gap in range(1, sp):
                                 col_map[ci - 1 + gap] = "FILLED"
                         elif c not in col_map:
