@@ -494,7 +494,7 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_label = QLabel(self.tr("扫描文件夹数量上限:"))
         layout.addWidget(self.max_scan_folders_label, 2, 0)
         self.max_scan_folders_spin = NoWheelSpinBox()
-        self.max_scan_folders_spin.setRange(1, 1000000)
+        self.max_scan_folders_spin.setRange(10, 200)
         self.max_scan_folders_spin.setValue(100)
         layout.addWidget(self.max_scan_folders_spin, 2, 1)
         self.max_scan_folders_hint_label = QLabel(self.tr("(超过上限时提前结束扫描)"))
