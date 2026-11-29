@@ -9,6 +9,7 @@
   "machine_name": "Gen6.5 EOL",
   "directory": "C:/Users/Taoxi/Downloads/LogTest",
   "list_depth": 6,
+  "max_scan_folders": 100,
   "modules": {
     "Test_Module": {
       "enabled": true,
@@ -20,11 +21,28 @@
       "simulate_error_count": 0,
       "on_failure": "continue"
     },
+    "Image_Compressor": {
+      "enabled": true,
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": true,
+      "delete_on_failure": true,
+      "windows_notification": false,
+      "on_failure": "continue"
+    },
     "File_Handler": {
       "enabled": true,
       "time_threshold": 10,
       "markDepth": 0,
       "task_lists": [],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": false,
+      "delete_on_failure": false,
+      "windows_notification": false,
       "on_failure": "continue"
     },
     "File_Archiver": {
@@ -45,6 +63,7 @@
   },
   "module_order": [
     "Test_Module",
+    "Image_Compressor",
     "File_Handler",
     "File_Archiver"
   ],

@@ -374,6 +374,24 @@ QCheckBox:disabled::indicator:checked {
     background-color: @disabled_accent@;
 }
 
+/* SVGCheckBox 用 setIcon() 渲染自定义 SVG，原生 indicator 仅占位不画 */
+SVGCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+    border: none;
+    background: transparent;
+    image: none;
+}
+SVGCheckBox::indicator:unchecked,
+SVGCheckBox::indicator:checked,
+SVGCheckBox::indicator:unchecked:disabled,
+SVGCheckBox::indicator:checked:disabled {
+    border: none;
+    background: transparent;
+    image: none;
+}
+
+
 /* ========== 分组框 ========== */
 QGroupBox {
     border: 1px solid @border@;
