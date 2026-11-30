@@ -3,6 +3,8 @@ from PySide6.QtCore import Qt, Signal, QPoint, QTimer, QEvent
 from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction
 
 from ...models.enums import TaskStatus
+from ...models.group import (SORT_MODE_CREATED, SORT_MODE_NAME,
+                             SORT_MODE_STATUS)
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 from ...utils.theme_palette import current_colors
 from ..styles import apply_style
@@ -125,6 +127,7 @@ class TaskGroupItem(QWidget):
     delete_requested = Signal(str)
     move_up_requested = Signal(str)
     move_down_requested = Signal(str)
+    sort_requested = Signal(str, str)
 
     def __init__(self,
                  group_id: str,
@@ -144,6 +147,8 @@ class TaskGroupItem(QWidget):
         self._summary_hovered = False
         self._summary_blink_on = True
         self._current_page = 0
+        self._index = 0
+        self._group_count = 1
 
         self.setObjectName("task_group_item")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -203,6 +208,10 @@ class TaskGroupItem(QWidget):
     def set_name(self, name: str):
         self._name = name
         self.name_label.setText(name)
+
+    def set_position(self, index: int, group_count: int):
+        self._index = max(0, index)
+        self._group_count = max(1, group_count)
 
     def set_collapsed(self, collapsed: bool):
         self._collapsed = collapsed
@@ -457,44 +466,59 @@ class TaskGroupItem(QWidget):
     def _show_context_menu(self, global_pos: QPoint):
         menu = QMenu(self)
 
-        act_new_task = QAction(self.tr("在此组新建任务"), menu)
-        act_new_task.triggered.connect(
-            lambda: self.new_task_requested.emit(self.group_id))
-        menu.addAction(act_new_task)
-
-        if not self._is_default:
-            act_rename = QAction(self.tr("重命名组"), menu)
-            act_rename.triggered.connect(
-                lambda: self.rename_requested.emit(self.group_id))
-            menu.addAction(act_rename)
-
-        menu.addSeparator()
-
-        act_move_up = QAction(self.tr("上移一组"), menu)
-        act_move_up.triggered.connect(
-            lambda: self.move_up_requested.emit(self.group_id))
-        menu.addAction(act_move_up)
-
-        act_move_down = QAction(self.tr("下移一组"), menu)
-        act_move_down.triggered.connect(
-            lambda: self.move_down_requested.emit(self.group_id))
-        menu.addAction(act_move_down)
-
-        menu.addSeparator()
-
-        act_start_loop = QAction(self.tr("开始循环"), menu)
+        # 第一组：循环控制
+        act_start_loop = QAction(self.tr("开始循环组"), menu)
         act_start_loop.triggered.connect(
             lambda: self.start_loop_requested.emit(self.group_id))
         menu.addAction(act_start_loop)
 
-        act_stop_loop = QAction(self.tr("停止循环"), menu)
+        act_stop_loop = QAction(self.tr("停止循环组"), menu)
         act_stop_loop.triggered.connect(
             lambda: self.stop_loop_requested.emit(self.group_id))
         menu.addAction(act_stop_loop)
 
         menu.addSeparator()
 
-        act_new_group = QAction(self.tr("创建新组"), menu)
+        # 第二组：移动与组内排序
+        act_move_up = QAction(self.tr("上移一组"), menu)
+        act_move_up.setEnabled(self._index > 0)
+        act_move_up.triggered.connect(
+            lambda: self.move_up_requested.emit(self.group_id))
+        menu.addAction(act_move_up)
+
+        act_move_down = QAction(self.tr("下移一组"), menu)
+        act_move_down.setEnabled(self._index < self._group_count - 1)
+        act_move_down.triggered.connect(
+            lambda: self.move_down_requested.emit(self.group_id))
+        menu.addAction(act_move_down)
+
+        sort_menu = menu.addMenu(self.tr("组内排序"))
+        sort_options = [
+            (SORT_MODE_NAME, self.tr("按任务名")),
+            (SORT_MODE_CREATED, self.tr("按创建时间")),
+            (SORT_MODE_STATUS, self.tr("按状态")),
+        ]
+        for mode, label in sort_options:
+            act = QAction(label, sort_menu)
+            act.triggered.connect(lambda _checked, _mode=mode: self.
+                                  sort_requested.emit(self.group_id, _mode))
+            sort_menu.addAction(act)
+
+        menu.addSeparator()
+
+        # 第三组：重命名 / 新建任务 / 新建组 / 删除
+        if not self._is_default:
+            act_rename = QAction(self.tr("重命名组"), menu)
+            act_rename.triggered.connect(
+                lambda: self.rename_requested.emit(self.group_id))
+            menu.addAction(act_rename)
+
+        act_new_task = QAction(self.tr("组内创建任务"), menu)
+        act_new_task.triggered.connect(
+            lambda: self.new_task_requested.emit(self.group_id))
+        menu.addAction(act_new_task)
+
+        act_new_group = QAction(self.tr("在下方创建新组"), menu)
         act_new_group.triggered.connect(
             lambda: self.new_group_requested.emit())
         menu.addAction(act_new_group)

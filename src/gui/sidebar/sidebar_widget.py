@@ -224,7 +224,7 @@ class SidebarWidget(QWidget):
 
         groups_order = list(self.task_controller.groups.keys())
 
-        for gid in groups_order:
+        for index, gid in enumerate(groups_order):
             group = self.task_controller.groups[gid]
             is_default = (gid == DEFAULT_GROUP_ID)
 
@@ -234,6 +234,7 @@ class SidebarWidget(QWidget):
                 collapsed=group.collapsed,
                 is_default=is_default,
             )
+            gitem.set_position(index, len(groups_order))
             gitem._update_theme_style(self._is_dark)
             gitem.clicked.connect(self._on_group_clicked)
             gitem.double_clicked.connect(self._on_group_double_clicked)
@@ -245,6 +246,7 @@ class SidebarWidget(QWidget):
             gitem.stop_loop_requested.connect(self._stop_group_loop)
             gitem.move_up_requested.connect(self._move_group_up)
             gitem.move_down_requested.connect(self._move_group_down)
+            gitem.sort_requested.connect(self._sort_group_tasks)
             self.group_items[gid] = gitem
             self.content_layout.addWidget(gitem)
 
@@ -816,21 +818,33 @@ class SidebarWidget(QWidget):
         can_stop = s.can_stop()
         is_active = s.is_active()
 
-        act_run = menu.addAction(self.tr("执行"))
+        # 上移/下移根据任务在组内的位置决定是否可用
+        current_gid = task.config.group_id or DEFAULT_GROUP_ID
+        order = self.task_controller.get_task_order_in_group(current_gid)
+        task_index = order.index(task_id) if task_id in order else -1
+        can_move_up = task_index > 0
+        can_move_down = 0 <= task_index < len(order) - 1
+
+        # 第一组：立即运行 / 开始循环 / 立即停止
+        act_run = menu.addAction(self.tr("立即运行"))
         act_run.setEnabled(can_run_once and not is_active)
 
         act_loop = menu.addAction(self.tr("开始循环"))
         act_loop.setEnabled(can_loop)
 
-        act_stop = menu.addAction(self.tr("停止"))
+        act_stop = menu.addAction(self.tr("立即停止"))
         act_stop.setEnabled(can_stop)
 
         menu.addSeparator()
 
-        act_rename = menu.addAction(self.tr("改名"))
+        # 第二组：上移一行 / 下移一行 / 移动到组
+        act_move_up = menu.addAction(self.tr("上移一行"))
+        act_move_up.setEnabled(can_move_up)
+
+        act_move_down = menu.addAction(self.tr("下移一行"))
+        act_move_down.setEnabled(can_move_down)
 
         move_menu = menu.addMenu(self.tr("移动到组"))
-        current_gid = task.config.group_id or DEFAULT_GROUP_ID
         for gid, grp in self.task_controller.groups.items():
             grp_name = grp.name
             if gid == DEFAULT_GROUP_ID:
@@ -841,8 +855,12 @@ class SidebarWidget(QWidget):
             act.triggered.connect(lambda _checked, _gid=gid: self.
                                   _move_task_to_group(task_id, _gid))
 
+        menu.addSeparator()
+
+        # 第三组：重命名 / 创建副本 / 删除任务
+        act_rename = menu.addAction(self.tr("重命名"))
         act_clone = menu.addAction(self.tr("创建副本"))
-        act_delete = menu.addAction(self.tr("删除"))
+        act_delete = menu.addAction(self.tr("删除任务"))
         act_delete.setEnabled(not is_active)
 
         act_run.triggered.connect(
@@ -851,11 +869,22 @@ class SidebarWidget(QWidget):
             lambda: self.task_run_requested.emit(task_id, "loop"))
         act_stop.triggered.connect(
             lambda: self.task_stop_requested.emit(task_id))
+        act_move_up.triggered.connect(
+            lambda: self._move_task_in_group(task_id, -1))
+        act_move_down.triggered.connect(
+            lambda: self._move_task_in_group(task_id, 1))
         act_rename.triggered.connect(lambda: self._rename_task_dialog(task_id))
         act_clone.triggered.connect(lambda: self._clone_task(task_id))
         act_delete.triggered.connect(lambda: self._delete_task_dialog(task_id))
 
         menu.exec(global_pos)
+
+    def _move_task_in_group(self, task_id: str, direction: int):
+        task = self.task_controller.get_task(task_id)
+        if not task:
+            return
+        self.task_controller.move_task_in_group(
+            task_id, task.config.group_id or DEFAULT_GROUP_ID, direction)
 
     def _rename_task_dialog(self, task_id: str):
         task = self.task_controller.get_task(task_id)
@@ -973,6 +1002,9 @@ class SidebarWidget(QWidget):
             return
         keys[idx], keys[idx + 1] = keys[idx + 1], keys[idx]
         self.task_controller.reorder_groups(keys)
+
+    def _sort_group_tasks(self, group_id: str, sort_mode: str):
+        self.task_controller.sort_group_tasks(group_id, sort_mode)
 
     # ================================================================
     # Icon click handling (from sidebar icon in task item)

@@ -4,6 +4,12 @@ from typing import List
 
 DEFAULT_GROUP_ID = "default"
 
+# 组内任务一次性排序规则
+SORT_MODE_NAME = "name"
+SORT_MODE_CREATED = "created"
+SORT_MODE_STATUS = "status"
+SORT_MODES = (SORT_MODE_NAME, SORT_MODE_CREATED, SORT_MODE_STATUS)
+
 
 def new_group_id() -> str:
     return "g_" + str(uuid.uuid4())[:8]

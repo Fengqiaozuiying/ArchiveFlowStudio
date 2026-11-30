@@ -337,6 +337,13 @@ class TaskController(QObject):
     def reorder_groups(self, new_order: List[str]) -> bool:
         return self._group_manager.reorder_groups(new_order)
 
+    def sort_group_tasks(self, group_id: str, sort_mode: str) -> bool:
+        return self._group_manager.sort_group_tasks(group_id, sort_mode)
+
+    def move_task_in_group(self, task_id: str, group_id: str,
+                           direction: int) -> bool:
+        return self._group_manager.move_task(task_id, group_id, direction)
+
     def get_group(self, group_id: str) -> Optional[TaskGroup]:
         return self._group_manager.get_group(group_id)
 

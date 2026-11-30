@@ -11,12 +11,30 @@ from typing import Callable, Dict, List, Optional
 
 from PySide6.QtCore import QObject, Signal
 
-from ..models.group import DEFAULT_GROUP_ID, TaskGroup, new_group_id
+from ..models.enums import TaskStatus
+from ..models.group import (DEFAULT_GROUP_ID, SORT_MODE_CREATED,
+                            SORT_MODE_NAME, SORT_MODE_STATUS, SORT_MODES,
+                            TaskGroup, new_group_id)
 from ..models.task import TaskInfo
 from ..utils.path_utils import GROUPS_PATH
 from ..utils.user_operation_logger import operation_logger
 
 _logger = logging.getLogger(__name__)
+
+# 组内按状态排序时使用的顺序（运行中的排在前面）
+STATUS_SORT_ORDER = [
+    TaskStatus.RUNNING,
+    TaskStatus.PAUSING,
+    TaskStatus.STOPPING,
+    TaskStatus.PENDING,
+    TaskStatus.QUEUED,
+    TaskStatus.WAITING_RESUME,
+    TaskStatus.COUNTDOWN,
+    TaskStatus.COMPLETED,
+    TaskStatus.IDLE,
+    TaskStatus.FAILED,
+    TaskStatus.INTERRUPTED,
+]
 
 
 class TaskGroupManager(QObject):
@@ -238,10 +256,68 @@ class TaskGroupManager(QObject):
     def reorder_groups(self, new_order: List[str]) -> bool:
         if set(new_order) != set(self.groups):
             return False
+        # 必须原地更新，保证 TaskController.groups 仍指向同一字典对象
+        reordered = {gid: self.groups[gid] for gid in new_order}
+        self.groups.clear()
+        self.groups.update(reordered)
         self._group_order = list(new_order)
         self.save()
         self.groups_changed.emit()
         return True
+
+    def sort_group_tasks(self, group_id: str, sort_mode: str) -> bool:
+        group = self.groups.get(group_id)
+        if group is None or sort_mode not in SORT_MODES:
+            return False
+        group.task_order = self._sorted_task_order(group, sort_mode)
+        self.save()
+        self.groups_changed.emit()
+        return True
+
+    def move_task(self, task_id: str, group_id: str, direction: int) -> bool:
+        """在组内上下移动任务。"""
+        group = self.groups.get(group_id)
+        if group is None:
+            return False
+        try:
+            idx = group.task_order.index(task_id)
+        except ValueError:
+            return False
+        new_idx = idx + direction
+        if new_idx < 0 or new_idx >= len(group.task_order):
+            return False
+        group.task_order[idx], group.task_order[new_idx] = (
+            group.task_order[new_idx], group.task_order[idx])
+        self.save()
+        self.groups_changed.emit()
+        return True
+
+    def _sorted_task_order(self, group: TaskGroup,
+                           sort_mode: str) -> List[str]:
+        valid = [tid for tid in group.task_order if tid in self.tasks]
+        invalid = [tid for tid in group.task_order if tid not in self.tasks]
+
+        def name_key(tid: str):
+            return self.tasks[tid].config.task_name.lower()
+
+        def created_key(tid: str):
+            return self.tasks[tid].created_at
+
+        def status_key(tid: str):
+            status = self.tasks[tid].status
+            try:
+                idx = STATUS_SORT_ORDER.index(status)
+            except ValueError:
+                idx = len(STATUS_SORT_ORDER)
+            return (idx, self.tasks[tid].config.task_name.lower())
+
+        if sort_mode == SORT_MODE_NAME:
+            valid.sort(key=name_key)
+        elif sort_mode == SORT_MODE_CREATED:
+            valid.sort(key=created_key)
+        elif sort_mode == SORT_MODE_STATUS:
+            valid.sort(key=status_key)
+        return valid + invalid
 
     def get_group(self, group_id: str) -> Optional[TaskGroup]:
         return self.groups.get(group_id)
