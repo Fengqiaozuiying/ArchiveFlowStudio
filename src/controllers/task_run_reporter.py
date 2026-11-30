@@ -48,9 +48,8 @@ class TaskRunReporter(QObject):
                                           Qt.ConnectionType.QueuedConnection)
         self._runner_stats.connect(self._on_task_stats,
                                    Qt.ConnectionType.QueuedConnection)
-        self._runner_notification.connect(
-            self._on_notification_requested,
-            Qt.ConnectionType.QueuedConnection)
+        self._runner_notification.connect(self._on_notification_requested,
+                                          Qt.ConnectionType.QueuedConnection)
 
     def set_notifications_enabled(self, enabled: bool):
         self._notifications_enabled = enabled
@@ -120,6 +119,9 @@ class TaskRunReporter(QObject):
         error_message = module_update.get("error_message", "")
 
         if action == "start":
+            task.current_file = folder.name or folder.path
+            task.current_module = (module_update.get("display_name", "")
+                                   or module_name)
             folder.set_module_running(module_name,
                                       module_update.get("display_name", ""))
         elif action == "done":

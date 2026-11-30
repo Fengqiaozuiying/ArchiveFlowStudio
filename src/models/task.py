@@ -192,9 +192,8 @@ class TaskConfig:
         if version < 0:
             raise ValueError(f"无效的任务配置版本: {version}")
         if version > cls.CURRENT_SCHEMA_VERSION:
-            raise ValueError(
-                f"任务配置版本 {version} 高于当前支持版本 "
-                f"{cls.CURRENT_SCHEMA_VERSION}")
+            raise ValueError(f"任务配置版本 {version} 高于当前支持版本 "
+                             f"{cls.CURRENT_SCHEMA_VERSION}")
 
         while version < cls.CURRENT_SCHEMA_VERSION:
             if version == 0:
@@ -230,6 +229,7 @@ class TaskInfo:
     progress_total: int = 0
     current_progress: int = 0
     current_file: str = ""
+    current_module: str = ""
     folders: List[FolderInfo] = field(default_factory=list)
     stats: FolderStats = field(default_factory=FolderStats)
     error_message: str = ""

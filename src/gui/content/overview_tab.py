@@ -14,8 +14,9 @@ from PySide6.QtGui import QPainter, QMouseEvent, QPixmap, QTextDocumentFragment
 from PySide6.QtSvg import QSvgRenderer
 
 from ...controllers.task_controller import TaskController
+from ...controllers.task_group_manager import STATUS_SORT_ORDER
 from ...models.enums import TaskStatus
-from ...models.settings import ThemeMode
+from ...models.settings import ThemeMode, OverviewSortMode
 from ...gui.theme import get_theme_manager
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 from ...utils.path_utils import get_icons_dir
@@ -74,6 +75,7 @@ _TASK_ROW_QSS = {
     """,
 }
 
+
 def _progress_qss(dark: bool, chunk_color: str) -> str:
     """按主题与状态色生成进度条样式。"""
     track = "#3c3c3c" if dark else "#d9d9d9"
@@ -97,6 +99,13 @@ def _task_progress_percent(task) -> float:
     if total > 0:
         return min(100.0, (done / total) * 100)
     return 0.0
+
+
+def _task_progress_count(task) -> tuple:
+    """返回 (当前处理文件数量, 总文件数量)，以文件夹为统计口径。"""
+    total = task.total_folders or 0
+    done = task.processed_folders or 0
+    return int(done), int(total)
 
 
 def _looks_like_html(text: str) -> bool:
@@ -210,6 +219,11 @@ class _TaskRow(QFrame):
         self._icon_blink_on = True
         self._prev_status = None
 
+        self._task_name = ""
+        self._group_name = ""
+        self._current_folder = ""
+        self._current_module = ""
+
         self._icon_blink_timer = QTimer(self)
         self._icon_blink_timer.timeout.connect(self._toggle_blink_icon)
 
@@ -248,17 +262,26 @@ class _TaskRow(QFrame):
 
         right = QVBoxLayout()
         right.setSpacing(2)
-        right.setAlignment(Qt.AlignRight)
+
+        status_row = QHBoxLayout()
+        status_row.setSpacing(6)
         self._status = QLabel()
         self._status.setAttribute(Qt.WA_TransparentForMouseEvents)
-        right.addWidget(self._status)
+        status_row.addWidget(self._status)
+
+        status_row.addStretch()
+
+        self._file_count = QLabel()
+        self._file_count.setAttribute(Qt.WA_TransparentForMouseEvents)
+        status_row.addWidget(self._file_count)
+        right.addLayout(status_row)
 
         self._progress = QProgressBar()
         self._progress.setFixedSize(120, 6)
         self._progress.setRange(0, 100)
         self._progress.setTextVisible(False)
         self._progress.setAttribute(Qt.WA_TransparentForMouseEvents)
-        right.addWidget(self._progress)
+        right.addWidget(self._progress, 0, Qt.AlignRight)
         layout.addLayout(right)
 
     def _apply_theme_style(self):
@@ -269,19 +292,25 @@ class _TaskRow(QFrame):
         row_style = _TASK_ROW_QSS[dark].replace("#3498db", accent).replace(
             "#5aa9e6", accent)
         self.setStyleSheet(row_style)
-        name_color = "#e0e0e0" if dark else "#2c3e50"
-        sub_color = "#888888" if dark else "#999999"
-        self._name.setStyleSheet(f"""
-            QLabel {{ font-size: 14px; font-weight: bold; color: {name_color}; background: transparent; }}
+        self._name_color = "#e0e0e0" if dark else "#2c3e50"
+        self._sub_color = "#888888" if dark else "#999999"
+        self._group_color = accent
+        self._name.setTextFormat(Qt.RichText)
+        self._name.setStyleSheet("""
+            QLabel { background: transparent; }
         """)
         self._sub.setStyleSheet(f"""
-            QLabel {{ font-size: 11px; color: {sub_color}; background: transparent; }}
+            QLabel {{ font-size: 11px; color: {self._sub_color}; background: transparent; }}
         """)
         self._status.setStyleSheet(f"""
             QLabel {{ font-size: 12px; font-weight: 600; background: transparent; }}
         """)
+        self._file_count.setStyleSheet(f"""
+            QLabel {{ font-size: 10px; color: {self._sub_color}; background: transparent; }}
+        """)
         self._progress.setStyleSheet(
             _progress_qss(dark, status_progress_color(self._prev_status)))
+        self._render_name()
 
     def _on_theme_changed(self, theme):
         self._apply_theme_style()
@@ -314,14 +343,47 @@ class _TaskRow(QFrame):
             if self._idle_pixmap:
                 self._icon_lbl.setPixmap(self._idle_pixmap)
 
+    def _build_folder_module_text(self) -> str:
+        """拼接当前执行的文件夹与模块名称。"""
+        folder = (self._current_folder or "").strip()
+        module = (self._current_module or "").strip()
+        if folder and module:
+            return f"{folder} · {module}"
+        return folder or module
+
+    def _render_name(self):
+        """以富文本渲染：任务名 + 任务组 + 当前文件夹/模块。"""
+        parts = [
+            f'<span style="font-size:14px; font-weight:bold; '
+            f'color:{self._name_color};">{html.escape(self._task_name)}</span>'
+        ]
+        if self._group_name:
+            parts.append(
+                f'<span style="font-size:11px; color:{self._group_color};">'
+                f'&nbsp;&nbsp;&nbsp;&nbsp;{html.escape(self._group_name)}</span>'
+            )
+        folder_module = self._build_folder_module_text()
+        if folder_module:
+            parts.append(
+                f'<span style="font-size:11px; color:{self._sub_color};">'
+                f'&nbsp;&nbsp;&nbsp;&nbsp;{html.escape(folder_module)}</span>')
+        self._name.setText("".join(parts))
+
     def update_info(self,
                     task_name: str,
                     status: TaskStatus,
                     countdown: int = 0,
                     progress: float = 0,
-                    current_file: str = "",
+                    current_folder: str = "",
+                    current_module: str = "",
+                    group_name: str = "",
+                    file_count: str = "",
                     tick_message: str = ""):
-        self._name.setText(task_name)
+        self._task_name = task_name
+        self._group_name = group_name
+        self._current_folder = current_folder
+        self._current_module = current_module
+        self._render_name()
 
         if status != self._prev_status:
             self._refresh_icon(status)
@@ -349,8 +411,8 @@ class _TaskRow(QFrame):
             # GUI 模式 tick 帧是带色块进度条的 HTML, 总览页保留富文本渲染,
             # 避免色块被转纯文本后丢失。
             self._sub.setTextFormat(Qt.RichText)
-            prefix = (html.escape(countdown_text) + " | "
-                      if countdown_text else "")
+            prefix = (html.escape(countdown_text) +
+                      " | " if countdown_text else "")
             self._sub.setText(prefix + tick_message)
         else:
             self._sub.setTextFormat(Qt.PlainText)
@@ -361,9 +423,10 @@ class _TaskRow(QFrame):
                 plain = QTextDocumentFragment.fromHtml(
                     tick_message).toPlainText()
                 sub_parts.append(plain[:60])
-            elif current_file:
-                sub_parts.append(current_file[:60])
             self._sub.setText(" | ".join(sub_parts) if sub_parts else "")
+
+        self._file_count.setText(file_count)
+        self._file_count.setVisible(bool(file_count))
 
         self._progress.setValue(int(progress))
         self._progress.setStyleSheet(
@@ -640,7 +703,35 @@ class OverviewTab(QWidget):
             return
         self._remove_idle_label()
 
-        for tid in active_task_ids:
+        # 按全局设置的总览排序模式对活跃任务进行固定排序
+        settings = self.task_controller.get_global_settings()
+        sort_mode = getattr(settings, 'overview_sort',
+                            OverviewSortMode.NAME) or OverviewSortMode.NAME
+        groups = self.task_controller.get_all_groups()
+
+        def group_name_of(task):
+            gid = getattr(task.config, 'group_id', '') or 'default'
+            group = groups.get(gid)
+            return group.name if group else ""
+
+        def sort_key(tid):
+            task = tasks[tid]
+            if sort_mode == OverviewSortMode.CREATED:
+                return (task.created_at, task.config.task_name.lower())
+            if sort_mode == OverviewSortMode.STATUS:
+                try:
+                    idx = STATUS_SORT_ORDER.index(task.status)
+                except ValueError:
+                    idx = len(STATUS_SORT_ORDER)
+                return (idx, task.config.task_name.lower())
+            if sort_mode == OverviewSortMode.GROUP:
+                return (group_name_of(task).lower(),
+                        task.config.task_name.lower())
+            return (task.config.task_name.lower(), )
+
+        active_task_ids.sort(key=sort_key)
+
+        for i, tid in enumerate(active_task_ids):
             task = tasks.get(tid)
             if task is None:
                 continue
@@ -650,19 +741,25 @@ class OverviewTab(QWidget):
                 row = _TaskRow(tid)
                 row.clicked.connect(self.open_task_requested.emit)
                 self._rows[tid] = row
-                self._rows_layout.insertWidget(self._rows_layout.count() - 1,
-                                               row)
+            # 按排序结果将行移动到对应位置（末尾的拉伸项保持不变）
+            self._rows_layout.insertWidget(i, row)
 
             remaining = self._countdown_remaining.get(tid, 0)
             progress = _task_progress_percent(task)
-            current_file = getattr(task, 'current_file', '')
+            current_folder = getattr(task, 'current_file', '')
+            current_module = getattr(task, 'current_module', '')
+            done_count, total_count = _task_progress_count(task)
+            file_count = f"{done_count}/{total_count}" if total_count > 0 else ""
             tick_msg = self._tick_messages.get(tid, '')
             row.update_info(
                 task_name=task.config.task_name,
                 status=task.status,
                 countdown=remaining,
                 progress=progress,
-                current_file=current_file,
+                current_folder=current_folder,
+                current_module=current_module,
+                group_name=group_name_of(task),
+                file_count=file_count,
                 tick_message=tick_msg,
             )
 

@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Optional, List
 from enum import Enum
 
-
 _DEFAULT_MAX_PARALLEL_TASKS = 5
 
 
@@ -87,6 +86,22 @@ class StartupPage(Enum):
         }.get(self, self.value)
 
 
+class OverviewSortMode(Enum):
+    """总览页任务排序方式"""
+    NAME = "name"  # 按任务名
+    CREATED = "created"  # 按创建时间
+    STATUS = "status"  # 按状态
+    GROUP = "group"  # 按任务组
+
+    def display_name(self) -> str:
+        return {
+            OverviewSortMode.NAME: "按任务名",
+            OverviewSortMode.CREATED: "按创建时间",
+            OverviewSortMode.STATUS: "按状态",
+            OverviewSortMode.GROUP: "按任务组",
+        }.get(self, self.value)
+
+
 @dataclass
 class GlobalSettings:
     """全局设置"""
@@ -117,6 +132,9 @@ class GlobalSettings:
     # 任务管理
     max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
     max_parallel_tasks: int = _DEFAULT_MAX_PARALLEL_TASKS
+
+    # 总览
+    overview_sort: OverviewSortMode = OverviewSortMode.NAME
 
     # 启动页面
     startup_page: StartupPage = StartupPage.LAST
@@ -174,6 +192,7 @@ class GlobalSettings:
             'max_log_lines': self.max_log_lines,
             'max_completed_tasks': self.max_completed_tasks,
             'max_parallel_tasks': self.max_parallel_tasks,
+            'overview_sort': self.overview_sort.value,
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
             'startup_minimize_to_tray': self.startup_minimize_to_tray,
@@ -210,12 +229,12 @@ class GlobalSettings:
         saved_theme = data.get('theme', 'light')
         legacy_theme = legacy_themes.get(saved_theme)
         theme = legacy_theme[0] if legacy_theme else ThemeMode(saved_theme)
-        default_theme_color = (legacy_theme[1].value if legacy_theme else
-                               ThemeColor.NONE.value)
+        default_theme_color = (legacy_theme[1].value
+                               if legacy_theme else ThemeColor.NONE.value)
         return cls(
             theme=theme,
-            theme_color=ThemeColor(
-                data.get('theme_color', default_theme_color)),
+            theme_color=ThemeColor(data.get('theme_color',
+                                            default_theme_color)),
             language=Language(data.get('language', 'zh_cn')),
             default_cc_time=data.get('default_cc_time', 10),
             default_zip_time=data.get('default_zip_time', 100),
@@ -228,7 +247,8 @@ class GlobalSettings:
             max_log_lines=data.get('max_log_lines', 200),
             max_completed_tasks=data.get('max_completed_tasks', 10),
             max_parallel_tasks=data.get('max_parallel_tasks',
-                                       _DEFAULT_MAX_PARALLEL_TASKS),
+                                        _DEFAULT_MAX_PARALLEL_TASKS),
+            overview_sort=OverviewSortMode(data.get('overview_sort', 'name')),
             startup_page=StartupPage(data.get('startup_page', 'last')),
             last_page=data.get('last_page', 'overview'),
             startup_minimize_to_tray=data.get('startup_minimize_to_tray',
@@ -247,16 +267,14 @@ class GlobalSettings:
             sticky_mini_opacity=data.get('sticky_mini_opacity', 1.0),
             sticky_disk_mode=data.get('sticky_disk_mode', 'capacity'),
             sidebar_show_logo=data.get('sidebar_show_logo', True),
-            web_data_sharing_enabled=data.get(
-                'web_data_sharing_enabled', False),
+            web_data_sharing_enabled=data.get('web_data_sharing_enabled',
+                                              False),
             web_data_sharing_port=data.get('web_data_sharing_port', 8765),
             web_data_sharing_name=data.get('web_data_sharing_name', ''),
-            web_data_sharing_task_id=data.get(
-                'web_data_sharing_task_id', ''),
-            web_data_sharing_drive=data.get(
-                'web_data_sharing_drive', 'sticky'),
-            web_data_sharing_secret=data.get(
-                'web_data_sharing_secret', ''),
+            web_data_sharing_task_id=data.get('web_data_sharing_task_id', ''),
+            web_data_sharing_drive=data.get('web_data_sharing_drive',
+                                            'sticky'),
+            web_data_sharing_secret=data.get('web_data_sharing_secret', ''),
             debug_mode=data.get('debug_mode', False),
             auto_startup=data.get('auto_startup', False),
             log_save_dir=data.get('log_save_dir', ''))

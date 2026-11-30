@@ -16,7 +16,7 @@ from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
 from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
-                                Language, StartupPage)
+                                Language, StartupPage, OverviewSortMode)
 from ...gui.theme import get_theme_manager, resolve_theme_mode
 from ...utils.theme_palette import current_colors, palette_for
 from ...utils.path_utils import get_config_path, get_icons_dir
@@ -473,6 +473,22 @@ class SettingsTab(QWidget):
             tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
                ))
 
+        self.overview_sort_label = QLabel(self.tr("总览任务排序:"))
+        layout.addWidget(self.overview_sort_label, 4, 0)
+        self._register_hint(self.overview_sort_label,
+                            lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
+
+        self.overview_sort_combo = NoWheelComboBox()
+        self.overview_sort_combo.addItems([
+            OverviewSortMode.NAME.display_name(),
+            OverviewSortMode.CREATED.display_name(),
+            OverviewSortMode.STATUS.display_name(),
+            OverviewSortMode.GROUP.display_name(),
+        ])
+        layout.addWidget(self.overview_sort_combo, 4, 1)
+        self._register_hint(self.overview_sort_combo,
+                            lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
+
         return self.task_mgmt_group
 
     def _browse_log_dir(self):
@@ -534,8 +550,7 @@ class SettingsTab(QWidget):
     # 设置的加载 / 保存
     # ------------------------------------------------------------------
 
-    def _load_settings(
-            self, settings: Optional[GlobalSettings] = None):
+    def _load_settings(self, settings: Optional[GlobalSettings] = None):
         """加载设置"""
         if settings is not None:
             self.settings = settings
@@ -591,6 +606,19 @@ class SettingsTab(QWidget):
             getattr(self.settings, 'max_completed_tasks', 10) or 0)
         self.max_log_lines_spin.setValue(
             getattr(self.settings, 'max_log_lines', 200) or 200)
+
+        overview_sort_map = {
+            OverviewSortMode.NAME: 0,
+            OverviewSortMode.CREATED: 1,
+            OverviewSortMode.STATUS: 2,
+            OverviewSortMode.GROUP: 3,
+        }
+        os_mode = getattr(self.settings, 'overview_sort',
+                          OverviewSortMode.NAME) or OverviewSortMode.NAME
+        self.overview_sort_combo.blockSignals(True)
+        self.overview_sort_combo.setCurrentIndex(
+            overview_sort_map.get(os_mode, 0))
+        self.overview_sort_combo.blockSignals(False)
 
         self.minimize_to_tray_check.setChecked(
             getattr(self.settings, 'minimize_to_tray', False))
@@ -650,6 +678,15 @@ class SettingsTab(QWidget):
         self.settings.max_parallel_tasks = self.max_parallel_spin.value()
         self.settings.max_completed_tasks = self.max_completed_spin.value()
         self.settings.max_log_lines = self.max_log_lines_spin.value()
+
+        overview_sort_map = {
+            0: OverviewSortMode.NAME,
+            1: OverviewSortMode.CREATED,
+            2: OverviewSortMode.STATUS,
+            3: OverviewSortMode.GROUP,
+        }
+        self.settings.overview_sort = overview_sort_map.get(
+            self.overview_sort_combo.currentIndex(), OverviewSortMode.NAME)
         self.settings.minimize_to_tray = self.minimize_to_tray_check.isChecked(
         )
         self.settings.startup_minimize_to_tray = self.startup_minimize_to_tray_check.isChecked(
