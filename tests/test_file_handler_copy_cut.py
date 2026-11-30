@@ -10,7 +10,7 @@ from src.core.core_Modules.file_handler import FileHandler, MODULE, paraCheck
 
 class _Context:
 
-    def tr(self, key):
+    def mtr(self, key):
         if key == "Action_Error":
             return "Action %s failed for %s: %s"
         return key

@@ -226,7 +226,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     g_threshold = int(settings.get("time_threshold", 10))
 
     if manager._check_interrupted():
-        ctx.log(ctx.tr('Task_Interrupt'))
+        ctx.log(ctx.mtr('Task_Interrupt'))
         return
 
     if ctx.debug:
@@ -252,7 +252,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     for task in raw_tasks:
         name = task.get('name', '') if isinstance(task, dict) else ''
         if name.startswith('-'):
-            ctx.log(ctx.tr('Task_Disabled') % name[1:])
+            ctx.log(ctx.mtr('Task_Disabled') % name[1:])
             continue
         l_threshold = task.get('remaining', 0)
         threshold = l_threshold if l_threshold > 0 else g_threshold
@@ -299,11 +299,11 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                 level='debug')
 
     if not prepared_tasks:
-        ctx.log(ctx.tr('No_Tasks_Configured'))
+        ctx.log(ctx.mtr('No_Tasks_Configured'))
         return
 
     try:
-        ctx.log(ctx.tr('Tasks_Start') % len(prepared_tasks))
+        ctx.log(ctx.mtr('Tasks_Start') % len(prepared_tasks))
         handler = FileHandler(
             folder.orig_path,
             folder.relative_path,
@@ -325,14 +325,14 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     cc_count, sk_count = ccd, skd
 
     if cc_count > 0 or sk_count > 0:
-        ctx.log(ctx.tr('Done') % (cc_count, folder.orig_path))
+        ctx.log(ctx.mtr('Done') % (cc_count, folder.orig_path))
 
     if sk_count > 0:
-        ctx.log(ctx.tr('Skip') % sk_count, level='warning')
+        ctx.log(ctx.mtr('Skip') % sk_count, level='warning')
     if sk_count > 0 or not all_ok:
-        ctx.log(ctx.tr('NotAllDone'), level='warning')
+        ctx.log(ctx.mtr('NotAllDone'), level='warning')
     else:
-        ctx.log(ctx.tr('AllDone') if cc_count > 0 else ctx.tr('Zero'))
+        ctx.log(ctx.mtr('AllDone') if cc_count > 0 else ctx.mtr('Zero'))
 
     total = cc_count + sk_count
     completion = (cc_count / total * 100.0) if total > 0 else 100.0
@@ -594,7 +594,7 @@ class FileHandler(FileProcessingBase):
                                     dirs_exist_ok=True,
                                     ignore=self._ignore_links)
                 if verify and not self._verify_local_copy(path, target_path):
-                    raise OSError(self.ctx.tr("Hash_Check_Failed"))
+                    raise OSError(self.ctx.mtr("Hash_Check_Failed"))
             else:
                 transfer = options.get("transfer")
                 if transfer is None:
@@ -645,4 +645,4 @@ class FileHandler(FileProcessingBase):
             return
 
         raise PermanentActionError(
-            f"{self.ctx.tr('Invalid_Action')}: {action}")
+            f"{self.ctx.mtr('Invalid_Action')}: {action}")

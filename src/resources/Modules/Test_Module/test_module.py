@@ -47,7 +47,7 @@
         ctx.tick(action, filename, progress=None, data=None)  # 动画 → 底部状态栏
         ctx.status(text, color='')         # 静态状态文本
         ctx.tick_done()                    # 停止动画线程 (外层 manager 也会调)
-        ctx.tr(key)                        # 多语言翻译 (会自动补模块前缀)
+        ctx.mtr(key)                        # 多语言翻译 (会自动补模块前缀)
 
      tick 无 progress 时输出纯动画帧, 有 progress 时画进度条。
      动画线程固定 0.15s 刷新一次, tick() 被调用多快都没关系, 只保留最新一条。
@@ -239,7 +239,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     # ──────────────────────────────────────────────────────────
     # 阶段 1: 检测中 tick —— 只发动画帧, 无进度条
     # ──────────────────────────────────────────────────────────
-    ctx.log(ctx.tr('TPL_Phase1'))
+    ctx.log(ctx.mtr('TPL_Phase1'))
     start = time.perf_counter()
     deadline = start + scan_duration
     while time.perf_counter() < deadline:
@@ -259,7 +259,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     # ──────────────────────────────────────────────────────────
     # 阶段 2: 扫描大小 —— 递归统计每个子文件夹的大小, ctx.log 输出
     # ──────────────────────────────────────────────────────────
-    ctx.log(ctx.tr('TPL_Phase2'))
+    ctx.log(ctx.mtr('TPL_Phase2'))
     ctx.store_log(action="PHASE_START", msg="扫描大小", result="OK")
 
     if not os.path.exists(folder.orig_path):
@@ -308,7 +308,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     # ──────────────────────────────────────────────────────────
     # 阶段 3: 处理中进度 —— 线性推进, 时间用完刚好 100%
     # ──────────────────────────────────────────────────────────
-    ctx.log(ctx.tr('TPL_Phase3'))
+    ctx.log(ctx.mtr('TPL_Phase3'))
     ctx.store_log(action="PHASE_START", msg="处理中", result="OK")
 
     start = time.perf_counter()
@@ -349,7 +349,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     # ──────────────────────────────────────────────────────────
     # 阶段 4: 收尾 —— 随机产生 error 数量
     # ──────────────────────────────────────────────────────────
-    ctx.log(ctx.tr('TPL_Phase4'))
+    ctx.log(ctx.mtr('TPL_Phase4'))
 
     if error_count > 0:
         ctx.log(f"模拟产生 {error_count} 条 error 级别日志")
@@ -376,7 +376,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     # ──────────────────────────────────────────────────────────
     ctx.log("-" * 50)
     ctx.log(
-        ctx.tr('TPL_Summary') %
+        ctx.mtr('TPL_Summary') %
         (tick_count, log_count, store_count, error_total))
 
     final = "FAIL" if (force_result == "failure"

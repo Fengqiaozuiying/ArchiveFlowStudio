@@ -223,7 +223,7 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
 def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     ctx: ModuleContext = manager.module_context
     zip_t = int(settings.get("time_threshold", 100))
-    ctx.log(ctx.tr('Tasks_Start'))
+    ctx.log(ctx.mtr('Tasks_Start'))
 
     # For Debug Info
     ctx.log(f"源路径: {folder.orig_path}", level='debug')
@@ -244,10 +244,10 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if (time.time() - fo.m_time) <= zip_t:
         time_left = (zip_t - (time.time() - fo.m_time)) / 60
-        ctx.log(ctx.tr('Zip_TimeCheck') % (fo.orig_path, time_left))
+        ctx.log(ctx.mtr('Zip_TimeCheck') % (fo.orig_path, time_left))
         ctx.tick_action("wait", fo.orig_path)
         manager._flush_locker(
-            ctx.tr('Zip_TimeCheck') % (fo.orig_path, time_left))
+            ctx.mtr('Zip_TimeCheck') % (fo.orig_path, time_left))
         folder.set_module_status(MODULE.name,
                                  success=True,
                                  completion=0.0,
@@ -287,14 +287,14 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  all_done=True)
     else:
         if result == -88:
-            ctx.log(ctx.tr('ArchiveManager.LogA_ConflictErr'), level='warning')
+            ctx.log(ctx.mtr('ArchiveManager.LogA_ConflictErr'), level='warning')
         else:
             ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
                     level='error')
             ctx.log(f"压缩错误: {result}", level='error')
             ctx.log(f"错误码解读: {_explain_exit_code(result)}", level='error')
             manager._flush_locker(f"⚠︎{result}")
-        ctx.log(ctx.tr('Stop'), level='error')
+        ctx.log(ctx.mtr('Stop'), level='error')
         folder.set_module_status(MODULE.name,
                                  success=False,
                                  completion=0.0,
@@ -1143,7 +1143,7 @@ class FileArchiver:
                     self.ctx.tick_action(
                         "deleting",
                         os.path.basename(self.path) +
-                        self.ctx.tr("ContinueDel"))
+                        self.ctx.mtr("ContinueDel"))
                     if self._safe_remove(self.path):
                         self.ctx.log(f"[AR]  [Deleted] {self.path}")
                         returncode = 0
@@ -1220,7 +1220,7 @@ class FileArchiver:
                     return returncode
 
             # ---- B2c. 无标志 → 旧压缩失败遗留，合并回当前文件夹 ----
-            self.ctx.log(self.ctx.tr('TarExist') % workpath, level='error')
+            self.ctx.log(self.ctx.mtr('TarExist') % workpath, level='error')
             try:
                 self.ctx.tick_action(
                     "merging",

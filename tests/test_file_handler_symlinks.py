@@ -8,7 +8,7 @@ from src.core.core_Modules.file_handler import FileHandler
 
 class _Context:
 
-    def tr(self, key):
+    def mtr(self, key):
         return "Skipped link: %s" if key == "Symlink_Skip" else key
 
     def log(self, *args, **kwargs):

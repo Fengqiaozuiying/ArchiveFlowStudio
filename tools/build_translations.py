@@ -819,48 +819,6 @@ EN_TRANSLATIONS = {
     "Task Settings",
     "版本 %1  |  作者: %2":
     "Version %1  |  Author: %2",
-    "Tasks_Start":
-    "Tasks_Start",
-    "Zip_TimeCheck":
-    "Zip_TimeCheck",
-    "ArchiveManager.LogA_ConflictErr":
-    "ArchiveManager.LogA_ConflictErr",
-    "Task_Interrupt":
-    "Task_Interrupt",
-    "Task_Disabled":
-    "Task_Disabled",
-    "No_Tasks_Configured":
-    "No_Tasks_Configured",
-    "Done":
-    "Done",
-    "Skip":
-    "Skip",
-    "NotAllDone":
-    "NotAllDone",
-    "AllDone":
-    "AllDone",
-    "Zero":
-    "Zero",
-    "TarExist":
-    "TarExist",
-    "Action_Error":
-    "Action_Error",
-    "Symlink_Skip":
-    "Symlink_Skip",
-    "InvidPath":
-    "InvidPath",
-    "OSError":
-    "OSError",
-    "Lookup_Error":
-    "Lookup_Error",
-    "Update_Mark_File_Failed":
-    "Update_Mark_File_Failed",
-    "Write_Mark_File_Failed":
-    "Write_Mark_File_Failed",
-    "Start":
-    "Start",
-    "Keyboard_Interrupt":
-    "Keyboard_Interrupt",
     "未检测到硬盘":
     "No hard drive detected",
     "剩余":
@@ -1067,10 +1025,6 @@ EN_TRANSLATIONS = {
     "Max duration per run in seconds. Safe exit when limit reached. 0 = unlimited.",
     "结束":
     "End",
-    "Stop":
-    "Stop",
-    "ContinueDel":
-    "ContinueDel",
     "程序已在运行":
     "Already Running",
     "检测到该软件正在运行。\n本程序不支持多开，请先关闭已运行的程序。":

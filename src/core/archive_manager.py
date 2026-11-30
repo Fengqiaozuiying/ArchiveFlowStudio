@@ -261,10 +261,10 @@ class LogArchiveManager:
         翻译 key → 当前语言下的字符串。
 
         自动补全模块前缀:
-            ctx.tr('Skip')              → 等价于 m_tr['File_Handler.Skip']
-            ctx.tr('ArchiveManager.X')  → key 已含 '.' 时原样使用
+            self._mtr('Skip')              → 等价于 m_tr['File_Handler.Skip']
+            self._mtr('ArchiveManager.X')  → key 已含 '.' 时原样使用
 
-        优先使用 ctx.tr('...') 而非直接 m_tr['ModuleName.xxx'],
+        优先使用 self._mtr('...') 而非直接 m_tr['ModuleName.xxx'],
         这样模块内部只需写短 key, 模块名由 _current_module 自动推断。
         """
         if '.' in key:

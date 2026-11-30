@@ -198,13 +198,13 @@ class FileProcessingBase:
             if self.error_message:
                 error_detail = self.error_message
                 if self.error_count > 1:
-                    error_detail += self.ctx.tr("error_detail") % (
+                    error_detail += self.ctx.mtr("error_detail") % (
                         self.error_count - 1)
                 details.append(error_detail)
             if self.time_skip_message:
                 time_detail = self.time_skip_message
                 if self.time_skip_count > 1:
-                    time_detail += self.ctx.tr("time_detail") % (
+                    time_detail += self.ctx.mtr("time_detail") % (
                         self.time_skip_count - 1)
                 details.append(time_detail)
             return "；".join(details)
@@ -232,7 +232,7 @@ class FileProcessingBase:
             return False
 
     def _log_skipped_link(self, path: str):
-        self.ctx.log(self.ctx.tr("Symlink_Skip") % path, level="warning")
+        self.ctx.log(self.ctx.mtr("Symlink_Skip") % path, level="warning")
 
     def _is_safe_source_path(self, path: str) -> bool:
         return (self._is_within_root(path)
@@ -281,9 +281,9 @@ class FileProcessingBase:
                             for item in raw_history if "|" in item
                         }
             except Exception as exc:
-                self.ctx.log(f"{self.ctx.tr('Read_Mark_Failed')} {self.mark_path}: {str(exc)}",
+                self.ctx.log(f"{self.ctx.mtr('Read_Mark_Failed')} {self.mark_path}: {str(exc)}",
                              level="error")
-                self._record_error(f"{self.ctx.tr('Read_Mark_Failed')}：{type(exc).__name__}: {exc}")
+                self._record_error(f"{self.ctx.mtr('Read_Mark_Failed')}：{type(exc).__name__}: {exc}")
                 self.history = []
                 self._history_keys = set()
         return pending
@@ -346,7 +346,7 @@ class FileProcessingBase:
                           indent=2)
             return True
         except Exception as exc:
-            self.ctx.log(f"{self.ctx.tr('Write_Mark_Failed')} {self.mark_path}: {str(exc)}",
+            self.ctx.log(f"{self.ctx.mtr('Write_Mark_Failed')} {self.mark_path}: {str(exc)}",
                          level="error")
             return False
 
@@ -380,13 +380,13 @@ class FileProcessingBase:
         try:
             file_time = int(os.stat(file_path).st_mtime)
         except OSError as exc:
-            self.ctx.log(self.ctx.tr("OSError") % (file_path, exc),
+            self.ctx.log(self.ctx.mtr("OSError") % (file_path, exc),
                          level="error")
             with self._state_lock:
                 self.skd += 1
                 self.all_ccd[name] = False
-                self._record_error(f"{self.ctx.tr('Read_File_Info_Failed')}：{type(exc).__name__}: {exc}"
-                                   f"{self.ctx.tr('File_Bracket')}{os.path.basename(file_path)}）")
+                self._record_error(f"{self.ctx.mtr('Read_File_Info_Failed')}：{type(exc).__name__}: {exc}"
+                                   f"{self.ctx.mtr('File_Bracket')}{os.path.basename(file_path)}）")
                 self.all_processed = False
             self._tick_log("[ERROR]", file_name)
             return
@@ -394,7 +394,7 @@ class FileProcessingBase:
         if current_time - file_time < timing:
             elapsed = current_time - file_time
             remaining = timing - elapsed
-            self._record_time_skip(f"{self.ctx.tr('Time_Condition_Not_Met_Full')}: {file_name}")
+            self._record_time_skip(f"{self.ctx.mtr('Time_Condition_Not_Met_Full')}: {file_name}")
             with self._state_lock:
                 self.all_ccd[name] = False
                 self.skd += 1
@@ -448,16 +448,16 @@ class FileProcessingBase:
                     break
                 delay = self.retry_delay * attempts
                 self.ctx.log(
-                    f"{action_label} {self.ctx.tr('Action_Retry_Attempt')} {attempts} {self.ctx.tr('Times')}，"
-                    f"{delay:g} {self.ctx.tr('Seconds_Retry_Later')}: {os.path.basename(path)}: {exc}",
+                    f"{action_label} {self.ctx.mtr('Action_Retry_Attempt')} {attempts} {self.ctx.mtr('Times')}，"
+                    f"{delay:g} {self.ctx.mtr('Seconds_Retry_Later')}: {os.path.basename(path)}: {exc}",
                     level="warning")
                 time.sleep(delay)
 
-        error = last_error or RuntimeError(self.ctx.tr("No_Error_Detail"))
-        retry_detail = self.ctx.tr("Retry_X_Times_Still_Failed").format(attempts - 1) if attempts > 1 else ""
+        error = last_error or RuntimeError(self.ctx.mtr("No_Error_Detail"))
+        retry_detail = self.ctx.mtr("Retry_X_Times_Still_Failed").format(attempts - 1) if attempts > 1 else ""
         detail = (f"{type(error).__name__}: {error}{retry_detail}"
-                  f"{self.ctx.tr('File_Bracket')}{os.path.basename(path)}）")
-        self.ctx.log(self.ctx.tr("Action_Error") %
+                  f"{self.ctx.mtr('File_Bracket')}{os.path.basename(path)}）")
+        self.ctx.log(self.ctx.mtr("Action_Error") %
                      (action_label, path, detail),
                      level="error")
         self._record_error(detail, affects_success=not self.force_mark_success)
@@ -473,26 +473,26 @@ class FileProcessingBase:
                     os.remove(path)
                 self._record_log(action="DeleteAfterFailure", msg=path)
             except Exception as exc:
-                deletion_error = (f"{self.ctx.tr('Delete_On_Failure_Failed')}：{type(exc).__name__}: {exc}"
-                                  f"{self.ctx.tr('File_Bracket')}{os.path.basename(path)}）")
+                deletion_error = (f"{self.ctx.mtr('Delete_On_Failure_Failed')}：{type(exc).__name__}: {exc}"
+                                  f"{self.ctx.mtr('File_Bracket')}{os.path.basename(path)}）")
                 self.ctx.log(deletion_error, level="error")
                 self._record_error(deletion_error,
                                    affects_success=not self.force_mark_success)
 
         if self.windows_notification:
-            title = self.ctx.tr("Failure_Notification_Title")
-            message = self.ctx.tr("Failure_Notification_Message") % (
-                self.ctx.tr("Failure_Subject"), os.path.basename(path))
+            title = self.ctx.mtr("Failure_Notification_Title")
+            message = self.ctx.mtr("Failure_Notification_Message") % (
+                self.ctx.mtr("Failure_Subject"), os.path.basename(path))
             try:
                 if not self.ctx.notify(title, message):
-                    self.ctx.log(self.ctx.tr("Notification_Unavailable"),
+                    self.ctx.log(self.ctx.mtr("Notification_Unavailable"),
                                  level="warning")
             except Exception as exc:
-                self.ctx.log(f"{self.ctx.tr('Notify_Failed')}：{type(exc).__name__}: {exc}",
+                self.ctx.log(f"{self.ctx.mtr('Notify_Failed')}：{type(exc).__name__}: {exc}",
                              level="warning")
 
         if self.force_mark_success:
-            self.ctx.log(self.ctx.tr("Force_Mark_Success") %
+            self.ctx.log(self.ctx.mtr("Force_Mark_Success") %
                          os.path.basename(path),
                          level="warning")
             self._record_log(action="ForceSuccess", msg=path)
@@ -520,7 +520,7 @@ class FileProcessingBase:
             self._log_skipped_link(absolute_path)
             return
         if not os.path.exists(absolute_path):
-            self.ctx.log(self.ctx.tr("InvidPath") % absolute_path,
+            self.ctx.log(self.ctx.mtr("InvidPath") % absolute_path,
                          level="warning")
             self.all_processed = False
             return
@@ -562,10 +562,10 @@ class FileProcessingBase:
                     self._lookup(deeper_tasks, mark_level - 1,
                                  [*relative_parts, file_name])
         except Exception as exc:
-            self.ctx.log(self.ctx.tr("Lookup_Error") % (absolute_path, exc),
+            self.ctx.log(self.ctx.mtr("Lookup_Error") % (absolute_path, exc),
                          level="error")
-            self._record_error(f"{self.ctx.tr('Dir_Traverse_Failed')}：{type(exc).__name__}: {exc}"
-                               f"{self.ctx.tr('Dir_Bracket')}{absolute_path}）")
+            self._record_error(f"{self.ctx.mtr('Dir_Traverse_Failed')}：{type(exc).__name__}: {exc}"
+                               f"{self.ctx.mtr('Dir_Bracket')}{absolute_path}）")
             self.all_processed = False
 
         if mark_level == 0:
@@ -581,17 +581,17 @@ class FileProcessingBase:
                         for key in self.all_ccd:
                             self.all_ccd[key] = False
                         self.processing_success = False
-                    self._record_error(self.ctx.tr("Update_Process_Mark_Failed"))
-                    self.ctx.log(self.ctx.tr("Update_Mark_File_Failed"),
+                    self._record_error(self.ctx.mtr("Update_Process_Mark_Failed"))
+                    self.ctx.log(self.ctx.mtr("Update_Mark_File_Failed"),
                                  level="error")
             except Exception as exc:
-                self.ctx.log(self.ctx.tr("Write_Mark_File_Failed") % exc,
+                self.ctx.log(self.ctx.mtr("Write_Mark_File_Failed") % exc,
                              level="error")
                 with self._state_lock:
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
                     self.processing_success = False
-                self._record_error(f"{self.ctx.tr('Write_Mark_Failed')}：{type(exc).__name__}: {exc}")
+                self._record_error(f"{self.ctx.mtr('Write_Mark_Failed')}：{type(exc).__name__}: {exc}")
 
     def _wait_for_transfers(self, first_completed: bool = False):
         if not self._futures:
@@ -605,12 +605,12 @@ class FileProcessingBase:
             try:
                 future.result()
             except Exception as exc:
-                self.ctx.log(f"{self.ctx.tr('Parallel_Failed')}: {exc}", level="error")
+                self.ctx.log(f"{self.ctx.mtr('Parallel_Failed')}: {exc}", level="error")
                 with self._state_lock:
                     self.skd += 1
                     self.processing_success = False
                     self.all_processed = False
-                    self._record_error(f"{self.ctx.tr('Parallel_Failed')}：{type(exc).__name__}: {exc}")
+                    self._record_error(f"{self.ctx.mtr('Parallel_Failed')}：{type(exc).__name__}: {exc}")
                     for key in self.all_ccd:
                         self.all_ccd[key] = False
         self._futures = [
@@ -642,23 +642,23 @@ class FileProcessingBase:
             self.time_skip_count = 0
             self._pending_history_keys = set()
 
-        self.ctx.tick(action="..", filename=self.ctx.tr("Start"))
+        self.ctx.tick(action="..", filename=self.ctx.mtr("Start"))
         all_ok = True
         self._executor = ThreadPoolExecutor(
             max_workers=4, thread_name_prefix=type(self).__name__.lower())
         try:
             self._lookup(tasks, mark_level)
         except KeyboardInterrupt:
-            self.ctx.log(self.ctx.tr("Keyboard_Interrupt"))
-            self._record_error(self.ctx.tr("Interrupted"))
+            self.ctx.log(self.ctx.mtr("Keyboard_Interrupt"))
+            self._record_error(self.ctx.mtr("Interrupted"))
             self.processing_success = False
             self.all_processed = False
             all_ok = False
         except Exception as exc:
-            self.ctx.log(f"{self.ctx.tr('Runtime_Error')}: {exc}", level="error")
+            self.ctx.log(f"{self.ctx.mtr('Runtime_Error')}: {exc}", level="error")
             self.processing_success = False
             self.all_processed = False
-            self._record_error(f"{self.ctx.tr('Process_Exception')}：{type(exc).__name__}: {exc}")
+            self._record_error(f"{self.ctx.mtr('Process_Exception')}：{type(exc).__name__}: {exc}")
             all_ok = False
         finally:
             self._wait_for_transfers()

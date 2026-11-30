@@ -109,7 +109,7 @@ class ImageCompressorExecutionTests(unittest.TestCase):
                 bmp_path, format="BMP")
             folder = Mock(orig_path=temp_dir, relative_path=[])
             context = Mock()
-            context.tr.side_effect = lambda key: {
+            context.mtr.side_effect = lambda key: {
                 "Tasks_Start": "%d",
                 "Done": "%d %s",
                 "Skip": "%d",
