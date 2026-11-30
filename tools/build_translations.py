@@ -385,8 +385,10 @@ EN_TRANSLATIONS = {
     "Task [%1] completed",
     "任务执行失败: %1":
     "Task failed: %1",
-    "任务 '%1' 已进入循环倒计时":
-    "Task '%1' entered loop countdown",
+    "任务 '%1' 已开启循环模式":
+    "Task '%1' loop mode enabled",
+    " %1":
+    " %1",
     "任务 '%1' 无法启动循环":
     "Task '%1' cannot start loop",
     "单次任务 '%1' 已开始":

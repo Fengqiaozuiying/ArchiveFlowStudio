@@ -172,11 +172,6 @@ If no instance is actually running, try deleting the residual lock file or resta
         <translation>Task '%1' created</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="691" />
-        <source>任务 '%1' 已进入循环倒计时</source>
-        <translation>Task '%1' entered loop countdown</translation>
-    </message>
-    <message>
         <location filename="../../gui/main_window.py" line="695" />
         <source>任务 '%1' 无法启动循环</source>
         <translation>Task '%1' cannot start loop</translation>
@@ -206,6 +201,11 @@ If no instance is actually running, try deleting the residual lock file or resta
 Closing the window will not stop them.
 
 Are you sure you want to exit?</translation>
+    </message>
+    <message>
+        <location filename="../../gui/main_window.py" line="691" />
+        <source>任务 '%1' 已开启循环模式</source>
+        <translation>Task '%1' loop mode enabled</translation>
     </message>
     <message>
         <location filename="../../gui/main_window.py" line="710" />
@@ -248,34 +248,34 @@ Are you sure you want to exit?</translation>
         <translation>Loop task '%1' stopped</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="763" />
+        <location filename="../../gui/main_window.py" line="766" />
         <source>确认停止</source>
         <translation>Confirm Stop</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="764" />
+        <location filename="../../gui/main_window.py" line="767" />
         <source>确定要强制停止任务 '%1' 吗？
 当前模块将被立即中止。</source>
         <translation>Force stop task '%1'?
 Current module will be aborted immediately.</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="770" />
+        <location filename="../../gui/main_window.py" line="773" />
         <source>正在停止任务...</source>
         <translation>Stopping task...</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="773" />
+        <location filename="../../gui/main_window.py" line="776" />
         <source>任务当前无法停止</source>
         <translation>Task cannot be stopped right now</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="1041" />
+        <location filename="../../gui/main_window.py" line="1044" />
         <source>接收监听已启动，端口 %1</source>
         <translation>Listening for shared data on port %1</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="1045" />
+        <location filename="../../gui/main_window.py" line="1048" />
         <source>监听端口 %1 已启动；请设置共享口令以接收数据</source>
         <translation>Listening on port %1; set a shared password to receive data</translation>
     </message>
@@ -342,37 +342,62 @@ Current module will be aborted immediately.</translation>
 <context>
     <name>ModuleDefaultsPage</name>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="734" />
+        <location filename="../../gui/content/modules_tab.py" line="736" />
         <source>模块默认配置</source>
         <translation>Module Default Config</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="738" />
+        <location filename="../../gui/content/modules_tab.py" line="740" />
         <source>以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。</source>
         <translation>Default configurations for loaded modules below. These values are auto-loaded when creating new tasks. Click Save to apply changes.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="758" />
+        <location filename="../../gui/content/modules_tab.py" line="769" />
         <source>保存默认配置</source>
         <translation>Save Default Config</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="780" />
+        <location filename="../../gui/content/modules_tab.py" line="793" />
         <source>暂无已加载模块，请先在「编辑模块」页添加。</source>
         <translation>No modules loaded yet. Please add modules on the "Edit Modules" page first.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="882" />
+        <location filename="../../gui/content/modules_tab.py" line="800" />
+        <source> %1</source>
+        <translation> %1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="811" />
+        <source>启用模块</source>
+        <translation>Enable module</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="816" />
+        <source>如果失败则：</source>
+        <translation>On failure:</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="820" />
+        <source>继续下一个模块</source>
+        <translation>Continue to next module</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="821" />
+        <source>跳过该文件剩余模块</source>
+        <translation>Skip remaining modules for this file</translation>
+    </message>
+    <message>
+        <location filename="../../gui/content/modules_tab.py" line="969" />
         <source>保存模块默认配置需要身份验证。</source>
         <translation>Authentication required to save module default config.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="905" />
+        <location filename="../../gui/content/modules_tab.py" line="1000" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="906" />
+        <location filename="../../gui/content/modules_tab.py" line="1001" />
         <source>已保存 %1 个模块的默认配置。</source>
         <translation>Saved default config for %1 module(s).</translation>
     </message>
@@ -380,94 +405,94 @@ Current module will be aborted immediately.</translation>
 <context>
     <name>ModuleEditPage</name>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="189" />
+        <location filename="../../gui/content/modules_tab.py" line="191" />
         <source>保存模块设置</source>
         <translation>Save Module Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="222" />
+        <location filename="../../gui/content/modules_tab.py" line="224" />
         <source>所有模块</source>
         <translation>All Modules</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="230" />
+        <location filename="../../gui/content/modules_tab.py" line="232" />
         <source>模块信息</source>
         <translation>Module Info</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="279" />
+        <location filename="../../gui/content/modules_tab.py" line="281" />
         <source>已加载（执行顺序）</source>
         <translation>Loaded (execution order)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="388" />
+        <location filename="../../gui/content/modules_tab.py" line="390" />
         <source>选中左侧的模块查看详情</source>
         <translation>Select a module on the left to view details</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="395" />
+        <location filename="../../gui/content/modules_tab.py" line="397" />
         <source>名称: %1</source>
         <translation>Name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="396" />
+        <location filename="../../gui/content/modules_tab.py" line="398" />
         <source>显示名: %1</source>
         <translation>Display name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="397" />
+        <location filename="../../gui/content/modules_tab.py" line="399" />
         <source>版本: v%1</source>
         <translation>Version: v%1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="399" />
+        <location filename="../../gui/content/modules_tab.py" line="401" />
         <source>作者: %1</source>
         <translation>Author: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="405" />
+        <location filename="../../gui/content/modules_tab.py" line="407" />
         <source>★ 用户安装模块</source>
         <translation>★ User-installed module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="407" />
+        <location filename="../../gui/content/modules_tab.py" line="409" />
         <source>安装时间: %1</source>
         <translation>Installed: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="478" />
+        <location filename="../../gui/content/modules_tab.py" line="480" />
         <source>保存模块设置需要身份验证。</source>
         <translation>Authentication required to save module settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="487" />
-        <location filename="../../gui/content/modules_tab.py" line="676" />
-        <location filename="../../gui/content/modules_tab.py" line="680" />
+        <location filename="../../gui/content/modules_tab.py" line="489" />
+        <location filename="../../gui/content/modules_tab.py" line="678" />
+        <location filename="../../gui/content/modules_tab.py" line="682" />
         <source>提示</source>
         <translation>Hint</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="487" />
+        <location filename="../../gui/content/modules_tab.py" line="489" />
         <source>模块设置未变更。</source>
         <translation>Module settings unchanged.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="500" />
+        <location filename="../../gui/content/modules_tab.py" line="502" />
         <source>无法保存</source>
         <translation>Cannot Save</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="501" />
+        <location filename="../../gui/content/modules_tab.py" line="503" />
         <source>存在正在运行或倒计时中的任务，请先停止所有任务后再保存模块设置。</source>
         <translation>There are running or countdown tasks. Please stop all tasks before saving module settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="511" />
+        <location filename="../../gui/content/modules_tab.py" line="513" />
         <source>确认移除模块</source>
         <translation>Confirm Remove Module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="513" />
+        <location filename="../../gui/content/modules_tab.py" line="515" />
         <source>以下模块将被移除：
   %1
 
@@ -482,50 +507,50 @@ This will remove the module config from all tasks and cannot be undone even by r
 Continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="523" />
+        <location filename="../../gui/content/modules_tab.py" line="525" />
         <source>再次确认</source>
         <translation>Please Confirm Again</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="524" />
+        <location filename="../../gui/content/modules_tab.py" line="526" />
         <source>移除后该模块的配置将永久丢失。
 确定要继续吗？</source>
         <translation>The module config will be permanently lost after removal.
 Are you sure you want to continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="535" />
-        <location filename="../../gui/content/modules_tab.py" line="694" />
+        <location filename="../../gui/content/modules_tab.py" line="537" />
+        <location filename="../../gui/content/modules_tab.py" line="696" />
         <source>成功</source>
         <translation>Success</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="536" />
+        <location filename="../../gui/content/modules_tab.py" line="538" />
         <source>模块设置已保存，新的配置将在下次打开任务设置时生效。</source>
         <translation>Module settings saved. The new config will take effect the next time you open task settings.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="608" />
+        <location filename="../../gui/content/modules_tab.py" line="610" />
         <source>安装模块需要身份验证。</source>
         <translation>Authentication required to install module.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="614" />
+        <location filename="../../gui/content/modules_tab.py" line="616" />
         <source>选择模块安装包</source>
         <translation>Select Module Package</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="615" />
+        <location filename="../../gui/content/modules_tab.py" line="617" />
         <source>模块安装包 (*.ygtpkg);;所有文件 (*)</source>
         <translation>Module Install Package (*.ygtpkg);;All Files (*)</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="621" />
+        <location filename="../../gui/content/modules_tab.py" line="623" />
         <source>信任插件代码</source>
         <translation>Trust Plugin Code</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="623" />
+        <location filename="../../gui/content/modules_tab.py" line="625" />
         <source>该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。
 
 请仅安装来自可信来源的模块。是否继续？</source>
@@ -534,67 +559,67 @@ Are you sure you want to continue?</translation>
 Install modules only from sources you trust. Continue?</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="652" />
+        <location filename="../../gui/content/modules_tab.py" line="654" />
         <source>安装成功</source>
         <translation>Installation successful</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="659" />
+        <location filename="../../gui/content/modules_tab.py" line="661" />
         <source>安装失败</source>
         <translation>Installation failed</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="651" />
+        <location filename="../../gui/content/modules_tab.py" line="653" />
         <source>安装成功。</source>
         <translation>Installation successful.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="199" />
+        <location filename="../../gui/content/modules_tab.py" line="201" />
         <source>安装模块</source>
         <translation>Install Module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="203" />
+        <location filename="../../gui/content/modules_tab.py" line="205" />
         <source>卸载模块</source>
         <translation>Uninstall Module</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="666" />
+        <location filename="../../gui/content/modules_tab.py" line="668" />
         <source>卸载模块需要身份验证。</source>
         <translation>Authentication required to uninstall module.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="676" />
+        <location filename="../../gui/content/modules_tab.py" line="678" />
         <source>内置模块无法卸载。</source>
         <translation>Built-in modules cannot be uninstalled.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="681" />
+        <location filename="../../gui/content/modules_tab.py" line="683" />
         <source>该模块当前已加载，请先移除以卸载。</source>
         <translation>This module is currently loaded. Please remove it from the loaded list first.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="686" />
+        <location filename="../../gui/content/modules_tab.py" line="688" />
         <source>确认卸载</source>
         <translation>Confirm Uninstall</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="687" />
+        <location filename="../../gui/content/modules_tab.py" line="689" />
         <source>确定要卸载模块「%1」吗？此操作不可恢复。</source>
         <translation>Uninstall module "%1"? This action cannot be undone.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="694" />
+        <location filename="../../gui/content/modules_tab.py" line="696" />
         <source>模块已卸载。</source>
         <translation>Module uninstalled.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="701" />
+        <location filename="../../gui/content/modules_tab.py" line="703" />
         <source>失败</source>
         <translation>Failed</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="701" />
+        <location filename="../../gui/content/modules_tab.py" line="703" />
         <source>卸载失败。</source>
         <translation>Uninstall failed.</translation>
     </message>
@@ -722,27 +747,27 @@ Install modules only from sources you trust. Continue?</translation>
 <context>
     <name>ModuleHomePage</name>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="59" />
+        <location filename="../../gui/content/modules_tab.py" line="61" />
         <source>已加载模块</source>
         <translation>Loaded Modules</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="60" />
+        <location filename="../../gui/content/modules_tab.py" line="62" />
         <source>以下显示当前已启用的模块，编辑/管理请切换到「编辑模块」页。</source>
         <translation>Enabled modules are shown below. Switch to the "Edit Modules" page to manage them.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="107" />
+        <location filename="../../gui/content/modules_tab.py" line="109" />
         <source>暂无可显示的模块，请在「编辑模块」页添加。</source>
         <translation>No modules to display. Please add modules on the "Edit Modules" page.</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="147" />
+        <location filename="../../gui/content/modules_tab.py" line="149" />
         <source>作者: %1</source>
         <translation>Author: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/content/modules_tab.py" line="150" />
+        <location filename="../../gui/content/modules_tab.py" line="152" />
         <source>设置: %1</source>
         <translation>Settings: %1</translation>
     </message>
@@ -1342,96 +1367,96 @@ Theme will apply on next startup</translation>
     <name>SidebarWidget</name>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="329" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1166" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1171" />
         <source>总览</source>
         <translation>Overview</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="399" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1185" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1190" />
         <source>帮助</source>
         <translation>Help</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="347" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1173" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1178" />
         <source>主题</source>
         <translation>Theme</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="352" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1175" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1180" />
         <source>语言</source>
         <translation>Language</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="355" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1176" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1181" />
         <source>定时</source>
         <translation>Schedule</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="829" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="834" />
         <source>立即运行</source>
         <translation>Run Now</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="835" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="840" />
         <source>立即停止</source>
         <translation>Stop Now</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="841" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="846" />
         <source>上移一行</source>
         <translation>Move Up</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="844" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="849" />
         <source>下移一行</source>
         <translation>Move Down</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="861" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="866" />
         <source>重命名</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="863" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="868" />
         <source>删除任务</source>
         <translation>Delete Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1191" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1196" />
         <source>模块总览</source>
         <translation>Module Overview</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="620" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="851" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="856" />
         <source>默认组</source>
         <translation>Default Group</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="332" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1167" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1172" />
         <source>统计</source>
         <translation>Statistics</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="349" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1174" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1179" />
         <source>启动页</source>
         <translation>Startup Page</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="357" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1177" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1182" />
         <source>任务管理</source>
         <translation>Task Management</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="360" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1178" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1183" />
         <source>高级设置</source>
         <translation>Advanced</translation>
     </message>
@@ -1452,57 +1477,57 @@ Theme will apply on next startup</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/sidebar_widget.py" line="397" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1184" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1189" />
         <source>关于</source>
         <translation>About</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="670" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="672" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="675" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="677" />
         <source>新建任务%1</source>
         <translation>New Task %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="682" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="687" />
         <source>新建任务</source>
         <translation>New Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="690" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="695" />
         <source>任务名称已存在</source>
         <translation>Task name already exists</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="692" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="697" />
         <source>新建名称重复：%1</source>
         <translation>Duplicate name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="728" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="935" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="733" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="940" />
         <source>无法删除</source>
         <translation>Cannot Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="729" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="936" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="734" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="941" />
         <source>任务 '%1' 正在运行，请先停止任务后再删除。</source>
         <translation>Task '%1' is running. Stop it first before deleting.</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="733" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="939" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="738" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="944" />
         <source>确认删除</source>
         <translation>Confirm Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="734" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="940" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="739" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="945" />
         <source>确定要删除任务 '%1' 吗？</source>
         <translation>Are you sure you want to delete task '%1'?</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="773" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="778" />
         <source>以下任务正在运行，确定要强制停止吗？
 
 %1</source>
@@ -1511,85 +1536,75 @@ Theme will apply on next startup</translation>
 %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="775" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="780" />
         <source>确认停止</source>
         <translation>Confirm Stop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="832" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="837" />
         <source>开始循环</source>
         <translation>Start Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="847" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="852" />
         <source>移动到组</source>
         <translation>Move to Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="862" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="867" />
         <source>创建副本</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="894" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="899" />
         <source>重命名任务</source>
         <translation>Rename Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="895" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="900" />
         <source>任务名称:</source>
         <translation>Task name:</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="907" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="912" />
         <source>重命名失败</source>
         <translation>Rename failed</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="908" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="913" />
         <source>任务名称 '%1' 已存在</source>
         <translation>Task name '%1' already exists</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="950" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="955" />
         <source>重命名组</source>
         <translation>Rename Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="951" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="959" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="956" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="964" />
         <source>组名:</source>
         <translation>Group name:</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="958" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="963" />
         <source>新建组</source>
         <translation>New Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="960" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="965" />
         <source>新组</source>
         <translation>New Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="970" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="975" />
         <source>删除组</source>
         <translation>Delete Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="971" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="976" />
         <source>确定要删除组 '%1' 吗？组内任务将移至默认组。</source>
         <translation>Delete group '%1'? Tasks inside will be moved to the default group.</translation>
-    </message>
-    <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1086" />
-        <source>循环运行中</source>
-        <translation>Running in loop</translation>
-    </message>
-    <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1087" />
-        <source>循环运行</source>
-        <translation>Loop</translation>
     </message>
 </context>
 <context>
@@ -2021,43 +2036,49 @@ All running tasks will be stopped.</translation>
     <name>TaskActionBar</name>
     <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="178" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="307" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="314" />
         <source>新建</source>
         <translation>New</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="183" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="308" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="315" />
         <source>创建副本</source>
         <translation>Duplicate</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="189" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="309" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="316" />
         <source>删除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="303" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="218" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="312" />
         <source>组批量运行</source>
         <translation>Run Group</translation>
     </message>
     <message>
+        <location filename="../../gui/sidebar/task_action_bar.py" line="265" />
+        <source>循环运行中</source>
+        <translation>Running in loop</translation>
+    </message>
+    <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="157" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="299" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="310" />
         <source>单次运行</source>
         <translation>Once</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="163" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="301" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="305" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="232" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="267" />
         <source>循环运行</source>
         <translation>Loop</translation>
     </message>
     <message>
         <location filename="../../gui/sidebar/task_action_bar.py" line="171" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="306" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="313" />
         <source>停止</source>
         <translation>Stop</translation>
     </message>

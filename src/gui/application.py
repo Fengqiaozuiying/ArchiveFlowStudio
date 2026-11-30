@@ -4,7 +4,7 @@ import logging
 import os
 import sys
 
-from src.utils.crash_handlers import install_fault_handlers
+from src.utils.crash_handlers import install_fault_handlers, set_monitor_task_controller
 from src.utils.constants import APP_NAME
 from src.utils.path_utils import MACHINES_CONFIG_PATH, get_resources_dir
 
@@ -182,6 +182,8 @@ def run_gui_application():
             str(MACHINES_CONFIG_PATH),
             configuration_manager=settings_manager)
 
+    set_monitor_task_controller(window.content.task_controller)
+
     step("Preparing task views...", 50)
     all_tasks = window.content.task_controller.get_all_tasks()
     task_ids = list(all_tasks.keys())
@@ -209,3 +211,6 @@ def run_gui_application():
     operation_logger.log_app_start()
 
     sys.exit(app.exec())
+
+
+
