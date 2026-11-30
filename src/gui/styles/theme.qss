@@ -643,6 +643,24 @@ QGroupBox#sub_card::title {
     left: 10px;
 }
 
+QFrame#defaults_card {
+    background-color: @group_surface@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+QScrollArea#module_defaults_scroll {
+    border: none;
+    background: transparent;
+}
+
+/* 视口和内容控件保持透明，让外层卡片圆角背景完整露出来 */
+QWidget#module_defaults_scroll_viewport,
+QWidget#module_defaults_scroll_content {
+    background-color: transparent;
+}
+
+
 /* ========== 设置面板 - 分组框内输入控件 ========== */
 QGroupBox#section_group QLineEdit,
 QGroupBox#section_group QComboBox,

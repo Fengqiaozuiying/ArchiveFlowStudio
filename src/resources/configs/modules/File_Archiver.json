@@ -3,12 +3,15 @@
     "target_directory": "",
     "save_depth": 1,
     "time_threshold": 100,
-    "arguments": "t7z-mx5-mmt2",
+    "compression_format": "7z",
+    "compression_level": "normal",
+    "compression_threads": 0,
+    "extra_arguments": "",
     "compression_engine": "auto",
     "seven_zip_path": "",
     "name_separator": "_",
-    "name_include_timestamp": true,
-    "name_timestamp_format": "%y%m%d%H%M%S",
-    "name_timestamp_separator": "-"
-  }
+    "name_timestamp_format": "%y%m%d%H%M%S"
+  },
+  "enabled": false,
+  "on_failure": "continue"
 }

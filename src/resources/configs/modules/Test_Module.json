@@ -1,12 +1,12 @@
 {
   "settings": {
-    "duration_seconds": 5,
-    "tick_interval": "0.15",
-    "log_every_n_ticks": 5,
-    "store_every_n_ticks": 3,
-    "enable_phase2": true,
-    "simulate_failure": false,
+    "tick_interval": 0.15,
     "force_result": "success",
-    "completion_percentage": 100
-  }
+    "scan_duration_seconds": 5.0,
+    "scan_max_children": 20,
+    "process_duration_seconds": 10.0,
+    "simulate_error_count": 0
+  },
+  "enabled": false,
+  "on_failure": "continue"
 }

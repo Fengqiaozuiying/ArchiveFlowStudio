@@ -1,9 +1,14 @@
 {
   "settings": {
-    "tasks": {
-      "markDepth": 0,
-      "task_lists": []
-    },
-    "time_threshold": 10
-  }
+    "time_threshold": 10,
+    "markDepth": 0,
+    "task_lists": [],
+    "retry_count": 3,
+    "retry_delay": 0.1,
+    "force_mark_success": true,
+    "delete_on_failure": true,
+    "windows_notification": false
+  },
+  "enabled": false,
+  "on_failure": "continue"
 }

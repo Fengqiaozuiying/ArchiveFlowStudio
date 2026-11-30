@@ -1,6 +1,6 @@
 {
   "theme": "dark",
-  "theme_color": "ying",
+  "theme_color": "garnet",
   "language": "zh_cn",
   "default_cc_time": 10,
   "default_zip_time": 100,
@@ -35,6 +35,6 @@
   "debug_mode": true,
   "auto_startup": false,
   "log_save_dir": "",
-  "_window_geometry": "AdnQywADAAAAAAJvAAABGgAAB+YAAASdAAACbwAAARoAAAfmAAAEnQAAAAAAAAAACgAAAAJvAAABGgAAB+YAAASd",
+  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false
 }

@@ -688,7 +688,7 @@ class MainWindow(QMainWindow):
         if mode == "loop":
             if self.task_controller.start_loop(task_id):
                 self.status_bar.set_status(
-                    self.tr("任务 '%1' 已进入循环倒计时", task.config.task_name),
+                    self.tr("任务 '%1' 已开启循环模式", task.config.task_name),
                     colors["status_countdown"])
             else:
                 self.status_bar.set_status(
@@ -758,6 +758,9 @@ class MainWindow(QMainWindow):
 
         if not task.status.is_active():
             return
+
+        if task.loop_enabled:
+            self.task_controller.stop_loop(task_id)
 
         reply = QMessageBox.question(
             self, self.tr("确认停止"),

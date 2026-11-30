@@ -674,25 +674,39 @@ class ModuleRegistry:
                     )
 
     def save_default_settings(self, module_name: str,
-                              values: Dict[str, Any]) -> bool:
+                              values: Dict[str, Any],
+                              enabled: bool = True,
+                              on_failure: str = "continue") -> bool:
         path = self._config_base / f"{module_name}.json"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"settings": values},
-                                       ensure_ascii=False,
-                                       indent=2),
-                            encoding="utf-8")
+            path.write_text(json.dumps({
+                "settings": values,
+                "enabled": enabled,
+                "on_failure": on_failure,
+            }, ensure_ascii=False, indent=2), encoding="utf-8")
             return True
         except (OSError, TypeError, ValueError):
             return False
 
     def load_default_settings(self, module_name: str) -> Dict[str, Any]:
+        """返回完整默认配置：{"settings": {...}, "enabled": bool, "on_failure": str}。"""
         path = self._config_base / f"{module_name}.json"
+        result = {"settings": {}, "enabled": True, "on_failure": "continue"}
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            return data.get("settings", data) if isinstance(data, dict) else {}
         except Exception:
-            return {}
+            return result
+        if not isinstance(data, dict):
+            return result
+        if isinstance(data.get("settings"), dict):
+            result["settings"] = data["settings"]
+        else:
+            # 兼容旧格式：JSON 顶层即为设置键值
+            result["settings"] = data
+        result["enabled"] = bool(data.get("enabled", True))
+        result["on_failure"] = data.get("on_failure", "continue")
+        return result
 
     # ------------------------------------------------------------------
     # 安装 / 卸载

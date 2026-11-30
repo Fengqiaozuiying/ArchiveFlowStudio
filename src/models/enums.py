@@ -1,4 +1,4 @@
-# src/models/enums.py
+﻿# src/models/enums.py
 """
 枚举定义 - 所有状态枚举
 """
@@ -111,6 +111,10 @@ class TaskStatus(Enum):
         return self in (TaskStatus.IDLE, TaskStatus.COMPLETED,
                         TaskStatus.FAILED, TaskStatus.INTERRUPTED)
 
+    def can_toggle_loop(self) -> bool:
+        """是否允许切换循环模式 (除停止中/启动中外的所有状态)"""
+        return self not in (TaskStatus.STOPPING, TaskStatus.PENDING)
+
     def can_pause(self) -> bool:
         """是否允许发出暂停请求"""
         return self in (TaskStatus.RUNNING, )
@@ -199,3 +203,4 @@ class TaskMode(Enum):
             TaskMode.ONCE: "单次 (Once)",
             TaskMode.SCHEDULED: "定时 (Scheduled)"
         }.get(self, self.value)
+

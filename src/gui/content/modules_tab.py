@@ -8,13 +8,15 @@ import json
 from typing import Any
 
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtWidgets import (QFileDialog, QFormLayout, QFrame, QGridLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QListWidget,
-                               QListWidgetItem, QMessageBox, QPushButton,
-                               QPlainTextEdit, QScrollArea, QSplitter,
+from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog,
+                               QFrame, QGridLayout, QGroupBox, QHBoxLayout,
+                               QLabel, QListWidget, QListWidgetItem,
+                               QMessageBox, QPushButton, QPlainTextEdit,
+                               QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                                QVBoxLayout, QWidget)
 from PySide6.QtGui import QFontMetrics, QIcon, QTextCursor
-from ..widgets import create_control, read_control
+from ..widgets import (NoWheelComboBox, SVGCheckBox, create_control,
+                       read_control)
 
 from ...core.core_Modules import ModuleRegistry, group_settings_into_rows
 from ...controllers.task_controller import TaskController
@@ -742,16 +744,25 @@ class ModuleDefaultsPage(_ModulePageBase):
 
         scroll = QScrollArea()
         scroll.setObjectName("module_defaults_scroll")
+        # 视口单独命名，配合 qss 里的透明规则，避免它刷矩形底色盖掉卡片圆角
+        scroll.viewport().setObjectName("module_defaults_scroll_viewport")
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet(
-            "QScrollArea { border: none; background: transparent; }")
+        scroll.setFrameShape(QScrollArea.NoFrame)
 
         self._container = QWidget()
+        self._container.setObjectName("module_defaults_scroll_content")
         self._form_layout = QVBoxLayout(self._container)
-        self._form_layout.setContentsMargins(0, 4, 0, 4)
+        self._form_layout.setContentsMargins(12, 8, 12, 8)
         self._form_layout.setSpacing(8)
         scroll.setWidget(self._container)
-        layout.addWidget(scroll, 1)
+
+        defaults_card = QFrame()
+        defaults_card.setObjectName("defaults_card")
+        card_layout = QVBoxLayout(defaults_card)
+        card_layout.setContentsMargins(0, 0, 0, 0)
+        card_layout.setSpacing(0)
+        card_layout.addWidget(scroll)
+        layout.addWidget(defaults_card, 1)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
@@ -775,6 +786,8 @@ class ModuleDefaultsPage(_ModulePageBase):
 
         loaded_mods = self._registry.modules_in_loaded_order()
         self._controls: dict[str, dict] = {}
+        self._enabled_checks: dict[str, SVGCheckBox] = {}
+        self._failure_combos: dict[str, NoWheelComboBox] = {}
 
         if not loaded_mods:
             empty = QLabel(self.tr("暂无已加载模块，请先在「编辑模块」页添加。"))
@@ -784,42 +797,103 @@ class ModuleDefaultsPage(_ModulePageBase):
             return
 
         for mod in loaded_mods:
-            group = QGroupBox(mod.display_name)
-            form = QFormLayout(group)
-            form.setContentsMargins(12, 28, 12, 12)
+            group = QGroupBox(self.tr("\U0001F4E6 %1", mod.display_name))
+            group.setObjectName("module_group")
+            layout = QVBoxLayout(group)
+            layout.setSpacing(6)
+
+            # ---- 头部：启用 + 失败后动作 ----
+            header_row = QWidget()
+            header_inner = QHBoxLayout(header_row)
+            header_inner.setContentsMargins(0, 0, 8, 0)
+            header_inner.setSpacing(15)
+
+            enabled = SVGCheckBox(self.tr("启用模块"))
+            header_inner.addWidget(enabled)
+
+            header_inner.addStretch()
+
+            fail_lbl = QLabel(self.tr("如果失败则："))
+            fail_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            fail_combo = NoWheelComboBox()
+            fail_combo.addItems([
+                self.tr("继续下一个模块"),
+                self.tr("跳过该文件剩余模块"),
+            ])
+            header_inner.addWidget(fail_lbl)
+            header_inner.addWidget(fail_combo)
+            layout.addWidget(header_row)
+
+            # ---- 分隔线 ----
+            precondition_sep = QFrame()
+            precondition_sep.setFrameShape(QFrame.HLine)
+            precondition_sep.setFrameShadow(QFrame.Sunken)
+            precondition_sep.setObjectName("module_separator")
+            layout.addWidget(precondition_sep)
+
             controls: dict[str, Any] = {}
 
-            path = self._registry._config_base / f"{mod.name}.json"
-            try:
-                saved = json.loads(path.read_text(encoding="utf-8"))
-                saved_settings = saved.get("settings", saved)
-            except Exception:
-                saved_settings = {}
+            saved = self._registry.load_default_settings(mod.name)
+            saved_settings = saved.get("settings", {}) if isinstance(
+                saved, dict) else {}
+            enabled.setChecked(
+                saved.get("enabled", True) if isinstance(saved, dict) else True)
+            on_failure = (saved.get("on_failure", "continue")
+                          if isinstance(saved, dict) else "continue")
+            fail_combo.setCurrentIndex(0 if on_failure == "continue" else 1)
 
             grouped_rows = group_settings_into_rows(mod.settings)
+            max_cols = 1
+            for row_settings in grouped_rows:
+                if len(row_settings) > 1:
+                    max_cols = max(max_cols,
+                                   max(tc for _, tc, _, _ in row_settings))
+            BASE_LABEL = 95
+            LABEL_W = max(55, BASE_LABEL - (max_cols - 1) * 12)
+            INNER_SPACING = max(6, 10 - (max_cols - 1))
+            CONTROL_MIN_BASE = 80
+
             for row_settings in grouped_rows:
                 if len(row_settings) == 1:
                     setting, _, _, _ = row_settings[0]
                     if setting.value_type == "separator":
-                        sep_lbl = QLabel(f"☼ {setting.label}：")
+                        sep_lbl = QLabel(f"\U000104cf {setting.label}")
                         sep_lbl.setStyleSheet(
                             "font-weight: bold; font-size: 13px; "
                             "padding: 6px 0 2px 0;")
-                        form.addRow("", sep_lbl)
+                        layout.addWidget(sep_lbl)
                         continue
                     value = saved_settings.get(setting.key, setting.default)
                     ctrl = create_control(setting, value)
-                    if setting.value_type in ("boolean", "bool"):
+                    if isinstance(ctrl, SVGCheckBox):
                         ctrl.setText(setting.label)
-                        form.addRow("", ctrl)
+                        row_widget = QWidget()
+                        inner = QHBoxLayout(row_widget)
+                        inner.setContentsMargins(0, 0, 0, 0)
+                        inner.setSpacing(INNER_SPACING)
+                        inner.addWidget(ctrl)
+                        inner.addStretch()
+                        layout.addWidget(row_widget)
                     else:
-                        form.addRow(QLabel(setting.label), ctrl)
+                        row_widget = QWidget()
+                        inner = QHBoxLayout(row_widget)
+                        inner.setContentsMargins(0, 0, 0, 0)
+                        inner.setSpacing(INNER_SPACING)
+                        lbl = QLabel(setting.label + " :")
+                        lbl.setFixedWidth(LABEL_W)
+                        lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                        if isinstance(ctrl, (QSpinBox, QDoubleSpinBox,
+                                             QComboBox)):
+                            ctrl.setFocusPolicy(Qt.StrongFocus)
+                        inner.addWidget(lbl)
+                        inner.addWidget(ctrl, 1)
+                        layout.addWidget(row_widget)
                     controls[setting.key] = ctrl
                     if setting.description:
                         hint = QLabel(setting.description)
                         hint.setStyleSheet("color: #777; font-size: 11px;")
                         hint.setWordWrap(True)
-                        form.addRow("", hint)
+                        layout.addWidget(hint)
                 else:
                     row_widget = QWidget()
                     row_layout = QGridLayout(row_widget)
@@ -830,48 +904,61 @@ class ModuleDefaultsPage(_ModulePageBase):
                     col_map = {}
                     for setting, tc, ci, sp in row_settings:
                         col_map[ci - 1] = (setting, tc, ci, sp)
-                    uniform_min_col_w = 100 + 15 + 60
+                    control_min = max(30, CONTROL_MIN_BASE - total_cols * 10)
+                    col_min_width = LABEL_W + INNER_SPACING + control_min
                     for c in range(total_cols):
                         entry = col_map.get(c)
                         if isinstance(entry, tuple):
                             setting, tc, ci, sp = entry
-                            col_widget = QWidget()
-                            col_layout = QFormLayout(col_widget)
-                            col_layout.setContentsMargins(0, 0, 0, 0)
-                            col_layout.setHorizontalSpacing(15)
-                            col_layout.setVerticalSpacing(4)
                             value = saved_settings.get(setting.key,
                                                        setting.default)
                             ctrl = create_control(setting, value)
-                            if setting.value_type in ("boolean", "bool"):
+                            if isinstance(ctrl, SVGCheckBox):
                                 ctrl.setText(setting.label)
-                                col_layout.addRow("", ctrl)
+                                col_widget = QWidget()
+                                inner = QHBoxLayout(col_widget)
+                                inner.setContentsMargins(0, 0, 0, 0)
+                                inner.setSpacing(INNER_SPACING)
+                                inner.addWidget(ctrl)
+                                inner.addStretch()
+                                row_layout.addWidget(col_widget, 0, c, 1, sp)
                             else:
-                                lbl = QLabel(setting.label)
-                                lbl.setFixedWidth(100)
+                                col_widget = QWidget()
+                                inner = QHBoxLayout(col_widget)
+                                inner.setContentsMargins(0, 0, 0, 0)
+                                inner.setSpacing(INNER_SPACING)
+                                lbl = QLabel(setting.label + " :")
+                                lbl.setFixedWidth(LABEL_W)
                                 lbl.setAlignment(Qt.AlignRight
                                                  | Qt.AlignVCenter)
-                                col_layout.addRow(lbl, ctrl)
+                                if isinstance(
+                                        ctrl,
+                                    (QSpinBox, QDoubleSpinBox, QComboBox)):
+                                    ctrl.setFocusPolicy(Qt.StrongFocus)
+                                    ctrl.setMinimumWidth(control_min)
+                                    ctrl.setSizePolicy(
+                                        QSizePolicy.Ignored,
+                                        ctrl.sizePolicy().verticalPolicy())
+                                inner.addWidget(lbl)
+                                inner.addWidget(ctrl, 1)
+                                row_layout.addWidget(col_widget, 0, c, 1, sp)
                             controls[setting.key] = ctrl
-                            if setting.description:
-                                hint = QLabel(setting.description)
-                                hint.setStyleSheet(
-                                    "color: #777; font-size: 11px;")
-                                hint.setWordWrap(True)
-                                col_layout.addRow("", hint)
-                            row_layout.addWidget(col_widget, 0, c, 1, sp)
                             for gap in range(1, sp):
                                 col_map[ci - 1 + gap] = "FILLED"
                         elif c not in col_map:
                             ph = QWidget()
+                            ph.setSizePolicy(QSizePolicy.Expanding,
+                                             QSizePolicy.Preferred)
                             row_layout.addWidget(ph, 0, c)
                     for c in range(total_cols):
-                        row_layout.setColumnMinimumWidth(c, uniform_min_col_w)
+                        row_layout.setColumnMinimumWidth(c, col_min_width)
                         row_layout.setColumnStretch(c, 1)
-                    form.addRow("", row_widget)
+                    layout.addWidget(row_widget)
 
             self._form_layout.addWidget(group)
             self._controls[mod.name] = controls
+            self._enabled_checks[mod.name] = enabled
+            self._failure_combos[mod.name] = fail_combo
 
         self._form_layout.addStretch()
 
@@ -899,7 +986,15 @@ class ModuleDefaultsPage(_ModulePageBase):
                 ctrl = controls.get(setting.key)
                 if ctrl is not None:
                     values[setting.key] = read_control(ctrl)
-            if registry.save_default_settings(mod_name, values):
+            enabled = self._enabled_checks.get(mod_name)
+            enabled_val = enabled.isChecked() if enabled is not None else True
+            fail_combo = self._failure_combos.get(mod_name)
+            on_failure = ("skip_file"
+                          if fail_combo is not None
+                          and fail_combo.currentIndex() == 1 else "continue")
+            if registry.save_default_settings(mod_name, values,
+                                              enabled=enabled_val,
+                                              on_failure=on_failure):
                 saved_count += 1
 
         QMessageBox.information(self, self.tr("成功"),

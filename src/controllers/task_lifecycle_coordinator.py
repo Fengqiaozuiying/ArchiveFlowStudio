@@ -1,4 +1,4 @@
-# src/controllers/task_lifecycle_coordinator.py
+﻿# src/controllers/task_lifecycle_coordinator.py
 """任务启动、控制及运行状态迁移。"""
 
 import json
@@ -88,7 +88,9 @@ class TaskLifecycleCoordinator(QObject):
 
     def start_task_loop(self, task_id: str) -> bool:
         task = self.tasks.get(task_id)
-        if not task or not task.status.can_start_loop():
+        if not task:
+            return False
+        if not task.status.can_toggle_loop():
             return False
         if not self._validate_task_config(task.config):
             return False
@@ -100,10 +102,13 @@ class TaskLifecycleCoordinator(QObject):
         self.save_loop_state()
         operation_logger.log_task_loop_start(task_id, delay)
 
-        task.status = TaskStatus.COUNTDOWN
-        task.error_message = ""
-        self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
-        self._scheduler.start_countdown(task_id, delay)
+        if task.status.can_start_loop():
+            task.status = TaskStatus.COUNTDOWN
+            task.error_message = ""
+            self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
+            self._scheduler.start_countdown(task_id, delay)
+        else:
+            self.task_status_changed.emit(task_id, task.status)
         return True
 
     def trigger_run_now(self, task_id: str) -> bool:
@@ -127,7 +132,8 @@ class TaskLifecycleCoordinator(QObject):
             task.status = TaskStatus.IDLE
             self.task_status_changed.emit(task_id, TaskStatus.IDLE)
             return True
-        return self.stop_task(task_id)
+        self.task_status_changed.emit(task_id, task.status)
+        return True
 
     def _trigger_run(self, task_id: str, loop_mode: bool) -> bool:
         task = self.tasks.get(task_id)
@@ -448,3 +454,4 @@ class TaskLifecycleCoordinator(QObject):
 
         self.save_loop_state()
         self.runners.clear()
+

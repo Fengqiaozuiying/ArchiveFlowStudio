@@ -214,6 +214,8 @@ class TaskActionBar(QWidget):
     def set_group_context(self, has_idle: bool, has_stoppable: bool):
         """选中组时的状态"""
         self._context = "group"
+        self.run_btn.setGraphicsEffect(None)
+        self.run_btn.setToolTip(self.tr("组批量运行"))
         self.run_btn.set_context("group")
         self.stop_btn.set_context("group")
         self.add_btn.setEnabled(True)
@@ -226,6 +228,8 @@ class TaskActionBar(QWidget):
     def set_no_context(self):
         """无选中项"""
         self._context = "none"
+        self.run_btn.setGraphicsEffect(None)
+        self.run_btn.setToolTip(self.tr("循环运行"))
         self.add_btn.setEnabled(True)
         self.clone_btn.setEnabled(False)
         self.delete_btn.setEnabled(False)
@@ -254,6 +258,13 @@ class TaskActionBar(QWidget):
         else:
             self.run_once_btn.set_task_icon(
                 str(base / "tasks_button_run_once.svg"))
+
+    def set_run_btn_loop_mode(self, loop_on: bool):
+        """设置 run_btn 的循环模式 tooltip (可用性由 sidebar 控制)"""
+        if loop_on:
+            self.run_btn.setToolTip(self.tr("循环运行中"))
+        else:
+            self.run_btn.setToolTip(self.tr("循环运行"))
 
     # ==================================================================
     # 闪烁控制
@@ -297,12 +308,8 @@ class TaskActionBar(QWidget):
 
     def _retranslate(self):
         self.run_once_btn.setToolTip(self.tr("单次运行"))
-        if self._context == "task":
-            self.run_btn.setToolTip(self.tr("循环运行"))
-        elif self._context == "group":
+        if self._context == "group":
             self.run_btn.setToolTip(self.tr("组批量运行"))
-        else:
-            self.run_btn.setToolTip(self.tr("循环运行"))
         self.stop_btn.setToolTip(self.tr("停止"))
         self.add_btn.setToolTip(self.tr("新建"))
         self.clone_btn.setToolTip(self.tr("创建副本"))

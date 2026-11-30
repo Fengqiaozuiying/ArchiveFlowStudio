@@ -1,4 +1,4 @@
-import random
+﻿import random
 from typing import Optional, Dict, List
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
@@ -631,11 +631,16 @@ class SidebarWidget(QWidget):
                 for setting in module.settings
             }
             saved = registry.load_default_settings(module.name)
-            if saved:
-                for key in values:
-                    if key in saved:
-                        values[key] = saved[key]
-            values["enabled"] = True
+            saved_settings = saved.get("settings", {}) if isinstance(
+                saved, dict) else {}
+            for key in values:
+                if key in saved_settings:
+                    values[key] = saved_settings[key]
+            values["enabled"] = saved.get("enabled", True) if isinstance(
+                saved, dict) else True
+            values["on_failure"] = (saved.get("on_failure", "continue")
+                                    if isinstance(saved, dict)
+                                    else "continue")
             modules[module.name] = values
             module_order.append(module.name)
 
@@ -814,7 +819,7 @@ class SidebarWidget(QWidget):
 
         s = task.status
         can_run_once = s.can_start_once() or s == TaskStatus.COUNTDOWN
-        can_loop = s.can_start_loop()
+        can_loop = s.can_toggle_loop()
         can_stop = s.can_stop()
         is_active = s.is_active()
 
@@ -1050,7 +1055,7 @@ class SidebarWidget(QWidget):
             return
         task = self._selected_task
         s = task.status
-        has_loop = s.can_start_loop()
+        has_loop = (not task.loop_enabled) and s.can_toggle_loop()
         has_stoppable = s.can_stop()
         self.action_bar.set_task_context(has_loop, has_stoppable)
         self.action_bar.delete_btn.setEnabled(s.is_idle())
@@ -1082,10 +1087,10 @@ class SidebarWidget(QWidget):
         elif s == TaskStatus.STOPPING:
             self.action_bar.start_stop_blink()
 
-        tooltip = self.tr(
-            "循环运行中"
-        ) if task.loop_enabled and s != TaskStatus.IDLE else self.tr("循环运行")
-        self.action_bar.run_btn.setToolTip(tooltip)
+        if task.loop_enabled:
+            self.action_bar.set_run_btn_loop_mode(True)
+        else:
+            self.action_bar.set_run_btn_loop_mode(False)
 
     # ================================================================
     # Collapse / drag / theme / navigation
@@ -1389,3 +1394,4 @@ class SidebarItem(QPushButton):
             event.accept()
         else:
             super().mousePressEvent(event)
+
