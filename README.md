@@ -126,3 +126,7 @@ python -m unittest discover -s tests/gui_integration -p "gui_test_*.py"
 ## 依赖
 
 运行依赖列于 [`requirements.txt`](requirements.txt)。
+
+## 致谢与版权声明
+
+- 本项目中的部分图标（如 `home.svg`）修改自 **Solar Icons** 发布的 [Solar Broken Line Icons](https://www.svgrepo.com/collection/solar-broken-line-icons/)（获取自 SVG Repo），采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 协议授权。我们对图标的颜色、尺寸或部分路径进行了调整。

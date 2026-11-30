@@ -337,6 +337,8 @@ EN_TRANSLATIONS = {
     "Duration: %1",
     "清空":
     "Clear",
+    "清空文件列表":
+    "Clear File List",
     "保存日志":
     "Save Log",
     "行数: %1":

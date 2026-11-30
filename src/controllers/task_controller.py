@@ -273,6 +273,24 @@ class TaskController(QObject):
         return self._maintenance.save_task(task_id)
 
     # ==================================================================
+    # 文件夹列表
+    # ==================================================================
+
+    def clear_task_folders(self, task_id: str) -> bool:
+        """清空任务的文件夹列表（仅运行时数据，不影响已保存的配置）。"""
+        task = self.tasks.get(task_id)
+        if task is None:
+            return False
+        task.folders = []
+        task.total_folders = 0
+        task.processed_folders = 0
+        task.progress_total = 0
+        task._folder_offset = 0
+        task.stats.total = 0
+        task.stats.processed = 0
+        return True
+
+    # ==================================================================
     # 机器模板
     # ==================================================================
 

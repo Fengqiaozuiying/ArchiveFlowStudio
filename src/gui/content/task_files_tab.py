@@ -11,8 +11,7 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
-from ...models.enums import (FolderOverallStatus, ModuleExecStatus,
-                             TaskStatus)
+from ...models.enums import (FolderOverallStatus, ModuleExecStatus, TaskStatus)
 from ..widgets.spinbox import NoWheelComboBox
 from ...utils.theme_palette import current_colors
 
@@ -131,8 +130,8 @@ class FilesTreeWidget(QTreeWidget):
         self._sync_layout()
 
     def eventFilter(self, obj, event):
-        if obj in (self._bar_host, self.verticalScrollBar()) and event.type() in (
-                QEvent.Resize, QEvent.Show, QEvent.Hide, QEvent.LayoutRequest):
+        if obj in (self._bar_host, self.verticalScrollBar()) and event.type(
+        ) in (QEvent.Resize, QEvent.Show, QEvent.Hide, QEvent.LayoutRequest):
             self._sync_layout()
         return super().eventFilter(obj, event)
 
@@ -146,7 +145,8 @@ class FilesTreeWidget(QTreeWidget):
         if header_height <= 0:
             patch.hide()
             return
-        patch.setGeometry(0, 0, self.verticalScrollBar().width(), header_height)
+        patch.setGeometry(0, 0,
+                          self.verticalScrollBar().width(), header_height)
         patch.raise_()
         patch.show()
 
@@ -157,7 +157,6 @@ class FilesTreeWidget(QTreeWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self._sync_layout()
-
 
 
 class TaskFilesTab(QWidget):
@@ -257,6 +256,10 @@ class TaskFilesTab(QWidget):
 
         toolbar = QHBoxLayout()
 
+        self.clear_btn = QPushButton(self.tr("清空文件列表"))
+        self.clear_btn.clicked.connect(self.clear_file_list)
+        toolbar.addWidget(self.clear_btn)
+
         self.filter_combo = NoWheelComboBox()
         self.filter_combo.addItems([
             self.tr("全部"),
@@ -284,7 +287,11 @@ class TaskFilesTab(QWidget):
             self.tr("文件夹名"),
             self.tr("修改时间"),
         ])
-        self.tree.setColumnWidth(0, _COL_INDEX_WIDTH)
+        self.tree.headerItem().setTextAlignment(
+            0, Qt.AlignRight | Qt.AlignVCenter)
+        self.tree.header().setMinimumSectionSize(_COL_INDEX_WIDTH)
+        self.tree.header().setSectionResizeMode(0,
+                                                QHeaderView.ResizeToContents)
         self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
         self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
         self.tree.setAlternatingRowColors(True)
@@ -342,10 +349,13 @@ class TaskFilesTab(QWidget):
         total_cols = 3 + len(module_names)
         self.tree.setColumnCount(total_cols)
         self.tree.setHeaderLabels(base_headers + mod_headers)
+        self.tree.headerItem().setTextAlignment(
+            0, Qt.AlignRight | Qt.AlignVCenter)
         # setColumnCount 后重申一次，避免表头重建时恢复"拉伸最后一列"
         self.tree.header().setStretchLastSection(False)
 
-        self.tree.setColumnWidth(0, _COL_INDEX_WIDTH)
+        self.tree.header().setSectionResizeMode(0,
+                                                QHeaderView.ResizeToContents)
         self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
         self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
         for i in range(3, total_cols):
@@ -408,7 +418,8 @@ class TaskFilesTab(QWidget):
                              module_names: list):
         for col_idx, (mod_name, _, _) in enumerate(module_names, start=3):
             mod_info = folder.module_statuses.get(mod_name)
-            item.setToolTip(col_idx, mod_info.error_message if mod_info else "")
+            item.setToolTip(col_idx,
+                            mod_info.error_message if mod_info else "")
 
     # 模块状态 -> (背景 token, 前景 token)；背景为 None 表示只改文字色
     _CELL_STATUS_STYLE = {
@@ -418,8 +429,8 @@ class TaskFilesTab(QWidget):
         ModuleExecStatus.SKIPPED: (None, "cell_skip_fg"),
         ModuleExecStatus.SKIPPED_ON_FAILURE: ("cell_warn_bg", "cell_warn_fg"),
         ModuleExecStatus.ABORTED: ("cell_abort_bg", "cell_abort_fg"),
-        ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: ("cell_abort_bg",
-                                                   "cell_abort_fg"),
+        ModuleExecStatus.SKIPPED_AFTER_INTERRUPT:
+        ("cell_abort_bg", "cell_abort_fg"),
     }
 
     def _set_item_style(self,
@@ -439,6 +450,7 @@ class TaskFilesTab(QWidget):
 
         total_cols = 3 + len(module_names)
         default_fg = QBrush(QColor(colors["text"]))
+        item.setTextAlignment(0, Qt.AlignRight | Qt.AlignVCenter)
         for col in range(total_cols):
             # NoBrush 表示交还控件自身底色（斑马纹 / 选中高亮）
             item.setBackground(col, QBrush())
@@ -448,11 +460,10 @@ class TaskFilesTab(QWidget):
             mod_info = folder.module_statuses.get(mod_name)
             if mod_info is None:
                 # 只有"本次不执行"需要弱化，等待中的模块保持正文色
-                if (self._default_module_text(folder, mod_name, state)
-                        == self.tr("本次不执行")):
+                if (self._default_module_text(folder, mod_name,
+                                              state) == self.tr("本次不执行")):
                     item.setForeground(
-                        col_idx,
-                        QBrush(QColor(colors["cell_disabled_fg"])))
+                        col_idx, QBrush(QColor(colors["cell_disabled_fg"])))
                 continue
             style = self._CELL_STATUS_STYLE.get(mod_info.status_enum)
             if not style:
@@ -461,7 +472,6 @@ class TaskFilesTab(QWidget):
             if bg_token:
                 item.setBackground(col_idx, QBrush(QColor(colors[bg_token])))
             item.setForeground(col_idx, QBrush(QColor(colors[fg_token])))
-
 
     def _find_item_by_index(self, index: int):
         for i in range(self.tree.topLevelItemCount()):
@@ -559,6 +569,11 @@ class TaskFilesTab(QWidget):
             self.tr("总计: %1 | 已完成: %2 | 失败: %3 | 跳过: %4", total, done, failed,
                     skipped))
 
+    def clear_file_list(self):
+        """清空文件列表（运行时数据）。"""
+        self.controller.clear_task_folders(self.task_id)
+        self.refresh()
+
     def _apply_filter(self, filter_text: str):
         if filter_text == self.tr("全部"):
             for i in range(self.tree.topLevelItemCount()):
@@ -594,6 +609,7 @@ class TaskFilesTab(QWidget):
                 item.setHidden(folder.overall_status != filter_status)
 
     def _retranslate(self):
+        self.clear_btn.setText(self.tr("清空文件列表"))
         self.filter_combo.blockSignals(True)
         self.filter_combo.clear()
         self.filter_combo.addItems([

@@ -128,3 +128,7 @@ python -m unittest discover -s tests/gui_integration -p "gui_test_*.py"
 ## Dependencies
 
 Runtime dependencies are listed in [`requirements.txt`](requirements.txt).
+
+## Acknowledgments / Credits
+
+- Some icons (e.g., `home.svg`) are modified from [Solar Broken Line Icons](https://www.svgrepo.com/collection/solar-broken-line-icons/) by **Solar Icons** (via SVG Repo), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes were made to color, size, and paths.

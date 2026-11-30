@@ -9,14 +9,15 @@
   "machine_name": "Gen6AA",
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 6,
+  "max_scan_folders": 100,
   "modules": {
     "Test_Module": {
       "enabled": true,
       "tick_interval": 0.15,
       "force_result": "failure",
-      "scan_duration_seconds": 5.0,
+      "scan_duration_seconds": 2.0,
       "scan_max_children": 20,
-      "process_duration_seconds": 5.0,
+      "process_duration_seconds": 2.0,
       "simulate_error_count": 0,
       "on_failure": "continue"
     },
@@ -25,6 +26,11 @@
       "time_threshold": 10,
       "markDepth": 0,
       "task_lists": [],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": false,
+      "delete_on_failure": false,
+      "windows_notification": false,
       "on_failure": "continue"
     },
     "File_Handler": {
@@ -50,6 +56,11 @@
           "verify": true
         }
       ],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": false,
+      "delete_on_failure": false,
+      "windows_notification": false,
       "on_failure": "continue"
     },
     "File_Archiver": {
@@ -89,5 +100,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-27T18:24:21.446173"
+  "last_run_end_time": "2026-11-30T11:26:24.063482"
 }

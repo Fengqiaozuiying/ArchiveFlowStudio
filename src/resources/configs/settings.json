@@ -14,7 +14,7 @@
   "max_completed_tasks": 20,
   "max_parallel_tasks": 4,
   "startup_page": "last",
-  "last_page": "tasks",
+  "last_page": "settings",
   "startup_minimize_to_tray": false,
   "startup_auto_open_sticky": true,
   "minimize_to_tray": true,
