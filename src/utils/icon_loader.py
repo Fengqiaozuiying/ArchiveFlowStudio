@@ -136,6 +136,16 @@ class IconLoader:
         self._pixmap_cache[cache_key] = pixmap
         return pixmap
 
+    def _render_svg_to_pixmap(self, svg_content: str, size: int) -> QPixmap:
+        """将 SVG 字符串渲染为透明背景的 QPixmap。"""
+        renderer = QSvgRenderer(svg_content.encode('utf-8'))
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        return pixmap
+
     def _get_fallback_pixmap(self, color: str, size: int = 20) -> QPixmap:
         """获取备用图标"""
         pixmap = QPixmap(size, size)
@@ -233,6 +243,78 @@ class IconLoader:
 
         self._cache[cache_key] = icon
         return icon
+
+    def get_task_icon_layers(self, status: str, size: int = 20) -> tuple:
+        """将任务状态图标拆分为 (外圈灰色圈, 内部图形) 两层 pixmap。
+
+        外圈灰色圈保持固定亮度不变，内部图形可单独做透明度闪烁。
+        """
+        cache_key = (f"task_layers_{status}_{self._current_theme}_"
+                     f"{self._current_theme_color}_{size}")
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
+        icon_map = {
+            "idle": "sidebar/tasks_status_idle.svg",
+            "countdown": "sidebar/tasks_status_countdown.svg",
+            "queued": "sidebar/tasks_status_queued.svg",
+            "pending": "sidebar/tasks_status_pending.svg",
+            "running": "sidebar/tasks_status_running.svg",
+            "pausing": "sidebar/tasks_status_pausing.svg",
+            "wait_resume": "sidebar/tasks_status_wait_resume.svg",
+            "stopping": "sidebar/tasks_status_stopping.svg",
+            "completed": "sidebar/tasks_status_completed.svg",
+            "failed": "sidebar/tasks_status_failed.svg",
+            "interrupted": "sidebar/tasks_status_interrupted.svg",
+        }
+        svg_ref = icon_map.get(status, "sidebar/tasks_status_idle.svg")
+        svg_path, fragment_id = self._resolve_svg_path(svg_ref)
+
+        try:
+            icon_color = TaskStatus(status).dot_color()
+        except ValueError:
+            icon_color = TaskStatus.IDLE.dot_color()
+        ring_color = self.get_theme_color("normal")
+
+        if not svg_path.exists():
+            fallback = self._get_fallback_pixmap(icon_color, size)
+            result = (fallback, None)
+            self._cache[cache_key] = result
+            return result
+
+        path_key = str(svg_path)
+        if path_key in self._svg_text_cache:
+            svg_content = self._svg_text_cache[path_key]
+        else:
+            with open(svg_path, 'r', encoding='utf-8-sig') as f:
+                svg_content = f.read()
+            self._svg_text_cache[path_key] = svg_content
+
+        if fragment_id:
+            svg_content = self._extract_fragment_svg(svg_content, fragment_id)
+
+        # 提取外圈灰色圈（currentRing 的 circle），其余作为内部图形
+        ring_pixmap = None
+        inner_pixmap = None
+        ring_match = re.search(r'<circle[^>]*currentRing[^>]*/?>', svg_content)
+        if ring_match:
+            ring_tag = ring_match.group(0)
+            ring_svg = ('<svg xmlns="http://www.w3.org/2000/svg" '
+                        'width="16" height="16" viewBox="0 0 16 16">'
+                        f'{ring_tag}</svg>')
+            ring_svg = ring_svg.replace('currentRing', ring_color)
+            ring_pixmap = self._render_svg_to_pixmap(ring_svg, size)
+            inner_svg = svg_content.replace(ring_tag, '', 1)
+        else:
+            inner_svg = svg_content
+
+        inner_svg = inner_svg.replace('currentColor', icon_color)
+        inner_svg = inner_svg.replace('currentRing', ring_color)
+        inner_pixmap = self._render_svg_to_pixmap(inner_svg, size)
+
+        result = (ring_pixmap, inner_pixmap)
+        self._cache[cache_key] = result
+        return result
 
     # ========== 侧边栏图标 ==========
 

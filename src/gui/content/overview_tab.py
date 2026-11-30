@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                               QFrame, QGridLayout, QScrollArea, QProgressBar)
+                               QFrame, QGridLayout, QScrollArea, QProgressBar,
+                               QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, QEvent, Signal, QTimer, QRectF
 from PySide6.QtGui import QPainter, QMouseEvent, QPixmap, QTextDocumentFragment
 from PySide6.QtSvg import QSvgRenderer
@@ -18,7 +19,8 @@ from ...controllers.task_group_manager import STATUS_SORT_ORDER
 from ...models.enums import TaskStatus
 from ...models.settings import ThemeMode, OverviewSortMode
 from ...gui.theme import get_theme_manager
-from ...utils.constants import STATUS_BLINK_INTERVAL_MS
+from ...utils.constants import (STATUS_BLINK_INTERVAL_MS,
+                                STATUS_BLINK_DIM_OPACITY)
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import current_colors
@@ -214,9 +216,10 @@ class _TaskRow(QFrame):
         self.setObjectName("task_row")
 
         self._icon_size = 20
-        self._current_pixmap = None
-        self._idle_pixmap = None
+        self._ring_pixmap = None
+        self._inner_pixmap = None
         self._icon_blink_on = True
+        self._icon_blink_effect = None
         self._prev_status = None
 
         self._task_name = ""
@@ -241,12 +244,25 @@ class _TaskRow(QFrame):
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(12)
 
-        self._icon_lbl = QLabel()
-        self._icon_lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._icon_lbl.setAttribute(Qt.WA_TranslucentBackground)
-        self._icon_lbl.setFixedSize(self._icon_size, self._icon_size)
-        self._icon_lbl.setAlignment(Qt.AlignCenter)
-        layout.addWidget(self._icon_lbl)
+        self._icon_container = QWidget()
+        self._icon_container.setFixedSize(self._icon_size, self._icon_size)
+        icon_layout = QGridLayout(self._icon_container)
+        icon_layout.setContentsMargins(0, 0, 0, 0)
+        icon_layout.setSpacing(0)
+
+        self._ring_lbl = QLabel(self._icon_container)
+        self._ring_lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._ring_lbl.setAttribute(Qt.WA_TranslucentBackground)
+        self._ring_lbl.setAlignment(Qt.AlignCenter)
+        icon_layout.addWidget(self._ring_lbl, 0, 0)
+
+        self._inner_lbl = QLabel(self._icon_container)
+        self._inner_lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._inner_lbl.setAttribute(Qt.WA_TranslucentBackground)
+        self._inner_lbl.setAlignment(Qt.AlignCenter)
+        icon_layout.addWidget(self._inner_lbl, 0, 0)
+
+        layout.addWidget(self._icon_container)
 
         left = QVBoxLayout()
         left.setSpacing(2)
@@ -319,29 +335,45 @@ class _TaskRow(QFrame):
 
     def _refresh_icon(self, status: TaskStatus):
         loader = get_icon_loader()
-        icon = loader.get_task_icon(status.value, self._icon_size)
-        self._current_pixmap = icon.pixmap(self._icon_size, self._icon_size)
-        self._icon_lbl.setPixmap(self._current_pixmap)
-
-        idle_icon = loader.get_task_icon("idle", self._icon_size)
-        self._idle_pixmap = idle_icon.pixmap(self._icon_size, self._icon_size)
+        ring_pixmap, inner_pixmap = loader.get_task_icon_layers(
+            status.value, self._icon_size)
+        self._ring_pixmap = ring_pixmap
+        self._inner_pixmap = inner_pixmap
+        if ring_pixmap:
+            self._ring_lbl.setPixmap(ring_pixmap)
+        else:
+            self._ring_lbl.clear()
+        if inner_pixmap:
+            self._inner_lbl.setPixmap(inner_pixmap)
+        else:
+            self._inner_lbl.clear()
 
         self._icon_blink_timer.stop()
         self._icon_blink_on = True
+        if self._icon_blink_effect is not None:
+            self._icon_blink_effect.setOpacity(1.0)
+            self._inner_lbl.setGraphicsEffect(None)
+            self._icon_blink_effect = None
+
         blink_mode = status.dot_blink()
         if blink_mode == "fast":
-            self._icon_blink_timer.start(STATUS_BLINK_INTERVAL_MS)
+            self._start_icon_blink(STATUS_BLINK_INTERVAL_MS)
         elif blink_mode == "slow":
-            self._icon_blink_timer.start(STATUS_BLINK_INTERVAL_MS * 2)
+            self._start_icon_blink(STATUS_BLINK_INTERVAL_MS * 2)
+
+    def _start_icon_blink(self, interval_ms: int):
+        effect = QGraphicsOpacityEffect(self._inner_lbl)
+        effect.setOpacity(1.0)
+        self._inner_lbl.setGraphicsEffect(effect)
+        self._icon_blink_effect = effect
+        self._icon_blink_timer.start(interval_ms)
 
     def _toggle_blink_icon(self):
+        if self._icon_blink_effect is None:
+            return
         self._icon_blink_on = not self._icon_blink_on
-        if self._icon_blink_on:
-            if self._current_pixmap:
-                self._icon_lbl.setPixmap(self._current_pixmap)
-        else:
-            if self._idle_pixmap:
-                self._icon_lbl.setPixmap(self._idle_pixmap)
+        opacity = 1.0 if self._icon_blink_on else STATUS_BLINK_DIM_OPACITY
+        self._icon_blink_effect.setOpacity(opacity)
 
     def _build_folder_module_text(self) -> str:
         """拼接当前执行的文件夹与模块名称。"""

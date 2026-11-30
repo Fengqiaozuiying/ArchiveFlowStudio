@@ -452,8 +452,70 @@ class LogArchiveManager:
             self.logger.info(hdr)
             self._logAppInfo(hdr)
             count = 0
-            for folder_idx, folder in enumerate(self.folder_list, start=1):
+            processed = set()
+            next_seq = 1
+            while count < self.folder_len:
+                if self._check_interrupted():
+                    break
+
+                # 1) 优先处理队列优先于顺序游标
+                folder_idx = None
+                while True:
+                    pidx = self.control.pop_next_priority()
+                    if pidx is None:
+                        break
+                    if 1 <= pidx <= self.folder_len and pidx not in processed:
+                        folder_idx = pidx
+                        break
+
+                # 2) 没有可优先处理的文件夹时, 按顺序取下一个未处理的
+                if folder_idx is None:
+                    while next_seq <= self.folder_len and next_seq in processed:
+                        next_seq += 1
+                    if next_seq > self.folder_len:
+                        break
+                    folder_idx = next_seq
+                    next_seq += 1
+
+                processed.add(folder_idx)
+                folder = self.folder_list[folder_idx - 1]
                 count += 1
+
+                # 处理前暂停：运行到该文件夹后程序暂停
+                if self.control.is_folder_pause_before(folder_idx):
+                    self.control.cancel_folder_pause_before(folder_idx)
+                    self._logInfo(
+                        f"⏸️  处理前暂停: [{folder_idx}/{self.folder_len}] {folder.orig_path}",
+                        True)
+                    self.control.request_pause()
+                    self._notify_folder_status(folder_idx, "", "",
+                                               "folder_pause_before", {})
+                    if not self.control.wait_resume():
+                        self._notify_aborted_remaining(enabled_modules)
+                        return
+
+                # 此次跳过：该文件夹直接跳过, 不执行任何模块
+                if self.control.is_folder_skipped(folder_idx):
+                    self.control.cancel_folder_skip(folder_idx)
+                    self._flush_locker(
+                        f"[{count}/{self.folder_len}] {folder.orig_path} ⏭️ 此次跳过"
+                    )
+                    self._logInfo(
+                        f"⏭️  此次跳过: [{folder_idx}/{self.folder_len}] {folder.orig_path}",
+                        True)
+                    self._folders_done += 1
+                    if self.folder_status_callback:
+                        self.folder_status_callback(
+                            -1, "", "", "folder_done", {
+                                "folders_done": self._folders_done,
+                                "folders_total": self.folder_len,
+                            })
+                    self._flush_locker("-" * 50)
+                    if count < self.folder_len:
+                        self._logInfo("-" * 40)
+                        self._logAppInfo("-" * 40)
+                    continue
+
                 self._flush_locker(
                     f"[{count}/{self.folder_len}] {folder.orig_path} ⋙")
                 self._logInfo(

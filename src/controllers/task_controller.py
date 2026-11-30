@@ -291,6 +291,61 @@ class TaskController(QObject):
         return True
 
     # ==================================================================
+    # 文件夹右键菜单控制 (优先处理 / 处理前暂停 / 此次跳过 / 恢复处理)
+    # ==================================================================
+
+    def _folder_runner_index(self, task_id: str, gui_index: int):
+        """把界面上的文件夹序号映射到当前运行器 folder_list 的原始序号。"""
+        task = self.tasks.get(task_id)
+        if task is None:
+            return None
+        offset = getattr(task, "_folder_offset", 0)
+        raw_index = gui_index - offset
+        if raw_index < 1:
+            return None
+        return raw_index
+
+    def mark_folder_skip(self, task_id: str, gui_index: int) -> bool:
+        runner = self.runners.get(task_id)
+        raw_index = self._folder_runner_index(task_id, gui_index)
+        if runner is None or raw_index is None:
+            return False
+        runner.mark_folder_skip(raw_index)
+        return True
+
+    def cancel_folder_skip(self, task_id: str, gui_index: int) -> bool:
+        runner = self.runners.get(task_id)
+        raw_index = self._folder_runner_index(task_id, gui_index)
+        if runner is None or raw_index is None:
+            return False
+        runner.cancel_folder_skip(raw_index)
+        return True
+
+    def mark_folder_priority(self, task_id: str, gui_index: int) -> bool:
+        runner = self.runners.get(task_id)
+        raw_index = self._folder_runner_index(task_id, gui_index)
+        if runner is None or raw_index is None:
+            return False
+        runner.mark_folder_priority(raw_index)
+        return True
+
+    def mark_folder_pause_before(self, task_id: str, gui_index: int) -> bool:
+        runner = self.runners.get(task_id)
+        raw_index = self._folder_runner_index(task_id, gui_index)
+        if runner is None or raw_index is None:
+            return False
+        runner.mark_folder_pause_before(raw_index)
+        return True
+
+    def cancel_folder_pause_before(self, task_id: str, gui_index: int) -> bool:
+        runner = self.runners.get(task_id)
+        raw_index = self._folder_runner_index(task_id, gui_index)
+        if runner is None or raw_index is None:
+            return False
+        runner.cancel_folder_pause_before(raw_index)
+        return True
+
+    # ==================================================================
     # 机器模板
     # ==================================================================
 

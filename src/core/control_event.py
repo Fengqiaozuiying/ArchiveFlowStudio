@@ -15,14 +15,17 @@
 """
 
 import threading
+from collections import deque
 from typing import Optional
 
 
 class ControlEvent:
     """
-    统一控制事件 — 封装 stop / pause / resume / ack 的完整状态机。
+    统一控制事件 — 封装 stop / pause / resume / ack 的完整状态机，
+    以及文件夹级别的"优先处理 / 处理前暂停 / 此次跳过"控制。
 
-    线程安全：所有内部状态由 threading.Event 保护，查询可在任意线程调用。
+    线程安全：所有内部状态由 threading.Event / threading.Lock 保护，
+    查询可在任意线程调用。
     """
 
     def __init__(self):
@@ -31,6 +34,13 @@ class ControlEvent:
         self._resume_event = threading.Event()
         self._resume_event.set()
         self._pause_ack = threading.Event()
+
+        # ---- 文件夹级别控制状态 (由右键菜单写入, 执行线程读取) ----
+        self._folder_lock = threading.Lock()
+        self._skip_folders: set = set()
+        self._pause_before_folders: set = set()
+        self._priority_queue: deque = deque()
+        self._priority_pending: set = set()
 
     # ------------------------------------------------------------------
     # 只读查询属性 (任意线程安全)
@@ -98,6 +108,7 @@ class ControlEvent:
         self._pause_requested.clear()
         self._resume_event.set()
         self._pause_ack.clear()
+        self.reset_folder_control()
 
     # ------------------------------------------------------------------
     # Runner 内部协作 (暂停等待流程)
@@ -126,3 +137,59 @@ class ControlEvent:
             if not self._pause_requested.is_set():
                 self._resume_event.set()
                 return True
+
+    # ------------------------------------------------------------------
+    # 文件夹级别控制 (线程安全, 由右键菜单写入 / 执行线程读取)
+    # ------------------------------------------------------------------
+
+    def mark_folder_skip(self, index: int):
+        """标记某文件夹"此次跳过"。"""
+        with self._folder_lock:
+            self._skip_folders.add(index)
+
+    def cancel_folder_skip(self, index: int):
+        """取消某文件夹的"此次跳过"标记。"""
+        with self._folder_lock:
+            self._skip_folders.discard(index)
+
+    def is_folder_skipped(self, index: int) -> bool:
+        with self._folder_lock:
+            return index in self._skip_folders
+
+    def mark_folder_pause_before(self, index: int):
+        """标记某文件夹"处理前暂停"。"""
+        with self._folder_lock:
+            self._pause_before_folders.add(index)
+
+    def cancel_folder_pause_before(self, index: int):
+        """取消某文件夹的"处理前暂停"标记。"""
+        with self._folder_lock:
+            self._pause_before_folders.discard(index)
+
+    def is_folder_pause_before(self, index: int) -> bool:
+        with self._folder_lock:
+            return index in self._pause_before_folders
+
+    def mark_folder_priority(self, index: int):
+        """把某文件夹放入"优先处理"队列 (去重, 避免重复入队)。"""
+        with self._folder_lock:
+            if index not in self._priority_pending:
+                self._priority_pending.add(index)
+                self._priority_queue.append(index)
+
+    def pop_next_priority(self) -> Optional[int]:
+        """取出下一个待优先处理的文件夹序号, 队列为空返回 None。"""
+        with self._folder_lock:
+            if not self._priority_queue:
+                return None
+            index = self._priority_queue.popleft()
+            self._priority_pending.discard(index)
+            return index
+
+    def reset_folder_control(self):
+        """清空所有文件夹级别控制状态。"""
+        with self._folder_lock:
+            self._skip_folders.clear()
+            self._pause_before_folders.clear()
+            self._priority_queue.clear()
+            self._priority_pending.clear()

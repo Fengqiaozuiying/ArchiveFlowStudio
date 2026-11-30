@@ -124,6 +124,9 @@ class FolderInfo:
     is_completed: bool = False
     error_message: str = ""
 
+    # 右键菜单"此次跳过"标记 — 仅运行时状态, 不参与持久化
+    skip_this_time: bool = False
+
     def ensure_module(self,
                       module_name: str,
                       display_name: str = "") -> ModuleStatusInfo:

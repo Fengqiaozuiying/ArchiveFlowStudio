@@ -449,14 +449,8 @@ EN_TRANSLATIONS = {
     "Task forcefully aborted by user",
     "默认组":
     "Default Group",
-    "执行":
-    "Run",
     "开始循环":
     "Start Loop",
-    "停止循环":
-    "Stop Loop",
-    "改名":
-    "Rename",
     "移动到组":
     "Move to Group",
     "创建副本":
@@ -481,14 +475,10 @@ EN_TRANSLATIONS = {
     "Delete Group",
     "确定要删除组 '%1' 吗？组内任务将移至默认组。":
     "Delete group '%1'? Tasks inside will be moved to the default group.",
-    "在此组新建任务":
-    "New Task in This Group",
     "上移一组":
     "Move Group Up",
     "下移一组":
     "Move Group Down",
-    "创建新组":
-    "Create New Group",
     "名称:":
     "Name:",
     "循环时间:":
@@ -1139,6 +1129,54 @@ EN_TRANSLATIONS = {
     "Authentication required to save task settings.",
     "保存机器模板需要身份验证。":
     "Authentication required to save machine template.",
+    "总览任务排序:":
+    "Overview task sorting:",
+    "总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。":
+    "How task entries are sorted in the overview. The order is fixed and updates automatically as task status changes.",
+    "立即运行":
+    "Run Now",
+    "立即停止":
+    "Stop Now",
+    "上移一行":
+    "Move Up",
+    "下移一行":
+    "Move Down",
+    "重命名":
+    "Rename",
+    "删除任务":
+    "Delete Task",
+    "被跳过":
+    "Skipped",
+    "打开文件夹所在目录":
+    "Open Containing Folder",
+    "优先处理":
+    "Prioritize",
+    "处理前暂停":
+    "Pause Before Processing",
+    "恢复处理":
+    "Resume Processing",
+    "此次跳过":
+    "Skip This Time",
+    "此次跳过，本次运行不处理该文件夹":
+    "Skipped this time; this folder will not be processed in this run.",
+    "开始循环组":
+    "Start Group Loop",
+    "停止循环组":
+    "Stop Group Loop",
+    "组内排序":
+    "Sort Within Group",
+    "按任务名":
+    "By Task Name",
+    "按创建时间":
+    "By Creation Time",
+    "按状态":
+    "By Status",
+    "组内创建任务":
+    "New Task in Group",
+    "在下方创建新组":
+    "Create New Group Below",
+    "已暂停, 等待继续":
+    "Paused, waiting to resume",
 }
 
 MANUAL_TRANSLATION_SOURCES = {

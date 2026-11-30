@@ -3,11 +3,14 @@
 任务文件列表Tab - 动态显示模块状态 + 模块单元格状态着色
 """
 
+from pathlib import Path
+
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QTreeWidgetItem, QLabel, QHeaderView,
-                               QPushButton, QScrollBar)
-from PySide6.QtCore import Qt, Signal, QEvent
-from PySide6.QtGui import QColor, QBrush, QPainter, QPainterPath
+                               QPushButton, QScrollBar, QMenu)
+from PySide6.QtCore import Qt, Signal, QEvent, QUrl
+from PySide6.QtGui import (QColor, QBrush, QPainter, QPainterPath,
+                           QDesktopServices)
 from PySide6.QtWidgets import QAbstractItemView
 
 from ...controllers.task_controller import TaskController
@@ -282,6 +285,7 @@ class TaskFilesTab(QWidget):
         self.tree = FilesTreeWidget()
         # 视口单独命名，配合上面 apply_theme 里的透明规则，避免它盖掉表格圆角
         self.tree.viewport().setObjectName("files_tree_viewport")
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.setHeaderLabels([
             self.tr("序号"),
             self.tr("文件夹名"),
@@ -306,6 +310,7 @@ class TaskFilesTab(QWidget):
         self.controller.task_status_changed.connect(self._on_task_changed)
         self.controller.task_settings_updated.connect(
             self._on_settings_changed)
+        self.tree.customContextMenuRequested.connect(self._show_context_menu)
 
     def _collect_module_names(self) -> list:
         """返回 [(module_name, display_name, effective_state), ...]"""
@@ -381,12 +386,21 @@ class TaskFilesTab(QWidget):
         self._update_stats()
 
     def _default_module_text(self, folder, mod_name: str, state: str) -> str:
+        if getattr(folder, 'skip_this_time', False):
+            return self.tr("被跳过")
         task = self.controller.get_task(self.task_id)
         run_enabled = (task and task.running_config
                        and task.running_config.is_module_enabled(mod_name))
         if run_enabled:
             return self.tr("等待中")
         return self.tr("本次不执行")
+
+    def _folder_name_text(self, folder) -> str:
+        """文件夹名显示文本：被"此次跳过"时追加标记。"""
+        text = folder.name
+        if getattr(folder, 'skip_this_time', False):
+            text = f"{text}  {self.tr('（此次跳过）')}"
+        return text
 
     def _add_folder_item(self,
                          folder,
@@ -397,7 +411,7 @@ class TaskFilesTab(QWidget):
 
         values = [
             str(folder.index),
-            folder.name,
+            self._folder_name_text(folder),
             folder.modified_time,
         ]
         for mod_name, _, state in module_names:
@@ -456,14 +470,27 @@ class TaskFilesTab(QWidget):
             item.setBackground(col, QBrush())
             item.setForeground(col, default_fg)
 
+        # 被"此次跳过"的文件夹：序号与文件夹名弱化显示
+        if getattr(folder, 'skip_this_time', False):
+            skip_fg = QBrush(QColor(colors.get("cell_skip_fg",
+                                               colors["text"])))
+            item.setForeground(0, skip_fg)
+            item.setForeground(1, skip_fg)
+
         for col_idx, (mod_name, _, state) in enumerate(module_names, start=3):
             mod_info = folder.module_statuses.get(mod_name)
             if mod_info is None:
-                # 只有"本次不执行"需要弱化，等待中的模块保持正文色
-                if (self._default_module_text(folder, mod_name,
-                                              state) == self.tr("本次不执行")):
+                # "本次不执行"与"被跳过"都需要弱化，等待中的模块保持正文色
+                text = self._default_module_text(folder, mod_name, state)
+                if text == self.tr("本次不执行"):
                     item.setForeground(
                         col_idx, QBrush(QColor(colors["cell_disabled_fg"])))
+                elif text == self.tr("被跳过"):
+                    item.setForeground(
+                        col_idx,
+                        QBrush(
+                            QColor(colors.get("cell_skip_fg",
+                                              colors["text"]))))
                 continue
             style = self._CELL_STATUS_STYLE.get(mod_info.status_enum)
             if not style:
@@ -518,7 +545,7 @@ class TaskFilesTab(QWidget):
             return
 
         item.setText(0, str(folder.index))
-        item.setText(1, folder.name)
+        item.setText(1, self._folder_name_text(folder))
         item.setText(2, folder.modified_time)
         for col_idx, (mod_name, _, state) in enumerate(module_names, start=3):
             mod_info = folder.module_statuses.get(mod_name)
@@ -573,6 +600,124 @@ class TaskFilesTab(QWidget):
         """清空文件列表（运行时数据）。"""
         self.controller.clear_task_folders(self.task_id)
         self.refresh()
+
+    # ==================================================================
+    # 右键菜单 (打开所在目录 / 优先处理 / 处理前暂停 / 此次跳过 / 恢复处理)
+    # ==================================================================
+
+    def _item_to_folder(self, item: QTreeWidgetItem):
+        """根据树节点定位对应的文件夹数据。"""
+        if item is None:
+            return None
+        task = self.controller.get_task(self.task_id)
+        if not task:
+            return None
+        try:
+            index = int(item.text(0))
+        except (TypeError, ValueError):
+            return None
+        return next((f for f in task.folders if f.index == index), None)
+
+    def _folder_is_controllable(self, folder) -> bool:
+        """文件夹控制项只对"未执行且任务仍在运行"的文件夹开放。"""
+        if folder is None:
+            return False
+        has_runner = self.controller.runners.get(self.task_id) is not None
+        return (folder.overall_status == FolderOverallStatus.PENDING
+                and has_runner)
+
+    def _show_context_menu(self, pos):
+        item = self.tree.itemAt(pos)
+        folder = self._item_to_folder(item)
+        if folder is None:
+            return
+
+        menu = QMenu(self)
+
+        open_act = menu.addAction(self.tr("打开文件夹所在目录"))
+        open_act.triggered.connect(lambda: self._open_folder_parent(folder))
+
+        menu.addSeparator()
+
+        controllable = self._folder_is_controllable(folder)
+
+        priority_act = menu.addAction(self.tr("优先处理"))
+        priority_act.setEnabled(controllable)
+        priority_act.triggered.connect(lambda: self._on_priority(folder))
+
+        pause_act = menu.addAction(self.tr("处理前暂停"))
+        pause_act.setEnabled(controllable)
+        pause_act.triggered.connect(lambda: self._on_pause_before(folder))
+
+        menu.addSeparator()
+
+        if getattr(folder, 'skip_this_time', False):
+            resume_act = menu.addAction(self.tr("恢复处理"))
+            resume_act.setEnabled(controllable)
+            resume_act.triggered.connect(lambda: self._on_resume_skip(folder))
+        else:
+            skip_act = menu.addAction(self.tr("此次跳过"))
+            skip_act.setEnabled(controllable)
+            skip_act.triggered.connect(lambda: self._on_skip(folder))
+
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def _open_folder_parent(self, folder):
+        """打开文件夹的上级目录。"""
+        try:
+            parent = Path(folder.path).parent
+        except Exception:
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(parent)))
+
+    def _on_priority(self, folder):
+        """优先处理：运行完当前文件夹后处理该文件夹。"""
+        if not self.controller.mark_folder_priority(self.task_id,
+                                                    folder.index):
+            return
+        # 优先处理会取消"此次跳过"状态
+        if getattr(folder, 'skip_this_time', False):
+            folder.skip_this_time = False
+        self._refresh_folder_item(folder)
+
+    def _on_pause_before(self, folder):
+        """处理前暂停：顺序运行到该文件夹后程序暂停。"""
+        self.controller.mark_folder_pause_before(self.task_id, folder.index)
+
+    def _on_skip(self, folder):
+        """此次跳过：该文件夹直接跳过，列表标记为此次不处理。"""
+        if not self.controller.mark_folder_skip(self.task_id, folder.index):
+            return
+        folder.skip_this_time = True
+        self._refresh_folder_item(folder)
+
+    def _on_resume_skip(self, folder):
+        """恢复处理：取消该文件夹的"此次跳过"。"""
+        if not self.controller.cancel_folder_skip(self.task_id, folder.index):
+            return
+        folder.skip_this_time = False
+        self._refresh_folder_item(folder)
+
+    def _refresh_folder_item(self, folder):
+        """跳过后仅刷新该行，避免整表重建。"""
+        item = self._find_item_by_index(folder.index)
+        if item is None:
+            return
+        item.setText(1, self._folder_name_text(folder))
+        item.setToolTip(
+            1,
+            self.tr("此次跳过，本次运行不处理该文件夹")
+            if getattr(folder, 'skip_this_time', False) else "")
+        module_names = self._collect_module_names()
+        # 模块单元格：未产生结果的列需同步"被跳过"标记
+        for col_idx, (mod_name, _, state) in enumerate(module_names, start=3):
+            mod_info = folder.module_statuses.get(mod_name)
+            if mod_info is None:
+                item.setText(
+                    col_idx, self._default_module_text(folder, mod_name,
+                                                       state))
+        self._set_module_tooltips(item, folder, module_names)
+        self._set_item_style(item, folder, module_names)
 
     def _apply_filter(self, filter_text: str):
         if filter_text == self.tr("全部"):

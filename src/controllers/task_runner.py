@@ -138,6 +138,31 @@ class TaskRunner:
     def update_config(self, new_config: TaskConfig):
         self.task_config = new_config
 
+    # ------------------------------------------------------------------
+    # 文件夹级别控制 (线程安全, 供 GUI 右键菜单调用)
+    # ------------------------------------------------------------------
+
+    def mark_folder_skip(self, index: int):
+        """标记某文件夹"此次跳过"。"""
+        self._control.mark_folder_skip(index)
+
+    def cancel_folder_skip(self, index: int):
+        """取消某文件夹的"此次跳过"。"""
+        self._control.cancel_folder_skip(index)
+
+    def mark_folder_priority(self, index: int):
+        """标记某文件夹"优先处理"，同时取消其"此次跳过"状态。"""
+        self._control.cancel_folder_skip(index)
+        self._control.mark_folder_priority(index)
+
+    def mark_folder_pause_before(self, index: int):
+        """标记某文件夹"处理前暂停"。"""
+        self._control.mark_folder_pause_before(index)
+
+    def cancel_folder_pause_before(self, index: int):
+        """取消某文件夹的"处理前暂停"。"""
+        self._control.cancel_folder_pause_before(index)
+
     def _create_task_file_handler(self) -> Optional[logging.Handler]:
         if not self.task_config.log_save_enabled:
             return None
@@ -177,12 +202,12 @@ class TaskRunner:
             gui_ctx = None
             if self.tick_callback is not None:
                 _tick = self.tick_callback
-                gui_ctx = ModuleContext(logger=None,
-                                        backend='gui',
-                                        tick_callback=lambda t, x, c="": _tick(
-                                            self.task_id, t, x, c),
-                                        notification_callback=(
-                                            self.notification_callback))
+                gui_ctx = ModuleContext(
+                    logger=None,
+                    backend='gui',
+                    tick_callback=lambda t, x, c="": _tick(
+                        self.task_id, t, x, c),
+                    notification_callback=(self.notification_callback))
 
             with LogArchiveManager(
                     self.task_config,
@@ -311,6 +336,14 @@ class TaskRunner:
                     'folders_done': extra.get('folders_done', 0),
                     'folders_total': extra.get('folders_total', 0),
                 })
+            return
+
+        if action == "folder_pause_before":
+            # 处理前暂停：进入等待继续状态，直到用户点击"继续"。
+            self._call_callback(
+                self.status_callback, self.task_id, TaskStatus.WAITING_RESUME,
+                QCoreApplication.translate("TaskRunner", "已暂停, 等待继续"))
+            self._control.ack_paused()
             return
 
         status_value = {

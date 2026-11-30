@@ -3,9 +3,9 @@
 任务列表项 - 支持内联编辑 + 倒计时显示 + 状态点闪烁动画
 """
 
-from PySide6.QtWidgets import (QApplication, QWidget, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QSizePolicy,
-                               QGraphicsOpacityEffect)
+from PySide6.QtWidgets import (QApplication, QWidget, QHBoxLayout,
+                               QGridLayout, QLabel, QLineEdit, QPushButton,
+                               QSizePolicy, QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QTimer, QEvent, QPoint
 from PySide6.QtGui import QKeyEvent
 
@@ -174,7 +174,6 @@ class TaskListItem(QWidget):
         self._icon_blink_timer.timeout.connect(self._toggle_blink_icon)
         self._icon_blink_on = True
         self._icon_blink_effect = None
-        self._current_pixmap = None
 
         self._runtime_timer = QTimer(self)
         self._runtime_timer.setInterval(1000)
@@ -195,12 +194,25 @@ class TaskListItem(QWidget):
         layout.setContentsMargins(10, 4, 10, 4)
         layout.setSpacing(6)
 
-        self.icon_label = QLabel()
-        self.icon_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.icon_label.setFixedSize(self._icon_size, self._icon_size)
-        self.icon_label.setAlignment(Qt.AlignCenter)
-        self.icon_label.mousePressEvent = self._on_icon_press
-        layout.addWidget(self.icon_label)
+        self._icon_container = QWidget()
+        self._icon_container.setFixedSize(self._icon_size, self._icon_size)
+        icon_layout = QGridLayout(self._icon_container)
+        icon_layout.setContentsMargins(0, 0, 0, 0)
+        icon_layout.setSpacing(0)
+
+        self._ring_lbl = QLabel(self._icon_container)
+        self._ring_lbl.setAttribute(Qt.WA_TranslucentBackground, True)
+        self._ring_lbl.setAlignment(Qt.AlignCenter)
+        self._ring_lbl.mousePressEvent = self._on_icon_press
+        icon_layout.addWidget(self._ring_lbl, 0, 0)
+
+        self._inner_lbl = QLabel(self._icon_container)
+        self._inner_lbl.setAttribute(Qt.WA_TranslucentBackground, True)
+        self._inner_lbl.setAlignment(Qt.AlignCenter)
+        self._inner_lbl.mousePressEvent = self._on_icon_press
+        icon_layout.addWidget(self._inner_lbl, 0, 0)
+
+        layout.addWidget(self._icon_container)
 
         self.title_label = QLabel(title)
         self.title_label.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -274,50 +286,37 @@ class TaskListItem(QWidget):
         loader = get_icon_loader()
         icon_state = self._status.sidebar_icon_state()
 
-        if self.is_home:
-            icon = loader.get_sidebar_icon("home", self._icon_size)
-        elif self.is_settings:
-            icon = loader.get_sidebar_icon("settings", self._icon_size)
-        else:
-            icon = loader.get_task_icon(icon_state, self._icon_size)
+        self._ring_lbl.clear()
+        self._inner_lbl.clear()
 
-        if not icon.isNull():
-            self._current_pixmap = icon.pixmap(self._icon_size,
-                                               self._icon_size)
-            self.icon_label.setPixmap(self._current_pixmap)
-            self.icon_label.setText("")
-            self.icon_label.setFixedWidth(self._icon_size)
+        if self.is_home or self.is_settings:
+            name = "home" if self.is_home else "settings"
+            icon = loader.get_sidebar_icon(name, self._icon_size)
+            if not icon.isNull():
+                self._ring_lbl.setPixmap(icon.pixmap(self._icon_size,
+                                                     self._icon_size))
+            else:
+                self._ring_lbl.setText("\U0001F3E0" if self.is_home else "\u2699")
+                apply_style(self._ring_lbl, _FALLBACK_ICON_QSS)
         else:
-            self._current_pixmap = None
-            fallback_map = {
-                "home": "🏠",
-                "settings": "⚙️",
-                "idle": "○",
-                "countdown": "◐",
-                "queued": "◉",
-                "pending": "○",
-                "running": "▶",
-                "pausing": "▶",
-                "wait_resume": "⏸",
-                "stopping": "■",
-                "completed": "✓",
-                "failed": "✗",
-                "interrupted": "■",
-            }
-            fallback = fallback_map.get(icon_state, "○")
-            self.icon_label.setText(fallback)
-            apply_style(self.icon_label, _FALLBACK_ICON_QSS)
-            self.icon_label.setFixedWidth(20)
+            ring_pixmap, inner_pixmap = loader.get_task_icon_layers(
+                icon_state, self._icon_size)
+            if ring_pixmap is not None:
+                self._ring_lbl.setPixmap(ring_pixmap)
+            if inner_pixmap is not None:
+                self._inner_lbl.setPixmap(inner_pixmap)
 
         clickable_states = ("idle", "countdown", "running", "pausing",
                             "wait_resume", "stopping", "completed", "failed",
                             "interrupted")
         if self.is_home or self.is_settings:
-            self.icon_label.setCursor(Qt.ArrowCursor)
+            cursor = Qt.ArrowCursor
         elif self._status.sidebar_icon_state() in clickable_states:
-            self.icon_label.setCursor(Qt.PointingHandCursor)
+            cursor = Qt.PointingHandCursor
         else:
-            self.icon_label.setCursor(Qt.ArrowCursor)
+            cursor = Qt.ArrowCursor
+        self._ring_lbl.setCursor(cursor)
+        self._inner_lbl.setCursor(cursor)
 
     def _update_dot_color(self):
         if self.is_home or self.is_settings or not self._show_status_dot:
@@ -354,7 +353,7 @@ class TaskListItem(QWidget):
         self._icon_blink_on = True
         if self._icon_blink_effect is not None:
             self._icon_blink_effect.setOpacity(1.0)
-            self.icon_label.setGraphicsEffect(None)
+            self._inner_lbl.setGraphicsEffect(None)
             self._icon_blink_effect = None
         if self.is_home or self.is_settings:
             return
@@ -366,9 +365,9 @@ class TaskListItem(QWidget):
             self._start_icon_blink(STATUS_BLINK_INTERVAL_MS * 2)
 
     def _start_icon_blink(self, interval_ms: int):
-        effect = QGraphicsOpacityEffect(self.icon_label)
+        effect = QGraphicsOpacityEffect(self._inner_lbl)
         effect.setOpacity(1.0)
-        self.icon_label.setGraphicsEffect(effect)
+        self._inner_lbl.setGraphicsEffect(effect)
         self._icon_blink_effect = effect
         self._icon_blink_timer.start(interval_ms)
 
