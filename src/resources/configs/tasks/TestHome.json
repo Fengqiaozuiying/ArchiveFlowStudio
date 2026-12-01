@@ -9,7 +9,7 @@
   "machine_name": "Gen6.5 EOL",
   "directory": "C:/Users/Taoxi/Downloads/LogTest",
   "list_depth": 6,
-  "max_scan_folders": 100,
+  "max_scan_folders": 99,
   "modules": {
     "Test_Module": {
       "enabled": true,
@@ -73,5 +73,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_3c633c0c",
-  "last_run_end_time": "2026-11-26T22:31:59.339807"
+  "last_run_end_time": "2026-12-01T23:40:58.101089"
 }

@@ -1,0 +1,21 @@
+{
+  "last_batch": "A",
+  "records": [
+    {
+      "folder_name": "MTF_Production_SCF123_2026_07_15",
+      "start_time": "2026-12-01T23:40:56.158180",
+      "end_time": "2026-12-01T23:40:58.085567",
+      "summary": "测试模块 (Template)：中止, Image_Compressor：跳过, File_Handler：跳过",
+      "batch": "A",
+      "sequence": 1,
+      "kind": "folder"
+    },
+    {
+      "batch": "A",
+      "kind": "summary",
+      "summary": "本批次：文件夹 1 个；模块完成 0，失败 0，跳过 2，中止 1，待执行 0。",
+      "start_time": "2026-12-01T23:40:56.158180",
+      "end_time": "2026-12-01T23:40:58.085567"
+    }
+  ]
+}
