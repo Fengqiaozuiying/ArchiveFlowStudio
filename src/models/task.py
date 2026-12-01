@@ -72,7 +72,7 @@ class TaskConfig:
     # ========== 开始 ==========
     directory: str = ""
     list_depth: int = 3
-    max_scan_folders: int = 100
+    max_scan_folders: int = 50
 
     # ========== 模块 ==========
     modules: Dict[str, Dict[str, Any]] = field(default_factory=dict)
@@ -91,6 +91,9 @@ class TaskConfig:
     # ========== 元信息 ==========
     task_id: str = ""
     last_run_end_time: Optional[str] = None
+
+    def __post_init__(self):
+        self.max_scan_folders = min(99, max(10, int(self.max_scan_folders)))
 
     # ------------------------------------------------------------------
     # 便捷访问 —— 让 LogArchiveManager 和各模块不用到处 .get
@@ -168,7 +171,7 @@ class TaskConfig:
             machine_name=data.get('machine_name', ''),
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
-            max_scan_folders=data.get('max_scan_folders', 100),
+            max_scan_folders=data.get('max_scan_folders', 50),
             modules=modules,
             module_order=module_order,
             cleanup_enabled=data.get('cleanup_enabled', False),

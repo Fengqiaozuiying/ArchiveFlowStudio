@@ -502,12 +502,18 @@ class OverviewTab(QWidget):
         task_controller.task_added.connect(self._refresh)
         task_controller.task_removed.connect(self._refresh)
         task_controller.task_status_changed.connect(self._refresh)
-        task_controller.task_progress_updated.connect(self._refresh)
-        task_controller.task_module_progress.connect(self._refresh)
+        task_controller.task_updates_ready.connect(
+            self._on_task_updates_ready)
         task_controller.countdown_tick.connect(self._on_countdown_tick)
         task_controller.task_tick_message.connect(self._on_tick_message)
 
         get_theme_manager().theme_changed.connect(self._on_theme_changed)
+
+    def _on_task_updates_ready(self, updates: dict):
+        relevant_changes = {"progress", "module_progress", "task_info"}
+        if any(entry["changes"].intersection(relevant_changes)
+               for entry in updates.values()):
+            self._refresh()
 
     def _on_countdown_tick(self, task_id: str, remaining: int):
         self._countdown_remaining[task_id] = remaining

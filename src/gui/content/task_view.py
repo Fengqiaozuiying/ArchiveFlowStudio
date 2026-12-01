@@ -15,6 +15,7 @@ from ...utils.icon_loader import get_icon_loader
 from ...utils.performance_profiler import profiler
 from .task_info_panel import TaskInfoPanel
 from .task_files_tab import TaskFilesTab
+from .completed_records_tab import CompletedRecordsTab
 from .task_logs_tab import TaskLogsTab
 from .task_settings_tab import TaskSettingsTab
 from ..theme import get_theme_manager
@@ -68,6 +69,11 @@ class TaskView(QWidget):
         with profiler.trace_block("TaskView → TaskFilesTab"):
             self.files_tab = TaskFilesTab(self.task_id, self.controller)
         self.tab_widget.addTab(self.files_tab, self.tr("文件列表"))
+
+        self.completed_records_tab = CompletedRecordsTab(
+            self.task_id, self.controller)
+        self.tab_widget.addTab(self.completed_records_tab,
+                               self.tr("完成记录"))
 
         with profiler.trace_block("TaskView → TaskLogsTab"):
             self.logs_tab = TaskLogsTab(self.task_id, self.controller)
@@ -152,9 +158,12 @@ class TaskView(QWidget):
             0, loader.get_colored_icon("content/tasks_filelists.svg", color,
                                        16))
         self.tab_widget.setTabIcon(
-            1, loader.get_colored_icon("content/tasks_logs.svg", color, 16))
+            1,
+            loader.get_colored_icon("content/tasks_donelist.svg", color, 16))
         self.tab_widget.setTabIcon(
-            2, loader.get_colored_icon("content/tasks_settings.svg", color,
+            2, loader.get_colored_icon("content/tasks_logs.svg", color, 16))
+        self.tab_widget.setTabIcon(
+            3, loader.get_colored_icon("content/tasks_settings.svg", color,
                                        16))
 
     def set_settings_lock_border(self, color: str):
@@ -168,6 +177,7 @@ class TaskView(QWidget):
         self._update_tab_icons(is_dark)
         self.info_panel.apply_theme(is_dark)
         self.files_tab.apply_theme(is_dark)
+        self.completed_records_tab.apply_theme()
         self.logs_tab.apply_theme(is_dark)
         self.settings_tab.apply_theme(is_dark)
 
@@ -305,6 +315,7 @@ class TaskView(QWidget):
         """刷新视图"""
         self.info_panel.refresh()
         self.files_tab.refresh()
+        self.completed_records_tab.refresh(show_latest=True)
         self.logs_tab.refresh()
         self.settings_tab.refresh()
 
@@ -316,8 +327,9 @@ class TaskView(QWidget):
 
     def _retranslate(self):
         self.tab_widget.setTabText(0, self.tr("文件列表"))
-        self.tab_widget.setTabText(1, self.tr("运行日志"))
-        self.tab_widget.setTabText(2, self.tr("任务设置"))
+        self.tab_widget.setTabText(1, self.tr("完成记录"))
+        self.tab_widget.setTabText(2, self.tr("运行日志"))
+        self.tab_widget.setTabText(3, self.tr("任务设置"))
 
     def changeEvent(self, event):
         super().changeEvent(event)

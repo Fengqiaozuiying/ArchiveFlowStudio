@@ -1,4 +1,4 @@
-﻿# src/gui/content/task_settings_tab.py
+# src/gui/content/task_settings_tab.py
 """
 任务设置Tab - 四段式布局：通用 / 开始 / 处理 / 结束
 """
@@ -494,8 +494,8 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_label = QLabel(self.tr("扫描文件夹数量上限:"))
         layout.addWidget(self.max_scan_folders_label, 2, 0)
         self.max_scan_folders_spin = NoWheelSpinBox()
-        self.max_scan_folders_spin.setRange(10, 200)
-        self.max_scan_folders_spin.setValue(100)
+        self.max_scan_folders_spin.setRange(10, 99)
+        self.max_scan_folders_spin.setValue(50)
         layout.addWidget(self.max_scan_folders_spin, 2, 1)
         self.max_scan_folders_hint_label = QLabel(self.tr("(超过上限时提前结束扫描)"))
         layout.addWidget(self.max_scan_folders_hint_label, 2, 2, 1, 2)
@@ -1597,11 +1597,11 @@ class TaskSettingsTab(QWidget):
 
         self.source_dir_edit.setText(start.get("directory", ""))
         self.list_depth_spin.setValue(start.get("list_depth", 3))
-        self.max_scan_folders_spin.setValue(start.get("max_scan_folders", 100))
+        self.max_scan_folders_spin.setValue(start.get("max_scan_folders", 50))
         self.machine_name_edit.setText(start.get("machine", name))
         config.directory = start.get("directory", "")
         config.list_depth = start.get("list_depth", 3)
-        config.max_scan_folders = start.get("max_scan_folders", 100)
+        config.max_scan_folders = start.get("max_scan_folders", 50)
 
         config.modules = merged
         config.module_order = list(current.keys())

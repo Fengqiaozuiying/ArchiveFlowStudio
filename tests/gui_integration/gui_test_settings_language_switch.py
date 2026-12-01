@@ -54,6 +54,16 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
         finally:
             settings_tab.close()
 
+    def test_scan_serialization_setting_is_loaded_and_defaults_enabled(self):
+        settings = GlobalSettings(serialize_task_scans=False)
+        settings_tab = SettingsTab(global_settings=settings)
+        self.addCleanup(settings_tab.close)
+        self.assertFalse(settings_tab.serialize_task_scans_check.isChecked())
+
+        default_tab = SettingsTab(global_settings=GlobalSettings())
+        self.addCleanup(default_tab.close)
+        self.assertTrue(default_tab.serialize_task_scans_check.isChecked())
+
     def test_saving_language_retranslates_settings_tab_and_hints(self):
         original_language = get_current_language()
         self.assertTrue(set_language("zh_cn"))
@@ -72,6 +82,12 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
                              "Max concurrent tasks:")
             self.assertEqual(settings_tab.sidebar_logo_check.text(),
                              "Show GIF logo in sidebar")
+            self.assertEqual(settings_tab.serialize_task_scans_check.text(),
+                             "Serialize task folder scans")
+            self.app.sendEvent(settings_tab.serialize_task_scans_check,
+                               QEvent(QEvent.Enter))
+            self.assertIn("one at a time",
+                          settings_tab.hint_label.text())
             self.app.sendEvent(settings_tab.lang_combo, QEvent(QEvent.Enter))
             self.assertEqual(settings_tab.hint_label.text(),
                              "Choose an interface language, then click Save "

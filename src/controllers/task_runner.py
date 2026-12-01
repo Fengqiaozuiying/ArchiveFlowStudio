@@ -30,6 +30,9 @@ def _tr_ph(text: str, *args) -> str:
 class TaskRunner:
     """在独立线程中运行归档任务"""
 
+    # Shared across runners and released as soon as LogArchiveManager scans.
+    _folder_scan_lock = threading.Lock()
+
     def __init__(self,
                  task_config: TaskConfig,
                  task_id: str,
@@ -41,7 +44,8 @@ class TaskRunner:
                  tick_callback: Optional[Callable] = None,
                  stats_callback: Optional[Callable] = None,
                  notification_callback: Optional[Callable[[str, str],
-                                                          bool]] = None):
+                                                          bool]] = None,
+                 serialize_task_scans: bool = True):
         self.task_config = task_config
         self.task_id = task_id
         self.status_callback = status_callback
@@ -52,6 +56,7 @@ class TaskRunner:
         self.tick_callback = tick_callback
         self.stats_callback = stats_callback
         self.notification_callback = notification_callback
+        self.serialize_task_scans = serialize_task_scans
 
         self._control = ControlEvent()
         self._lam = None
@@ -182,6 +187,7 @@ class TaskRunner:
         self._thread = threading.current_thread()
         self._running = True
         self._stop_called = False
+        scan_lock_acquired = False
         task_file_handler: Optional[logging.Handler] = None
         self._modules_done = 0
         self._modules_total = self._estimate_total_modules()
@@ -209,6 +215,13 @@ class TaskRunner:
                         self.task_id, t, x, c),
                     notification_callback=(self.notification_callback))
 
+            if self.serialize_task_scans:
+                scan_lock_acquired = self._acquire_scan_lock()
+                if not scan_lock_acquired:
+                    self._stop_log_processor()
+                    self._finish_interrupted()
+                    return
+
             with LogArchiveManager(
                     self.task_config,
                     progress_callback=self._on_lam_progress,
@@ -216,6 +229,9 @@ class TaskRunner:
                     folder_status_callback=self._on_folder_module_status,
                     control=self._control) as lam:
                 self._lam = lam
+                if scan_lock_acquired:
+                    self._folder_scan_lock.release()
+                    scan_lock_acquired = False
 
                 for h in list(lam.logger.handlers):
                     try:
@@ -298,6 +314,8 @@ class TaskRunner:
             self._call_callback(self.status_callback, self.task_id,
                                 TaskStatus.FAILED, error_msg)
         finally:
+            if scan_lock_acquired:
+                self._folder_scan_lock.release()
             if self._lam is not None:
                 for h in list(self._lam.logger.handlers):
                     try:
@@ -428,6 +446,12 @@ class TaskRunner:
     # ------------------------------------------------------------------
     # 辅助
     # ------------------------------------------------------------------
+
+    def _acquire_scan_lock(self) -> bool:
+        while not self._control.stop_requested:
+            if self._folder_scan_lock.acquire(timeout=0.1):
+                return True
+        return False
 
     def _call_callback(self, callback: Optional[Callable], *args) -> bool:
         """安全调用外部回调；Qt 对象销毁或调用方关闭时静默忽略。"""

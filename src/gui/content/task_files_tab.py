@@ -171,6 +171,13 @@ class TaskFilesTab(QWidget):
         self.task_id = task_id
         self.controller = controller
         self._current_module_names: list = []
+        self._module_names_cache: list | None = None
+        self._items_by_index: dict[int, QTreeWidgetItem] = {}
+        self._folders_by_index = {}
+        self._folder_stats_by_index: dict[int, tuple[bool, bool, bool]] = {}
+        self._done_count = 0
+        self._failed_count = 0
+        self._skipped_count = 0
 
         self._setup_ui()
         self._connect_signals()
@@ -305,8 +312,8 @@ class TaskFilesTab(QWidget):
         layout.addWidget(self.tree)
 
     def _connect_signals(self):
-        self.controller.folder_added.connect(self._on_folder_added)
-        self.controller.folder_updated.connect(self._on_folder_updated)
+        self.controller.task_updates_ready.connect(
+            self._on_task_updates_ready)
         self.controller.task_status_changed.connect(self._on_task_changed)
         self.controller.task_settings_updated.connect(
             self._on_settings_changed)
@@ -314,6 +321,9 @@ class TaskFilesTab(QWidget):
 
     def _collect_module_names(self) -> list:
         """返回 [(module_name, display_name, effective_state), ...]"""
+        if self._module_names_cache is not None:
+            return self._module_names_cache
+
         task = self.controller.get_task(self.task_id)
         if not task:
             return []
@@ -331,6 +341,7 @@ class TaskFilesTab(QWidget):
                 state = task.get_module_effective_state(m.name)
                 result.append((m.name, m.display_name, state))
 
+        self._module_names_cache = result
         return result
 
     def _ensure_module_columns(self, module_names: list):
@@ -371,10 +382,18 @@ class TaskFilesTab(QWidget):
     def refresh(self):
         self.tree.clear()
         self._current_module_names = []
+        self._module_names_cache = None
+        self._items_by_index.clear()
+        self._folders_by_index.clear()
+        self._folder_stats_by_index.clear()
+        self._done_count = 0
+        self._failed_count = 0
+        self._skipped_count = 0
 
         task = self.controller.get_task(self.task_id)
         if not task:
             return
+        self._folders_by_index = {folder.index: folder for folder in task.folders}
 
         module_names = self._collect_module_names()
         self._ensure_module_columns(module_names)
@@ -426,6 +445,8 @@ class TaskFilesTab(QWidget):
         self._set_item_style(item, folder, module_names, colors)
         self._set_module_tooltips(item, folder, module_names)
         self.tree.addTopLevelItem(item)
+        self._items_by_index[folder.index] = item
+        self._record_folder_stats(folder)
 
     @staticmethod
     def _set_module_tooltips(item: QTreeWidgetItem, folder,
@@ -501,18 +522,60 @@ class TaskFilesTab(QWidget):
             item.setForeground(col_idx, QBrush(QColor(colors[fg_token])))
 
     def _find_item_by_index(self, index: int):
-        for i in range(self.tree.topLevelItemCount()):
-            item = self.tree.topLevelItem(i)
-            if item.text(0) == str(index):
-                return item
-        return None
+        return self._items_by_index.get(index)
 
-    def _on_folder_added(self, task_id: str, folder_info: dict):
+    def _record_folder_stats(self, folder):
+        status = folder.overall_status
+        skipped = (bool(folder.module_statuses) and all(
+            info.status == ModuleExecStatus.SKIPPED.value
+            for info in folder.module_statuses.values()))
+        counts = (status == FolderOverallStatus.DONE,
+                  status == FolderOverallStatus.ERROR, skipped)
+        previous = self._folder_stats_by_index.get(folder.index)
+        if previous == counts:
+            return
+        if previous is not None:
+            self._done_count -= int(previous[0])
+            self._failed_count -= int(previous[1])
+            self._skipped_count -= int(previous[2])
+        self._done_count += int(counts[0])
+        self._failed_count += int(counts[1])
+        self._skipped_count += int(counts[2])
+        self._folder_stats_by_index[folder.index] = counts
+
+    def _on_task_updates_ready(self, updates: dict):
+        entry = updates.get(self.task_id)
+        if not entry:
+            return
+
+        folders = entry.get("folders", ())
+        if not folders:
+            return
+
+        for change, folder_info in folders:
+            if change == "added":
+                self._on_folder_added(self.task_id, folder_info, False)
+            else:
+                self._on_folder_updated(self.task_id, folder_info, False)
+        self._update_stats()
+
+    def _on_folder_added(self,
+                         task_id: str,
+                         folder_info: dict,
+                         update_stats: bool = True):
         if task_id != self.task_id:
             return
 
-        from ...models.folder import FolderInfo
-        folder = FolderInfo.from_dict(folder_info)
+        task = self.controller.get_task(self.task_id)
+        index = folder_info.get("index")
+        folder = self._folders_by_index.get(index)
+        if folder is None and task:
+            folder = next((item for item in task.folders
+                           if item.index == index), None)
+        if folder is None:
+            from ...models.folder import FolderInfo
+            folder = FolderInfo.from_dict(folder_info)
+        self._folders_by_index[folder.index] = folder
 
         module_names = self._collect_module_names()
         self._ensure_module_columns(module_names)
@@ -520,9 +583,14 @@ class TaskFilesTab(QWidget):
         if self._find_item_by_index(folder.index) is None:
             self._add_folder_item(folder, module_names)
 
-        self._update_stats()
+        self._record_folder_stats(folder)
+        if update_stats:
+            self._update_stats()
 
-    def _on_folder_updated(self, task_id: str, folder_info: dict):
+    def _on_folder_updated(self,
+                           task_id: str,
+                           folder_info: dict,
+                           update_stats: bool = True):
         if task_id != self.task_id:
             return
 
@@ -531,7 +599,11 @@ class TaskFilesTab(QWidget):
             return
 
         index = folder_info.get('index')
-        folder = next((f for f in task.folders if f.index == index), None)
+        folder = self._folders_by_index.get(index)
+        if folder is None:
+            folder = next((f for f in task.folders if f.index == index), None)
+            if folder is not None:
+                self._folders_by_index[index] = folder
         if folder is None:
             return
 
@@ -541,7 +613,8 @@ class TaskFilesTab(QWidget):
         item = self._find_item_by_index(index)
         if item is None:
             self._add_folder_item(folder, module_names)
-            self._update_stats()
+            if update_stats:
+                self._update_stats()
             return
 
         item.setText(0, str(folder.index))
@@ -558,7 +631,9 @@ class TaskFilesTab(QWidget):
 
         self._set_item_style(item, folder, module_names)
         self._set_module_tooltips(item, folder, module_names)
-        self._update_stats()
+        self._record_folder_stats(folder)
+        if update_stats:
+            self._update_stats()
 
         if folder.overall_status == FolderOverallStatus.RUNNING:
             self.tree.scrollToItem(item, QAbstractItemView.PositionAtCenter)
@@ -567,6 +642,7 @@ class TaskFilesTab(QWidget):
         if task_id != self.task_id:
             return
         if status == TaskStatus.PENDING:
+            self._module_names_cache = None
             self.refresh()
         else:
             self._update_stats()
@@ -574,6 +650,7 @@ class TaskFilesTab(QWidget):
     def _on_settings_changed(self, task_id: str):
         """任务配置变更（模块启用/禁用等）时，重建表头和所有行"""
         if task_id == self.task_id:
+            self._module_names_cache = None
             self.refresh()
 
     def _update_stats(self):
@@ -581,20 +658,10 @@ class TaskFilesTab(QWidget):
         if not task:
             return
 
-        from ...models.enums import FolderOverallStatus
         total = len(task.folders)
-        done = sum(1 for f in task.folders
-                   if f.overall_status == FolderOverallStatus.DONE)
-        failed = sum(1 for f in task.folders
-                     if f.overall_status == FolderOverallStatus.ERROR)
-        skipped = sum(
-            1 for f in task.folders
-            if all(s == ModuleExecStatus.SKIPPED.value
-                   for s in f.module_statuses.values()) and f.module_statuses)
-
         self.stats_label.setText(
-            self.tr("总计: %1 | 已完成: %2 | 失败: %3 | 跳过: %4", total, done, failed,
-                    skipped))
+            self.tr("总计: %1 | 已完成: %2 | 失败: %3 | 跳过: %4", total,
+                    self._done_count, self._failed_count, self._skipped_count))
 
     def clear_file_list(self):
         """清空文件列表（运行时数据）。"""
@@ -616,7 +683,12 @@ class TaskFilesTab(QWidget):
             index = int(item.text(0))
         except (TypeError, ValueError):
             return None
-        return next((f for f in task.folders if f.index == index), None)
+        folder = self._folders_by_index.get(index)
+        if folder is None:
+            folder = next((f for f in task.folders if f.index == index), None)
+            if folder is not None:
+                self._folders_by_index[index] = folder
+        return folder
 
     def _folder_is_controllable(self, folder) -> bool:
         """文件夹控制项只对"未执行且任务仍在运行"的文件夹开放。"""
@@ -743,8 +815,7 @@ class TaskFilesTab(QWidget):
         for i in range(self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(i)
             folder_idx = int(item.text(0))
-            folder = next((f for f in task.folders if f.index == folder_idx),
-                          None)
+            folder = self._folders_by_index.get(folder_idx)
             if folder is None:
                 item.setHidden(True)
                 continue

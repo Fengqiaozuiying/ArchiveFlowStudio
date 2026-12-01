@@ -38,8 +38,6 @@ class TasksView(QWidget):
 
         self._controller.task_status_changed.connect(
             self._on_task_status_changed)
-        self._controller.task_progress_updated.connect(self._on_task_progress)
-        self._controller.task_module_progress.connect(self._on_module_progress)
         self._controller.countdown_tick.connect(self._on_countdown_tick)
         self._controller.groups_changed.connect(self._refresh)
         self._controller.group_renamed.connect(self._refresh)
@@ -113,12 +111,6 @@ class TasksView(QWidget):
         self._finished_since.pop(task_id, None)
         self._shown_finished.discard(task_id)
         self._refresh()
-
-    def _on_task_progress(self, task_id: str, current: int, total: int):
-        pass
-
-    def _on_module_progress(self, task_id: str, done: int, total: int):
-        pass
 
     def _on_countdown_tick(self, task_id: str, remaining: int):
         pass

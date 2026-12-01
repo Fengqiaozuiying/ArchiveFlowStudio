@@ -15,6 +15,47 @@ from src.models.task import TaskConfig, TaskInfo
 
 class TaskLifecycleCoordinatorTests(unittest.TestCase):
 
+    def test_scan_serialization_setting_is_passed_to_new_runner(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(
+                task_id="scan",
+                config=TaskConfig(task_id="scan",
+                                  task_name="scan",
+                                  directory=temp_dir))
+            tasks = {"scan": task}
+            runners = {}
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners=runners,
+                scheduler=TaskScheduler(),
+                task_store=TaskStore(Path(temp_dir) / "tasks"),
+                run_reporter=TaskRunReporter(tasks),
+                get_global_settings=lambda: GlobalSettings(
+                    serialize_task_scans=False),
+                validate_task_config=lambda _config: True,
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+
+            class StubRunner:
+
+                def __init__(self, *args, **kwargs):
+                    self.kwargs = kwargs
+
+                def run(self):
+                    pass
+
+            try:
+                with patch(
+                        "src.controllers.task_lifecycle_coordinator.TaskRunner",
+                        StubRunner):
+                    self.assertTrue(
+                        lifecycle._actually_start_run("scan", False))
+
+                self.assertFalse(
+                    runners["scan"].kwargs["serialize_task_scans"])
+            finally:
+                lifecycle.cleanup()
+
     def test_countdown_ticks_update_task_and_stop_stale_countdowns(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             task = TaskInfo(
@@ -180,7 +221,7 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
             finally:
                 lifecycle.cleanup()
 
-    def test_start_prunes_fully_skipped_previous_run_folders(self):
+    def test_start_clears_previous_run_folder_history(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             task = TaskInfo(
                 task_id="t",
@@ -235,7 +276,8 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                         StubRunner):
                     self.assertTrue(lifecycle.start_task_once("t"))
 
-                self.assertEqual([f.index for f in task.folders], [2, 5])
+                self.assertEqual(task.folders, [])
+                self.assertEqual(task._folder_offset, 0)
             finally:
                 lifecycle.cleanup()
 

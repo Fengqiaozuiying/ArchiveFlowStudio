@@ -9,7 +9,7 @@
   "machine_name": "Gen6AA",
   "directory": "C:/Users/tding1/Downloads/Logs/EOL1",
   "list_depth": 6,
-  "max_scan_folders": 100,
+  "max_scan_folders": 99,
   "modules": {
     "Test_Module": {
       "enabled": true,
@@ -100,5 +100,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-11-30T21:30:27.686975"
+  "last_run_end_time": "2026-12-01T13:18:54.682502"
 }

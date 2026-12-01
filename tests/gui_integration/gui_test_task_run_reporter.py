@@ -20,6 +20,17 @@ class _StatisticsUpdateSource(QObject):
     statistics_updated = Signal()
 
 
+class _TrackingList(list):
+
+    def __iter__(self):
+        self.iterations += 1
+        return super().__iter__()
+
+    def __init__(self):
+        super().__init__()
+        self.iterations = 0
+
+
 class TaskRunReporterTests(unittest.TestCase):
 
     @classmethod
@@ -57,6 +68,127 @@ class TaskRunReporterTests(unittest.TestCase):
         self.assertEqual(task.folders[0].index, 5)
         self.assertEqual(added_folders[0][1]["index"], 5)
         self.assertEqual(signal_thread_ids, [threading.get_ident()])
+
+    def test_module_updates_use_folder_index_cache(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        task.folders = _TrackingList()
+        reporter = TaskRunReporter({"task": task})
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "name": "folder",
+                "path": "C:/logs/folder",
+                "modified_time": "",
+            })
+
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "compress",
+                    "action": "start",
+                },
+            })
+
+        self.assertEqual(task.folders[0].module_statuses["compress"].status,
+                         "running")
+        self.assertEqual(task.folders.iterations, 1)
+
+    def test_worker_progress_is_coalesced_before_gui_updates(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        reporter = TaskRunReporter({"task": task})
+        batches = []
+        reporter.task_updates_ready.connect(batches.append)
+
+        def report_progress():
+            for current in range(1, 101):
+                reporter.queue_progress_from_runner("task", current, 100)
+                reporter.queue_module_progress_from_runner(
+                    "task", {
+                        "modules_done": current / 10,
+                        "modules_total": 100,
+                    })
+
+        worker = threading.Thread(target=report_progress)
+        worker.start()
+        worker.join()
+        self.app.processEvents()
+
+        self.assertEqual(task.progress_total, 0)
+        self.assertEqual(task.current_run_modules_done, 0)
+        self.assertEqual(batches, [])
+
+        reporter._flush_task_updates()
+
+        self.assertEqual(task.progress_total, 100)
+        self.assertEqual(task.current_run_modules_done, 10)
+        self.assertEqual(len(batches), 1)
+        entry = batches[0]["task"]
+        self.assertEqual(entry["progress"], (100, 100))
+        self.assertEqual(entry["module_progress"], (10, 100))
+        self.assertEqual(entry["changes"],
+                         frozenset({"progress", "module_progress"}))
+
+    def test_folder_changes_for_same_index_are_batched_to_latest_state(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        reporter = TaskRunReporter({"task": task})
+        batches = []
+        reporter.task_updates_ready.connect(batches.append)
+
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "name": "folder",
+                "path": "C:/logs/folder",
+                "modified_time": "",
+            })
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "compress",
+                    "action": "start",
+                },
+            })
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "compress",
+                    "action": "done",
+                },
+            })
+
+        self.assertEqual(task.folders[0].module_statuses["compress"].status,
+                         "completed")
+        reporter._flush_task_updates()
+
+        folder_changes = batches[0]["task"]["folders"]
+        self.assertEqual(len(folder_changes), 1)
+        self.assertEqual(folder_changes[0][0], "added")
+        self.assertEqual(folder_changes[0][1]["index"], 1)
+
+    def test_folder_index_cache_rebuilds_after_folder_list_is_cleared(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        reporter = TaskRunReporter({"task": task})
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "name": "old",
+                "path": "C:/logs/old",
+                "modified_time": "",
+            })
+        task.folders = []
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "compress",
+                    "action": "start",
+                },
+            })
+
+        self.assertEqual(task.folders, [])
 
     def test_stats_update_emits_refresh_signal_after_queued_write(self):
         reporter = TaskRunReporter({})

@@ -130,8 +130,10 @@ class GlobalSettings:
     max_log_lines: int = 200  # 运行日志最大行数 (超过删除旧的)
 
     # 任务管理
-    max_completed_tasks: int = 10  # 文件列表留存上限 (已完成任务数/单任务文件夹数共用)
+    max_completed_tasks: int = 10  # 已完成任务配置的保留上限
+    max_completed_records: int = 100  # 每个任务的完成记录行数上限
     max_parallel_tasks: int = _DEFAULT_MAX_PARALLEL_TASKS
+    serialize_task_scans: bool = True  # 同时运行的任务按顺序扫描文件夹
 
     # 总览
     overview_sort: OverviewSortMode = OverviewSortMode.NAME
@@ -191,7 +193,9 @@ class GlobalSettings:
             'log_retention_days': self.log_retention_days,
             'max_log_lines': self.max_log_lines,
             'max_completed_tasks': self.max_completed_tasks,
+            'max_completed_records': self.max_completed_records,
             'max_parallel_tasks': self.max_parallel_tasks,
+            'serialize_task_scans': self.serialize_task_scans,
             'overview_sort': self.overview_sort.value,
             'startup_page': self.startup_page.value,
             'last_page': self.last_page,
@@ -246,8 +250,11 @@ class GlobalSettings:
             log_retention_days=data.get('log_retention_days', 30),
             max_log_lines=data.get('max_log_lines', 200),
             max_completed_tasks=data.get('max_completed_tasks', 10),
+            max_completed_records=min(
+                200, max(0, int(data.get('max_completed_records', 100)))),
             max_parallel_tasks=data.get('max_parallel_tasks',
                                         _DEFAULT_MAX_PARALLEL_TASKS),
+            serialize_task_scans=data.get('serialize_task_scans', True),
             overview_sort=OverviewSortMode(data.get('overview_sort', 'name')),
             startup_page=StartupPage(data.get('startup_page', 'last')),
             last_page=data.get('last_page', 'overview'),

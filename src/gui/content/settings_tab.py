@@ -404,11 +404,11 @@ class SettingsTab(QWidget):
             self.max_parallel_spin, lambda: self.tr(
                 "允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。"))
 
-        self.max_completed_label = QLabel(self.tr("文件列表留存上限:"))
+        self.max_completed_label = QLabel(self.tr("已完成任务保留上限:"))
         layout.addWidget(self.max_completed_label, 1, 0)
         self._register_hint(
             self.max_completed_label, lambda: self.tr(
-                "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
+                "超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
 
         self.max_completed_spin = NoWheelSpinBox()
         self.max_completed_spin.setRange(0, 9999)
@@ -416,10 +416,27 @@ class SettingsTab(QWidget):
         layout.addWidget(self.max_completed_spin, 1, 1)
         self._register_hint(
             self.max_completed_spin, lambda: self.tr(
-                "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。"))
+                "超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
+
+        self.max_completed_records_label = QLabel(
+            self.tr("完成记录保留数量:"))
+        layout.addWidget(self.max_completed_records_label, 2, 0)
+        self._register_hint(
+            self.max_completed_records_label, lambda: self.tr(
+                "每个任务的完成记录页面最多保留的行数，范围 0 ~ 200；超过后删除最旧记录。0 表示不保存完成记录。"))
+
+        self.max_completed_records_spin = NoWheelSpinBox()
+        self.max_completed_records_spin.setRange(0, 200)
+        self.max_completed_records_spin.setValue(100)
+        self.max_completed_records_spin.setSpecialValueText(
+            self.tr("0 = 不保存"))
+        layout.addWidget(self.max_completed_records_spin, 2, 1)
+        self._register_hint(
+            self.max_completed_records_spin, lambda: self.tr(
+                "每个任务的完成记录页面最多保留的行数，范围 0 ~ 200；超过后删除最旧记录。0 表示不保存完成记录。"))
 
         self.max_log_lines_label = QLabel(self.tr("运行日志最大行数:"))
-        layout.addWidget(self.max_log_lines_label, 2, 0)
+        layout.addWidget(self.max_log_lines_label, 3, 0)
         self._register_hint(
             self.max_log_lines_label, lambda: self.tr(
                 "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
@@ -427,13 +444,13 @@ class SettingsTab(QWidget):
         self.max_log_lines_spin = NoWheelSpinBox()
         self.max_log_lines_spin.setRange(50, 50000)
         self.max_log_lines_spin.setSingleStep(50)
-        layout.addWidget(self.max_log_lines_spin, 2, 1)
+        layout.addWidget(self.max_log_lines_spin, 3, 1)
         self._register_hint(
             self.max_log_lines_spin, lambda: self.tr(
                 "运行日志超过最大行数时自动删除最早的内容，防止日志文件无限增长。范围 50 ~ 50000 行。"))
 
         self.log_dir_label = QLabel(self.tr("日志保存目录:"))
-        layout.addWidget(self.log_dir_label, 3, 0)
+        layout.addWidget(self.log_dir_label, 4, 0)
         self._register_hint(
             self.log_dir_label, lambda: self.
             tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
@@ -467,14 +484,14 @@ class SettingsTab(QWidget):
         log_dir_row.addWidget(self.log_dir_clear_btn)
         log_wrap = QWidget()
         log_wrap.setLayout(log_dir_row)
-        layout.addWidget(log_wrap, 3, 1)
+        layout.addWidget(log_wrap, 4, 1)
         self._register_hint(
             self.log_dir_edit, lambda: self.
             tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
                ))
 
         self.overview_sort_label = QLabel(self.tr("总览任务排序:"))
-        layout.addWidget(self.overview_sort_label, 4, 0)
+        layout.addWidget(self.overview_sort_label, 5, 0)
         self._register_hint(self.overview_sort_label,
                             lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
 
@@ -485,9 +502,16 @@ class SettingsTab(QWidget):
             OverviewSortMode.STATUS.display_name(),
             OverviewSortMode.GROUP.display_name(),
         ])
-        layout.addWidget(self.overview_sort_combo, 4, 1)
+        layout.addWidget(self.overview_sort_combo, 5, 1)
         self._register_hint(self.overview_sort_combo,
                             lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
+
+        self.serialize_task_scans_check = SVGCheckBox(
+            self.tr("串行扫描任务文件夹"))
+        layout.addWidget(self.serialize_task_scans_check, 6, 0, 1, 2)
+        self._register_hint(
+            self.serialize_task_scans_check, lambda: self.tr(
+                "启用后，不同任务的文件夹扫描将依次执行；扫描完成后，任务处理仍按并行任务设置运行。关闭后允许同时扫描，可能增加磁盘和 CPU 负载。保存后对新启动的任务生效。"))
 
         return self.task_mgmt_group
 
@@ -604,6 +628,8 @@ class SettingsTab(QWidget):
             getattr(self.settings, 'max_parallel_tasks', 5) or 5)
         self.max_completed_spin.setValue(
             getattr(self.settings, 'max_completed_tasks', 10) or 0)
+        self.max_completed_records_spin.setValue(
+            getattr(self.settings, 'max_completed_records', 100))
         self.max_log_lines_spin.setValue(
             getattr(self.settings, 'max_log_lines', 200) or 200)
 
@@ -619,6 +645,9 @@ class SettingsTab(QWidget):
         self.overview_sort_combo.setCurrentIndex(
             overview_sort_map.get(os_mode, 0))
         self.overview_sort_combo.blockSignals(False)
+
+        self.serialize_task_scans_check.setChecked(
+            getattr(self.settings, 'serialize_task_scans', True))
 
         self.minimize_to_tray_check.setChecked(
             getattr(self.settings, 'minimize_to_tray', False))
@@ -676,7 +705,11 @@ class SettingsTab(QWidget):
 
         self.settings.global_schedule_time = self.schedule_spin.value()
         self.settings.max_parallel_tasks = self.max_parallel_spin.value()
+        self.settings.serialize_task_scans = (
+            self.serialize_task_scans_check.isChecked())
         self.settings.max_completed_tasks = self.max_completed_spin.value()
+        self.settings.max_completed_records = (
+            self.max_completed_records_spin.value())
         self.settings.max_log_lines = self.max_log_lines_spin.value()
 
         overview_sort_map = {
@@ -896,9 +929,14 @@ class SettingsTab(QWidget):
         self.schedule_spin.setSpecialValueText("")
 
         self.task_mgmt_group.setTitle(self.tr("任务管理"))
+        self.serialize_task_scans_check.setText(self.tr("串行扫描任务文件夹"))
         self.max_parallel_label.setText(self.tr("同时运行的任务数量:"))
-        self.max_completed_label.setText(self.tr("文件列表留存上限:"))
+        self.max_completed_label.setText(self.tr("已完成任务保留上限:"))
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
+        self.max_completed_records_label.setText(
+            self.tr("完成记录保留数量:"))
+        self.max_completed_records_spin.setSpecialValueText(
+            self.tr("0 = 不保存"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
 
         self.advanced_group.setTitle(self.tr("高级设置"))

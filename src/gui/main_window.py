@@ -199,10 +199,8 @@ class MainWindow(QMainWindow):
                 self._on_app_settings_changed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
-        self.task_controller.task_module_progress.connect(
-            self._on_task_module_progress)
-        self.task_controller.task_progress_updated.connect(
-            self._on_task_progress_updated)
+        self.task_controller.task_updates_ready.connect(
+            self._on_task_updates_ready)
         self.task_controller.countdown_tick.connect(self._on_countdown_tick)
 
         theme_manager = get_theme_manager()
@@ -460,7 +458,7 @@ class MainWindow(QMainWindow):
 
     def _on_new_task_selected(self, task_id: str):
         """新建任务选择，默认打开任务设置页"""
-        self.content.show_task(task_id, initial_tab=2)
+        self.content.show_task(task_id, initial_tab=3)
 
     def _on_task_add_requested(self):
         """添加任务请求"""
@@ -528,16 +526,14 @@ class MainWindow(QMainWindow):
         if view:
             view.refresh()
 
-    def _on_task_module_progress(self, task_id: str, done: int, total: int):
-        view = self.content.task_views.get(task_id)
-        if view:
-            view.info_panel.refresh()
-
-    def _on_task_progress_updated(self, task_id: str, current: int,
-                                  total: int):
-        view = self.content.task_views.get(task_id)
-        if view:
-            view.info_panel.refresh()
+    def _on_task_updates_ready(self, updates: dict):
+        relevant_changes = {"progress", "module_progress", "task_info"}
+        for task_id, entry in updates.items():
+            if not entry["changes"].intersection(relevant_changes):
+                continue
+            view = self.content.task_views.get(task_id)
+            if view:
+                view.info_panel.refresh()
 
     def _on_countdown_tick(self, task_id: str, remaining: int):
         view = self.content.task_views.get(task_id)

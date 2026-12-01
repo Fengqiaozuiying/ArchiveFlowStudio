@@ -1,4 +1,4 @@
-﻿# src/controllers/task_lifecycle_coordinator.py
+# src/controllers/task_lifecycle_coordinator.py
 """任务启动、控制及运行状态迁移。"""
 
 import json
@@ -11,7 +11,7 @@ from typing import Callable, Dict, Optional
 
 from PySide6.QtCore import QObject, Qt, Signal
 
-from ..models.enums import TaskStatus, ModuleExecStatus
+from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.task import TaskConfig, TaskInfo
 from ..utils.path_utils import LOOP_STATE_PATH
@@ -21,30 +21,11 @@ from .task_run_reporter import TaskRunReporter
 from .task_scheduler import TaskScheduler
 from .task_store import TaskStore
 
-# 整轮被跳过的模块状态：前置/超时跳过、前置失败跳过、中止后跳过
-_FULLY_SKIPPED_STATES = {
-    ModuleExecStatus.SKIPPED,
-    ModuleExecStatus.SKIPPED_ON_FAILURE,
-    ModuleExecStatus.SKIPPED_AFTER_INTERRUPT,
-}
-
-
-def _folder_fully_skipped(folder) -> bool:
-    """该文件夹上一轮是否整轮被跳过（没有任何模块真正执行）。
-
-    无模块结果的残留行也按未执行处理，新一轮启动时一并清除。
-    """
-    statuses = folder.module_statuses
-    if not statuses:
-        return True
-    return all(info.status_enum in _FULLY_SKIPPED_STATES
-               for info in statuses.values())
-
-
 class TaskLifecycleCoordinator(QObject):
     """协调任务状态、并行运行器及循环执行。"""
 
     task_status_changed = Signal(str, TaskStatus)
+    run_finished = Signal(str, TaskStatus)
     tasks_finished = Signal()
     countdown_tick = Signal(str, int)
 
@@ -191,19 +172,12 @@ class TaskLifecycleCoordinator(QObject):
         task.forced_interrupted_modules = set()
         task.loop_enabled = loop_mode
 
-        # 新一轮启动：直接删除上一轮整轮被跳过的文件夹条目，其余历史行保留，
-        # 本轮新行在剩余数据之后追加；不重排、不做视图隐藏。
-        task.folders = [
-            f for f in task.folders if not _folder_fully_skipped(f)
-        ]
+        task.folders = []
 
         settings = self._get_global_settings()
-        limit = max(0, int(getattr(settings, "max_completed_tasks", 10) or 10))
-        if limit > 0 and len(task.folders) > limit:
-            task.folders = task.folders[-limit:]
+        serialize_task_scans = getattr(settings, "serialize_task_scans", True)
 
-        task._folder_offset = max((folder.index for folder in task.folders),
-                                  default=0)
+        task._folder_offset = 0
         task.processed_folders = 0
         task.progress_total = 0
         self.task_status_changed.emit(task_id, TaskStatus.PENDING)
@@ -215,11 +189,12 @@ class TaskLifecycleCoordinator(QObject):
             status_callback=self._runner_status_update.emit,
             log_callback=reporter._runner_log_message.emit,
             folder_callback=reporter._runner_folder_update.emit,
-            progress_callback=reporter._runner_progress_update.emit,
-            module_callback=reporter._runner_module_progress.emit,
+            progress_callback=reporter.queue_progress_from_runner,
+            module_callback=reporter.queue_module_progress_from_runner,
             tick_callback=reporter._runner_tick_message.emit,
             stats_callback=reporter._runner_stats.emit,
             notification_callback=reporter.notify_from_runner,
+            serialize_task_scans=serialize_task_scans,
         )
         self.runners[task_id] = runner
         threading.Thread(target=runner.run, daemon=True).start()
@@ -393,6 +368,8 @@ class TaskLifecycleCoordinator(QObject):
                         task.current_run_modules_done)
                     task.current_run_modules_done = (
                         task.current_run_total_modules)
+
+            self.run_finished.emit(task_id, status)
 
             if status == TaskStatus.COMPLETED and task.loop_enabled:
                 if old_status in (TaskStatus.STOPPING, TaskStatus.PAUSING):

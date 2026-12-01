@@ -149,8 +149,9 @@ class TaskMaintenanceManager(QObject):
 
     def cleanup_old_completed_tasks(self):
         settings = self._get_global_settings()
+        configured_limit = getattr(settings, "max_completed_tasks", 10)
         max_count = max(
-            0, int(getattr(settings, "max_completed_tasks", 10) or 10))
+            0, int(10 if configured_limit is None else configured_limit))
         if max_count <= 0:
             return
 

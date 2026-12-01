@@ -38,6 +38,24 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                 self.assertEqual(
                     manager.get_global_settings().max_completed_tasks, 7)
 
+    def test_task_scan_serialization_setting_defaults_on_and_round_trips(self):
+        self.assertTrue(
+            GlobalSettings.from_dict({}).serialize_task_scans)
+
+        settings = GlobalSettings(serialize_task_scans=False)
+        restored = GlobalSettings.from_dict(settings.to_dict())
+
+        self.assertFalse(restored.serialize_task_scans)
+
+    def test_completed_record_limit_defaults_to_100_and_is_clamped(self):
+        self.assertEqual(GlobalSettings().max_completed_records, 100)
+        self.assertEqual(
+            GlobalSettings.from_dict(
+                {"max_completed_records": -1}).max_completed_records, 0)
+        self.assertEqual(
+            GlobalSettings.from_dict(
+                {"max_completed_records": 250}).max_completed_records, 200)
+
     def test_invalid_global_settings_log_warning_and_use_defaults(self):
         manager = TaskConfigurationManager()
         with tempfile.TemporaryDirectory() as temp_dir:

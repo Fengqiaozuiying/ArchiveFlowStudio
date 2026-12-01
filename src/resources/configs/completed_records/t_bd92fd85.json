@@ -1,0 +1,557 @@
+{
+  "last_batch": "C",
+  "records": [
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12",
+      "start_time": "2026-12-01T11:57:04.404070",
+      "end_time": "2026-12-01T11:57:08.754620",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 1
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本",
+      "start_time": "2026-12-01T11:57:08.758147",
+      "end_time": "2026-12-01T11:57:12.927443",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 2
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (10)",
+      "start_time": "2026-12-01T11:57:12.931673",
+      "end_time": "2026-12-01T11:57:17.095800",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 3
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (11)",
+      "start_time": "2026-12-01T11:57:17.101933",
+      "end_time": "2026-12-01T11:57:21.257812",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 4
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (12)",
+      "start_time": "2026-12-01T11:57:21.263997",
+      "end_time": "2026-12-01T11:57:25.422667",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 5
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (13)",
+      "start_time": "2026-12-01T11:57:25.427754",
+      "end_time": "2026-12-01T11:57:29.594838",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 6
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (15)",
+      "start_time": "2026-12-01T11:57:29.604452",
+      "end_time": "2026-12-01T11:57:33.773378",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 7
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (16)",
+      "start_time": "2026-12-01T11:57:33.777436",
+      "end_time": "2026-12-01T11:57:37.933392",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 8
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (17)",
+      "start_time": "2026-12-01T11:57:37.937386",
+      "end_time": "2026-12-01T11:57:42.102355",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 9
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (18)",
+      "start_time": "2026-12-01T11:57:42.108094",
+      "end_time": "2026-12-01T11:57:46.329881",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 10
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (19)",
+      "start_time": "2026-12-01T11:57:46.365291",
+      "end_time": "2026-12-01T11:57:50.528104",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 11
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (2)",
+      "start_time": "2026-12-01T11:57:50.561745",
+      "end_time": "2026-12-01T11:57:54.718385",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 12
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (3)",
+      "start_time": "2026-12-01T11:57:54.753410",
+      "end_time": "2026-12-01T11:57:58.915440",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 13
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (4)",
+      "start_time": "2026-12-01T11:57:58.954114",
+      "end_time": "2026-12-01T11:58:03.109929",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 14
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (5)",
+      "start_time": "2026-12-01T11:58:03.142838",
+      "end_time": "2026-12-01T11:58:07.298937",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 15
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (6)",
+      "start_time": "2026-12-01T11:58:07.333293",
+      "end_time": "2026-12-01T11:58:11.504985",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 16
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (7)",
+      "start_time": "2026-12-01T11:58:11.540270",
+      "end_time": "2026-12-01T11:58:15.695153",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 17
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (8)",
+      "start_time": "2026-12-01T11:58:15.731711",
+      "end_time": "2026-12-01T11:58:19.885127",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 18
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (9)",
+      "start_time": "2026-12-01T11:58:19.918278",
+      "end_time": "2026-12-01T11:58:24.087105",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "A",
+      "kind": "folder",
+      "sequence": 19
+    },
+    {
+      "batch": "A",
+      "kind": "summary",
+      "summary": "本批次：文件夹 19 个；模块完成 38，失败 0，跳过 0，中止 0，待执行 0。",
+      "start_time": "2026-12-01T11:57:04.404070",
+      "end_time": "2026-12-01T11:58:24.087105"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12",
+      "start_time": "2026-12-01T12:26:26.778739",
+      "end_time": "2026-12-01T12:26:30.933720",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 1
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本",
+      "start_time": "2026-12-01T12:26:30.969068",
+      "end_time": "2026-12-01T12:26:35.136842",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 2
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (10)",
+      "start_time": "2026-12-01T12:26:35.170576",
+      "end_time": "2026-12-01T12:26:39.348422",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 3
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (11)",
+      "start_time": "2026-12-01T12:26:39.398445",
+      "end_time": "2026-12-01T12:26:43.546349",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 4
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (12)",
+      "start_time": "2026-12-01T12:26:43.581157",
+      "end_time": "2026-12-01T12:26:47.733763",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 5
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (13)",
+      "start_time": "2026-12-01T12:26:47.767554",
+      "end_time": "2026-12-01T12:26:51.926848",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 6
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (14)",
+      "start_time": "2026-12-01T12:26:51.964164",
+      "end_time": "2026-12-01T12:26:56.124281",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 7
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (15)",
+      "start_time": "2026-12-01T12:26:56.159816",
+      "end_time": "2026-12-01T12:27:00.323267",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 8
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (16)",
+      "start_time": "2026-12-01T12:27:00.357850",
+      "end_time": "2026-12-01T12:27:04.521461",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 9
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (17)",
+      "start_time": "2026-12-01T12:27:04.555871",
+      "end_time": "2026-12-01T12:27:08.725125",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 10
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (18)",
+      "start_time": "2026-12-01T12:27:08.758677",
+      "end_time": "2026-12-01T12:27:12.918979",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 11
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (19)",
+      "start_time": "2026-12-01T12:27:12.953846",
+      "end_time": "2026-12-01T12:27:17.122349",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 12
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (2)",
+      "start_time": "2026-12-01T12:27:17.155208",
+      "end_time": "2026-12-01T12:27:21.317235",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 13
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (3)",
+      "start_time": "2026-12-01T12:27:21.357093",
+      "end_time": "2026-12-01T12:27:25.520104",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 14
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (4)",
+      "start_time": "2026-12-01T12:27:25.554477",
+      "end_time": "2026-12-01T12:27:29.699694",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 15
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (5)",
+      "start_time": "2026-12-01T12:27:29.731836",
+      "end_time": "2026-12-01T12:27:33.911752",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 16
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (6)",
+      "start_time": "2026-12-01T12:27:33.949547",
+      "end_time": "2026-12-01T12:27:38.105921",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 17
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (7)",
+      "start_time": "2026-12-01T12:27:38.141605",
+      "end_time": "2026-12-01T12:27:42.297823",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 18
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (8)",
+      "start_time": "2026-12-01T12:27:42.343463",
+      "end_time": "2026-12-01T12:27:46.483670",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 19
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (9)",
+      "start_time": "2026-12-01T12:27:46.521548",
+      "end_time": "2026-12-01T12:27:50.688383",
+      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
+      "batch": "B",
+      "kind": "folder",
+      "sequence": 20
+    },
+    {
+      "batch": "B",
+      "kind": "summary",
+      "summary": "本批次：文件夹 20 个；模块完成 40，失败 0，跳过 0，中止 0，待执行 0。",
+      "start_time": "2026-12-01T12:26:26.778739",
+      "end_time": "2026-12-01T12:27:50.688383"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12",
+      "start_time": "2026-12-01T13:17:30.536368",
+      "end_time": "2026-12-01T13:17:34.900501",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 1,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本",
+      "start_time": "2026-12-01T13:17:34.905202",
+      "end_time": "2026-12-01T13:17:39.068276",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 2,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (10)",
+      "start_time": "2026-12-01T13:17:39.073731",
+      "end_time": "2026-12-01T13:17:43.240521",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 3,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (11)",
+      "start_time": "2026-12-01T13:17:43.245366",
+      "end_time": "2026-12-01T13:17:47.395744",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 4,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (12)",
+      "start_time": "2026-12-01T13:17:47.400980",
+      "end_time": "2026-12-01T13:17:51.567792",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 5,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (13)",
+      "start_time": "2026-12-01T13:17:51.571930",
+      "end_time": "2026-12-01T13:17:55.724126",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 6,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (14)",
+      "start_time": "2026-12-01T13:17:55.728190",
+      "end_time": "2026-12-01T13:17:59.891976",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 7,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (15)",
+      "start_time": "2026-12-01T13:17:59.897322",
+      "end_time": "2026-12-01T13:18:04.065893",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 8,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (16)",
+      "start_time": "2026-12-01T13:18:04.070218",
+      "end_time": "2026-12-01T13:18:08.226200",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 9,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (17)",
+      "start_time": "2026-12-01T13:18:08.231104",
+      "end_time": "2026-12-01T13:18:12.464909",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 10,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (18)",
+      "start_time": "2026-12-01T13:18:12.502074",
+      "end_time": "2026-12-01T13:18:16.659636",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 11,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (19)",
+      "start_time": "2026-12-01T13:18:16.712065",
+      "end_time": "2026-12-01T13:18:20.896195",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 12,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (2)",
+      "start_time": "2026-12-01T13:18:20.954984",
+      "end_time": "2026-12-01T13:18:25.172281",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 13,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (3)",
+      "start_time": "2026-12-01T13:18:25.239673",
+      "end_time": "2026-12-01T13:18:29.341272",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 14,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (4)",
+      "start_time": "2026-12-01T13:18:29.393259",
+      "end_time": "2026-12-01T13:18:33.555000",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 15,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (5)",
+      "start_time": "2026-12-01T13:18:33.612932",
+      "end_time": "2026-12-01T13:18:37.751065",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 16,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (6)",
+      "start_time": "2026-12-01T13:18:37.811221",
+      "end_time": "2026-12-01T13:18:41.923326",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 17,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (7)",
+      "start_time": "2026-12-01T13:18:41.974642",
+      "end_time": "2026-12-01T13:18:46.275624",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 18,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (8)",
+      "start_time": "2026-12-01T13:18:46.338738",
+      "end_time": "2026-12-01T13:18:50.414150",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 19,
+      "kind": "folder"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (9)",
+      "start_time": "2026-12-01T13:18:50.465610",
+      "end_time": "2026-12-01T13:18:54.612863",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：pass",
+      "batch": "C",
+      "sequence": 20,
+      "kind": "folder"
+    },
+    {
+      "batch": "C",
+      "kind": "summary",
+      "summary": "本批次：文件夹 20 个；模块完成 40，失败 0，跳过 0，中止 0，待执行 0。",
+      "start_time": "2026-12-01T13:17:30.536368",
+      "end_time": "2026-12-01T13:18:54.612863"
+    }
+  ]
+}

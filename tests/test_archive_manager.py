@@ -13,6 +13,7 @@ from src.core.control_event import ControlEvent
 from src.core.core_Modules.file_archiver import FileArchiver
 from src.controllers.task_runner import TaskRunner
 from src.core.module_context import ModuleContext
+from src.models.enums import TaskStatus
 from src.models.task import TaskConfig
 from src.utils.path_utils import get_project_root
 
@@ -87,6 +88,116 @@ class SetWindowsConsoleTitleTests(unittest.TestCase):
         worker.join(timeout=1)
         self.assertLess(elapsed, 0.2)
         self.assertTrue(runner._control.stop_requested)
+
+    def test_task_runner_serializes_scans_but_not_task_processing(self):
+        state_lock = threading.Lock()
+        both_processing = threading.Event()
+        active_scans = 0
+        max_active_scans = 0
+        active_processing = 0
+        max_active_processing = 0
+
+        class FakeArchiveManager:
+
+            def __init__(self, *args, **kwargs):
+                self.folder_list = []
+                self.logger = logging.Logger(
+                    f"scan-lock-test-{threading.get_ident()}")
+
+            def __enter__(self):
+                nonlocal active_scans, max_active_scans
+                with state_lock:
+                    active_scans += 1
+                    max_active_scans = max(max_active_scans, active_scans)
+                time.sleep(0.03)
+                with state_lock:
+                    active_scans -= 1
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def run(self):
+                nonlocal active_processing, max_active_processing
+                with state_lock:
+                    active_processing += 1
+                    max_active_processing = max(max_active_processing,
+                                                active_processing)
+                    if active_processing == 2:
+                        both_processing.set()
+                try:
+                    if not both_processing.wait(timeout=1):
+                        raise AssertionError(
+                            "task processing was serialized with scanning")
+                finally:
+                    with state_lock:
+                        active_processing -= 1
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            runners = [
+                TaskRunner(
+                    TaskConfig(task_id=task_id,
+                               task_name=task_id,
+                               directory=temp_dir),
+                    task_id,
+                    lambda *args: None,
+                    lambda *args: None,
+                    lambda *args: None,
+                    lambda *args: None,
+                    lambda *args: None,
+                ) for task_id in ("scan-one", "scan-two")
+            ]
+            workers = [
+                threading.Thread(target=runner.run) for runner in runners
+            ]
+            with patch("src.controllers.task_runner.LogArchiveManager",
+                       FakeArchiveManager):
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=3)
+
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(max_active_scans, 1)
+        self.assertEqual(max_active_processing, 2)
+
+    def test_task_runner_skips_scan_lock_when_setting_is_disabled(self):
+        class FakeArchiveManager:
+
+            def __init__(self, *args, **kwargs):
+                self.folder_list = []
+                self.logger = logging.Logger("scan-lock-disabled-test")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def run(self):
+                pass
+
+        statuses = []
+        runner = TaskRunner(
+            TaskConfig(task_id="scan-unlocked",
+                       task_name="scan-unlocked",
+                       directory="C:\\logs"),
+            "scan-unlocked",
+            lambda _task_id, status, *_args: statuses.append(status),
+            lambda *args: None,
+            lambda *args: None,
+            lambda *args: None,
+            lambda *args: None,
+            serialize_task_scans=False,
+        )
+
+        with patch("src.controllers.task_runner.LogArchiveManager",
+                   FakeArchiveManager), patch.object(
+                       runner, "_acquire_scan_lock") as acquire_scan_lock:
+            runner.run()
+
+        acquire_scan_lock.assert_not_called()
+        self.assertNotIn(TaskStatus.FAILED, statuses)
 
     def test_7zip_output_loop_checks_stop_request(self):
         class FakeProcess:

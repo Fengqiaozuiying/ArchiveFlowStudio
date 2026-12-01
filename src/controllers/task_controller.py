@@ -14,16 +14,19 @@
 进度百分比 = (已完成模块数 / 总模块数) × 文件夹数
 """
 
+import logging
 import threading
+from pathlib import Path
 from typing import Dict, Optional, List
 
 from PySide6.QtCore import QObject, Signal
 
 from ..models.task import TaskInfo, TaskConfig
-from ..models.enums import TaskStatus
+from ..models.enums import ModuleExecStatus, TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup
 from ..utils.user_operation_logger import operation_logger
+from .completed_record_store import CompletedRecordStore
 from .task_configuration_manager import TaskConfigurationManager
 from .task_scheduler import TaskScheduler
 from .task_store import TaskStore
@@ -34,6 +37,8 @@ from .task_query_manager import TaskQueryManager
 from .task_run_reporter import TaskRunReporter
 from .task_template_manager import TaskTemplateManager
 from .task_runner import TaskRunner
+
+_logger = logging.getLogger(__name__)
 
 
 class TaskController(QObject):
@@ -51,6 +56,9 @@ class TaskController(QObject):
     task_settings_updated = Signal(str)
     task_module_progress = Signal(str, int,
                                   int)  # task_id, modules_done, modules_total
+    task_updates_ready = Signal(object)
+    completed_records_updated = Signal(str)
+    completed_records_error = Signal(str, str)
     statistics_updated = Signal()
 
     # 倒计时每秒 tick 信号 — 让 UI 更新剩余秒数
@@ -72,6 +80,8 @@ class TaskController(QObject):
         self.runners: Dict[str, TaskRunner] = {}
         self._query_manager = TaskQueryManager(self.tasks)
         self._task_store = TaskStore()
+        self._completed_record_store = CompletedRecordStore()
+        self.task_removed.connect(self._delete_completed_records)
         self._configuration_manager = (configuration_manager
                                        or TaskConfigurationManager())
         if configuration_manager is None:
@@ -89,6 +99,8 @@ class TaskController(QObject):
             self.task_progress_updated.emit)
         self._run_reporter.task_module_progress.connect(
             self.task_module_progress.emit)
+        self._run_reporter.task_updates_ready.connect(
+            self.task_updates_ready.emit)
         self._run_reporter.statistics_updated.connect(
             self.statistics_updated.emit)
         self._scheduler = TaskScheduler(self)
@@ -119,6 +131,7 @@ class TaskController(QObject):
         self._lifecycle.countdown_tick.connect(self.countdown_tick.emit)
         self._lifecycle.task_status_changed.connect(
             self.task_status_changed.emit)
+        self._lifecycle.run_finished.connect(self._on_task_run_finished)
         self._maintenance = TaskMaintenanceManager(
             tasks=self.tasks,
             task_store=self._task_store,
@@ -250,6 +263,13 @@ class TaskController(QObject):
     def get_completed_tasks(self) -> Dict[str, TaskInfo]:
         return self._query_manager.get_completed_tasks()
 
+    def get_completed_records(self, task_id: str) -> List[dict]:
+        settings = self.get_global_settings()
+        limit = min(
+            200,
+            max(0, int(getattr(settings, "max_completed_records", 100))))
+        return self._completed_record_store.load(task_id, limit)
+
     def get_countdown_tasks(self) -> Dict[str, TaskInfo]:
         return self._query_manager.get_countdown_tasks()
 
@@ -271,6 +291,136 @@ class TaskController(QObject):
 
     def save_task(self, task_id: str) -> bool:
         return self._maintenance.save_task(task_id)
+
+    def _on_task_run_finished(self, task_id: str, _status: TaskStatus):
+        task = self.tasks.get(task_id)
+        if task is None:
+            return
+
+        records = []
+        totals = {
+            "completed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "aborted": 0,
+            "waiting": 0,
+        }
+        batch_start_times = []
+        batch_end_times = []
+        executed_statuses = {
+            ModuleExecStatus.COMPLETED,
+            ModuleExecStatus.FAILED,
+            ModuleExecStatus.ABORTED,
+            ModuleExecStatus.RUNNING,
+        }
+        skipped_statuses = {
+            ModuleExecStatus.SKIPPED,
+            ModuleExecStatus.SKIPPED_ON_FAILURE,
+            ModuleExecStatus.SKIPPED_AFTER_INTERRUPT,
+        }
+
+        for folder in task.folders:
+            if folder.skip_this_time:
+                continue
+            module_statuses = list(folder.module_statuses.values())
+            if not any(info.status_enum in executed_statuses
+                       for info in module_statuses):
+                continue
+
+            folder_totals = dict.fromkeys(totals, 0)
+            for info in module_statuses:
+                status = info.status_enum
+                if status == ModuleExecStatus.COMPLETED:
+                    folder_totals["completed"] += 1
+                elif status == ModuleExecStatus.FAILED:
+                    folder_totals["failed"] += 1
+                elif status in skipped_statuses:
+                    folder_totals["skipped"] += 1
+                elif status in (ModuleExecStatus.ABORTED,
+                                ModuleExecStatus.RUNNING):
+                    folder_totals["aborted"] += 1
+                else:
+                    folder_totals["waiting"] += 1
+
+            for key, value in folder_totals.items():
+                totals[key] += value
+
+            start_times = [
+                info.start_time for info in module_statuses
+                if info.start_time is not None
+            ]
+            end_times = [
+                info.end_time for info in module_statuses
+                if info.end_time is not None
+            ]
+            started_at = min(start_times) if start_times else task.start_time
+            ended_at = max(end_times) if end_times else task.end_time
+            if started_at:
+                batch_start_times.append(started_at)
+            if ended_at:
+                batch_end_times.append(ended_at)
+            status_labels = {
+                ModuleExecStatus.COMPLETED: "pass",
+                ModuleExecStatus.FAILED: "fail",
+                ModuleExecStatus.SKIPPED: "跳过",
+                ModuleExecStatus.SKIPPED_ON_FAILURE: "跳过",
+                ModuleExecStatus.SKIPPED_AFTER_INTERRUPT: "跳过",
+                ModuleExecStatus.ABORTED: "中止",
+                ModuleExecStatus.RUNNING: "执行中",
+                ModuleExecStatus.WAITING: "待执行",
+            }
+            module_summary = ", ".join(
+                f"{info.display_name or info.module_name}："
+                f"{status_labels[info.status_enum]}"
+                for info in module_statuses)
+            records.append({
+                "folder_name": folder.name or Path(folder.path).name,
+                "start_time": started_at.isoformat() if started_at else "",
+                "end_time": ended_at.isoformat() if ended_at else "",
+                "summary": module_summary,
+            })
+
+        if not records:
+            return
+
+        summary = self.tr(
+            "本批次：文件夹 %1 个；模块完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。")
+        for index, value in enumerate((
+                len(records), totals["completed"], totals["failed"],
+                totals["skipped"], totals["aborted"], totals["waiting"]),
+                                     start=1):
+            summary = summary.replace(f"%{index}", str(value))
+        summary_start_time = min(
+            batch_start_times).isoformat() if batch_start_times else ""
+        summary_end_time = max(
+            batch_end_times).isoformat() if batch_end_times else ""
+        settings = self.get_global_settings()
+        limit = min(
+            200,
+            max(0, int(getattr(settings, "max_completed_records", 100))))
+        try:
+            self._completed_record_store.append_batch(
+                task_id,
+                records,
+                summary,
+                limit,
+                summary_start_time=summary_start_time,
+                summary_end_time=summary_end_time)
+        except (OSError, TypeError, ValueError) as exc:
+            _logger.exception("Failed to save completed records for %s",
+                              task_id)
+            self.completed_records_error.emit(task_id, str(exc))
+            return
+
+        self.completed_records_updated.emit(task_id)
+
+    def _delete_completed_records(self, task_id: str):
+        try:
+            self._completed_record_store.delete(task_id)
+        except (OSError, ValueError) as exc:
+            _logger.exception("Failed to delete completed records for %s",
+                              task_id)
+            self.completed_records_error.emit(task_id, str(exc))
 
     # ==================================================================
     # 文件夹列表

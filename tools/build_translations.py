@@ -415,8 +415,16 @@ EN_TRANSLATIONS = {
     "Global schedule (seconds):",
     "任务管理":
     "Task Management",
-    "文件列表留存上限:":
-    "File list retention limit:",
+    "已完成任务保留上限:":
+    "Completed task retention limit:",
+    "完成记录保留数量:":
+    "Completed record limit:",
+    "超过此上限时自动清理最早完成的任务配置。0 表示不限制。":
+    "Automatically remove the oldest completed task configurations when this limit is exceeded. 0 means unlimited.",
+    "每个任务的完成记录页面最多保留的行数，范围 0 ~ 200；超过后删除最旧记录。0 表示不保存完成记录。":
+    "Maximum rows kept on each task's completed-records page (0–200). Oldest records are removed when the limit is exceeded; 0 disables history.",
+    "0 = 不保存":
+    "0 = disabled",
     "0 = 不限制":
     "0 = unlimited",
     "运行日志最大行数:":
@@ -815,6 +823,40 @@ EN_TRANSLATIONS = {
     "Opens a folder selection dialog to customize the log save location.",
     "文件列表":
     "File List",
+    "完成记录":
+    "Completed Records",
+    "刷新":
+    "Refresh",
+    "上一页":
+    "Previous",
+    "下一页":
+    "Next",
+    "批次":
+    "Batch",
+    "文件夹名":
+    "Folder Name",
+    "开始时间":
+    "Start Time",
+    "结束时间":
+    "End Time",
+    "模块执行总结":
+    "Module Summary",
+    "暂无完成记录":
+    "No completed records",
+    "批次总结":
+    "Batch Summary",
+    "%1 / %2 页":
+    "%1 / %2 pages",
+    "%1-%2/%3":
+    "%1-%2/%3",
+    "完成记录加载失败: %1":
+    "Failed to load completed records: %1",
+    "完成记录保存失败: %1":
+    "Failed to save completed records: %1",
+    "模块总计 %1：完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。":
+    "Modules total: %1; completed %2, failed %3, skipped %4, aborted %5, waiting %6.",
+    "本批次：文件夹 %1 个；模块完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。":
+    "This batch: %1 folders; modules completed %2, failed %3, skipped %4, aborted %5, waiting %6.",
     "运行日志":
     "Run Log",
     "任务设置":
@@ -1089,6 +1131,10 @@ EN_TRANSLATIONS = {
     "Overview task sorting:",
     "总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。":
     "How task entries are sorted in the overview. The order is fixed and updates automatically as task status changes.",
+    "串行扫描任务文件夹":
+    "Serialize task folder scans",
+    "启用后，不同任务的文件夹扫描将依次执行；扫描完成后，任务处理仍按并行任务设置运行。关闭后允许同时扫描，可能增加磁盘和 CPU 负载。保存后对新启动的任务生效。":
+    "When enabled, tasks scan folders one at a time; processing still follows the parallel task limit. When disabled, tasks may scan simultaneously, increasing disk and CPU load. Applies to newly started tasks after saving.",
     "立即运行":
     "Run Now",
     "立即停止":
