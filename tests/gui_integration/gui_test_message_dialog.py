@@ -5,7 +5,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from src.gui.dialogs.message_dialog import MessageDialog, show_question
@@ -49,6 +49,23 @@ class MessageDialogTests(unittest.TestCase):
             show_question("应用主题", "立即切换主题？",
                           yes_text="立即应用",
                           no_text="下次启动"))
+
+    def test_dialog_types_render_svg_icons(self):
+        dialog_types = (
+            MessageDialog.TYPE_INFO,
+            MessageDialog.TYPE_WARNING,
+            MessageDialog.TYPE_ERROR,
+            MessageDialog.TYPE_QUESTION,
+            MessageDialog.TYPE_SUCCESS,
+        )
+
+        for dialog_type in dialog_types:
+            with self.subTest(dialog_type=dialog_type):
+                dialog = MessageDialog(dialog_type=dialog_type)
+                self.assertIsInstance(dialog.icon_label.pixmap(), QPixmap)
+                self.assertFalse(dialog.icon_label.pixmap().isNull())
+                self.assertFalse(dialog.icon_label.text())
+                dialog.close()
 
     def test_tray_exit_always_requests_confirmation_without_active_tasks(self):
         tray = SystemTrayIcon(QIcon())

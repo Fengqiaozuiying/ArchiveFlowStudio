@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
 from PySide6.QtCore import Qt, Signal, QEvent
 
 from ..styles import apply_style
+from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import current_colors
 
 
@@ -73,7 +74,6 @@ class MessageDialog(QDialog):
         self.icon_label = QLabel()
         self.icon_label.setFixedSize(40, 40)
         self.icon_label.setAlignment(Qt.AlignCenter)
-        self.icon_label.setStyleSheet("font-size: 32px;")
         content_layout.addWidget(self.icon_label)
 
         # 文本区域
@@ -209,11 +209,11 @@ class MessageDialog(QDialog):
     def _update_content(self):
         """更新内容"""
         icons = {
-            self.TYPE_INFO: "ℹ️",
-            self.TYPE_WARNING: "⚠️",
-            self.TYPE_ERROR: "❌",
-            self.TYPE_QUESTION: "❓",
-            self.TYPE_SUCCESS: "✅"
+            self.TYPE_INFO: "dialogs/information.svg",
+            self.TYPE_WARNING: "dialogs/warning.svg",
+            self.TYPE_ERROR: "dialogs/error.svg",
+            self.TYPE_QUESTION: "dialogs/question.svg",
+            self.TYPE_SUCCESS: "dialogs/success.svg"
         }
 
         colors = current_colors()
@@ -225,10 +225,10 @@ class MessageDialog(QDialog):
             self.TYPE_SUCCESS: colors["status_success"]
         }
 
-        self.icon_label.setText(icons.get(self.dialog_type, "ℹ️"))
-        self.icon_label.setStyleSheet(
-            "font-size: 32px; color: "
-            f"{type_colors.get(self.dialog_type, colors['accent'])};")
+        icon_path = icons.get(self.dialog_type, icons[self.TYPE_INFO])
+        icon_color = type_colors.get(self.dialog_type, colors["accent"])
+        icon = get_icon_loader().get_colored_icon(icon_path, icon_color, 32)
+        self.icon_label.setPixmap(icon.pixmap(32, 32))
 
         # 标题
         if self.title:
