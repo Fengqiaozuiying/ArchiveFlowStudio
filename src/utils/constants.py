@@ -49,7 +49,10 @@ LOG_DIR_NAME = "Logs"
 LOG_MAX_BYTES = 10 * MB
 LOG_BACKUP_COUNT = 30
 
-LOG_FILE_APP = "App"
+LOG_FILE_APP = "app"
+LOG_DIR_APP = "app"
+LOG_DIR_CRASH = "crash"
+LOG_DIR_SYSTEM_STATE = "system_state"
 LOG_DIR_TASKS = "Tasks"
 
 LOG_CATEGORY_SYSTEM = "System"

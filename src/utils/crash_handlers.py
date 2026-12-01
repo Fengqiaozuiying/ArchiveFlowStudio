@@ -21,17 +21,18 @@ _system_monitor = None
 # ==========================================================================
 
 class SystemMonitor:
-    """每秒往 system_state_<pid>.log 写一行状态快照的守护线程。"""
+    """每秒往 system_state/YYYY/MM/DD/system_state_<pid>.log 写状态快照。"""
 
     def __init__(self):
-        from .path_utils import get_logs_dir
+        from .constants import LOG_DIR_SYSTEM_STATE
+        from .path_utils import get_log_date_dir
 
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._file = None
         self._task_controller = None
-        self._logs_dir = get_logs_dir()
-        self._log_path = self._logs_dir / f"system_state_{os.getpid()}.log"
+        self._log_path = (get_log_date_dir(LOG_DIR_SYSTEM_STATE) /
+                          f"system_state_{os.getpid()}.log")
         self._proc = None
         try:
             import psutil
@@ -192,10 +193,12 @@ def install_fault_handlers():
     """Install process diagnostics after application logging is configured."""
     global _crash_faulthandler_file, _system_monitor
 
-    from .path_utils import get_logs_dir
+    from .constants import LOG_DIR_CRASH
+    from .path_utils import get_log_date_dir
 
     logger = logging.getLogger()
-    crash_file_path = get_logs_dir() / f"crash_{os.getpid()}.log"
+    crash_file_path = (get_log_date_dir(LOG_DIR_CRASH) /
+                       f"crash_{os.getpid()}.log")
     try:
         _crash_faulthandler_file = open(str(crash_file_path),
                                         "a",

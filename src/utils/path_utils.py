@@ -175,10 +175,26 @@ def _read_log_save_dir_from_settings() -> str:
 
 
 def get_app_log_file() -> Path:
-    """获取全局软件运行日志文件路径"""
-    from .constants import LOG_FILE_APP, DATE_FORMAT
-    fname = f"{LOG_FILE_APP}_{time.strftime(DATE_FORMAT, time.localtime())}.log"
-    return get_logs_dir() / fname
+    """获取按年月日归档并带启动时间戳的应用日志文件路径。"""
+    from .constants import DATE_FORMAT, LOG_DIR_APP, LOG_FILE_APP
+    timestamp_ns = time.time_ns()
+    now = time.localtime(timestamp_ns / 1_000_000_000)
+    date_stamp = time.strftime(DATE_FORMAT, now)
+    time_stamp = time.strftime("%H%M%S", now)
+    log_dir = get_log_date_dir(LOG_DIR_APP, timestamp_ns)
+    return log_dir / f"{LOG_FILE_APP}_{date_stamp}_{time_stamp}.log"
+
+
+def get_log_date_dir(log_type: str,
+                     timestamp_ns: Optional[int] = None) -> Path:
+    """获取指定日志类别的年月日归档目录。"""
+    if timestamp_ns is None:
+        timestamp_ns = time.time_ns()
+    now = time.localtime(timestamp_ns / 1_000_000_000)
+    day_dir = (get_logs_dir() / log_type / time.strftime("%Y", now) /
+               time.strftime("%m", now) / time.strftime("%d", now))
+    day_dir.mkdir(parents=True, exist_ok=True)
+    return day_dir
 
 
 def get_tasks_log_dir() -> Path:
@@ -199,18 +215,24 @@ def get_task_log_dir(task_name: str) -> Path:
 
 
 def get_task_log_file(task_name: str, log_dir: Optional[str] = None) -> Path:
-    """获取指定任务当日日志文件路径，按年份和月份分目录。"""
+    """获取指定任务的日志文件路径，按年月日分目录并追加时间戳。"""
     from .constants import DATE_FORMAT
     safe_name = task_name.replace('/', '_').replace('\\',
                                                     '_').replace(':', '_')
-    now = time.localtime()
+    timestamp_ns = time.time_ns()
+    now = time.localtime(timestamp_ns / 1_000_000_000)
     year = time.strftime("%Y", now)
     month = time.strftime("%m", now)
-    fname = f"{safe_name}_{time.strftime(DATE_FORMAT, now)}.log"
+    day = time.strftime("%d", now)
+    date_stamp = time.strftime(DATE_FORMAT, now)
+    time_stamp = time.strftime("%H-%M-%S", now)
+    microseconds = (timestamp_ns % 1_000_000_000) // 1_000
+    fname = (f"{safe_name}_{date_stamp}_{time_stamp}-"
+             f"{microseconds:06d}.log")
     task_dir = Path(log_dir) if log_dir else get_task_log_dir(task_name)
-    month_dir = task_dir / year / month
-    month_dir.mkdir(parents=True, exist_ok=True)
-    return month_dir / fname
+    day_dir = task_dir / year / month / day
+    day_dir.mkdir(parents=True, exist_ok=True)
+    return day_dir / fname
 
 
 def get_temp_dir() -> Path:

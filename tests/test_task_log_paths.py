@@ -1,14 +1,16 @@
+import os
 import logging
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 from src.controllers.task_runner import TaskRunner
 from src.gui.content.task_settings_tab import TaskSettingsTab
 from src.models.task import TaskConfig
+from src.utils import crash_handlers
 from src.utils import path_utils
 
 
@@ -28,6 +30,76 @@ class _TextWidget:
 
 
 class TaskLogPathTests(unittest.TestCase):
+
+    def test_app_log_path_uses_timestamp_and_date_directories(self):
+        fixed_time = time.struct_time((2026, 12, 1, 14, 19, 44, 1, 335, -1))
+        fixed_timestamp_ns = 1796134784123456789
+        with tempfile.TemporaryDirectory() as temp_dir:
+            logs_dir = Path(temp_dir) / "Logs"
+            with patch.object(path_utils, "get_logs_dir",
+                              return_value=logs_dir), \
+                    patch.object(path_utils.time, "localtime",
+                                 return_value=fixed_time), \
+                    patch.object(path_utils.time, "time_ns",
+                                 return_value=fixed_timestamp_ns):
+                log_file = path_utils.get_app_log_file()
+
+            self.assertEqual(
+                log_file,
+                logs_dir / "app" / "2026" / "12" / "01" /
+                "app_2026-12-01_141944.log",
+            )
+            self.assertTrue(log_file.parent.is_dir())
+
+    def test_system_monitor_uses_dated_system_state_directory(self):
+        fixed_time = time.struct_time((2026, 12, 1, 14, 19, 44, 1, 335, -1))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            logs_dir = Path(temp_dir) / "Logs"
+            with patch.object(path_utils, "get_logs_dir",
+                              return_value=logs_dir), \
+                    patch.object(path_utils.time, "localtime",
+                                 return_value=fixed_time), \
+                    patch.object(path_utils.time, "time_ns",
+                                 return_value=1796134784123456789):
+                monitor = crash_handlers.SystemMonitor()
+
+            expected_dir = (logs_dir / "system_state" / "2026" / "12" /
+                            "01")
+            self.assertEqual(
+                monitor._log_path,
+                expected_dir / f"system_state_{os.getpid()}.log",
+            )
+            self.assertTrue(expected_dir.is_dir())
+
+    def test_fault_handler_uses_dated_crash_directory(self):
+        fixed_time = time.struct_time((2026, 12, 1, 14, 19, 44, 1, 335, -1))
+        old_crash_file = crash_handlers._crash_faulthandler_file
+        old_monitor = crash_handlers._system_monitor
+        with tempfile.TemporaryDirectory() as temp_dir:
+            logs_dir = Path(temp_dir) / "Logs"
+            open_mock = mock_open()
+            try:
+                with patch.object(path_utils, "get_logs_dir",
+                                  return_value=logs_dir), \
+                        patch.object(path_utils.time, "localtime",
+                                     return_value=fixed_time), \
+                        patch.object(path_utils.time, "time_ns",
+                                     return_value=1796134784123456789), \
+                        patch("builtins.open", open_mock), \
+                        patch("src.utils.crash_handlers.faulthandler.enable"), \
+                        patch("src.utils.crash_handlers.SystemMonitor"), \
+                        patch("src.utils.crash_handlers.atexit.register"), \
+                        patch("src.utils.crash_handlers.signal.signal"), \
+                        patch.object(crash_handlers.sys, "excepthook"):
+                    crash_handlers.install_fault_handlers()
+
+                expected_path = (logs_dir / "crash" / "2026" / "12" / "01" /
+                                 f"crash_{os.getpid()}.log")
+                open_mock.assert_called_once_with(
+                    str(expected_path), "a", encoding="utf-8")
+            finally:
+                crash_handlers._crash_faulthandler_file = old_crash_file
+                crash_handlers._system_monitor = old_monitor
 
     def test_default_task_log_directory_is_next_to_program(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -63,7 +135,9 @@ class TaskLogPathTests(unittest.TestCase):
             with patch.object(path_utils, "get_logs_dir",
                               return_value=logs_dir), \
                     patch.object(path_utils.time, "localtime",
-                                 return_value=fixed_time):
+                                 return_value=fixed_time), \
+                    patch.object(path_utils.time, "time_ns",
+                                 return_value=1767323045123456789):
                 task_dir = path_utils.get_task_log_dir("ExampleTask")
                 log_file = path_utils.get_task_log_file("ExampleTask")
 
@@ -71,8 +145,8 @@ class TaskLogPathTests(unittest.TestCase):
             self.assertEqual(task_dir, expected_dir)
             self.assertEqual(
                 log_file,
-                expected_dir / "2026" / "01" /
-                "ExampleTask_2026-01-02.log",
+                expected_dir / "2026" / "01" / "02" /
+                "ExampleTask_2026-01-02_03-04-05-123456.log",
             )
             self.assertTrue(log_file.parent.is_dir())
 
@@ -81,16 +155,36 @@ class TaskLogPathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             custom_dir = Path(temp_dir) / "custom" / "ExampleTask"
             with patch.object(path_utils.time, "localtime",
-                              return_value=fixed_time):
+                              return_value=fixed_time), \
+                    patch.object(path_utils.time, "time_ns",
+                                 return_value=1767323045123456789):
                 log_file = path_utils.get_task_log_file(
                     "ExampleTask", str(custom_dir))
 
             self.assertEqual(
                 log_file,
-                custom_dir / "2026" / "01" /
-                "ExampleTask_2026-01-02.log",
+                custom_dir / "2026" / "01" / "02" /
+                "ExampleTask_2026-01-02_03-04-05-123456.log",
             )
             self.assertTrue(log_file.parent.is_dir())
+
+    def test_task_logs_created_on_same_day_get_distinct_timestamps(self):
+        fixed_time = time.struct_time((2026, 1, 2, 3, 4, 5, 4, 2, -1))
+        timestamps = iter((1767323045123456789, 1767323045123457789))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            logs_dir = Path(temp_dir) / "Logs"
+            with patch.object(path_utils, "get_logs_dir",
+                              return_value=logs_dir), \
+                    patch.object(path_utils.time, "localtime",
+                                 return_value=fixed_time), \
+                    patch.object(path_utils.time, "time_ns",
+                                 side_effect=lambda: next(timestamps)):
+                first_log = path_utils.get_task_log_file("ExampleTask")
+                second_log = path_utils.get_task_log_file("ExampleTask")
+
+            self.assertEqual(first_log.parent, second_log.parent)
+            self.assertNotEqual(first_log, second_log)
+            self.assertTrue(first_log.parent.is_dir())
 
     def test_old_config_logs_default_is_replaced_but_custom_path_is_kept(self):
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -3,8 +3,8 @@
 日志工具 - 管理全局软件运行日志 和 任务运行日志 两大块
 
 架构:
-    Root Logger              → 全局软件运行日志 (Logs/App_YYYY-MM-DD.log)
-    ArchiveManager Logger    → 任务运行日志 (Logs/Tasks/任务名/YYYY/MM/任务名_YYYY-MM-DD.log)
+    Root Logger              → 全局软件运行日志 (Logs/app/YYYY/MM/DD/app_YYYY-MM-DD_HHMMSS.log)
+    ArchiveManager Logger    → 任务运行日志 (Logs/Tasks/任务名/YYYY/MM/DD/任务名_YYYY-MM-DD_HH-MM-SS-ffffff.log)
 
 Debug 开关 (settings.debug_mode):
     控制 Root Logger handler 级别 INFO/DEBUG,
@@ -28,9 +28,8 @@ from logging.handlers import RotatingFileHandler
 from .constants import (
     LOG_MAX_BYTES,
     LOG_BACKUP_COUNT,
-    LOG_FILE_APP,
 )
-from .path_utils import get_logs_dir, get_app_log_file, get_task_log_file
+from .path_utils import get_app_log_file, get_task_log_file
 
 
 class _AppLogFormatter(logging.Formatter):
@@ -95,15 +94,13 @@ def configure_logging(debug: bool = False):
     """
     配置全局软件运行日志 (Root Logger)。
 
-    文件: Logs/App_YYYY-MM-DD.log
+    文件: Logs/app/YYYY/MM/DD/app_YYYY-MM-DD_HHMMSS.log
     控制台: stdout
 
     debug 只控制 handler 级别 (INFO/DEBUG)，不影响格式。
     App 日志格式始终固定为简洁 category 格式。
     """
-    log_dir = get_logs_dir()
-
-    log_file = log_dir / f'{LOG_FILE_APP}_{time.strftime("%Y-%m-%d")}.log'
+    log_file = get_app_log_file()
 
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.NOTSET)
@@ -146,7 +143,7 @@ def create_task_log_handler(task_name: str,
     """
     为 ArchiveManager Logger 创建一个任务日志文件 handler。
 
-    文件: Logs/Tasks/任务名/YYYY/MM/任务名_YYYY-MM-DD.log
+    文件: Logs/Tasks/任务名/YYYY/MM/DD/任务名_YYYY-MM-DD_HH-MM-SS-ffffff.log
     返回的 handler 由调用方 (TaskRunner) 负责 addHandler / removeHandler。
     """
     log_file = get_task_log_file(task_name, log_dir)
