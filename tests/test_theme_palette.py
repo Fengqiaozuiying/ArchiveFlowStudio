@@ -144,6 +144,19 @@ class ThemePaletteTests(unittest.TestCase):
                                           strict=True)
             self.assertNotIn("@", resolved)
 
+    def test_combo_popup_and_menus_use_rounded_theme_styles(self):
+        styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
+        qss = (styles_dir / "theme.qss").read_text(encoding="utf-8")
+        self.assertIn("QComboBox QAbstractItemView {\n"
+                      "    background-color: @base@;\n"
+                      "    border: none;",
+                      qss)
+        self.assertIn("QMenu {\n"
+                      "    background-color: @base@;\n"
+                      "    border: 1px solid @border@;\n"
+                      "    border-radius: 8px;",
+                      qss)
+
     def test_accent_palettes_resolve_stylesheet_colors(self):
         styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
         qss = (styles_dir / "theme.qss").read_text(encoding="utf-8")

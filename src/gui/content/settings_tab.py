@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
+from ..dialogs.message_dialog import show_question
 from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
                                 Language, StartupPage, OverviewSortMode)
@@ -259,6 +260,14 @@ class SettingsTab(QWidget):
             self.tr("青岚"),
         ]
 
+    def _overview_sort_labels(self) -> list[str]:
+        return [
+            self.tr("按任务名"),
+            self.tr("按创建时间"),
+            self.tr("按状态"),
+            self.tr("按任务组"),
+        ]
+
     def _refresh_theme_color_icons(self):
         selected_mode = self._THEME_MODES[self.theme_combo.currentIndex()]
         if selected_mode == ThemeMode.SYSTEM:
@@ -496,12 +505,7 @@ class SettingsTab(QWidget):
                             lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
 
         self.overview_sort_combo = NoWheelComboBox()
-        self.overview_sort_combo.addItems([
-            OverviewSortMode.NAME.display_name(),
-            OverviewSortMode.CREATED.display_name(),
-            OverviewSortMode.STATUS.display_name(),
-            OverviewSortMode.GROUP.display_name(),
-        ])
+        self.overview_sort_combo.addItems(self._overview_sort_labels())
         layout.addWidget(self.overview_sort_combo, 5, 1)
         self._register_hint(self.overview_sort_combo,
                             lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
@@ -780,16 +784,16 @@ class SettingsTab(QWidget):
             theme_color = self.settings.theme_color
             if (theme != theme_manager.current_theme
                     or theme_color != theme_manager.current_theme_color):
-                ret = QMessageBox.question(
-                    self,
+                apply_now = show_question(
                     self.tr("应用主题"),
                     self.tr("主题切换可能耗时较长，是否立即生效？\n\n"
                             "• 立即使用 — 应用新主题（可能卡顿几秒）\n"
                             "• 下次开启生效 — 下次启动时自动应用"),
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.No,
+                    parent=self,
+                    yes_text=self.tr("立即应用"),
+                    no_text=self.tr("下次启动"),
                 )
-                if ret == QMessageBox.Yes:
+                if apply_now:
                     theme_manager.set_theme(theme, theme_color)
                     apply_later = False
                 else:
@@ -955,6 +959,9 @@ class SettingsTab(QWidget):
         self.task_mgmt_group.setTitle(self.tr("任务管理"))
         self.log_dir_label.setText(self.tr("日志保存目录:"))
         self.log_dir_edit.setPlaceholderText(self.tr("默认（软件同目录 Logs/）"))
+        self.overview_sort_label.setText(self.tr("总览任务排序:"))
+        for index, label in enumerate(self._overview_sort_labels()):
+            self.overview_sort_combo.setItemText(index, label)
 
         self.hint_label.setText(DEFAULT_HINT)
 

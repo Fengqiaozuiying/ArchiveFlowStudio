@@ -1,4 +1,4 @@
-﻿# src/gui/content/overview_tab.py
+# src/gui/content/overview_tab.py
 """
 总览页 - 任务总览 + 活跃任务
 """
@@ -24,6 +24,7 @@ from ...utils.constants import (STATUS_BLINK_INTERVAL_MS,
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import current_colors
+from .page_title import PageHeader, apply_page_title
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
@@ -534,11 +535,18 @@ class OverviewTab(QWidget):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 32, 40, 32)
-        layout.setSpacing(20)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        self._title = QLabel(self.tr("任务总览"))
-        layout.addWidget(self._title)
+        self._page_header = PageHeader(self.tr("任务总览"))
+        self._page_header.setContentsMargins(24, 20, 24, 12)
+        self._title = self._page_header.title_label
+        layout.addWidget(self._page_header)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(40, 20, 40, 32)
+        content_layout.setSpacing(20)
 
         cards_layout = QGridLayout()
         cards_layout.setHorizontalSpacing(14)
@@ -566,10 +574,10 @@ class OverviewTab(QWidget):
         cards_layout.addWidget(self._card_countdown, 0, 2)
         cards_layout.addWidget(self._card_idle, 0, 3)
 
-        layout.addLayout(cards_layout)
+        content_layout.addLayout(cards_layout)
 
         self._section_title = QLabel(self.tr("活跃任务"))
-        layout.addWidget(self._section_title)
+        content_layout.addWidget(self._section_title)
 
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
@@ -578,14 +586,6 @@ class OverviewTab(QWidget):
             QScrollArea {
                 background: transparent;
                 border: none;
-            }
-            QScrollArea QScrollBar:vertical {
-                width: 8px;
-                background: transparent;
-            }
-            QScrollArea QScrollBar::handle:vertical {
-                background: rgba(0,0,0,0.18);
-                border-radius: 4px;
             }
         """)
 
@@ -597,7 +597,8 @@ class OverviewTab(QWidget):
         self._rows_layout.addStretch()
 
         self._scroll.setWidget(self._scroll_content)
-        layout.addWidget(self._scroll, 1)
+        content_layout.addWidget(self._scroll, 1)
+        layout.addWidget(content, 1)
 
         self._empty_label = QLabel(self.tr("暂无任务，请点击左侧「任务」按钮创建"))
         self._empty_label.setAlignment(Qt.AlignCenter)
@@ -609,9 +610,7 @@ class OverviewTab(QWidget):
     def _apply_theme_style(self):
         dark = _is_dark()
         title_color = "#e8e8e8" if dark else "#2c3e50"
-        self._title.setStyleSheet(f"""
-            QLabel {{ font-size: 24px; font-weight: bold; color: {title_color}; background: transparent; }}
-        """)
+        apply_page_title(self._title, title_color)
         self._section_title.setStyleSheet(f"""
             QLabel {{ font-size: 15px; font-weight: bold; color: {title_color}; margin-top: 8px; background: transparent; }}
         """)
@@ -620,19 +619,10 @@ class OverviewTab(QWidget):
             QLabel {{ color: {empty_color}; font-size: 14px; padding: 40px; background: transparent; }}
         """)
 
-        scrollbar_color = "rgba(255,255,255,0.22)" if dark else "rgba(0,0,0,0.18)"
-        self._scroll.setStyleSheet(f"""
+        self._scroll.setStyleSheet("""
             QScrollArea {{
                 background: transparent;
                 border: none;
-            }}
-            QScrollArea QScrollBar:vertical {{
-                width: 8px;
-                background: transparent;
-            }}
-            QScrollArea QScrollBar::handle:vertical {{
-                background: {scrollbar_color};
-                border-radius: 4px;
             }}
         """)
 

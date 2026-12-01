@@ -11,6 +11,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication
 
 from src.gui.content.settings_tab import SettingsTab
+from src.gui.content.modules_tab import ModuleDefaultsPage
 from src.models.settings import GlobalSettings, ThemeColor, ThemeMode
 from src.utils.theme_palette import palette_for
 from src.utils.translator import get_current_language, set_language
@@ -84,6 +85,10 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
                              "Show GIF logo in sidebar")
             self.assertEqual(settings_tab.serialize_task_scans_check.text(),
                              "Serialize task folder scans")
+            self.assertEqual(settings_tab.overview_sort_label.text(),
+                             "Overview task sorting:")
+            self.assertEqual(settings_tab.overview_sort_combo.currentText(),
+                             "By Task Name")
             self.app.sendEvent(settings_tab.serialize_task_scans_check,
                                QEvent(QEvent.Enter))
             self.assertIn("one at a time",
@@ -95,6 +100,34 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
         finally:
             set_language(original_language)
             settings_tab.close()
+
+    def test_module_defaults_retranslates_static_and_module_text(self):
+        original_language = get_current_language()
+        set_language("zh_cn")
+        page = ModuleDefaultsPage(None)
+
+        try:
+            self.assertEqual(page._page_header.title_label.text(),
+                             "模块默认配置")
+            self.assertEqual(
+                page._translate_module_text("测试模块 (Template)"),
+                "测试模块 (Template)")
+
+            self.assertTrue(set_language("en_us"))
+            self.app.processEvents()
+
+            self.assertEqual(page._page_header.title_label.text(),
+                             "Module Default Config")
+            self.assertEqual(page._save_btn.text().strip(),
+                             "Save Default Config")
+            self.assertEqual(
+                page._translate_module_text("测试模块 (Template)"),
+                "Test Module (Template)")
+            self.assertEqual(page._translate_module_text("推送间隔(S)"),
+                             "Tick Interval (s)")
+        finally:
+            set_language(original_language)
+            page.close()
 
 
 if __name__ == "__main__":

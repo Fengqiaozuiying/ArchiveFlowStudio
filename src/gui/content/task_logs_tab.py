@@ -30,35 +30,10 @@ class TaskLogsTab(QWidget):
         text = "#d4d4d4" if is_dark else "#1e1e1e"
         border = "#3c3c3c" if is_dark else "#d0d0d0"
         self.log_text.setStyleSheet(f"""
-            /* 右侧内边距必须为 0：全局 QLineEdit/QTextEdit 的 padding 是 4px 8px，
-               QSS 的 padding 会算进 QAbstractScrollArea 的 frame 宽度，等于把
-               滚动条整体往左挤 8px，还在它右边留一条同宽的空白通道——滑槽就
-               没地方安放、滑条看着又窄又不贴边。
-               上下留 2px：这 2px 会在滚动条外侧再垫一次，配合 handle 的 0 上下
-               外边距，让把手到上、下边框的距离和到右边框的距离同为 3px
-               （1px 边框 + 2px），同时把日志文字的顶部留白从 5px 拉回 7px。 */
+            /* 右侧不额外留白，上下保留 2px、左侧保留 8px，控制日志文字内边距。 */
             QTextEdit {{ background-color: {background}; border: 1px solid {border};
                 border-radius: 4px; color: {text}; padding: 2px 0px 2px 8px;
                 font-size: 12px; }}
-            /* 滑槽不刷底色，否则日志框右侧会多出一条矩形色块、压住右上圆角 */
-            /* 尺寸照抄任务设置页（QScrollArea#settings_scroll）：滑槽 14px、把手
-               净宽 10px（靠 2px 左右外边距内缩）、圆角 4px、最小长度 30px */
-            QScrollBar:vertical {{
-                background: transparent; width: 14px; margin: 0px; }}
-            QScrollBar:horizontal {{
-                background: transparent; height: 14px; margin: 0px; }}
-            /* 去掉滚动条两端的箭头按钮，避免它挡住日志框的圆角 */
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-            QScrollBar::add-line:horizontal,
-            QScrollBar::sub-line:horizontal {{
-                width: 0px; height: 0px; background: none; border: none; }}
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical,
-            QScrollBar::add-page:horizontal,
-            QScrollBar::sub-page:horizontal {{ background: transparent; }}
-            QScrollBar::handle:vertical {{
-                border-radius: 4px; min-height: 30px; margin: 0px 2px; }}
-            QScrollBar::handle:horizontal {{
-                border-radius: 4px; min-width: 30px; margin: 0px 2px; }}
         """)
         self.line_count_label.setStyleSheet(
             f"color: {'#888888' if is_dark else '#666666'}; font-size: 12px;")

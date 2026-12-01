@@ -7,14 +7,14 @@
 import json
 from typing import Any
 
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, QEvent
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog,
                                QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QListWidget, QListWidgetItem,
                                QMessageBox, QPushButton, QPlainTextEdit,
                                QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                                QVBoxLayout, QWidget)
-from PySide6.QtGui import QFontMetrics, QIcon, QTextCursor
+from PySide6.QtGui import QIcon, QTextCursor
 from ..widgets import (NoWheelComboBox, SVGCheckBox, create_control,
                        read_control)
 
@@ -24,6 +24,9 @@ from ...models.enums import TaskStatus
 from ...utils.translator import tr as translate
 from ...utils.theme_palette import palette_for
 from ..theme import get_theme_manager
+from ..dialogs.message_dialog import show_question
+from .page_title import (PAGE_TITLE_HINT_SPACING, PAGE_TITLE_MARGINS,
+                         PageHeader)
 
 
 # =====================================================================
@@ -64,16 +67,13 @@ class ModuleHomePage(_ModulePageBase):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setContentsMargins(*PAGE_TITLE_MARGINS)
+        layout.setSpacing(PAGE_TITLE_HINT_SPACING)
 
-        self._home_title = QLabel(self._title_text)
-        self._home_title.setStyleSheet("font-size: 22px; font-weight: bold;")
-        layout.addWidget(self._home_title)
-
-        self._home_hint = QLabel(self._hint_text)
-        self._home_hint.setStyleSheet("color: #888;")
-        self._home_hint.setWordWrap(True)
-        layout.addWidget(self._home_hint)
+        self._page_header = PageHeader(self._title_text, self._hint_text)
+        self._home_title = self._page_header.title_label
+        self._home_hint = self._page_header.description_label
+        layout.addWidget(self._page_header)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -173,11 +173,18 @@ class ModuleEditPage(_ModulePageBase):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setContentsMargins(*PAGE_TITLE_MARGINS)
         layout.setSpacing(10)
 
+        self._page_header = PageHeader(
+            self.tr("编辑模块"),
+            self.tr("管理模块的启用状态与执行顺序，也可安装或卸载自定义模块。"),
+        )
+        layout.addWidget(self._page_header)
+
         splitter = QSplitter(Qt.Horizontal)
-        layout.addWidget(splitter, 1)
+        splitter.setObjectName("module_edit_splitter")
+        layout.addWidget(splitter, 3)
 
         splitter.addWidget(self._build_left())
         splitter.addWidget(self._build_center())
@@ -186,33 +193,32 @@ class ModuleEditPage(_ModulePageBase):
         splitter.setStretchFactor(1, 1)
         splitter.setStretchFactor(2, 3)
 
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
+        action_row = QHBoxLayout()
+        self._install_btn = QPushButton(self.tr("安装模块"))
+        self._install_btn.setIconSize(QSize(20, 20))
+        self._install_btn.clicked.connect(self._on_install_module)
+        action_row.addWidget(self._install_btn)
+        self._uninstall_btn = QPushButton(self.tr("卸载模块"))
+        self._uninstall_btn.setIconSize(QSize(20, 20))
+        self._uninstall_btn.clicked.connect(self._on_uninstall_module)
+        action_row.addWidget(self._uninstall_btn)
+
         self._save_edit_btn = QPushButton("  " + self.tr("保存模块设置"))
         self._save_edit_btn.setMinimumHeight(36)
         self._save_edit_btn.setIconSize(QSize(20, 20))
         self._save_edit_btn.setStyleSheet(
             "QPushButton { padding: 6px 24px; font-weight: bold; }")
         self._save_edit_btn.clicked.connect(self._save_edit)
-        btn_row.addWidget(self._save_edit_btn)
-        layout.addLayout(btn_row)
-
-        install_row = QHBoxLayout()
-        self._install_btn = QPushButton(self.tr("安装模块"))
-        self._install_btn.setIconSize(QSize(20, 20))
-        self._install_btn.clicked.connect(self._on_install_module)
-        install_row.addWidget(self._install_btn)
-        self._uninstall_btn = QPushButton(self.tr("卸载模块"))
-        self._uninstall_btn.setIconSize(QSize(20, 20))
-        self._uninstall_btn.clicked.connect(self._on_uninstall_module)
-        install_row.addWidget(self._uninstall_btn)
         self._action_icon_buttons = (
             (self._install_btn, "content/modules_install.svg"),
             (self._uninstall_btn, "content/modules_uninstall.svg"),
             (self._save_edit_btn, "content/modules_save.svg"),
         )
-        install_row.addStretch()
-        layout.addLayout(install_row)
+        action_row.addStretch()
+        action_row.addWidget(self._save_edit_btn)
+        layout.addLayout(action_row)
+
+        layout.addWidget(self._build_module_info(), 1)
 
         self._refresh()
 
@@ -221,47 +227,70 @@ class ModuleEditPage(_ModulePageBase):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(4, 4, 4, 4)
-        title = QLabel(self.tr("所有模块"))
+        title = QLabel(self.tr("已安装模块"))
         title.setStyleSheet("font-weight: bold;")
         v.addWidget(title)
         self._left_list = QListWidget()
-        self._left_list.currentItemChanged.connect(
-            lambda *_: (self._update_buttons(), self._show_module_info()))
+        list_font = self._left_list.font()
+        list_font.setPixelSize(14)
+        self._left_list.setFont(list_font)
+        self._left_list.itemSelectionChanged.connect(
+            self._on_left_selection_changed)
         v.addWidget(self._left_list, 1)
 
+        return w
+
+    def _build_module_info(self) -> QGroupBox:
         info_box = QGroupBox(self.tr("模块信息"))
-        info_layout = QVBoxLayout(info_box)
+        info_box.setObjectName("module_info_box")
+        info_layout = QHBoxLayout(info_box)
         info_layout.setContentsMargins(8, 10, 8, 8)
+        info_layout.setSpacing(10)
+
+        general_layout = QVBoxLayout()
         self._info_label = QPlainTextEdit()
         self._info_label.setObjectName("module_info_scroll")
-        self._info_label.setReadOnly(True)
-        self._info_label.setLineWrapMode(QPlainTextEdit.WidgetWidth)
-        self._info_label.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self._info_label.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self._info_label.setFrameShape(QFrame.NoFrame)
-        info_font = self._info_label.font()
-        info_font.setPixelSize(12)
-        self._info_label.setFont(info_font)
-        self._info_label.document().setDocumentMargin(0)
-        line_height = QFontMetrics(info_font).lineSpacing()
-        self._info_label.setFixedHeight(line_height * 8 + 2)
-        info_layout.addWidget(self._info_label)
-        info_box.setFixedHeight(self._info_label.height() +
-                                info_layout.contentsMargins().top() +
-                                info_layout.contentsMargins().bottom() +
-                                QFontMetrics(info_box.font()).lineSpacing() +
-                                8)
-        v.addWidget(info_box)
-        return w
+        general_layout.addWidget(self._info_label, 1)
+        info_layout.addLayout(general_layout, 1)
+
+        self._info_separator = QFrame()
+        self._info_separator.setObjectName("module_info_separator")
+        self._info_separator.setFixedWidth(1)
+        self._info_separator.setFrameShape(QFrame.NoFrame)
+        info_layout.addWidget(self._info_separator)
+
+        description_layout = QVBoxLayout()
+        self._description_label = QPlainTextEdit()
+        self._description_label.setObjectName("module_description_scroll")
+        description_layout.addWidget(self._description_label, 1)
+        info_layout.addLayout(description_layout, 2)
+
+        for text_edit in (self._info_label, self._description_label):
+            text_edit.setReadOnly(True)
+            text_edit.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+            text_edit.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            text_edit.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            text_edit.setFrameShape(QFrame.NoFrame)
+            info_font = text_edit.font()
+            info_font.setPixelSize(12)
+            text_edit.setFont(info_font)
+            text_edit.document().setDocumentMargin(0)
+
+        return info_box
 
     def _apply_info_theme(self, theme):
         from ..theme import get_theme_manager
         colors = palette_for(theme,
                              get_theme_manager().current_theme_color).colors
         color = colors["text"]
-        self._info_label.setStyleSheet(
-            f"QPlainTextEdit {{ color: {color}; font-size: 12px; "
-            "background: transparent; border: none; }")
+        for text_edit in (self._info_label, self._description_label):
+            text_edit.setStyleSheet(
+                f"QPlainTextEdit {{ color: {color}; font-size: 12px; "
+                "background: transparent; border: none; }")
+        self._info_separator.setStyleSheet(
+            "QFrame#module_info_separator { "
+            f"background-color: {colors['border']}; border: none; "
+            "}")
         from ...utils.icon_loader import get_icon_loader
         loader = get_icon_loader()
         icon_color = colors["primary_button_text"]
@@ -278,12 +307,15 @@ class ModuleEditPage(_ModulePageBase):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(4, 4, 4, 4)
-        title = QLabel(self.tr("已加载（执行顺序）"))
+        title = QLabel(self.tr("已加载模块（执行顺序）"))
         title.setStyleSheet("font-weight: bold;")
         v.addWidget(title)
         self._right_list = QListWidget()
-        self._right_list.currentItemChanged.connect(
-            lambda *_: self._update_buttons())
+        list_font = self._right_list.font()
+        list_font.setPixelSize(14)
+        self._right_list.setFont(list_font)
+        self._right_list.itemSelectionChanged.connect(
+            self._on_right_selection_changed)
         v.addWidget(self._right_list, 1)
         return w
 
@@ -329,12 +361,30 @@ class ModuleEditPage(_ModulePageBase):
         return w
 
     # ---- 按钮启用状态 ----
+    def _on_left_selection_changed(self):
+        if self._left_list.selectedItems():
+            self._right_list.blockSignals(True)
+            self._right_list.setCurrentRow(-1)
+            self._right_list.blockSignals(False)
+        self._update_buttons()
+        self._show_module_info()
+
+    def _on_right_selection_changed(self):
+        if self._right_list.selectedItems():
+            self._left_list.blockSignals(True)
+            self._left_list.setCurrentRow(-1)
+            self._left_list.blockSignals(False)
+        self._update_buttons()
+        self._show_module_info()
+
     def _update_buttons(self):
-        left_item = self._left_list.currentItem()
+        left_items = self._left_list.selectedItems()
+        left_item = left_items[0] if left_items else None
         left_loaded = bool(left_item and left_item.data(Qt.UserRole))
         self._btn_right.setEnabled(left_item is not None and not left_loaded)
 
-        right_item = self._right_list.currentItem()
+        right_items = self._right_list.selectedItems()
+        right_item = right_items[0] if right_items else None
         self._btn_left.setEnabled(right_item is not None)
 
         if right_item is not None:
@@ -379,19 +429,26 @@ class ModuleEditPage(_ModulePageBase):
             ri.setData(Qt.UserRole, name)
             self._right_list.addItem(ri)
 
+        self._left_list.setCurrentRow(-1)
+        self._right_list.setCurrentRow(-1)
         self._left_list.blockSignals(False)
         self._right_list.blockSignals(False)
         self._update_buttons()
         self._show_module_info()
 
     def _show_module_info(self):
-        item = self._left_list.currentItem()
-        if item is None:
-            self._info_label.setPlainText(self.tr("选中左侧的模块查看详情"))
-            return
-        mod = item.data(Qt.UserRole + 1)
+        left_items = self._left_list.selectedItems()
+        item = left_items[0] if left_items else None
+        if item is not None:
+            mod = item.data(Qt.UserRole + 1)
+        else:
+            right_items = self._right_list.selectedItems()
+            item = right_items[0] if right_items else None
+            mod = self._registry.get(item.data(Qt.UserRole)) if item else None
         if mod is None:
-            self._info_label.clear()
+            self._info_label.setPlainText(
+                self.tr("请选择已安装模块或已加载模块查看详情"))
+            self._description_label.clear()
             return
         lines = []
         lines.append(self.tr("名称: %1", mod.name))
@@ -399,9 +456,6 @@ class ModuleEditPage(_ModulePageBase):
         lines.append(self.tr("版本: v%1", mod.version))
         if mod.author:
             lines.append(self.tr("作者: %1", mod.author))
-        if mod.description:
-            lines.append("")
-            lines.append(mod.description)
         if mod.source == "user":
             lines.append("")
             lines.append(self.tr("★ 用户安装模块"))
@@ -409,6 +463,8 @@ class ModuleEditPage(_ModulePageBase):
                 lines.append(self.tr("安装时间: %1", mod.install_time))
         self._info_label.setPlainText("\n".join(lines))
         self._info_label.moveCursor(QTextCursor.Start)
+        self._description_label.setPlainText(mod.description or "")
+        self._description_label.moveCursor(QTextCursor.Start)
 
     # ---- 左右上下 ----
     def _on_move_right(self):
@@ -508,27 +564,27 @@ class ModuleEditPage(_ModulePageBase):
             for n in removed:
                 m = self._registry.get(n)
                 mod_names.append(m.display_name if m else n)
-            reply = QMessageBox.warning(
-                self,
+            should_remove = show_question(
                 self.tr("确认移除模块"),
                 self.tr(
                     "以下模块将被移除：\n  %1\n\n"
                     "此操作将使得所有任务移除该模块的配置，重新加载也无法恢复。\n"
                     "是否继续？", "\n  ".join(mod_names)),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                parent=self,
+                yes_text=self.tr("移除模块"),
+                no_text=self.tr("保留模块"),
             )
-            if reply != QMessageBox.Yes:
+            if not should_remove:
                 return
-            reply2 = QMessageBox.warning(
-                self,
+            confirm_removal = show_question(
                 self.tr("再次确认"),
                 self.tr("移除后该模块的配置将永久丢失。\n"
                         "确定要继续吗？"),
-                QMessageBox.Ok | QMessageBox.Cancel,
-                QMessageBox.Cancel,
+                parent=self,
+                yes_text=self.tr("永久移除"),
+                no_text=self.tr("取消"),
             )
-            if reply2 != QMessageBox.Ok:
+            if not confirm_removal:
                 return
 
         self._registry.save_loaded_order(new_order)
@@ -618,16 +674,16 @@ class ModuleEditPage(_ModulePageBase):
         if not archive:
             return
 
-        reply = QMessageBox.warning(
-            self,
+        should_install = show_question(
             self.tr("信任插件代码"),
             self.
             tr("该模块包包含可执行代码。安装验证时会在本进程中执行，之后运行模块时也会以当前用户权限运行，可访问本机文件、网络和应用数据。\n\n请仅安装来自可信来源的模块。是否继续？"
                ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            parent=self,
+            yes_text=self.tr("继续安装"),
+            no_text=self.tr("取消"),
         )
-        if reply != QMessageBox.Yes:
+        if not should_install:
             return
 
         ok, msg, mod_name = self._registry.install_module(archive,
@@ -683,13 +739,14 @@ class ModuleEditPage(_ModulePageBase):
                                 self.tr("该模块当前已加载，请先移除以卸载。"))
             return
 
-        reply = QMessageBox.warning(
-            self,
+        should_uninstall = show_question(
             self.tr("确认卸载"),
             self.tr("确定要卸载模块「%1」吗？此操作不可恢复。", mod.display_name),
-            QMessageBox.Yes | QMessageBox.No,
+            parent=self,
+            yes_text=self.tr("卸载"),
+            no_text=self.tr("取消"),
         )
-        if reply != QMessageBox.Yes:
+        if not should_uninstall:
             return
 
         if self._registry.uninstall_module(mod.name):
@@ -730,17 +787,16 @@ class ModuleDefaultsPage(_ModulePageBase):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setContentsMargins(*PAGE_TITLE_MARGINS)
         layout.setSpacing(10)
 
-        self._title = QLabel(self.tr("模块默认配置"))
-        self._title.setStyleSheet("font-size: 20px; font-weight: bold;")
-        layout.addWidget(self._title)
-
-        self._hint = QLabel(self.tr("以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。"))
-        self._hint.setStyleSheet("color: #888;")
-        self._hint.setWordWrap(True)
-        layout.addWidget(self._hint)
+        self._page_header = PageHeader(
+            self.tr("模块默认配置"),
+            self.tr("以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。"),
+        )
+        self._title = self._page_header.title_label
+        self._hint = self._page_header.description_label
+        layout.addWidget(self._page_header)
 
         scroll = QScrollArea()
         scroll.setObjectName("module_defaults_scroll")
@@ -777,6 +833,21 @@ class ModuleDefaultsPage(_ModulePageBase):
 
         self._refresh()
 
+    def _translate_module_text(self, text: str) -> str:
+        return self.tr(text)
+
+    def _retranslate(self):
+        self._page_header.title_label.setText(self.tr("模块默认配置"))
+        self._page_header.description_label.setText(
+            self.tr("以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。"))
+        self._save_btn.setText("  " + self.tr("保存默认配置"))
+        self._refresh()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.LanguageChange:
+            self._retranslate()
+
     def _refresh(self):
         while self._form_layout.count():
             item = self._form_layout.takeAt(0)
@@ -797,7 +868,8 @@ class ModuleDefaultsPage(_ModulePageBase):
             return
 
         for mod in loaded_mods:
-            group = QGroupBox(self.tr("\U0001F4E6 %1", mod.display_name))
+            display_name = self._translate_module_text(mod.display_name)
+            group = QGroupBox(self.tr("\U0001F4E6 %1", display_name))
             group.setObjectName("module_group")
             layout = QVBoxLayout(group)
             layout.setSpacing(6)
@@ -857,7 +929,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                 if len(row_settings) == 1:
                     setting, _, _, _ = row_settings[0]
                     if setting.value_type == "separator":
-                        sep_lbl = QLabel(f"\U000104cf {setting.label}")
+                        label = self._translate_module_text(setting.label)
+                        sep_lbl = QLabel(f"\U000104cf {label}")
                         sep_lbl.setStyleSheet(
                             "font-weight: bold; font-size: 13px; "
                             "padding: 6px 0 2px 0;")
@@ -866,7 +939,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                     value = saved_settings.get(setting.key, setting.default)
                     ctrl = create_control(setting, value)
                     if isinstance(ctrl, SVGCheckBox):
-                        ctrl.setText(setting.label)
+                        ctrl.setText(
+                            self._translate_module_text(setting.label))
                         row_widget = QWidget()
                         inner = QHBoxLayout(row_widget)
                         inner.setContentsMargins(0, 0, 0, 0)
@@ -879,7 +953,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                         inner = QHBoxLayout(row_widget)
                         inner.setContentsMargins(0, 0, 0, 0)
                         inner.setSpacing(INNER_SPACING)
-                        lbl = QLabel(setting.label + " :")
+                        lbl = QLabel(self._translate_module_text(
+                            setting.label) + " :")
                         lbl.setFixedWidth(LABEL_W)
                         lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                         if isinstance(ctrl, (QSpinBox, QDoubleSpinBox,
@@ -890,7 +965,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                         layout.addWidget(row_widget)
                     controls[setting.key] = ctrl
                     if setting.description:
-                        hint = QLabel(setting.description)
+                        hint = QLabel(
+                            self._translate_module_text(setting.description))
                         hint.setStyleSheet("color: #777; font-size: 11px;")
                         hint.setWordWrap(True)
                         layout.addWidget(hint)
@@ -914,7 +990,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                                                        setting.default)
                             ctrl = create_control(setting, value)
                             if isinstance(ctrl, SVGCheckBox):
-                                ctrl.setText(setting.label)
+                                ctrl.setText(
+                                    self._translate_module_text(setting.label))
                                 col_widget = QWidget()
                                 inner = QHBoxLayout(col_widget)
                                 inner.setContentsMargins(0, 0, 0, 0)
@@ -927,7 +1004,8 @@ class ModuleDefaultsPage(_ModulePageBase):
                                 inner = QHBoxLayout(col_widget)
                                 inner.setContentsMargins(0, 0, 0, 0)
                                 inner.setSpacing(INNER_SPACING)
-                                lbl = QLabel(setting.label + " :")
+                                lbl = QLabel(self._translate_module_text(
+                                    setting.label) + " :")
                                 lbl.setFixedWidth(LABEL_W)
                                 lbl.setAlignment(Qt.AlignRight
                                                  | Qt.AlignVCenter)

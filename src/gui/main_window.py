@@ -26,6 +26,7 @@ from .navigation.nav_column import NavColumn
 from .sidebar.sidebar_widget import SidebarWidget
 from .content.content_widget import ContentWidget
 from .system_tray import SystemTrayIcon
+from .dialogs.message_dialog import show_question
 
 
 class MainWindow(QMainWindow):
@@ -600,11 +601,14 @@ class MainWindow(QMainWindow):
 
         active = self.task_controller.get_active_tasks()
         if active:
-            reply = QMessageBox.question(
-                self, self.tr("确认退出"),
+            should_exit = show_question(
+                self.tr("确认退出"),
                 self.tr("还有 %1 个任务正在运行，\n关闭窗口不会停止这些任务。\n\n确定要退出吗？",
-                        len(active)), QMessageBox.Yes | QMessageBox.No)
-            if reply == QMessageBox.No:
+                        len(active)),
+                parent=self,
+                yes_text=self.tr("退出"),
+                no_text=self.tr("取消"))
+            if not should_exit:
                 event.ignore()
                 return
 
@@ -758,11 +762,13 @@ class MainWindow(QMainWindow):
         if task.loop_enabled:
             self.task_controller.stop_loop(task_id)
 
-        reply = QMessageBox.question(
-            self, self.tr("确认停止"),
+        should_stop = show_question(
+            self.tr("确认停止"),
             self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。", task.config.task_name),
-            QMessageBox.Yes | QMessageBox.No)
-        if reply != QMessageBox.Yes:
+            parent=self,
+            yes_text=self.tr("强制停止"),
+            no_text=self.tr("取消"))
+        if not should_stop:
             return
 
         if self.task_controller.stop_task(task_id):

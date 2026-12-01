@@ -13,7 +13,6 @@ from typing import List
 
 from PySide6.QtCore import Qt, QEvent, QSize, Signal
 from PySide6.QtWidgets import (
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
@@ -29,6 +28,7 @@ from ...models.module_statistics import ModuleStatistics
 from ...models.statistics import StatisticsManager
 from ..styles import apply_style
 from ..theme import get_theme_manager
+from .page_title import PAGE_TITLE_MARGINS, PageHeader
 from ...utils.icon_loader import get_icon_loader
 from ...utils.theme_palette import current_colors
 
@@ -138,35 +138,30 @@ class StatisticsTab(QWidget):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setContentsMargins(*PAGE_TITLE_MARGINS)
         layout.setSpacing(16)
-
-        header = QHBoxLayout()
-        self._title = QLabel(self.tr("模块统计"))
-        self._title.setStyleSheet("font-size: 22px; font-weight: bold;")
-        header.addWidget(self._title)
-        header.addStretch()
 
         self._reset_btn = QPushButton("  " + self.tr("重置"))
         self._reset_btn.setMinimumHeight(34)
         self._reset_btn.setIconSize(QSize(18, 18))
         self._reset_btn.clicked.connect(self._on_reset)
-        header.addWidget(self._reset_btn)
 
         self._delete_btn = QPushButton("  " + self.tr("删除记录"))
         self._delete_btn.setMinimumHeight(34)
         self._delete_btn.setIconSize(QSize(18, 18))
         self._delete_btn.clicked.connect(self._on_delete)
-        header.addWidget(self._delete_btn)
-        layout.addLayout(header)
 
-        self._hint = QLabel(
+        self._page_header = PageHeader(
+            self.tr("模块统计"),
             self.tr("统计模块每次运行的成功/失败/跳过等数量。"
                     "卸载模块后记录不会消失，可删除历史记录。"
-                    "已安装模块仅允许重置，未安装模块可删除记录。"))
-        self._hint.setWordWrap(True)
-        self._hint.setStyleSheet(_HINT_QSS)
-        layout.addWidget(self._hint)
+                    "已安装模块仅允许重置，未安装模块可删除记录。"),
+        )
+        self._title = self._page_header.title_label
+        self._hint = self._page_header.description_label
+        self._page_header.add_action(self._reset_btn)
+        self._page_header.add_action(self._delete_btn)
+        layout.addWidget(self._page_header)
 
         self._table = QTableWidget()
         self._table.setColumnCount(len(_COLUMNS))
@@ -372,9 +367,3 @@ class StatisticsTab(QWidget):
             self._table.setHorizontalHeaderLabels(
                 [self.tr(_COL_HEADERS[c]) for c in _COLUMNS])
             self._equalize_action_buttons()
-
-
-_HINT_QSS = """
-    color: #888888;
-    font-size: 13px;
-"""

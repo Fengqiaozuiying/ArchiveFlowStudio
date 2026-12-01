@@ -2,7 +2,7 @@
 from typing import Optional, Dict, List
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-                               QLabel, QSizePolicy, QFrame, QPushButton, QMenu,
+                               QLabel, QSizePolicy, QFrame, QPushButton,
                                QMessageBox, QInputDialog,
                                QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent, QPoint, QMimeData
@@ -17,6 +17,8 @@ from .task_group_item import TaskGroupItem
 from .task_action_bar import TaskActionBar
 from ...core.core_Modules import ModuleRegistry
 from ..styles import apply_style
+from ..widgets.rounded_menu import RoundedMenu
+from ..dialogs.message_dialog import show_question
 from ...utils.theme_palette import current_colors
 
 
@@ -734,11 +736,13 @@ class SidebarWidget(QWidget):
                 self.tr("任务 '%1' 正在运行，请先停止任务后再删除。", task.config.task_name))
             return
 
-        reply = QMessageBox.question(
-            self, self.tr("确认删除"),
+        should_delete = show_question(
+            self.tr("确认删除"),
             self.tr("确定要删除任务 '%1' 吗？", task.config.task_name),
-            QMessageBox.Yes | QMessageBox.No)
-        if reply == QMessageBox.Yes:
+            parent=self,
+            yes_text=self.tr("删除"),
+            no_text=self.tr("取消"))
+        if should_delete:
             self.task_controller.remove_task(self._selected_id)
             self._selected_id = None
             self._selected_task = None
@@ -777,10 +781,13 @@ class SidebarWidget(QWidget):
         if running_names:
             msg = self.tr("以下任务正在运行，确定要强制停止吗？\n\n%1").arg("\n".join(
                 "• " + n for n in running_names))
-            reply = QMessageBox.warning(self, self.tr("确认停止"), msg,
-                                        QMessageBox.Yes | QMessageBox.No,
-                                        QMessageBox.No)
-            if reply != QMessageBox.Yes:
+            should_stop = show_question(
+                self.tr("确认停止"),
+                msg,
+                parent=self,
+                yes_text=self.tr("强制停止"),
+                no_text=self.tr("取消"))
+            if not should_stop:
                 return
 
         for tid in stoppable_tasks:
@@ -815,7 +822,7 @@ class SidebarWidget(QWidget):
 
         self._select_task_item(task_id)
 
-        menu = QMenu(self)
+        menu = RoundedMenu(parent=self)
 
         s = task.status
         can_run_once = s.can_start_once() or s == TaskStatus.COUNTDOWN
@@ -849,7 +856,8 @@ class SidebarWidget(QWidget):
         act_move_down = menu.addAction(self.tr("下移一行"))
         act_move_down.setEnabled(can_move_down)
 
-        move_menu = menu.addMenu(self.tr("移动到组"))
+        move_menu = RoundedMenu(self.tr("移动到组"), menu)
+        menu.addMenu(move_menu)
         for gid, grp in self.task_controller.groups.items():
             grp_name = grp.name
             if gid == DEFAULT_GROUP_ID:
@@ -940,11 +948,13 @@ class SidebarWidget(QWidget):
                 self, self.tr("无法删除"),
                 self.tr("任务 '%1' 正在运行，请先停止任务后再删除。", task.config.task_name))
             return
-        reply = QMessageBox.question(
-            self, self.tr("确认删除"),
+        should_delete = show_question(
+            self.tr("确认删除"),
             self.tr("确定要删除任务 '%1' 吗？", task.config.task_name),
-            QMessageBox.Yes | QMessageBox.No)
-        if reply == QMessageBox.Yes:
+            parent=self,
+            yes_text=self.tr("删除"),
+            no_text=self.tr("取消"))
+        if should_delete:
             self.task_controller.remove_task(task_id)
 
     def _rename_group_dialog(self, group_id: str):
@@ -971,11 +981,13 @@ class SidebarWidget(QWidget):
         group = self.task_controller.get_group(group_id)
         if not group or group_id == DEFAULT_GROUP_ID:
             return
-        reply = QMessageBox.question(
-            self, self.tr("删除组"),
+        should_delete = show_question(
+            self.tr("删除组"),
             self.tr("确定要删除组 '%1' 吗？组内任务将移至默认组。", group.name),
-            QMessageBox.Yes | QMessageBox.No)
-        if reply == QMessageBox.Yes:
+            parent=self,
+            yes_text=self.tr("删除组"),
+            no_text=self.tr("取消"))
+        if should_delete:
             self.task_controller.delete_group(group_id)
 
     def _start_group_loop(self, group_id: str):
@@ -1192,8 +1204,13 @@ class SidebarWidget(QWidget):
         for item, text in zip(self.info_items, info_texts):
             item.set_text(text)
 
-        if self.module_items:
-            self.module_items[0].set_text(self.tr("模块总览"))
+        module_texts = [
+            self.tr("模块总览"),
+            self.tr("编辑模块"),
+            self.tr("默认设置"),
+        ]
+        for item, text in zip(self.module_items, module_texts):
+            item.set_text(text)
 
     def changeEvent(self, event):
         super().changeEvent(event)

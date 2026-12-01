@@ -5,7 +5,9 @@
 
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
+from PySide6.QtWidgets import QSystemTrayIcon
+from .widgets.rounded_menu import RoundedMenu
+from .dialogs.message_dialog import show_question
 
 from ..utils.constants import APP_NAME
 from ..utils.user_operation_logger import operation_logger
@@ -68,7 +70,7 @@ class SystemTrayIcon(QSystemTrayIcon):
 
     # ---------- 菜单 ----------
     def _build_menu(self):
-        menu = QMenu()
+        menu = RoundedMenu()
 
         self.open_action = QAction(self.tr("打开 %1", APP_NAME), self)
         self.open_action.triggered.connect(self.request_show_window)
@@ -110,18 +112,22 @@ class SystemTrayIcon(QSystemTrayIcon):
             f"点击退出菜单 (active_tasks={active_count})")
 
         if active_count > 0:
-            reply = QMessageBox.question(
-                None,
-                self.tr("确认退出"),
-                self.tr(
-                    "还有 %1 个任务正在运行。\n\n确定要退出 %2 吗？\n退出后所有运行中的任务都将停止。",
-                    active_count,
-                    APP_NAME,
-                ),
-                QMessageBox.Yes | QMessageBox.No,
+            message = self.tr(
+                "还有 %1 个任务正在运行。\n\n确定要退出 %2 吗？\n退出后所有运行中的任务都将停止。",
+                active_count,
+                APP_NAME,
             )
-            if reply != QMessageBox.Yes:
-                return
+        else:
+            message = self.tr("确定要退出 %1 吗？", APP_NAME)
+
+        should_exit = show_question(
+            self.tr("确认退出"),
+            message,
+            yes_text=self.tr("退出"),
+            no_text=self.tr("取消"),
+        )
+        if not should_exit:
+            return
 
         operation_logger.log_tray_action(f"确认退出 (active_tasks={active_count})")
         self.request_quit.emit()

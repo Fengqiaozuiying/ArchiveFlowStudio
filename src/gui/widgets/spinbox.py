@@ -3,6 +3,8 @@ from PySide6.QtGui import QPalette, QWheelEvent
 from PySide6.QtWidgets import (QSpinBox, QDoubleSpinBox, QComboBox,
                                QAbstractScrollArea, QStyle,
                                QStyleOptionViewItem, QStyledItemDelegate)
+from .rounded_menu import apply_rounded_mask
+from ...utils.theme_palette import current_colors
 
 
 class _ComboBoxHoverDelegate(QStyledItemDelegate):
@@ -59,10 +61,21 @@ class NoWheelComboBox(QComboBox):
         self.setItemDelegate(_ComboBoxHoverDelegate(self))
 
     def showPopup(self):
-        super().showPopup()
         view = self.view()
         if view is not None:
+            popup = view.window()
+            if popup is not self:
+                popup.setObjectName("combo_popup")
+                popup.setWindowFlag(Qt.FramelessWindowHint, True)
+                popup.setAttribute(Qt.WA_TranslucentBackground, True)
+                colors = current_colors()
+                popup.setStyleSheet(
+                    "background-color: {base}; border: 1px solid {accent}; "
+                    "border-radius: 8px; padding: 4px;".format(**colors))
+        super().showPopup()
+        if view is not None:
             view.setMouseTracking(True)
+            apply_rounded_mask(view.window())
 
     def wheelEvent(self, event: QWheelEvent):
         event.ignore()

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget,
                                QTreeWidgetItem, QLabel, QHeaderView,
-                               QPushButton, QScrollBar, QMenu)
+                               QPushButton, QScrollBar)
 from PySide6.QtCore import Qt, Signal, QEvent, QUrl
 from PySide6.QtGui import (QColor, QBrush, QPainter, QPainterPath,
                            QDesktopServices)
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QAbstractItemView
 from ...controllers.task_controller import TaskController
 from ...models.enums import (FolderOverallStatus, ModuleExecStatus, TaskStatus)
 from ..widgets.spinbox import NoWheelComboBox
+from ..widgets.rounded_menu import RoundedMenu
 from ...utils.theme_palette import current_colors
 
 # 列宽常量：初次建表与模块列重建共用同一组值，
@@ -210,29 +211,6 @@ class TaskFilesTab(QWidget):
                 color: {colors["text"]}; padding: 4px 8px; border: none;
                 border-right: 1px solid {colors["border"]}; }}
             QHeaderView::section:first {{ border-top-left-radius: 3px; }}
-            /* 滑槽（滚动条自身）不刷底色：它是矩形子控件，一旦有底色就会在
-               viewport 右侧留下一条浅色竖条，并把右上圆角切成方块 */
-            /* 尺寸与任务设置页、运行日志统一：滑槽 14px，把手净宽 10px */
-            QScrollBar:vertical {{
-                background: transparent; width: 14px; margin: 0px; }}
-            QScrollBar:horizontal {{
-                background: transparent; height: 14px; margin: 0px; }}
-            /* 去掉滚动条两端的箭头按钮：它们会在表格边角留下方块，也挡圆角 */
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-            QScrollBar::add-line:horizontal,
-            QScrollBar::sub-line:horizontal {{
-                width: 0px; height: 0px; background: none; border: none; }}
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical,
-            QScrollBar::add-page:horizontal,
-            QScrollBar::sub-page:horizontal {{ background: transparent; }}
-            /* 把手与设置页同款（圆角 4px、最小 30px）。竖向的 margin 取 3px 2px：
-               左右 2px 加上表格 1px 边框 = 距右边框 3px；上边 3px 就是距表头
-               下沿的距离（滚动条自身已经从表头下沿开始，见 HeaderOffsetScrollBar）
-               ——"距上边"在这里的含义就是"距表头"。 */
-            QScrollBar::handle:vertical {{
-                border-radius: 4px; min-height: 30px; margin: 3px 2px; }}
-            QScrollBar::handle:horizontal {{
-                border-radius: 4px; min-width: 30px; margin: 2px 3px; }}
         """)
         self.stats_label.setStyleSheet(
             f"color: {colors['muted']}; font-size: 12px;")
@@ -704,7 +682,7 @@ class TaskFilesTab(QWidget):
         if folder is None:
             return
 
-        menu = QMenu(self)
+        menu = RoundedMenu(parent=self)
 
         open_act = menu.addAction(self.tr("打开文件夹所在目录"))
         open_act.triggered.connect(lambda: self._open_folder_parent(folder))

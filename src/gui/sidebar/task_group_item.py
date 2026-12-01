@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QSizePolicy
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QSizePolicy
 from PySide6.QtCore import Qt, Signal, QPoint, QTimer, QEvent
 from PySide6.QtGui import QPainter, QPolygon, QColor, QIcon, QAction
 
@@ -8,6 +8,7 @@ from ...models.group import (SORT_MODE_CREATED, SORT_MODE_NAME,
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
 from ...utils.theme_palette import current_colors
 from ..styles import apply_style
+from ..widgets.rounded_menu import RoundedMenu
 
 _SELECTED_QSS = """
     QWidget#task_group_item {
@@ -464,7 +465,7 @@ class TaskGroupItem(QWidget):
         event.accept()
 
     def _show_context_menu(self, global_pos: QPoint):
-        menu = QMenu(self)
+        menu = RoundedMenu(parent=self)
 
         # 第一组：循环控制
         act_start_loop = QAction(self.tr("开始循环组"), menu)
@@ -492,7 +493,8 @@ class TaskGroupItem(QWidget):
             lambda: self.move_down_requested.emit(self.group_id))
         menu.addAction(act_move_down)
 
-        sort_menu = menu.addMenu(self.tr("组内排序"))
+        sort_menu = RoundedMenu(self.tr("组内排序"), menu)
+        menu.addMenu(sort_menu)
         sort_options = [
             (SORT_MODE_NAME, self.tr("按任务名")),
             (SORT_MODE_CREATED, self.tr("按创建时间")),

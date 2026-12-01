@@ -7,7 +7,7 @@ from unittest.mock import Mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QTableWidget
 
 from src.gui.content.task_settings_tab import TaskSettingsTab
 from src.models.task import TaskConfig, TaskInfo
@@ -33,6 +33,12 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
             machine_name="Test machine",
         )
         settings_tab = TaskSettingsTab("test", controller)
+        settings_tab.show()
+        self.app.processEvents()
+        tables = settings_tab.findChildren(
+            QTableWidget, "precondition_table")
+        self.assertTrue(tables)
+        prerequisite_table = tables[-1]
 
         try:
             self.assertTrue(set_language("en_us"))
@@ -61,6 +67,18 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                 "Registered process modules below. Each can be enabled and "
                 "configured independently.",
             )
+            self.assertEqual(
+                prerequisite_table.horizontalHeaderItem(0).text(),
+                "Module prerequisites:")
+            self.assertEqual(
+                prerequisite_table.horizontalHeaderItem(1).text(),
+                "All matching files processed")
+
+            prerequisite_names = [
+                prerequisite_table.item(row, 0).text()
+                for row in range(prerequisite_table.rowCount())
+            ]
+            self.assertIn("Test Module (Template)", prerequisite_names)
 
             self.app.sendEvent(settings_tab.cleanup_depth_label,
                                QEvent(QEvent.Enter))
@@ -70,6 +88,19 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                 "Must be less than or equal to the file index depth. "
                 "Range: 1 ~ 10.",
             )
+
+            self.assertTrue(set_language("zh_cn"))
+            self.app.processEvents()
+            self.assertEqual(
+                prerequisite_table.horizontalHeaderItem(0).text(),
+                "模块执行前置条件是以下模块 ->")
+            self.assertEqual(
+                prerequisite_table.horizontalHeaderItem(1).text(),
+                "全部匹配文件已处理")
+            self.assertIn(
+                "测试模块 (Template)",
+                [prerequisite_table.item(row, 0).text()
+                 for row in range(prerequisite_table.rowCount())])
         finally:
             set_language(original_language)
             settings_tab.close()

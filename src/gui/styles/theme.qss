@@ -245,7 +245,7 @@ QComboBox::down-arrow {
 
 QComboBox QAbstractItemView {
     background-color: @base@;
-    border: 1px solid @accent@;
+    border: none;
     color: @text@;
     selection-background-color: @selection@;
     selection-color: @selection_text@;
@@ -254,6 +254,8 @@ QComboBox QAbstractItemView {
 
 QComboBox QAbstractItemView::item {
     padding: 6px 12px;
+    margin: 2px 4px;
+    border-radius: 4px;
 }
 
 QComboBox QAbstractItemView::item:hover {
@@ -408,6 +410,10 @@ QGroupBox::title {
     subcontrol-origin: margin;
 }
 
+QGroupBox#module_info_box::title {
+    left: 10px;
+}
+
 /* ========== 标签页 ========== */
 QTabWidget::pane {
     border: 1px solid @border@;
@@ -474,6 +480,11 @@ QSplitter::handle:hover {
     background-color: @scrollbar_hover@;
 }
 
+QSplitter#module_edit_splitter::handle,
+QSplitter#module_edit_splitter::handle:hover {
+    background-color: transparent;
+}
+
 /* ========== 菜单 ========== */
 QMenuBar {
     background-color: @surface@;
@@ -483,7 +494,9 @@ QMenuBar {
 QMenu {
     background-color: @base@;
     border: 1px solid @border@;
+    border-radius: 8px;
     color: @text@;
+    padding: 6px 0px;
 }
 
 QMenu::item:selected {
@@ -493,6 +506,8 @@ QMenu::item:selected {
 
 QMenu::item {
     padding: 6px 20px;
+    margin: 1px 8px;
+    border-radius: 4px;
 }
 
 QMenu::item:disabled {
@@ -840,7 +855,8 @@ QWidget#settings_scroll_content {
 
 /* 模块信息框：全局 QPlainTextEdit 的左右 8px 内边距会被算进 frame，
    把滚动条整体往里挤 8px；这里右内边距归零，让滑槽贴住右侧边框 */
-QPlainTextEdit#module_info_scroll {
+QPlainTextEdit#module_info_scroll,
+QPlainTextEdit#module_description_scroll {
     padding: 4px 0px 4px 8px;
 }
 

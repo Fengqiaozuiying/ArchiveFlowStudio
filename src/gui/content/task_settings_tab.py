@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
 from PySide6.QtCore import Qt, Signal, QTimer, QPoint, QEvent, QSize
 from PySide6.QtGui import QIcon
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
+from ..dialogs.message_dialog import show_question
 from ..widgets.array_editor import PathEdit
 from ..widgets.checkbox import SVGCheckBox
 
@@ -115,8 +116,6 @@ class TaskSettingsTab(QWidget):
         self.machine_label = QLabel(self.tr("机器模板:"))
         self._register_hint(self.machine_label,
                             self.tr("选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。"))
-        toolbar.addWidget(self.machine_label)
-        toolbar.addSpacing(8)
 
         self.machine_combo = NoWheelComboBox()
         self.machine_combo.addItems(self.controller.get_machine_names())
@@ -126,23 +125,25 @@ class TaskSettingsTab(QWidget):
         _polish_combo(self.machine_combo)
         self._register_hint(self.machine_combo,
                             self.tr("选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。"))
-        toolbar.addWidget(self.machine_combo)
-        toolbar.addSpacing(8)
 
         self.load_btn = QPushButton("  " + self.tr("载入"))
         self.load_btn.setIconSize(QSize(18, 18))
         self.load_btn.clicked.connect(self._load_machine_template)
         self._register_hint(self.load_btn,
                             self.tr("从机器模板中载入所有设置（源路径、索引深度、模块配置等）到当前任务。"))
-        toolbar.addWidget(self.load_btn)
-        toolbar.addSpacing(6)
 
         self.save_template_btn = QPushButton("  " + self.tr("保存模板"))
         self.save_template_btn.setIconSize(QSize(18, 18))
         self.save_template_btn.clicked.connect(self._save_machine_template)
         self._register_hint(self.save_template_btn,
                             self.tr("将当前任务的所有设置保存为机器模板，方便下次一键复用。"))
+        toolbar.addWidget(self.load_btn)
+        toolbar.addSpacing(6)
         toolbar.addWidget(self.save_template_btn)
+        toolbar.addSpacing(12)
+        toolbar.addWidget(self.machine_label)
+        toolbar.addSpacing(8)
+        toolbar.addWidget(self.machine_combo)
         toolbar.addStretch()
 
         outer.addLayout(toolbar)
@@ -576,7 +577,7 @@ class TaskSettingsTab(QWidget):
         modules = registry.discover()
         ordered_names = [m.name for m in modules]
         for idx, module in enumerate(modules):
-            group = QGroupBox(self.tr("📦 %1", module.display_name))
+            group = QGroupBox(module.display_name)
             group.setObjectName("module_group")
             layout = QVBoxLayout(group)
             layout.setSpacing(6)
@@ -619,12 +620,8 @@ class TaskSettingsTab(QWidget):
             if prev_modules:
                 table = QTableWidget(len(prev_modules), 4)
                 table.setObjectName("precondition_table")
-                table.setHorizontalHeaderLabels([
-                    self.tr("模块执行前置条件是以下模块 ->"),
-                    self.tr("全部匹配文件已处理"),
-                    self.tr("前置模块无错误"),
-                    self.tr("处理后无文件变动"),
-                ])
+                table.setHorizontalHeaderLabels(
+                    self._precondition_header_labels())
                 table.verticalHeader().setVisible(False)
                 table.setEditTriggers(QTableWidget.NoEditTriggers)
                 table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -633,11 +630,10 @@ class TaskSettingsTab(QWidget):
                 table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
                 table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
                 table.setAlternatingRowColors(False)
+                table.setWordWrap(False)
+                table.setTextElideMode(Qt.ElideRight)
                 table.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
                 table.verticalHeader().setDefaultSectionSize(28)
-                header_height = table.horizontalHeader().height()
-                table.setFixedHeight(header_height + len(prev_modules) * 28 +
-                                     2)
 
                 header = table.horizontalHeader()
                 header.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -647,7 +643,7 @@ class TaskSettingsTab(QWidget):
 
                 table_row_cbs = []
                 for i, pm in enumerate(prev_modules):
-                    name_item = QTableWidgetItem(pm.display_name)
+                    name_item = QTableWidgetItem(self.tr(pm.display_name))
                     name_item.setTextAlignment(Qt.AlignCenter)
                     table.setItem(i, 0, name_item)
 
@@ -680,7 +676,11 @@ class TaskSettingsTab(QWidget):
                     table_row_cbs.append(
                         (pm.name, name_item, [cb_comp, cb_succ, cb_fresh]))
 
-                table.resizeRowsToContents()
+                for row in range(table.rowCount()):
+                    table.setRowHeight(row, 28)
+                table.setFixedHeight(
+                    table.horizontalHeader().height() +
+                    table.rowCount() * 28 + 2 * table.frameWidth())
                 table.setProperty("_module_enabled", "true")
                 self._module_tables[module.name] = table
                 layout.addWidget(table)
@@ -851,6 +851,14 @@ class TaskSettingsTab(QWidget):
             process_layout.addWidget(g)
 
         self._refresh_module_dep_states()
+
+    def _precondition_header_labels(self) -> list[str]:
+        return [
+            self.tr("模块执行前置条件是以下模块 ->"),
+            self.tr("全部匹配文件已处理"),
+            self.tr("前置模块无错误"),
+            self.tr("处理后无文件变动"),
+        ]
 
     def _apply_module_enabled(self, module_name: str, enabled: bool,
                               widgets: list):
@@ -1525,10 +1533,13 @@ class TaskSettingsTab(QWidget):
             QMessageBox.warning(self, self.tr("模板不存在"),
                                 self.tr("未找到机器模板：%1", name))
             return
-        reply = QMessageBox.question(self, self.tr("确认载入"),
-                                     self.tr("载入模板「%1」将覆盖当前设置，是否继续？", name),
-                                     QMessageBox.Yes | QMessageBox.No)
-        if reply != QMessageBox.Yes:
+        should_load = show_question(
+            self.tr("确认载入"),
+            self.tr("载入模板「%1」将覆盖当前设置，是否继续？", name),
+            parent=self,
+            yes_text=self.tr("载入"),
+            no_text=self.tr("取消"))
+        if not should_load:
             return
 
         task = self.controller.get_task(self.task_id)
@@ -1679,10 +1690,13 @@ class TaskSettingsTab(QWidget):
         self._collect_settings(task.config)
         result = self.controller.save_machine_template(name, task.config)
         if result == "exists":
-            reply = QMessageBox.question(self, self.tr("模板已存在"),
-                                         self.tr("模板「%1」已存在，是否覆盖？", name),
-                                         QMessageBox.Yes | QMessageBox.No)
-            if reply == QMessageBox.Yes:
+            should_overwrite = show_question(
+                self.tr("模板已存在"),
+                self.tr("模板「%1」已存在，是否覆盖？", name),
+                parent=self,
+                yes_text=self.tr("覆盖"),
+                no_text=self.tr("取消"))
+            if should_overwrite:
                 result = self.controller.save_machine_template(name,
                                                                task.config,
                                                                overwrite=True)
@@ -1779,7 +1793,9 @@ class TaskSettingsTab(QWidget):
         self.process_group.setTitle(self.tr("处理"))
         self.process_hint_label.setText(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
 
-        for i, module in enumerate(ModuleRegistry().discover()):
+        modules = ModuleRegistry().discover()
+        modules_by_name = {module.name: module for module in modules}
+        for i, module in enumerate(modules):
             if i < len(self.module_groups):
                 self.module_groups[i].setTitle(self.tr(module.display_name))
             if i < self.nav_list.count() - 1:
@@ -1790,6 +1806,15 @@ class TaskSettingsTab(QWidget):
             cb = self.module_enabled.get(module.name)
             if cb:
                 cb.setText(self.tr("启用模块"))
+
+        for module_name, table in self._module_tables.items():
+            table.setHorizontalHeaderLabels(
+                self._precondition_header_labels())
+            for prerequisite_name, name_item, _ in self._module_table_rows.get(
+                    module_name, []):
+                prerequisite = modules_by_name.get(prerequisite_name)
+                if prerequisite:
+                    name_item.setText(self.tr(prerequisite.display_name))
 
         self.end_group.setTitle(self.tr("结束"))
         self.cleanup_check.setText(self.tr("清理空文件夹"))

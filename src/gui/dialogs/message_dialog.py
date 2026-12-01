@@ -38,12 +38,16 @@ class MessageDialog(QDialog):
                  title: str = "",
                  message: str = "",
                  dialog_type: str = TYPE_INFO,
-                 parent=None):
+                 parent=None,
+                 yes_text: str = None,
+                 no_text: str = None):
         super().__init__(parent)
 
         self.title = title
         self.message = message
         self.dialog_type = dialog_type
+        self._yes_text = yes_text
+        self._no_text = no_text
         self._result = False
 
         self._setup_ui()
@@ -246,11 +250,14 @@ class MessageDialog(QDialog):
         # 按钮配置
         if self.dialog_type == self.TYPE_QUESTION:
             self.btn_ok.setVisible(False)
-            self.btn_cancel.setVisible(True)
+            self.btn_cancel.setVisible(False)
             self.btn_yes.setVisible(True)
             self.btn_no.setVisible(True)
+            self.btn_yes.setText(self._yes_text or self.tr("是"))
+            self.btn_no.setText(self._no_text or self.tr("否"))
             self.btn_yes.setObjectName("primary")
-            self.btn_yes.setFocus()
+            self.btn_no.setDefault(True)
+            self.btn_no.setFocus()
         elif self.dialog_type in [self.TYPE_ERROR, self.TYPE_WARNING]:
             self.btn_ok.setObjectName("danger" if self.dialog_type ==
                                       self.TYPE_ERROR else "primary")
@@ -300,8 +307,8 @@ class MessageDialog(QDialog):
     def _retranslate(self):
         self.btn_ok.setText(self.tr("确定"))
         self.btn_cancel.setText(self.tr("取消"))
-        self.btn_yes.setText(self.tr("是"))
-        self.btn_no.setText(self.tr("否"))
+        self.btn_yes.setText(self._yes_text or self.tr("是"))
+        self.btn_no.setText(self._no_text or self.tr("否"))
         self.detail_label.setText(self.tr("详细信息:"))
         self._update_content()
 
@@ -315,7 +322,9 @@ def show_message(title: str,
                  message: str,
                  dialog_type: str = MessageDialog.TYPE_INFO,
                  detail: str = None,
-                 parent=None) -> bool:
+                 parent=None,
+                 yes_text: str = None,
+                 no_text: str = None) -> bool:
     """
     显示消息对话框的便捷函数
     
@@ -329,7 +338,8 @@ def show_message(title: str,
     Returns:
         bool: 用户的选择 (仅对询问类型有效)
     """
-    dialog = MessageDialog(title, message, dialog_type, parent)
+    dialog = MessageDialog(title, message, dialog_type, parent, yes_text,
+                           no_text)
     if detail:
         dialog.set_detail(detail)
     return dialog.exec() == QDialog.Accepted
@@ -357,12 +367,18 @@ def show_error(title: str,
                         parent)
 
 
-def show_question(title: str, message: str, parent=None) -> bool:
+def show_question(title: str,
+                  message: str,
+                  parent=None,
+                  yes_text: str = None,
+                  no_text: str = None) -> bool:
     """显示询问对话框"""
     return show_message(title,
                         message,
                         MessageDialog.TYPE_QUESTION,
-                        parent=parent)
+                        parent=parent,
+                        yes_text=yes_text,
+                        no_text=no_text)
 
 
 def show_success(title: str, message: str, parent=None) -> bool:

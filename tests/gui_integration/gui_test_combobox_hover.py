@@ -3,15 +3,16 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from src.gui.styles import load_style
 from src.gui.widgets.spinbox import NoWheelComboBox
+from src.gui.widgets.rounded_menu import RoundedMenu
 from src.models.settings import ThemeColor, ThemeMode
-from src.utils.theme_palette import palette_for
+from src.utils.theme_palette import current_colors, palette_for
 
 
 class ComboBoxHoverTests(unittest.TestCase):
@@ -48,6 +49,23 @@ class ComboBoxHoverTests(unittest.TestCase):
             app.processEvents()
 
             view = combo.view()
+            popup = view.window()
+            self.assertEqual(popup.objectName(), "combo_popup")
+            self.assertTrue(popup.windowFlags() & Qt.FramelessWindowHint)
+            self.assertTrue(popup.testAttribute(Qt.WA_TranslucentBackground))
+            popup_colors = current_colors()
+            self.assertIn(popup_colors["accent"], popup.styleSheet())
+            self.assertGreater(view.geometry().left(), 0)
+            self.assertGreater(popup.width() - view.geometry().right(), 0)
+            popup_image = popup.grab().toImage()
+            self.assertEqual(
+                view.viewport().grab().toImage().pixelColor(0, 0).name(),
+                popup_colors["base"])
+            for x, y in ((0, 0), (popup_image.width() - 1, 0),
+                         (0, popup_image.height() - 1),
+                         (popup_image.width() - 1,
+                          popup_image.height() - 1)):
+                self.assertEqual(popup_image.pixelColor(x, y).alpha(), 0)
             hovered_index = view.model().index(1, 0)
             row_rect = view.visualRect(hovered_index)
             position = QPoint(view.viewport().width() - 8,
@@ -66,6 +84,32 @@ class ComboBoxHoverTests(unittest.TestCase):
             combo.hide()
             app.processEvents()
             app.setPalette(original_palette)
+            app.setStyleSheet(original_stylesheet)
+            if original_style_name:
+                app.setStyle(original_style_name)
+
+    def test_context_menu_uses_translucent_window(self):
+        app = self.app
+        original_stylesheet = app.styleSheet()
+        original_style_name = app.style().objectName()
+        app.setStyle("Fusion")
+        app.setStyleSheet(load_style("dark", ThemeColor.NONE))
+        menu = RoundedMenu()
+        menu.addAction("Action")
+        try:
+            menu.show()
+            app.processEvents()
+            self.assertTrue(menu.testAttribute(Qt.WA_TranslucentBackground))
+            self.assertGreater(menu.actionGeometry(menu.actions()[0]).top(),
+                               5)
+            menu_image = menu.grab().toImage()
+            for x, y in ((0, 0), (menu_image.width() - 1, 0),
+                         (0, menu_image.height() - 1),
+                         (menu_image.width() - 1,
+                          menu_image.height() - 1)):
+                self.assertEqual(menu_image.pixelColor(x, y).alpha(), 0)
+        finally:
+            menu.close()
             app.setStyleSheet(original_stylesheet)
             if original_style_name:
                 app.setStyle(original_style_name)

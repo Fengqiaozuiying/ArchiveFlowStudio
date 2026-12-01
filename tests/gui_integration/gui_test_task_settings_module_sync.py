@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QTableWidget  # noqa: E402
 
 from src.gui.content.task_settings_tab import TaskSettingsTab  # noqa: E402
 from src.core.core_Modules import ModuleDefinition  # noqa: E402
@@ -69,6 +69,7 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
         self.assertNotIn("old_mod", tab.module_controls)
         self.assertEqual([g.objectName() for g in tab.module_groups],
                          ["module_group"])
+        self.assertEqual(tab.module_groups[0].title(), "new_mod")
         nav = [tab.nav_list.item(i).text()
                for i in range(tab.nav_list.count())]
         self.assertEqual(nav[-1], tab.tr("结束"))
@@ -98,6 +99,34 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
                 return_value=fake):
             tab._sync_module_groups()
         self.assertEqual(tab.module_controls, {})
+
+    def test_template_actions_precede_template_selector(self):
+        tab = self._make_tab()
+        toolbar = tab.layout().itemAt(0).layout()
+
+        self.assertLess(toolbar.indexOf(tab.load_btn),
+                        toolbar.indexOf(tab.machine_label))
+        self.assertLess(toolbar.indexOf(tab.save_template_btn),
+                        toolbar.indexOf(tab.machine_label))
+        self.assertLess(toolbar.indexOf(tab.machine_label),
+                        toolbar.indexOf(tab.machine_combo))
+
+    def test_prerequisite_tables_fit_rows_without_internal_scrolling(self):
+        tab = self._make_tab()
+        tab.show()
+        self.app.processEvents()
+        tables = tab.findChildren(QTableWidget, "precondition_table")
+        self.assertTrue(tables)
+
+        for table in tables:
+            self.assertTrue(
+                all(table.rowHeight(row) == 28
+                    for row in range(table.rowCount())))
+            expected_height = (table.horizontalHeader().height() +
+                               table.rowCount() * 28 +
+                               2 * table.frameWidth())
+            self.assertEqual(table.height(), expected_height)
+            self.assertEqual(table.verticalScrollBar().maximum(), 0)
 
     def test_process_navigation_item_has_icon(self):
         tab = self._make_tab()

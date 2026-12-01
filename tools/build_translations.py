@@ -79,6 +79,28 @@ EN_TRANSLATIONS = {
     "Task '%1': %2",
     "确认退出":
     "Confirm Exit",
+    "退出":
+    "Exit",
+    "立即应用":
+    "Apply now",
+    "下次启动":
+    "Next startup",
+    "强制停止":
+    "Force stop",
+    "移除模块":
+    "Remove module",
+    "保留模块":
+    "Keep module",
+    "永久移除":
+    "Remove permanently",
+    "继续安装":
+    "Continue installation",
+    "卸载":
+    "Uninstall",
+    "覆盖":
+    "Overwrite",
+    "确定要退出 %1 吗？":
+    "Are you sure you want to exit %1?",
     "还有 %1 个任务正在运行，\n关闭窗口不会停止这些任务。\n\n确定要退出吗？":
     "%1 task(s) are still running.\nClosing the window will not stop them.\n\nAre you sure you want to exit?",
     "任务 '%1' 配置无效或无法启动":
@@ -501,6 +523,40 @@ EN_TRANSLATIONS = {
     "Documentation",
     "模块默认配置":
     "Module Default Config",
+    "测试模块 (Template)":
+    "Test Module (Template)",
+    "图片压缩模块":
+    "Image Compression Module",
+    "通用设置":
+    "General Settings",
+    "推送间隔(S)":
+    "Tick Interval (s)",
+    "强制结果":
+    "Force Result",
+    "阶段设置":
+    "Phase Settings",
+    "P1检测时长(S)":
+    "P1 Detection Duration (s)",
+    "P2扫描条目上限":
+    "P2 Scan Item Limit",
+    "P3处理时长(S)":
+    "P3 Processing Duration (s)",
+    "模拟错误数量":
+    "Simulated Error Count",
+    "全局时阈(S)":
+    "Global Time Threshold (s)",
+    "标记位置深度":
+    "Marker Depth",
+    "任务配置列表":
+    "Task Configuration List",
+    "任务名称":
+    "Task Name",
+    "目标格式":
+    "Output Format",
+    "文件时长阈值(S)":
+    "File Age Threshold (s)",
+    "正则匹配数组":
+    "Regular Expression Patterns",
     "以下为已加载模块的默认配置，新建任务时会自动加载这些值。修改后点击保存生效。":
     "Default configurations for loaded modules below. These values are auto-loaded when creating new tasks. Click Save to apply changes.",
     "保存默认配置":
@@ -515,14 +571,14 @@ EN_TRANSLATIONS = {
     "Install Module",
     "卸载模块":
     "Uninstall Module",
-    "所有模块":
-    "All Modules",
+    "已安装模块":
+    "Installed Modules",
     "模块信息":
     "Module Info",
-    "已加载（执行顺序）":
-    "Loaded (execution order)",
-    "选中左侧的模块查看详情":
-    "Select a module on the left to view details",
+    "已加载模块（执行顺序）":
+    "Loaded Modules (execution order)",
+    "请选择已安装模块或已加载模块查看详情":
+    "Select a module from either list to view its details",
     "名称: %1":
     "Name: %1",
     "显示名: %1":
@@ -637,6 +693,8 @@ EN_TRANSLATIONS = {
     "Uninstall failed.",
     "以下显示当前已启用的模块，编辑/管理请切换到「编辑模块」页。":
     "Enabled modules are shown below. Switch to the \"Edit Modules\" page to manage them.",
+    "管理模块的启用状态与执行顺序，也可安装或卸载自定义模块。":
+    "Manage enabled modules and their execution order, and install or uninstall custom modules.",
     "暂无可显示的模块，请在「编辑模块」页添加。":
     "No modules to display. Please add modules on the \"Edit Modules\" page.",
     "设置: %1":
@@ -1173,6 +1231,8 @@ EN_TRANSLATIONS = {
     "By Creation Time",
     "按状态":
     "By Status",
+    "按任务组":
+    "By Task Group",
     "组内创建任务":
     "New Task in Group",
     "在下方创建新组":
@@ -1227,6 +1287,29 @@ MANUAL_TRANSLATION_SOURCES = {
         "模块导入失败: %1",
         "模块 %1 安装成功。",
         "模块 %1 安装成功。已安装依赖：%2 个，跳过：%3 个。",
+    ),
+    "ModuleDefaultsPage": (
+        "测试模块 (Template)",
+        "图片压缩模块",
+        "通用设置",
+        "推送间隔(S)",
+        "强制结果",
+        "阶段设置",
+        "P1检测时长(S)",
+        "P2扫描条目上限",
+        "P3处理时长(S)",
+        "模拟错误数量",
+        "全局时阈(S)",
+        "标记位置深度",
+        "任务配置列表",
+        "任务名称",
+        "目标格式",
+        "文件时长阈值(S)",
+        "正则匹配数组",
+    ),
+    "TaskSettingsTab": (
+        "测试模块 (Template)",
+        "图片压缩模块",
     ),
 }
 

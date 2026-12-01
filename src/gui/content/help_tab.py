@@ -17,6 +17,8 @@ from ...utils.path_utils import get_icons_dir
 from ...gui.theme import get_theme_manager
 from ...models.settings import ThemeMode
 from ...utils.theme_palette import current_colors
+from .page_title import (PAGE_TITLE_HINT_SPACING, PAGE_TITLE_MARGINS,
+                         PageHeader, apply_page_title)
 
 _LOGO_SCALE = 0.75
 _LOGO_OPACITY = 0.10
@@ -101,11 +103,12 @@ class HelpTab(QWidget):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout.setContentsMargins(*PAGE_TITLE_MARGINS)
+        layout.setSpacing(PAGE_TITLE_HINT_SPACING)
 
-        self._header = QLabel(self.tr("操作文档"))
-        layout.addWidget(self._header)
+        self._page_header = PageHeader(self.tr("操作文档"))
+        self._header = self._page_header.title_label
+        layout.addWidget(self._page_header)
 
         self._browser = QTextBrowser()
         self._browser.setObjectName("help_browser")
@@ -116,22 +119,14 @@ class HelpTab(QWidget):
 
     def _apply_theme_style(self):
         s = _current_color_scheme()
-        self._header.setStyleSheet(f"""
-            QLabel {{
-                font-size: 24px;
-                font-weight: bold;
-                color: {s['header']};
-                background: transparent;
-                padding: 32px 48px 16px 48px;
-            }}
-        """)
+        apply_page_title(self._header, s["header"])
         self._browser.setStyleSheet(f"""
             QTextBrowser {{
                 border: none;
                 background: transparent;
                 font-size: 14px;
                 color: {s['browser_text']};
-                padding: 0px 48px 48px 48px;
+                padding: 0px 0px 48px 0px;
             }}
         """)
         self._retranslate_content()

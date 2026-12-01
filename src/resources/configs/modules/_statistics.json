@@ -2,22 +2,22 @@
   {
     "module_name": "Test_Module",
     "display_name": "测试模块 (Template)",
-    "success_count": 337,
+    "success_count": 365,
     "failed_count": 0,
     "skipped_count": 0,
-    "aborted_count": 27,
-    "run_count": 44,
-    "last_run_time": "2026-12-01T13:18:54"
+    "aborted_count": 31,
+    "run_count": 49,
+    "last_run_time": "2026-12-01T17:37:28"
   },
   {
     "module_name": "File_Handler",
     "display_name": "文件处理模块",
-    "success_count": 338,
+    "success_count": 366,
     "failed_count": 0,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 45,
-    "last_run_time": "2026-12-01T13:18:54"
+    "run_count": 50,
+    "last_run_time": "2026-12-01T17:37:28"
   },
   {
     "module_name": "File_Archiver",
@@ -32,11 +32,11 @@
   {
     "module_name": "Image_Compressor",
     "display_name": "图片压缩模块",
-    "success_count": 5,
+    "success_count": 6,
     "failed_count": 0,
     "skipped_count": 0,
     "aborted_count": 0,
-    "run_count": 5,
-    "last_run_time": "2026-11-30T21:50:21"
+    "run_count": 6,
+    "last_run_time": "2026-12-01T17:37:08"
   }
 ]
