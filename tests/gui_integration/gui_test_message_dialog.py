@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QPushButton
 
 from src.gui.dialogs.message_dialog import MessageDialog, show_question
 from src.gui.system_tray import SystemTrayIcon
+from src.utils.theme_palette import current_colors
 
 
 class MessageDialogTests(unittest.TestCase):
@@ -50,7 +51,7 @@ class MessageDialogTests(unittest.TestCase):
                           yes_text="立即应用",
                           no_text="下次启动"))
 
-    def test_dialog_types_render_svg_icons(self):
+    def test_dialog_types_share_dialog_size_and_render_large_icons(self):
         dialog_types = (
             MessageDialog.TYPE_INFO,
             MessageDialog.TYPE_WARNING,
@@ -58,14 +59,42 @@ class MessageDialogTests(unittest.TestCase):
             MessageDialog.TYPE_QUESTION,
             MessageDialog.TYPE_SUCCESS,
         )
+        dialog_sizes = []
 
         for dialog_type in dialog_types:
             with self.subTest(dialog_type=dialog_type):
-                dialog = MessageDialog(dialog_type=dialog_type)
-                self.assertIsInstance(dialog.icon_label.pixmap(), QPixmap)
-                self.assertFalse(dialog.icon_label.pixmap().isNull())
+                dialog = MessageDialog("Title", "Message", dialog_type)
+                pixmap = dialog.icon_label.pixmap()
+                self.assertIsInstance(pixmap, QPixmap)
+                self.assertEqual(pixmap.size().width(), 96)
+                self.assertEqual(pixmap.size().height(), 96)
+                self.assertEqual(dialog.icon_label.size().width(), 104)
+                self.assertEqual(dialog.icon_divider.width(), 1)
+                self.assertEqual(dialog.icon_divider.height(), 96)
+                self.assertIn("@accent@",
+                              dialog.icon_divider._theme_qss_template)
+                self.assertEqual(dialog.minimumWidth(), dialog.maximumWidth())
+                self.assertEqual(dialog.minimumHeight(), 200)
                 self.assertFalse(dialog.icon_label.text())
+                self.assertIn("color: @accent@;",
+                              dialog.title_label._theme_qss_template)
+                self.assertIn("font-weight: bold;",
+                              dialog.title_label._theme_qss_template)
+                dialog.adjustSize()
+                dialog_sizes.append(dialog.size())
                 dialog.close()
+
+        self.assertTrue(all(size == dialog_sizes[0]
+                            for size in dialog_sizes[1:]))
+
+    def test_question_icon_stroke_uses_theme_accent(self):
+        with patch("src.gui.dialogs.message_dialog.get_icon_loader") as loader:
+            loader.return_value.get_colored_icon.return_value = QIcon()
+            dialog = MessageDialog(dialog_type=MessageDialog.TYPE_QUESTION)
+
+        loader.return_value.get_colored_icon.assert_called_once_with(
+            "dialogs/question.svg", current_colors()["accent"], 96)
+        dialog.close()
 
     def test_tray_exit_always_requests_confirmation_without_active_tasks(self):
         tray = SystemTrayIcon(QIcon())

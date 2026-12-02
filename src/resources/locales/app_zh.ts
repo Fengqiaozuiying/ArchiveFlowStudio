@@ -376,60 +376,60 @@
 <context>
     <name>MessageDialog</name>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="109" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="312" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="119" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="322" />
         <source>详细信息:</source>
         <translation>详细信息:</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="143" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="308" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="153" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="318" />
         <source>确定</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="148" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="309" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="158" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="319" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="154" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="256" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="310" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="164" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="266" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="320" />
         <source>是</source>
         <translation>是</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="160" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="257" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="311" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="170" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="267" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="321" />
         <source>否</source>
         <translation>否</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="238" />
-        <location filename="../../gui/dialogs/message_dialog.py" line="245" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="248" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="255" />
         <source>提示</source>
         <translation>提示</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="239" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="249" />
         <source>警告</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="240" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="250" />
         <source>错误</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="241" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="251" />
         <source>询问</source>
         <translation>询问</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/message_dialog.py" line="242" />
+        <location filename="../../gui/dialogs/message_dialog.py" line="252" />
         <source>成功</source>
         <translation>成功</translation>
     </message>
@@ -1061,42 +1061,42 @@
 <context>
     <name>PasswordDialog</name>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="20" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="24" />
         <source>身份验证</source>
         <translation>身份验证</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="32" />
-        <source>🔒 密码管控已启用</source>
-        <translation>🔒 密码管控已启用</translation>
+        <location filename="../../gui/dialogs/password_dialog.py" line="42" />
+        <source>密码管控已启用</source>
+        <translation>密码管控已启用</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="36" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="52" />
         <source>启用密码管控，密码请询问管理员。</source>
         <translation>启用密码管控，密码请询问管理员。</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="48" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="86" />
         <source>请输入密码</source>
         <translation>请输入密码</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="56" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="94" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="61" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="99" />
         <source>确认</source>
         <translation>确认</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="77" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="115" />
         <source>密码错误</source>
         <translation>密码错误</translation>
     </message>
     <message>
-        <location filename="../../gui/dialogs/password_dialog.py" line="77" />
+        <location filename="../../gui/dialogs/password_dialog.py" line="115" />
         <source>密码不正确，请重新输入。</source>
         <translation>密码不正确，请重新输入。</translation>
     </message>
@@ -1106,25 +1106,25 @@
     <message>
         <location filename="../../gui/content/settings_tab.py" line="93" />
         <location filename="../../gui/content/settings_tab.py" line="165" />
-        <location filename="../../gui/content/settings_tab.py" line="901" />
+        <location filename="../../gui/content/settings_tab.py" line="903" />
         <source>将鼠标悬停在设置项上方以获取提示</source>
         <translation>将鼠标悬停在设置项上方以获取提示</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="182" />
-        <location filename="../../gui/content/settings_tab.py" line="902" />
+        <location filename="../../gui/content/settings_tab.py" line="904" />
         <source>保存设置</source>
         <translation>保存设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="202" />
-        <location filename="../../gui/content/settings_tab.py" line="905" />
+        <location filename="../../gui/content/settings_tab.py" line="907" />
         <source>主题设置</source>
         <translation>主题设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="209" />
-        <location filename="../../gui/content/settings_tab.py" line="906" />
+        <location filename="../../gui/content/settings_tab.py" line="908" />
         <source>主题模式:</source>
         <translation>主题模式:</translation>
     </message>
@@ -1136,7 +1136,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="223" />
-        <location filename="../../gui/content/settings_tab.py" line="907" />
+        <location filename="../../gui/content/settings_tab.py" line="909" />
         <source>主题颜色:</source>
         <translation>主题颜色:</translation>
     </message>
@@ -1148,7 +1148,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="237" />
-        <location filename="../../gui/content/settings_tab.py" line="912" />
+        <location filename="../../gui/content/settings_tab.py" line="914" />
         <source>侧边栏显示 GIF Logo</source>
         <translation>侧边栏显示 GIF Logo</translation>
     </message>
@@ -1224,14 +1224,14 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="290" />
-        <location filename="../../gui/content/settings_tab.py" line="914" />
-        <location filename="../../gui/content/settings_tab.py" line="953" />
+        <location filename="../../gui/content/settings_tab.py" line="916" />
+        <location filename="../../gui/content/settings_tab.py" line="955" />
         <source>启动设置</source>
         <translation>启动设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="297" />
-        <location filename="../../gui/content/settings_tab.py" line="915" />
+        <location filename="../../gui/content/settings_tab.py" line="917" />
         <source>打开软件时进入:</source>
         <translation>打开软件时进入:</translation>
     </message>
@@ -1243,56 +1243,56 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="305" />
-        <location filename="../../gui/content/settings_tab.py" line="916" />
+        <location filename="../../gui/content/settings_tab.py" line="918" />
         <source>上次打开的页面</source>
         <translation>上次打开的页面</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="306" />
-        <location filename="../../gui/content/settings_tab.py" line="917" />
+        <location filename="../../gui/content/settings_tab.py" line="919" />
         <source>主页 - 总览</source>
         <translation>主页 - 总览</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="307" />
-        <location filename="../../gui/content/settings_tab.py" line="918" />
+        <location filename="../../gui/content/settings_tab.py" line="920" />
         <source>主页 - 统计</source>
         <translation>主页 - 统计</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="308" />
-        <location filename="../../gui/content/settings_tab.py" line="919" />
+        <location filename="../../gui/content/settings_tab.py" line="921" />
         <source>信息 - 关于</source>
         <translation>信息 - 关于</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="309" />
-        <location filename="../../gui/content/settings_tab.py" line="920" />
+        <location filename="../../gui/content/settings_tab.py" line="922" />
         <source>信息 - 帮助</source>
         <translation>信息 - 帮助</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="310" />
-        <location filename="../../gui/content/settings_tab.py" line="921" />
+        <location filename="../../gui/content/settings_tab.py" line="923" />
         <source>任务界面</source>
         <translation>任务界面</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="311" />
-        <location filename="../../gui/content/settings_tab.py" line="922" />
+        <location filename="../../gui/content/settings_tab.py" line="924" />
         <source>模组界面</source>
         <translation>模组界面</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="312" />
-        <location filename="../../gui/content/settings_tab.py" line="923" />
+        <location filename="../../gui/content/settings_tab.py" line="925" />
         <source>设置界面</source>
         <translation>设置界面</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="319" />
-        <location filename="../../gui/content/settings_tab.py" line="924" />
-        <location filename="../../gui/content/settings_tab.py" line="954" />
+        <location filename="../../gui/content/settings_tab.py" line="926" />
+        <location filename="../../gui/content/settings_tab.py" line="956" />
         <source>关闭按钮最小化到系统托盘</source>
         <translation>关闭按钮最小化到系统托盘</translation>
     </message>
@@ -1303,7 +1303,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="326" />
-        <location filename="../../gui/content/settings_tab.py" line="955" />
+        <location filename="../../gui/content/settings_tab.py" line="957" />
         <source>打开软件后最小化到系统托盘</source>
         <translation>打开软件后最小化到系统托盘</translation>
     </message>
@@ -1314,7 +1314,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="333" />
-        <location filename="../../gui/content/settings_tab.py" line="956" />
+        <location filename="../../gui/content/settings_tab.py" line="958" />
         <source>打开软件后自动打开悬浮窗口</source>
         <translation>打开软件后自动打开悬浮窗口</translation>
     </message>
@@ -1325,7 +1325,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="339" />
-        <location filename="../../gui/content/settings_tab.py" line="957" />
+        <location filename="../../gui/content/settings_tab.py" line="959" />
         <source>开机自动启动软件</source>
         <translation>开机自动启动软件</translation>
     </message>
@@ -1336,13 +1336,13 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="349" />
-        <location filename="../../gui/content/settings_tab.py" line="926" />
+        <location filename="../../gui/content/settings_tab.py" line="928" />
         <source>语言设置</source>
         <translation>语言设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="356" />
-        <location filename="../../gui/content/settings_tab.py" line="927" />
+        <location filename="../../gui/content/settings_tab.py" line="929" />
         <source>界面语言:</source>
         <translation>界面语言:</translation>
     </message>
@@ -1354,25 +1354,25 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="363" />
-        <location filename="../../gui/content/settings_tab.py" line="928" />
+        <location filename="../../gui/content/settings_tab.py" line="930" />
         <source>中文 (zh_cn)</source>
         <translation>中文 (zh_cn)</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="364" />
-        <location filename="../../gui/content/settings_tab.py" line="929" />
+        <location filename="../../gui/content/settings_tab.py" line="931" />
         <source>English (en_us)</source>
         <translation>English (en_us)</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="373" />
-        <location filename="../../gui/content/settings_tab.py" line="931" />
+        <location filename="../../gui/content/settings_tab.py" line="933" />
         <source>全局定时设置</source>
         <translation>全局定时设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="403" />
-        <location filename="../../gui/content/settings_tab.py" line="937" />
+        <location filename="../../gui/content/settings_tab.py" line="939" />
         <source>同时运行的任务数量:</source>
         <translation>同时运行的任务数量:</translation>
     </message>
@@ -1384,7 +1384,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="416" />
-        <location filename="../../gui/content/settings_tab.py" line="938" />
+        <location filename="../../gui/content/settings_tab.py" line="940" />
         <source>已完成任务保留上限:</source>
         <translation>已完成任务保留上限:</translation>
     </message>
@@ -1396,7 +1396,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="431" />
-        <location filename="../../gui/content/settings_tab.py" line="941" />
+        <location filename="../../gui/content/settings_tab.py" line="943" />
         <source>完成记录保留数量:</source>
         <translation>完成记录保留数量:</translation>
     </message>
@@ -1408,7 +1408,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="441" />
-        <location filename="../../gui/content/settings_tab.py" line="943" />
+        <location filename="../../gui/content/settings_tab.py" line="945" />
         <source>0 = 不保存</source>
         <translation>0 = 不保存</translation>
     </message>
@@ -1420,7 +1420,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="502" />
-        <location filename="../../gui/content/settings_tab.py" line="962" />
+        <location filename="../../gui/content/settings_tab.py" line="964" />
         <source>总览任务排序:</source>
         <translation>总览任务排序:</translation>
     </message>
@@ -1432,7 +1432,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="514" />
-        <location filename="../../gui/content/settings_tab.py" line="936" />
+        <location filename="../../gui/content/settings_tab.py" line="938" />
         <source>串行扫描任务文件夹</source>
         <translation>串行扫描任务文件夹</translation>
     </message>
@@ -1448,13 +1448,13 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="529" />
-        <location filename="../../gui/content/settings_tab.py" line="946" />
+        <location filename="../../gui/content/settings_tab.py" line="948" />
         <source>高级设置</source>
         <translation>高级设置</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="380" />
-        <location filename="../../gui/content/settings_tab.py" line="932" />
+        <location filename="../../gui/content/settings_tab.py" line="934" />
         <source>全局定时时间 (秒):</source>
         <translation>全局定时时间 (秒):</translation>
     </message>
@@ -1466,32 +1466,32 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="396" />
-        <location filename="../../gui/content/settings_tab.py" line="935" />
-        <location filename="../../gui/content/settings_tab.py" line="959" />
+        <location filename="../../gui/content/settings_tab.py" line="937" />
+        <location filename="../../gui/content/settings_tab.py" line="961" />
         <source>任务管理</source>
         <translation>任务管理</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="424" />
-        <location filename="../../gui/content/settings_tab.py" line="939" />
+        <location filename="../../gui/content/settings_tab.py" line="941" />
         <source>0 = 不限制</source>
         <translation>0 = 不限制</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="447" />
-        <location filename="../../gui/content/settings_tab.py" line="944" />
+        <location filename="../../gui/content/settings_tab.py" line="946" />
         <source>运行日志最大行数:</source>
         <translation>运行日志最大行数:</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="158" />
-        <location filename="../../gui/content/settings_tab.py" line="903" />
+        <location filename="../../gui/content/settings_tab.py" line="905" />
         <source>提示</source>
         <translation>提示</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="461" />
-        <location filename="../../gui/content/settings_tab.py" line="960" />
+        <location filename="../../gui/content/settings_tab.py" line="962" />
         <source>日志保存目录:</source>
         <translation>日志保存目录:</translation>
     </message>
@@ -1505,7 +1505,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="470" />
-        <location filename="../../gui/content/settings_tab.py" line="961" />
+        <location filename="../../gui/content/settings_tab.py" line="963" />
         <source>默认（软件同目录 Logs/）</source>
         <translation>默认（软件同目录 Logs/）</translation>
     </message>
@@ -1516,7 +1516,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="536" />
-        <location filename="../../gui/content/settings_tab.py" line="947" />
+        <location filename="../../gui/content/settings_tab.py" line="949" />
         <source>启用 Debug 模式 (记录用户操作到日志)</source>
         <translation>启用 Debug 模式 (记录用户操作到日志)</translation>
     </message>
@@ -1531,7 +1531,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="544" />
-        <location filename="../../gui/content/settings_tab.py" line="948" />
+        <location filename="../../gui/content/settings_tab.py" line="950" />
         <source>启用密码管控 (所有保存操作需输入密码)</source>
         <translation>启用密码管控 (所有保存操作需输入密码)</translation>
     </message>
@@ -1546,7 +1546,7 @@
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="554" />
-        <location filename="../../gui/content/settings_tab.py" line="951" />
+        <location filename="../../gui/content/settings_tab.py" line="953" />
         <source>💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。</source>
         <translation>💡 开启后立即生效，关闭后也立即停止记录。日志保存到程序 Logs 目录下的主日志文件中，标记为 [OP] 前缀。</translation>
     </message>
@@ -1582,30 +1582,30 @@
         <translation>下次启动</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="817" />
+        <location filename="../../gui/content/settings_tab.py" line="816" />
         <location filename="../../gui/content/settings_tab.py" line="821" />
         <source>成功</source>
         <translation>成功</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="818" />
+        <location filename="../../gui/content/settings_tab.py" line="817" />
         <source>设置已保存
 主题将在下次启动时生效</source>
         <translation>设置已保存
 主题将在下次启动时生效</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="821" />
+        <location filename="../../gui/content/settings_tab.py" line="822" />
         <source>设置已保存</source>
         <translation>设置已保存</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="824" />
+        <location filename="../../gui/content/settings_tab.py" line="826" />
         <source>错误</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="825" />
+        <location filename="../../gui/content/settings_tab.py" line="827" />
         <source>保存失败: %1</source>
         <translation>保存失败: %1</translation>
     </message>

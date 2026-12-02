@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt, Signal, QEvent, QSize, QPoint
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 
 from ..widgets.spinbox import NoWheelSpinBox, NoWheelComboBox
-from ..dialogs.message_dialog import show_question
+from ..dialogs.message_dialog import show_question, show_success
 from ..widgets.checkbox import SVGCheckBox
 from ...models.settings import (GlobalSettings, ThemeColor, ThemeMode,
                                 Language, StartupPage, OverviewSortMode)
@@ -812,13 +812,15 @@ class SettingsTab(QWidget):
             self.settings_changed.emit()
 
             if apply_later:
-                QMessageBox.information(
-                    self,
+                show_success(
                     self.tr("成功"),
                     self.tr("设置已保存\n主题将在下次启动时生效"),
+                    parent=self,
                 )
             else:
-                QMessageBox.information(self, self.tr("成功"), self.tr("设置已保存"))
+                show_success(self.tr("成功"),
+                             self.tr("设置已保存"),
+                             parent=self)
 
         except Exception as e:
             QMessageBox.critical(self, self.tr("错误"),

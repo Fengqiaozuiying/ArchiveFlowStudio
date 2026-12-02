@@ -515,8 +515,6 @@ EN_TRANSLATIONS = {
     "Name:",
     "循环时间:":
     "Loop interval:",
-    "📦 %1":
-    "📦 %1",
     '暂无任务\n\n请点击侧边栏顶部的"＋"按钮添加任务':
     "No tasks yet.\n\nClick the \"+\" button at the top of the sidebar to add a task",
     "操作文档":
@@ -759,8 +757,6 @@ EN_TRANSLATIONS = {
     "Automatically deletes the oldest entries when the log exceeds max lines to prevent unbounded growth. Range: 50 ~ 50000 lines.",
     "此时间作为全局默认值，每个任务可在自身设置中勾选\"使用全局设置\"来引用此处的时间。范围 60 ~ 86400 秒。":
     "This is the global default. Each task can check \"Use global settings\" in its own settings to reference this value. Range: 60 ~ 86400 seconds.",
-    "超过此上限时自动清理最早的已完成任务；单个任务的文件夹列表也会在每次运行开始时裁剪到此上限。0 表示不限制。":
-    "Auto-clean oldest completed tasks beyond this limit; each task's folder list is also trimmed to this limit at each run start. 0 means unlimited.",
     "统计":
     "Statistics",
     "启动页":
@@ -911,8 +907,6 @@ EN_TRANSLATIONS = {
     "Failed to load completed records: %1",
     "完成记录保存失败: %1":
     "Failed to save completed records: %1",
-    "模块总计 %1：完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。":
-    "Modules total: %1; completed %2, failed %3, skipped %4, aborted %5, waiting %6.",
     "本批次：文件夹 %1 个；模块完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。":
     "This batch: %1 folders; modules completed %2, failed %3, skipped %4, aborted %5, waiting %6.",
     "运行日志":
@@ -1145,8 +1139,8 @@ EN_TRANSLATIONS = {
     "Authentication required to uninstall module.",
     "身份验证":
     "Authentication",
-    "🔒 密码管控已启用":
-    "🔒 Password protection enabled",
+    "密码管控已启用":
+    "Password protection enabled",
     "启用密码管控，密码请询问管理员。":
     "Password protection is enabled. Ask your administrator for the password.",
     "请输入密码":

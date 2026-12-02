@@ -59,8 +59,8 @@ class MessageDialog(QDialog):
 
     def _setup_ui(self):
         """设置UI"""
-        self.setMinimumWidth(400)
-        self.setMaximumWidth(550)
+        self.setFixedWidth(520)
+        self.setMinimumHeight(200)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
@@ -72,9 +72,19 @@ class MessageDialog(QDialog):
 
         # 图标
         self.icon_label = QLabel()
-        self.icon_label.setFixedSize(40, 40)
+        self.icon_label.setFixedSize(104, 104)
         self.icon_label.setAlignment(Qt.AlignCenter)
         content_layout.addWidget(self.icon_label)
+
+        self.icon_divider = QFrame()
+        self.icon_divider.setFixedSize(1, 96)
+        apply_style(self.icon_divider, """
+            QFrame {
+                background-color: @accent@;
+                border: none;
+            }
+        """)
+        content_layout.addWidget(self.icon_divider)
 
         # 文本区域
         text_layout = QVBoxLayout()
@@ -85,7 +95,7 @@ class MessageDialog(QDialog):
             QLabel {
                 font-size: 15px;
                 font-weight: bold;
-                color: @text@;
+                color: @accent@;
             }
         """)
         text_layout.addWidget(self.title_label)
@@ -221,14 +231,14 @@ class MessageDialog(QDialog):
             self.TYPE_INFO: colors["accent"],
             self.TYPE_WARNING: colors["status_warning"],
             self.TYPE_ERROR: colors["status_error"],
-            self.TYPE_QUESTION: colors["status_question"],
+            self.TYPE_QUESTION: colors["accent"],
             self.TYPE_SUCCESS: colors["status_success"]
         }
 
         icon_path = icons.get(self.dialog_type, icons[self.TYPE_INFO])
         icon_color = type_colors.get(self.dialog_type, colors["accent"])
-        icon = get_icon_loader().get_colored_icon(icon_path, icon_color, 32)
-        self.icon_label.setPixmap(icon.pixmap(32, 32))
+        icon = get_icon_loader().get_colored_icon(icon_path, icon_color, 96)
+        self.icon_label.setPixmap(icon.pixmap(96, 96))
 
         # 标题
         if self.title:

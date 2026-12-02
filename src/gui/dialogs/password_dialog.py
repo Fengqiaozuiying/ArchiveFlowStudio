@@ -5,9 +5,13 @@
 """
 
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QHBoxLayout, QMessageBox)
+                               QPushButton, QHBoxLayout, QMessageBox, QFrame)
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
+
+from ..styles import apply_style
+from ...utils.icon_loader import get_icon_loader
+from ...utils.theme_palette import current_colors
 
 HARDCODED_PASSWORD = "Athlone0216"
 
@@ -19,7 +23,7 @@ class PasswordDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(self.tr("身份验证"))
         self.setModal(True)
-        self.setMinimumWidth(360)
+        self.setFixedWidth(520)
         self.setWindowFlags(self.windowFlags()
                             & ~Qt.WindowContextHelpButtonHint)
 
@@ -29,19 +33,53 @@ class PasswordDialog(QDialog):
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(12)
 
-        title = QLabel(self.tr("🔒 密码管控已启用"))
-        title.setStyleSheet("font-size: 15px; font-weight: bold;")
-        layout.addWidget(title)
+        self.header_layout = QHBoxLayout()
+        self.header_layout.setSpacing(15)
+
+        text_layout = QVBoxLayout()
+        text_layout.setSpacing(6)
+
+        self.title_label = QLabel(self.tr("密码管控已启用"))
+        apply_style(self.title_label, """
+            QLabel {
+                font-size: 15px;
+                font-weight: bold;
+                color: @accent@;
+            }
+        """)
+        text_layout.addWidget(self.title_label)
 
         tip = QLabel(self.tr("启用密码管控，密码请询问管理员。"))
         tip.setStyleSheet("font-size: 12px;")
         tip.setWordWrap(True)
-        layout.addWidget(tip)
+        text_layout.addWidget(tip)
 
         if purpose_text:
             purpose = QLabel(purpose_text)
             purpose.setWordWrap(True)
-            layout.addWidget(purpose)
+            text_layout.addWidget(purpose)
+
+        self.lock_icon_label = QLabel()
+        self.lock_icon_label.setFixedSize(104, 104)
+        self.lock_icon_label.setAlignment(Qt.AlignCenter)
+        lock_icon = get_icon_loader().get_colored_icon(
+            "dialogs/lock.svg", current_colors()["accent"], 96)
+        self.lock_icon_label.setPixmap(lock_icon.pixmap(96, 96))
+        self.header_layout.addWidget(self.lock_icon_label, 0, Qt.AlignVCenter)
+
+        self.lock_icon_divider = QFrame()
+        self.lock_icon_divider.setFixedSize(1, 96)
+        apply_style(self.lock_icon_divider, """
+            QFrame {
+                background-color: @accent@;
+                border: none;
+            }
+        """)
+        self.header_layout.addWidget(self.lock_icon_divider, 0, Qt.AlignVCenter)
+
+        self.header_layout.addLayout(text_layout, 1)
+
+        layout.addLayout(self.header_layout)
 
         self.pwd_edit = QLineEdit()
         self.pwd_edit.setEchoMode(QLineEdit.Password)
