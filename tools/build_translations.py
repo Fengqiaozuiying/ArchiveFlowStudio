@@ -61,6 +61,10 @@ EN_TRANSLATIONS = {
     "Maximum folders to scan:",
     "(超过上限时提前结束扫描)":
     "(Stop scanning when the limit is exceeded)",
+    "扫描时排除空文件夹":
+    "Exclude empty folders while scanning",
+    "启用后，扫描时跳过不包含任何文件或子文件夹的目录。":
+    "When enabled, folders with no files or subfolders are skipped during scanning.",
     "请保存当前任务后继续":
     "Please save the current task first",
     "就绪":
@@ -73,6 +77,28 @@ EN_TRANSLATIONS = {
     "Running",
     "已完成":
     "Completed",
+    "未知原因":
+    "Unknown reason",
+    "执行失败：%1":
+    "Execution failed: %1",
+    "前置不满足！":
+    "Prerequisite not met!",
+    "此次跳过：%1":
+    "Skipped this time: %1",
+    "前置失败跳过：%1":
+    "Skipped because a prerequisite failed: %1",
+    "前置失败跳过":
+    "Skipped because a prerequisite failed",
+    "执行被中止":
+    "Execution aborted",
+    "中止后跳过：%1":
+    "Skipped after interruption: %1",
+    "中止后跳过":
+    "Skipped after interruption",
+    "，耗时%1min%2s":
+    ", took %1 min %2 s",
+    "，耗时%1s":
+    ", took %1 s",
     "失败":
     "Failed",
     "任务 '%1': %2":

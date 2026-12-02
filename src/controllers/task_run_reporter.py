@@ -36,6 +36,7 @@ class TaskRunReporter(QObject):
                  parent: Optional[QObject] = None):
         super().__init__(parent)
         self.tasks = tasks
+        self._preflight_logs: Dict[str, List[str]] = {}
         self._folder_indexes: Dict[str, Dict[int, int]] = {}
         self._folder_index_generations: Dict[str, tuple[object, int, object]] = {}
         self._pending_task_updates: Dict[str, Dict[str, Any]] = {}
@@ -103,6 +104,20 @@ class TaskRunReporter(QObject):
     def _on_log_received(self, task_id: str, message: str):
         if task_id in self.tasks:
             self.task_log_received.emit(task_id, message)
+
+    def report_task_log(self, task_id: str, message: str):
+        """Publish a controller-side message to the task's live run log."""
+        if task_id not in self.tasks:
+            return
+        self._preflight_logs.setdefault(task_id, []).append(message)
+        self._preflight_logs[task_id] = self._preflight_logs[task_id][-50:]
+        self._on_log_received(task_id, message)
+
+    def preflight_logs(self, task_id: str) -> List[str]:
+        return list(self._preflight_logs.get(task_id, []))
+
+    def clear_preflight_logs(self, task_id: str):
+        self._preflight_logs.pop(task_id, None)
 
     def _on_module_progress(self, task_id: str, info: dict):
         task = self.tasks.get(task_id)

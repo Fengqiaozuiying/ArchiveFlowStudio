@@ -127,6 +127,33 @@ class ModuleEditLayoutTests(unittest.TestCase):
                           page._info_separator.styleSheet())
         self.assertEqual(page._info_separator.width(), 1)
 
+    def test_module_install_success_uses_standard_success_dialog(self):
+        module = SimpleNamespace(name="sample", display_name="Sample module")
+        registry = _ModuleRegistryStub(module)
+        registry.install_module = lambda *_args, **_kwargs: (True, "", None)
+
+        with patch("src.gui.content.modules_tab.ModuleRegistry",
+                   return_value=registry), \
+                patch(
+                    "src.gui.dialogs.password_dialog.check_password_if_needed",
+                    return_value=True), \
+                patch(
+                    "src.gui.content.modules_tab.QFileDialog.getOpenFileName",
+                    return_value=("sample.ygtpkg", "")), \
+                patch("src.gui.content.modules_tab.show_question",
+                      return_value=True), \
+                patch("src.gui.content.modules_tab.show_success"
+                      ) as success_dialog, \
+                patch("src.gui.content.modules_tab.QMessageBox.information"
+                      ) as native_information:
+            page = ModuleEditPage(None)
+            self.addCleanup(page.close)
+            page.refresh_all = lambda: None
+            page._on_install_module()
+
+        success_dialog.assert_called_once()
+        native_information.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

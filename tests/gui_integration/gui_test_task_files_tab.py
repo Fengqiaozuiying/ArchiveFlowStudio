@@ -14,6 +14,7 @@ from src.models.enums import TaskStatus
 from src.models.folder import FolderInfo
 from src.models.task import TaskConfig, TaskInfo
 from src.core.core_Modules.module_api import ModuleRegistry
+from src.utils.translator import get_current_language, set_language
 
 
 class _Signal:
@@ -219,6 +220,78 @@ class TaskFilesTabTests(unittest.TestCase):
 
         self.assertEqual(tab.stats_label.text(),
                          "总计: 3 | 已完成: 3 | 失败: 0 | 跳过: 1")
+
+    def test_time_threshold_skip_is_visible_in_module_column(self):
+        wait_message = "未到压缩时间 ( 56.6 min）"
+        folder = FolderInfo(index=1,
+                            path="C:/logs/folder",
+                            name="folder",
+                            modified_time="")
+        folder.set_module_skipped("File_Archiver", wait_message)
+        task = TaskInfo(task_id="task",
+                        config=TaskConfig(),
+                        folders=[folder])
+        controller = SimpleNamespace(
+            task_updates_ready=_Signal(),
+            task_status_changed=_Signal(),
+            task_settings_updated=_Signal(),
+            get_task=lambda _task_id: task,
+        )
+
+        with patch.object(ModuleRegistry,
+                          "discover",
+                          autospec=True,
+                          return_value=[]):
+            tab = TaskFilesTab("task", controller)
+        self.addCleanup(tab.close)
+
+        with patch.object(
+                tab,
+                "_collect_module_names",
+                return_value=[("File_Archiver", "文件压缩模块", "enabled")]):
+            tab.refresh()
+
+        self.assertEqual(
+            tab.tree.topLevelItem(0).text(3),
+            f"➦ 此次跳过：{wait_message}",
+        )
+
+    def test_module_status_text_uses_qt_translations(self):
+        original_language = get_current_language()
+        skipped = FolderInfo(index=1,
+                             path="C:/logs/skipped",
+                             name="skipped",
+                             modified_time="")
+        skipped.set_module_skipped("module")
+        completed = FolderInfo(index=2,
+                               path="C:/logs/completed",
+                               name="completed",
+                               modified_time="")
+        completed.set_module_completed("module")
+        completed.module_statuses["module"].duration_seconds = 65
+
+        try:
+            self.assertTrue(set_language("zh_cn"))
+            self.assertEqual(
+                skipped.module_statuses["module"].display_text(),
+                "➦ 此次跳过：前置不满足！",
+            )
+            self.assertEqual(
+                completed.module_statuses["module"].display_text(),
+                "✅︎ 已完成，耗时1min05s",
+            )
+
+            self.assertTrue(set_language("en_us"))
+            self.assertEqual(
+                skipped.module_statuses["module"].display_text(),
+                "➦ Skipped this time: Prerequisite not met!",
+            )
+            self.assertEqual(
+                completed.module_statuses["module"].display_text(),
+                "✅︎ Completed, took 1 min 05 s",
+            )
+        finally:
+            set_language(original_language)
 
 
 if __name__ == "__main__":

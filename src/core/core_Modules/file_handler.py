@@ -42,9 +42,14 @@ MODULE_TRANSLATIONS = {
 }
 
 
+def _normalized_local_path(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
 def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     errors = []
     validate_retry_settings(values, errors)
+    current_path = str(values.get("_current_path", "") or "").strip()
 
     g_threshold = values.get("time_threshold")
     if g_threshold is not None and g_threshold != "":
@@ -136,6 +141,13 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                             ValidationError(
                                 key=f"{scope}.targetDir",
                                 message=f"目标路径不是文件夹: {target_dir}",
+                            ))
+                    if current_path and _normalized_local_path(
+                            target_dir) == _normalized_local_path(current_path):
+                        errors.append(
+                            ValidationError(
+                                key=f"{scope}.targetDir",
+                                message="目标路径不能与当前路径相同",
                             ))
             else:
                 host = str(task.get("remoteHost", "") or "").strip()
@@ -585,6 +597,14 @@ class FileHandler(FileProcessingBase):
             verify = bool(options.get("verify", True))
             is_directory = os.path.isdir(path)
             if protocol in ("本地", "local"):
+                target_dir = str(task[4] or "")
+                if target_dir and (
+                        _normalized_local_path(target_dir)
+                        == _normalized_local_path(self.path)
+                        or _normalized_local_path(path)
+                        == _normalized_local_path(target_path)):
+                    raise PermanentActionError(
+                        "目标路径不能与当前路径相同")
                 if not is_directory:
                     os.makedirs(os.path.dirname(target_path), exist_ok=True)
                     shutil.copyfile(path, target_path)

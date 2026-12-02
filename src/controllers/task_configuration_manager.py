@@ -54,21 +54,31 @@ class TaskConfigurationManager:
         return self.load_global_settings()
 
     @staticmethod
-    def validate_task_config(config: TaskConfig) -> bool:
-        if not config.task_name or not config.directory:
-            return False
+    def task_config_errors(config: TaskConfig) -> list[str]:
+        if not config.task_name:
+            return ["任务名称不能为空"]
+        if not config.directory:
+            return ["源文件夹路径不能为空"]
         if not os.path.exists(config.directory):
-            return False
+            return [f"源文件夹路径不存在: {config.directory}"]
         # 程序自身所在目录不能作为任务源目录, 避免运行期文件落到程序目录
         if is_program_directory(config.directory):
-            return False
+            return ["程序自身所在目录不能作为任务源目录"]
 
+        errors = []
         registry = ModuleRegistry()
         registry.discover()
         for module in registry.modules(config.module_order or None):
             if not config.is_module_enabled(module.name):
                 continue
-            values = config.module_settings(module.name)
-            if module.validate(values):
-                return False
-        return True
+            values = dict(config.module_settings(module.name))
+            if module.name == "File_Handler":
+                values["_current_path"] = config.directory
+            for error in module.validate(values):
+                key = f".{error.key}" if error.key else ""
+                errors.append(f"{module.name}{key}: {error.message}")
+        return errors
+
+    @staticmethod
+    def validate_task_config(config: TaskConfig) -> bool:
+        return not TaskConfigurationManager.task_config_errors(config)

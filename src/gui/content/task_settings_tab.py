@@ -501,6 +501,13 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_hint_label = QLabel(self.tr("(超过上限时提前结束扫描)"))
         layout.addWidget(self.max_scan_folders_hint_label, 2, 2, 1, 2)
 
+        self.exclude_empty_folders_check = SVGCheckBox(
+            self.tr("扫描时排除空文件夹"))
+        layout.addWidget(self.exclude_empty_folders_check, 3, 0, 1, 4)
+        self._register_hint(
+            self.exclude_empty_folders_check, lambda: self.tr(
+                "启用后，扫描时跳过不包含任何文件或子文件夹的目录。"))
+
         return group
 
     # ------------------------------------------------------------------ #
@@ -1186,6 +1193,8 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setText(config.directory)
         self.list_depth_spin.setValue(config.list_depth)
         self.max_scan_folders_spin.setValue(config.max_scan_folders)
+        self.exclude_empty_folders_check.setChecked(
+            config.exclude_empty_folders)
 
         # 处理（模块）：先按最新注册表同步分组（安装/卸载后即时刷新）
         self._sync_module_groups()
@@ -1242,6 +1251,8 @@ class TaskSettingsTab(QWidget):
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
         config.max_scan_folders = self.max_scan_folders_spin.value()
+        config.exclude_empty_folders = (
+            self.exclude_empty_folders_check.isChecked())
 
         # 处理
         self._collect_module_settings(config)
@@ -1298,6 +1309,8 @@ class TaskSettingsTab(QWidget):
                 continue
             controls = self.module_controls.get(module_def.name, {})
             values = self._read_module_values(controls)
+            if module_def.name == "File_Handler":
+                values["_current_path"] = source_dir
             for err in module_def.validate(values):
                 errors.append(err)
 
@@ -1609,6 +1622,10 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setText(start.get("directory", ""))
         self.list_depth_spin.setValue(start.get("list_depth", 3))
         self.max_scan_folders_spin.setValue(start.get("max_scan_folders", 50))
+        config.exclude_empty_folders = start.get(
+            "exclude_empty_folders", False)
+        self.exclude_empty_folders_check.setChecked(
+            config.exclude_empty_folders)
         self.machine_name_edit.setText(start.get("machine", name))
         config.directory = start.get("directory", "")
         config.list_depth = start.get("list_depth", 3)
@@ -1709,6 +1726,8 @@ class TaskSettingsTab(QWidget):
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
         config.max_scan_folders = self.max_scan_folders_spin.value()
+        config.exclude_empty_folders = (
+            self.exclude_empty_folders_check.isChecked())
         config.debug = self.debug_check.isChecked()
         config.max_runtime_seconds = self.max_runtime_spin.value()
         config.cleanup_enabled = self.cleanup_check.isChecked()
@@ -1789,6 +1808,8 @@ class TaskSettingsTab(QWidget):
         self.list_depth_hint_label.setText(self.tr("(递归扫描子目录的最大层数)"))
         self.max_scan_folders_label.setText(self.tr("扫描文件夹数量上限:"))
         self.max_scan_folders_hint_label.setText(self.tr("(超过上限时提前结束扫描)"))
+        self.exclude_empty_folders_check.setText(
+            self.tr("扫描时排除空文件夹"))
 
         self.process_group.setTitle(self.tr("处理"))
         self.process_hint_label.setText(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))

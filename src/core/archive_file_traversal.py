@@ -82,6 +82,7 @@ class ArchiveFileTraversal:
         self._directory = Path(task_config.directory)
         self._list_depth = task_config.list_depth
         self._max_scan_folders = task_config.max_scan_folders
+        self._exclude_empty_folders = task_config.exclude_empty_folders
         if self._max_scan_folders < 1:
             raise ValueError("max_scan_folders 必须大于 0")
         self.scan_limit_reached = False
@@ -114,6 +115,8 @@ class ArchiveFileTraversal:
                         return True
                     continue
 
+                if self._exclude_empty_folders and not os.listdir(folder_path):
+                    continue
                 if len(folder_list) >= self._max_scan_folders:
                     self.scan_limit_reached = True
                     return True

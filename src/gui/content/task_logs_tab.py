@@ -21,6 +21,8 @@ class TaskLogsTab(QWidget):
 
         self._setup_ui()
         self._connect_signals()
+        for message in self.controller.get_task_preflight_logs(self.task_id):
+            self.log_text.append(message)
         from ..theme import get_theme_manager
         self.apply_theme(get_theme_manager().current_theme.is_dark)
 

@@ -28,6 +28,7 @@ class TaskLifecycleCoordinator(QObject):
     run_finished = Signal(str, TaskStatus)
     tasks_finished = Signal()
     countdown_tick = Signal(str, int)
+    task_validation_failed = Signal(str, str)
 
     _runner_status_update = Signal(str, object, str)
 
@@ -39,6 +40,8 @@ class TaskLifecycleCoordinator(QObject):
                  run_reporter: TaskRunReporter,
                  get_global_settings: Callable[[], GlobalSettings],
                  validate_task_config: Callable[[TaskConfig], bool],
+                 get_task_config_errors: Optional[
+                     Callable[[TaskConfig], list[str]]] = None,
                  loop_state_path: Path = LOOP_STATE_PATH,
                  parent: Optional[QObject] = None):
         super().__init__(parent)
@@ -49,12 +52,34 @@ class TaskLifecycleCoordinator(QObject):
         self._run_reporter = run_reporter
         self._get_global_settings = get_global_settings
         self._validate_task_config = validate_task_config
+        self._get_task_config_errors = get_task_config_errors
         self._loop_state_path = loop_state_path
 
         self._runner_status_update.connect(self._on_status_change,
                                            Qt.ConnectionType.QueuedConnection)
         self._scheduler.countdown_tick.connect(self._on_countdown_tick)
         self._scheduler.countdown_finished.connect(self._on_countdown_finished)
+
+    def _task_config_errors(self, config: TaskConfig) -> list[str]:
+        if self._get_task_config_errors is not None:
+            return self._get_task_config_errors(config)
+        if self._validate_task_config(config):
+            return []
+        return ["任务配置无效"]
+
+    def _report_task_config_errors(self, task_id: str,
+                                   errors: list[str]) -> str:
+        detail = "；".join(errors)
+        message = f"启动前参数校验失败：{detail}"
+        task = self.tasks.get(task_id)
+        task_name = task.config.task_name if task else task_id
+        self._run_reporter.report_task_log(task_id, f"[ERROR] {message}")
+        operation_logger.log_error(
+            "任务启动前参数校验失败",
+            f"任务={task_name} ({task_id})；{detail}",
+        )
+        self.task_validation_failed.emit(task_id, message)
+        return message
 
     def start_task_once(self, task_id: str) -> bool:
         task = self.tasks.get(task_id)
@@ -73,7 +98,9 @@ class TaskLifecycleCoordinator(QObject):
             return False
         if not task.status.can_toggle_loop():
             return False
-        if not self._validate_task_config(task.config):
+        errors = self._task_config_errors(task.config)
+        if errors:
+            self._report_task_config_errors(task_id, errors)
             return False
 
         task.loop_enabled = True
@@ -118,7 +145,11 @@ class TaskLifecycleCoordinator(QObject):
 
     def _trigger_run(self, task_id: str, loop_mode: bool) -> bool:
         task = self.tasks.get(task_id)
-        if not task or not self._validate_task_config(task.config):
+        if not task:
+            return False
+        errors = self._task_config_errors(task.config)
+        if errors:
+            self._report_task_config_errors(task_id, errors)
             return False
 
         self._scheduler.cancel_scheduled(task_id)
@@ -153,16 +184,19 @@ class TaskLifecycleCoordinator(QObject):
 
         # 排队期间任务配置可能已失效(源目录被清空/删除), 启动前再校验一次,
         # 避免带着无效目录去运行。
-        if not self._validate_task_config(task.config):
+        errors = self._task_config_errors(task.config)
+        if errors:
             task.loop_enabled = False
             task.status = TaskStatus.FAILED
-            task.error_message = "任务配置已失效(源目录为空或不存在), 本次运行已取消"
+            task.error_message = self._report_task_config_errors(
+                task_id, errors)
             self._scheduler.remove_queued(task_id)
             self.save_loop_state()
             operation_logger.log_task_stop(task_id, "invalid config")
             self.task_status_changed.emit(task_id, TaskStatus.FAILED)
             return False
 
+        self._run_reporter.clear_preflight_logs(task_id)
         task.status = TaskStatus.PENDING
         task.start_time = datetime.now()
         task.end_time = None

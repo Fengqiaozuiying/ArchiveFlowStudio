@@ -170,6 +170,29 @@ class LanSharingViewTests(unittest.TestCase):
         )
         sidebar.close()
 
+    def test_new_task_excludes_empty_folders_by_default(self):
+        task_controller = _TaskControllerStub()
+        task_controller._save_groups = lambda: None
+        created_configs = []
+        task_controller.add_task = lambda config, group_id=None: (
+            created_configs.append(config) or "new-task")
+        sidebar = SidebarWidget(task_controller)
+        sidebar._next_default_task_name = lambda: "New Task"
+        sidebar._select_task_item = lambda _task_id: None
+        sidebar._update_all_group_dots = lambda: None
+
+        try:
+            with patch(
+                    "src.gui.sidebar.sidebar_widget.ModuleRegistry"
+            ) as registry_class:
+                registry_class.return_value.modules.return_value = []
+                sidebar._on_add_clicked()
+
+            self.assertEqual(len(created_configs), 1)
+            self.assertTrue(created_configs[0].exclude_empty_folders)
+        finally:
+            sidebar.close()
+
     def test_sticky_settings_save_lan_sharing_configuration(self):
         task_controller = _TaskControllerStub()
         task_controller.tasks["task-1"] = SimpleNamespace(

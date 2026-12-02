@@ -183,7 +183,17 @@ class ArchiveFolderExecutor:
                     break
             else:
                 module_status = folder.module_status.get(module.name)
-                if module_status and not module_status.get("success", True):
+                if module_status and module_status.get(
+                        "skipped_due_to_time", False):
+                    host._notify_folder_status(
+                        folder_idx, module.name, module.display_name,
+                        "skip", {
+                            "error_message":
+                            module_status.get("error_message", "")
+                        })
+                    folder_fully_done = False
+                elif module_status and not module_status.get(
+                        "success", True):
                     host._notify_folder_status(
                         folder_idx, module.name, module.display_name, "fail", {
                             "error_message": module_status.get(

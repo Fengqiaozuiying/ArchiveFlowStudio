@@ -12,13 +12,16 @@ class ArchiveFileTraversalTests(unittest.TestCase):
         config = TaskConfig.from_dict({"directory": "C:\\logs"})
 
         self.assertEqual(config.max_scan_folders, 50)
+        self.assertFalse(config.exclude_empty_folders)
         self.assertEqual(
             TaskConfig.from_dict({"max_scan_folders": 100}).max_scan_folders,
             99)
         self.assertEqual(TaskConfig(max_scan_folders=2).max_scan_folders, 10)
         config.max_scan_folders = 25
+        config.exclude_empty_folders = True
         restored = TaskConfig.from_dict(config.to_dict())
         self.assertEqual(restored.max_scan_folders, 25)
+        self.assertTrue(restored.exclude_empty_folders)
 
     def test_scans_directories_to_configured_depth_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -41,6 +44,58 @@ class ArchiveFileTraversalTests(unittest.TestCase):
                 [folder.relative_path for folder in folders],
                 [["alpha", "nested"], ["zeta", "nested"]],
             )
+            self.assertFalse(traversal.scan_limit_reached)
+
+    def test_excludes_empty_folders_when_enabled(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            parent = root / "parent"
+            (parent / "empty").mkdir(parents=True)
+            nonempty = parent / "nonempty"
+            nonempty.mkdir()
+            (nonempty / "file.txt").write_text("data", encoding="utf-8")
+            has_subfolder = parent / "has-subfolder"
+            (has_subfolder / "child").mkdir(parents=True)
+
+            traversal = ArchiveFileTraversal(
+                TaskConfig(directory=str(root),
+                           list_depth=2,
+                           exclude_empty_folders=True),
+                check_started=lambda: None,
+                is_interrupted=lambda: False,
+                log_info=lambda _message: None,
+            )
+
+            folders = traversal.get_all_folders()
+
+            self.assertEqual(
+                [folder.relative_path for folder in folders],
+                [["parent", "has-subfolder"], ["parent", "nonempty"]],
+            )
+
+    def test_empty_folders_do_not_trigger_scan_limit_when_excluded(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            parent = root / "parent"
+            for index in range(10):
+                folder = parent / f"folder-{index:02}"
+                folder.mkdir(parents=True)
+                (folder / "file.txt").write_text("data", encoding="utf-8")
+            (parent / "zz-empty").mkdir()
+
+            traversal = ArchiveFileTraversal(
+                TaskConfig(directory=str(root),
+                           list_depth=2,
+                           max_scan_folders=10,
+                           exclude_empty_folders=True),
+                check_started=lambda: None,
+                is_interrupted=lambda: False,
+                log_info=lambda _message: None,
+            )
+
+            folders = traversal.get_all_folders()
+
+            self.assertEqual(len(folders), 10)
             self.assertFalse(traversal.scan_limit_reached)
 
     def test_stops_scanning_after_folder_limit_is_exceeded(self):

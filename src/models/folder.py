@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Any
 from datetime import datetime
 
+from PySide6.QtCore import QCoreApplication
+
 from .enums import ModuleExecStatus, FolderOverallStatus
 
 
@@ -35,8 +37,11 @@ class ModuleStatusInfo:
         mins = int(seconds // 60)
         secs = int(seconds % 60)
         if mins > 0:
-            return f"，耗时{mins}min{secs:02d}s"
-        return f"，耗时{secs}s"
+            text = QCoreApplication.translate("ModuleStatusInfo",
+                                              "，耗时%1min%2s")
+            return text.replace("%1", str(mins)).replace("%2", f"{secs:02d}")
+        text = QCoreApplication.translate("ModuleStatusInfo", "，耗时%1s")
+        return text.replace("%1", str(secs))
 
     @staticmethod
     def _truncate(text: str, max_len: int = 40) -> str:
@@ -47,31 +52,41 @@ class ModuleStatusInfo:
     def display_text(self) -> str:
         s = self.status_enum
         if s == ModuleExecStatus.WAITING:
-            return "等待中"
+            return QCoreApplication.translate("ModuleStatusInfo", "等待中")
         if s == ModuleExecStatus.RUNNING:
-            return "进行中"
+            return QCoreApplication.translate("ModuleStatusInfo", "进行中")
         if s == ModuleExecStatus.COMPLETED:
-            return f"✅ 已完成{self._fmt_duration(self.duration_seconds)}"
+            text = QCoreApplication.translate("ModuleStatusInfo", "已完成")
+            return f"🌟 {text}{self._fmt_duration(self.duration_seconds)}"
         if s == ModuleExecStatus.FAILED:
-            reason = self._truncate(self.error_message or "未知原因")
-            return f"❌ 执行失败：{reason}"
+            fallback = QCoreApplication.translate("ModuleStatusInfo", "未知原因")
+            reason = self._truncate(self.error_message or fallback)
+            text = QCoreApplication.translate("ModuleStatusInfo", "执行失败：%1")
+            return f"❌ {text.replace('%1', reason)}"
         if s == ModuleExecStatus.SKIPPED:
-            reason = self._truncate(self.error_message or "")
-            if reason:
-                return f"⏭️ 前置不满足跳过：{reason}"
-            return "⏭️ 前置不满足跳过"
+            fallback = QCoreApplication.translate("ModuleStatusInfo", "前置不满足！")
+            reason = self._truncate(self.error_message or fallback)
+            text = QCoreApplication.translate("ModuleStatusInfo", "此次跳过：%1")
+            return f"➦ {text.replace('%1', reason)}"
         if s == ModuleExecStatus.SKIPPED_ON_FAILURE:
             reason = self._truncate(self.error_message or "")
             if reason:
-                return f"⚠️ 前置失败跳过：{reason}"
-            return "⚠️ 前置失败跳过"
+                text = QCoreApplication.translate("ModuleStatusInfo",
+                                                  "前置失败跳过：%1")
+                return f"❌︎ {text.replace('%1', reason)}"
+            text = QCoreApplication.translate("ModuleStatusInfo", "前置失败跳过")
+            return f"❌︎ {text}"
         if s == ModuleExecStatus.ABORTED:
-            return f"🛑 执行被中止{self._fmt_duration(self.duration_seconds)}"
+            text = QCoreApplication.translate("ModuleStatusInfo", "执行被中止")
+            return f"⭕ {text}{self._fmt_duration(self.duration_seconds)}"
         if s == ModuleExecStatus.SKIPPED_AFTER_INTERRUPT:
             reason = self._truncate(self.error_message or "")
             if reason:
-                return f"🚫 中止后跳过：{reason}"
-            return "🚫 中止后跳过"
+                text = QCoreApplication.translate("ModuleStatusInfo",
+                                                  "中止后跳过：%1")
+                return f"🟥 {text.replace('%1', reason)}"
+            text = QCoreApplication.translate("ModuleStatusInfo", "中止后跳过")
+            return f"🟥 {text}"
         return s.display_name()
 
     def to_dict(self) -> dict:

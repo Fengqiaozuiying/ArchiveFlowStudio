@@ -4,9 +4,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-from src.core.core_Modules.file_archiver import FileArchiver
+from src.core.core_Modules.file_archiver import FileArchiver, execute
 from src.core.module_context import ModuleContext
 
 
@@ -21,6 +22,36 @@ class FileArchiverRetryTests(unittest.TestCase):
         context = ModuleContext(logging.getLogger(__name__), backend="gui")
         with patch.object(FileArchiver, "_find_7zip", return_value=""):
             return FileArchiver(DummyFolder(), [], "", context)
+
+    def test_time_threshold_status_includes_remaining_minutes(self):
+        context = Mock()
+        context.mtr.side_effect = lambda key: {
+            "Tasks_Start": "start",
+            "Zip_TimeCheck":
+            "文件 %s 未到压缩时间 (还需 %.1f 分钟)",
+        }[key]
+        folder = SimpleNamespace(
+            m_time=100.0,
+            orig_path="C:/logs/folder",
+            relative_path=["folder"],
+            set_module_status=Mock(),
+        )
+        manager = SimpleNamespace(
+            module_context=context,
+            _check_interrupted=lambda: False,
+            _flush_locker=Mock(),
+        )
+
+        with patch("src.core.core_Modules.file_archiver.time.time",
+                   return_value=110.0):
+            execute(folder, manager, {"time_threshold": 100})
+
+        status = folder.set_module_status.call_args
+        self.assertEqual(
+            status.kwargs["error_message"],
+            "未到压缩时间 ( 1.5 min）",
+        )
+        self.assertTrue(status.kwargs["skipped_due_to_time"])
 
     def test_safe_remove_retries_after_transient_os_error(self):
         archiver = self._archiver()

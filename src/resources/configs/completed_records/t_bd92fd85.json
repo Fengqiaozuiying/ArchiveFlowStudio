@@ -1,33 +1,6 @@
 {
-  "last_batch": "H",
+  "last_batch": "J",
   "records": [
-    {
-      "folder_name": "MTF_Production_SCF120_2026_08_12",
-      "start_time": "2026-12-01T11:57:04.404070",
-      "end_time": "2026-12-01T11:57:08.754620",
-      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
-      "batch": "A",
-      "kind": "folder",
-      "sequence": 1
-    },
-    {
-      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本",
-      "start_time": "2026-12-01T11:57:08.758147",
-      "end_time": "2026-12-01T11:57:12.927443",
-      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
-      "batch": "A",
-      "kind": "folder",
-      "sequence": 2
-    },
-    {
-      "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (10)",
-      "start_time": "2026-12-01T11:57:12.931673",
-      "end_time": "2026-12-01T11:57:17.095800",
-      "summary": "模块总计 2：完成 2，失败 0，跳过 0，中止 0，待执行 0。",
-      "batch": "A",
-      "kind": "folder",
-      "sequence": 3
-    },
     {
       "folder_name": "MTF_Production_SCF120_2026_08_12 - 副本 (11)",
       "start_time": "2026-12-01T11:57:17.101933",
@@ -875,6 +848,38 @@
       "summary": "This batch: 4 folders; modules completed 6, failed 0, skipped 1, aborted 1, waiting 0.",
       "start_time": "2026-12-01T17:37:12.542378",
       "end_time": "2026-12-01T17:37:28.334409"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_07_27-Failure",
+      "start_time": "2026-12-02T18:42:55.260408",
+      "end_time": "2026-12-02T18:44:35.987295",
+      "summary": "测试模块 (Template)：pass, 文件处理模块：中止",
+      "batch": "I",
+      "sequence": 1,
+      "kind": "folder"
+    },
+    {
+      "batch": "I",
+      "kind": "summary",
+      "summary": "本批次：文件夹 1 个；模块完成 1，失败 0，跳过 0，中止 1，待执行 0。",
+      "start_time": "2026-12-02T18:42:55.260408",
+      "end_time": "2026-12-02T18:44:35.987295"
+    },
+    {
+      "folder_name": "MTF_Production_SCF120_2026_07_27-Failure",
+      "start_time": "2026-12-02T18:53:24.564072",
+      "end_time": "2026-12-02T18:53:27.576682",
+      "summary": "测试模块 (Template)：中止, File_Handler：跳过",
+      "batch": "J",
+      "sequence": 1,
+      "kind": "folder"
+    },
+    {
+      "batch": "J",
+      "kind": "summary",
+      "summary": "本批次：文件夹 1 个；模块完成 0，失败 0，跳过 1，中止 1，待执行 0。",
+      "start_time": "2026-12-02T18:53:24.564072",
+      "end_time": "2026-12-02T18:53:27.576682"
     }
   ]
 }

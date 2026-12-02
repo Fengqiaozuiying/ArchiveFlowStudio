@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from src.core.core_Modules.file_handler import FileHandler, MODULE, paraCheck
+from src.core.core_Modules.file_processing_base import PermanentActionError
 
 
 class _Context:
@@ -92,6 +93,30 @@ class FileHandlerCopyCutTests(unittest.TestCase):
             self.assertFalse(result)
             self.assertTrue(os.path.isfile(source_file))
 
+    def test_copy_and_cut_reject_target_matching_current_path(self):
+        with tempfile.TemporaryDirectory() as source:
+            source_file = os.path.join(source, "sample.txt")
+            with open(source_file, "wb") as file:
+                file.write(b"archive-data")
+
+            target = os.path.join(source, "nested", "..")
+            handler = FileHandler(source, ["nested"], _Context())
+            for action in ("copy", "cut"):
+                with self.subTest(action=action):
+                    with self.assertRaisesRegex(
+                            PermanentActionError,
+                            "目标路径不能与当前路径相同"):
+                        handler._perform_action(
+                            source_file,
+                            self._task(action, target, protocol="local"),
+                            [],
+                            "sample.txt",
+                        )
+
+                    self.assertTrue(os.path.isfile(source_file))
+                    with open(source_file, "rb") as file:
+                        self.assertEqual(file.read(), b"archive-data")
+
     def test_file_copies_run_concurrently(self):
         with tempfile.TemporaryDirectory() as source, \
                 tempfile.TemporaryDirectory() as target:
@@ -170,6 +195,28 @@ class FileHandlerCopyCutTests(unittest.TestCase):
 
         self.assertIn("task_lists[0].remoteKnownHosts",
                       [error.key for error in errors])
+
+    def test_local_target_matching_current_path_is_invalid(self):
+        with tempfile.TemporaryDirectory() as source:
+            nested = os.path.join(source, "nested")
+            os.mkdir(nested)
+            target = os.path.join(nested, "..")
+            errors = paraCheck(
+                MODULE,
+                {
+                    "_current_path": source,
+                    "markDepth": 0,
+                    "task_lists": [{
+                        "name": "copy",
+                        "action": "copy",
+                        "targetProtocol": "local",
+                        "targetDir": target,
+                        "matchs": [r".*"],
+                    }],
+                },
+            )
+
+        self.assertIn("task_lists[0].targetDir", [error.key for error in errors])
 
     def test_mark_depth_validation_uses_parsed_integer(self):
         task = {

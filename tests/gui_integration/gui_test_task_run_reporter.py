@@ -94,6 +94,44 @@ class TaskRunReporterTests(unittest.TestCase):
                          "running")
         self.assertEqual(task.folders.iterations, 1)
 
+    def test_time_threshold_message_is_shown_as_skipped_module_status(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        reporter = TaskRunReporter({"task": task})
+        wait_message = "未到压缩时间 ( 56.6 min）"
+
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "name": "folder",
+                "path": "C:/logs/folder",
+                "modified_time": "",
+            })
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "File_Archiver",
+                    "display_name": "文件压缩模块",
+                    "action": "start",
+                },
+            })
+        reporter._on_folder_info(
+            "task", {
+                "index": 1,
+                "module_update": {
+                    "module_name": "File_Archiver",
+                    "action": "skip",
+                    "error_message": wait_message,
+                },
+            })
+
+        status = task.folders[0].module_statuses["File_Archiver"]
+        self.assertEqual(status.status, "skipped")
+        self.assertEqual(
+            status.display_text(),
+            f"➦ 此次跳过：{wait_message}",
+        )
+
     def test_worker_progress_is_coalesced_before_gui_updates(self):
         task = TaskInfo(task_id="task", config=TaskConfig())
         reporter = TaskRunReporter({"task": task})

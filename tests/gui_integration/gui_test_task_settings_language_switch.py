@@ -58,6 +58,12 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                 settings_tab.max_scan_folders_hint_label.text(),
                 "(Stop scanning when the limit is exceeded)",
             )
+            self.assertEqual(
+                settings_tab.exclude_empty_folders_check.text(),
+                "Exclude empty folders while scanning",
+            )
+            self.assertFalse(
+                settings_tab.exclude_empty_folders_check.isChecked())
             self.assertEqual(settings_tab.cleanup_depth_label.text(),
                              "Cleanup depth:")
             self.assertEqual(settings_tab.log_save_path_label.text(),

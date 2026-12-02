@@ -39,6 +39,7 @@ class TaskTemplateManagerTests(unittest.TestCase):
                 directory="C:\\Logs",
                 list_depth=4,
                 max_scan_folders=50,
+                exclude_empty_folders=True,
                 modules={"clean": {"enabled": True}},
                 module_order=["clean"],
             )
@@ -69,6 +70,9 @@ class TaskTemplateManagerTests(unittest.TestCase):
             self.assertEqual(
                 saved["templates"]["Office"]["start"]["max_scan_folders"],
                 50)
+            self.assertTrue(
+                saved["templates"]["Office"]["start"]
+                ["exclude_empty_folders"])
 
 
 if __name__ == "__main__":

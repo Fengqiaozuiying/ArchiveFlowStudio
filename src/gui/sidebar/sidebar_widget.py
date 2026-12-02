@@ -649,6 +649,7 @@ class SidebarWidget(QWidget):
         config = TaskConfig(
             task_name=self._next_default_task_name(),
             directory="",
+            exclude_empty_folders=True,
             modules=modules,
             module_order=module_order,
             group_id=target_group,

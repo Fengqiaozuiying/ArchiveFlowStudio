@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from src.controllers.task_configuration_manager import TaskConfigurationManager
+from src.core.core_Modules.module_api import ValidationError
 from src.models.settings import GlobalSettings
 from src.models.task import TaskConfig
 from src.utils.path_utils import get_project_root
@@ -93,7 +94,7 @@ class TaskConfigurationManagerTests(unittest.TestCase):
         manager = TaskConfigurationManager()
         module = Mock()
         module.name = "compress"
-        module.validate.return_value = False
+        module.validate.return_value = []
         registry = Mock()
         registry.modules.return_value = [module]
         with tempfile.TemporaryDirectory() as temp_dir, patch(
@@ -116,9 +117,15 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                                                      "quality": 5})
 
             module.validate.reset_mock()
-            module.validate.return_value = True
+            module.validate.return_value = [
+                ValidationError(key="quality", message="invalid quality")
+            ]
             self.assertFalse(manager.validate_task_config(config))
             module.validate.assert_called_once()
+            self.assertEqual(
+                manager.task_config_errors(config),
+                ["compress.quality: invalid quality"],
+            )
 
             invalid_config = TaskConfig(task_name="Daily logs",
                                         directory=str(
@@ -128,6 +135,33 @@ class TaskConfigurationManagerTests(unittest.TestCase):
             program_dir_config = TaskConfig(
                 task_name="Daily logs", directory=str(get_project_root()))
             self.assertFalse(manager.validate_task_config(program_dir_config))
+
+    def test_file_handler_validation_receives_task_source_path(self):
+        manager = TaskConfigurationManager()
+        module = Mock()
+        module.name = "File_Handler"
+        module.validate.return_value = []
+        registry = Mock()
+        registry.modules.return_value = [module]
+        with tempfile.TemporaryDirectory() as temp_dir, patch(
+                "src.controllers.task_configuration_manager.ModuleRegistry",
+                return_value=registry):
+            config = TaskConfig(
+                task_name="Daily logs",
+                directory=temp_dir,
+                module_order=["File_Handler"],
+                modules={"File_Handler": {
+                    "enabled": True,
+                    "task_lists": [],
+                }},
+            )
+
+            self.assertTrue(manager.validate_task_config(config))
+            module.validate.assert_called_once_with({
+                "enabled": True,
+                "task_lists": [],
+                "_current_path": temp_dir,
+            })
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ from ...models.enums import TaskStatus
 from ...utils.translator import tr as translate
 from ...utils.theme_palette import palette_for
 from ..theme import get_theme_manager
-from ..dialogs.message_dialog import show_question
+from ..dialogs.message_dialog import show_question, show_success
 from .page_title import (PAGE_TITLE_HINT_SPACING, PAGE_TITLE_MARGINS,
                          PageHeader)
 
@@ -707,7 +707,7 @@ class ModuleEditPage(_ModulePageBase):
                                                 "模块 %1 安装成功。", display_name)
             else:
                 success_message = translate("ModuleEditPage", "安装成功。")
-            QMessageBox.information(self, self.tr("安装成功"), success_message)
+            show_success(self.tr("安装成功"), success_message, parent=self)
             ModuleRegistry.invalidate_cache()
             self._registry.discover()
             self.refresh_all()

@@ -47,6 +47,7 @@ class TaskController(QObject):
     task_added = Signal(str)
     task_removed = Signal(str)
     task_status_changed = Signal(str, TaskStatus)
+    task_validation_failed = Signal(str, str)
     task_progress_updated = Signal(str, int, int)
     task_log_received = Signal(str, str)
     task_tick_message = Signal(str, str, str, str)
@@ -126,11 +127,15 @@ class TaskController(QObject):
             get_global_settings,
             validate_task_config=(
                 self._configuration_manager.validate_task_config),
+            get_task_config_errors=(
+                self._configuration_manager.task_config_errors),
             parent=self,
         )
         self._lifecycle.countdown_tick.connect(self.countdown_tick.emit)
         self._lifecycle.task_status_changed.connect(
             self.task_status_changed.emit)
+        self._lifecycle.task_validation_failed.connect(
+            self.task_validation_failed.emit)
         self._lifecycle.run_finished.connect(self._on_task_run_finished)
         self._maintenance = TaskMaintenanceManager(
             tasks=self.tasks,
@@ -156,6 +161,9 @@ class TaskController(QObject):
 
     def set_notifications_enabled(self, enabled: bool):
         self._run_reporter.set_notifications_enabled(enabled)
+
+    def get_task_preflight_logs(self, task_id: str) -> List[str]:
+        return self._run_reporter.preflight_logs(task_id)
 
     # ==================================================================
     # 任务增删

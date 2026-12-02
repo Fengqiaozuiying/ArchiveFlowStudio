@@ -118,6 +118,33 @@ class ArchiveFolderExecutorTests(unittest.TestCase):
                              [("done first", "#27ae60")])
             self.assertIsNone(host.module_context._current_module)
 
+    def test_time_threshold_reports_module_as_skipped(self):
+        wait_message = "未到压缩时间 ( 56.6 min）"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config = TaskConfig(modules={"compress": {"enabled": True}})
+            host = _ExecutionHost(config)
+            executor = ArchiveFolderExecutor(host, ModuleDependencyResolver())
+
+            def wait_for_threshold(folder, _manager, _settings):
+                folder.set_module_status(
+                    "compress",
+                    success=True,
+                    completion=0.0,
+                    all_done=False,
+                    skipped_due_to_time=True,
+                    error_message=wait_message,
+                )
+
+            folder_done, interrupted = executor.execute_folder(
+                self._folder(temp_dir), 1,
+                [_module("compress", wait_for_threshold)])
+
+            self.assertFalse(folder_done)
+            self.assertFalse(interrupted)
+            self.assertEqual(host.folder_status[-1][3], "skip")
+            self.assertEqual(host.folder_status[-1][4],
+                             {"error_message": wait_message})
+
     def test_skip_file_failure_marks_remaining_modules_skipped(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             config = TaskConfig(modules={

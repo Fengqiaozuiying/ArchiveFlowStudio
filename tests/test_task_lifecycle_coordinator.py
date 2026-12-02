@@ -15,6 +15,54 @@ from src.models.task import TaskConfig, TaskInfo
 
 class TaskLifecycleCoordinatorTests(unittest.TestCase):
 
+    def test_invalid_config_is_reported_to_ui_and_task_log(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(
+                task_id="invalid",
+                config=TaskConfig(task_id="invalid",
+                                  task_name="invalid",
+                                  directory=temp_dir))
+            tasks = {"invalid": task}
+            reporter = TaskRunReporter(tasks)
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners={},
+                scheduler=TaskScheduler(),
+                task_store=TaskStore(Path(temp_dir) / "tasks"),
+                run_reporter=reporter,
+                get_global_settings=GlobalSettings,
+                validate_task_config=lambda _config: False,
+                get_task_config_errors=lambda _config: [
+                    "File_Handler.task_lists[0].targetDir: 目标路径不能与当前路径相同"
+                ],
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+            validation_failures = []
+            task_logs = []
+            lifecycle.task_validation_failed.connect(
+                lambda task_id, message: validation_failures.append(
+                    (task_id, message)))
+            reporter.task_log_received.connect(
+                lambda task_id, message: task_logs.append((task_id, message)))
+
+            try:
+                with patch(
+                        "src.controllers.task_lifecycle_coordinator.operation_logger.log_error"
+                ) as log_error:
+                    started = lifecycle.start_task_once("invalid")
+
+                self.assertFalse(started)
+                self.assertEqual(len(validation_failures), 1)
+                self.assertIn("目标路径不能与当前路径相同",
+                              validation_failures[0][1])
+                self.assertEqual(len(task_logs), 1)
+                self.assertIn("目标路径不能与当前路径相同", task_logs[0][1])
+                self.assertEqual(reporter.preflight_logs("invalid"),
+                                 [task_logs[0][1]])
+                log_error.assert_called_once()
+            finally:
+                lifecycle.cleanup()
+
     def test_scan_serialization_setting_is_passed_to_new_runner(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             task = TaskInfo(

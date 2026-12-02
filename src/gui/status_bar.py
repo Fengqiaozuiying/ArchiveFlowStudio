@@ -107,6 +107,7 @@ class StatusBar(QWidget):
         """设置状态文本；color 缺省时按"就绪/空闲"与"正常"自动取状态色。"""
         idle = text == self.tr("就绪") or "IDLE" in text or text == "就绪"
         self.status_label.setText(text)
+        self.status_label.setToolTip(text)
         self._apply_colors(idle=idle, status_color=color)
 
     def set_task_count(self, total: int, active: int, countdown: int,

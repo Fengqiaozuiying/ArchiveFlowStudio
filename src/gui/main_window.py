@@ -200,6 +200,8 @@ class MainWindow(QMainWindow):
                 self._on_app_settings_changed)
         self.task_controller.task_status_changed.connect(
             self._on_task_status_changed)
+        self.task_controller.task_validation_failed.connect(
+            self._on_task_validation_failed)
         self.task_controller.task_updates_ready.connect(
             self._on_task_updates_ready)
         self.task_controller.countdown_tick.connect(self._on_countdown_tick)
@@ -517,15 +519,28 @@ class MainWindow(QMainWindow):
             self._sharing_service.set_task_status(task_id, status)
         task = self.task_controller.get_task(task_id)
         if task:
-            text = status.display_name()
             colors = current_colors()
-            token = status_color_token(status.value)
-            color = colors[token] if token else colors["status_idle"]
+            if (status == TaskStatus.FAILED and task.error_message
+                    and task.error_message.startswith("启动前参数校验失败：")):
+                text = task.error_message
+                color = colors["status_error"]
+            else:
+                text = status.display_name()
+                token = status_color_token(status.value)
+                color = colors[token] if token else colors["status_idle"]
             self.status_bar.set_status(
                 self.tr("任务 '%1': %2", task.config.task_name, text), color)
         view = self.content.task_views.get(task_id)
         if view:
             view.refresh()
+
+    def _on_task_validation_failed(self, task_id: str, message: str):
+        task = self.task_controller.get_task(task_id)
+        task_name = task.config.task_name if task else task_id
+        self.status_bar.set_status(
+            self.tr("任务 '%1': %2", task_name, message),
+            current_colors()["status_error"],
+        )
 
     def _on_task_updates_ready(self, updates: dict):
         relevant_changes = {"progress", "module_progress", "task_info"}

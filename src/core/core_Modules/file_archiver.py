@@ -244,6 +244,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
     if (time.time() - fo.m_time) <= zip_t:
         time_left = (zip_t - (time.time() - fo.m_time)) / 60
+        wait_message = f"未到压缩时间 ( {time_left:.1f} min）"
         ctx.log(ctx.mtr('Zip_TimeCheck') % (fo.orig_path, time_left))
         ctx.tick_action("wait", fo.orig_path)
         manager._flush_locker(
@@ -252,7 +253,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  success=True,
                                  completion=0.0,
                                  all_done=False,
-                                 skipped_due_to_time=True)
+                                 skipped_due_to_time=True,
+                                 error_message=wait_message)
         return
 
     zip_argvs = _build_zip_opts(settings)
