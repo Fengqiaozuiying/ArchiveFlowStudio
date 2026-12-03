@@ -36,6 +36,10 @@ class TasksView(QWidget):
 
         self._setup_ui()
 
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.timeout.connect(self._refresh)
+
         self._controller.task_status_changed.connect(
             self._on_task_status_changed)
         self._controller.countdown_tick.connect(self._on_countdown_tick)
@@ -104,12 +108,16 @@ class TasksView(QWidget):
                     widget.update_task(task, self._is_dark)
                 return
 
-        self._refresh()
+        self._schedule_refresh()
 
     def _on_task_removed(self, task_id: str):
         self._finished_since.pop(task_id, None)
         self._shown_finished.discard(task_id)
-        self._refresh()
+        self._schedule_refresh()
+
+    def _schedule_refresh(self):
+        if not self._refresh_timer.isActive():
+            self._refresh_timer.start(0)
 
     def _on_countdown_tick(self, task_id: str, remaining: int):
         pass

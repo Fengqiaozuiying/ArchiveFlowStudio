@@ -415,20 +415,17 @@ class SettingsTab(QWidget):
 
         self.max_completed_label = QLabel(self.tr("已完成任务保留上限:"))
         layout.addWidget(self.max_completed_label, 1, 0)
-        self._register_hint(
-            self.max_completed_label, lambda: self.tr(
-                "超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
+        self._register_hint(self.max_completed_label,
+                            lambda: self.tr("超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
 
         self.max_completed_spin = NoWheelSpinBox()
         self.max_completed_spin.setRange(0, 9999)
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
         layout.addWidget(self.max_completed_spin, 1, 1)
-        self._register_hint(
-            self.max_completed_spin, lambda: self.tr(
-                "超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
+        self._register_hint(self.max_completed_spin,
+                            lambda: self.tr("超过此上限时自动清理最早完成的任务配置。0 表示不限制。"))
 
-        self.max_completed_records_label = QLabel(
-            self.tr("完成记录保留数量:"))
+        self.max_completed_records_label = QLabel(self.tr("完成记录保留数量:"))
         layout.addWidget(self.max_completed_records_label, 2, 0)
         self._register_hint(
             self.max_completed_records_label, lambda: self.tr(
@@ -437,8 +434,7 @@ class SettingsTab(QWidget):
         self.max_completed_records_spin = NoWheelSpinBox()
         self.max_completed_records_spin.setRange(0, 200)
         self.max_completed_records_spin.setValue(100)
-        self.max_completed_records_spin.setSpecialValueText(
-            self.tr("0 = 不保存"))
+        self.max_completed_records_spin.setSpecialValueText(self.tr("0 = 不保存"))
         layout.addWidget(self.max_completed_records_spin, 2, 1)
         self._register_hint(
             self.max_completed_records_spin, lambda: self.tr(
@@ -466,14 +462,17 @@ class SettingsTab(QWidget):
                ))
 
         log_dir_row = QHBoxLayout()
+        log_dir_row.setContentsMargins(0, 0, 0, 0)
+        log_dir_row.setSpacing(10)
         self.log_dir_edit = QLineEdit()
         self.log_dir_edit.setPlaceholderText(self.tr("默认（软件同目录 Logs/）"))
         self.log_dir_edit.setMinimumWidth(240)
+        self.log_dir_edit.setFixedHeight(32)
         log_dir_row.addWidget(self.log_dir_edit)
         loader = get_icon_loader()
         normal_color = loader.get_theme_color("normal")
         self.log_dir_browse_btn = QPushButton()
-        self.log_dir_browse_btn.setFixedSize(28, 28)
+        self.log_dir_browse_btn.setFixedSize(30, 30)
         self.log_dir_browse_btn.setCursor(Qt.PointingHandCursor)
         self.log_dir_browse_btn.setIcon(
             loader.get_colored_icon("content/settings_open.svg", normal_color,
@@ -482,7 +481,7 @@ class SettingsTab(QWidget):
         self.log_dir_browse_btn.clicked.connect(self._browse_log_dir)
         log_dir_row.addWidget(self.log_dir_browse_btn)
         self.log_dir_clear_btn = QPushButton()
-        self.log_dir_clear_btn.setFixedSize(28, 28)
+        self.log_dir_clear_btn.setFixedSize(30, 30)
         self.log_dir_clear_btn.setCursor(Qt.PointingHandCursor)
         self.log_dir_clear_btn.setIcon(
             loader.get_colored_icon("content/settings_clean.svg", normal_color,
@@ -491,9 +490,7 @@ class SettingsTab(QWidget):
         self.log_dir_clear_btn.clicked.connect(
             lambda: self.log_dir_edit.clear())
         log_dir_row.addWidget(self.log_dir_clear_btn)
-        log_wrap = QWidget()
-        log_wrap.setLayout(log_dir_row)
-        layout.addWidget(log_wrap, 4, 1)
+        layout.addLayout(log_dir_row, 4, 1)
         self._register_hint(
             self.log_dir_edit, lambda: self.
             tr("指定软件所有运行日志的保存位置（包括全局日志和各任务日志）。\n留空则使用软件同目录下的 Logs/ 文件夹。修改后立即生效。"
@@ -510,12 +507,12 @@ class SettingsTab(QWidget):
         self._register_hint(self.overview_sort_combo,
                             lambda: self.tr("总览界面中任务条目的排序方式。固定排序，并随任务状态自动更新。"))
 
-        self.serialize_task_scans_check = SVGCheckBox(
-            self.tr("串行扫描任务文件夹"))
+        self.serialize_task_scans_check = SVGCheckBox(self.tr("串行扫描任务文件夹"))
         layout.addWidget(self.serialize_task_scans_check, 6, 0, 1, 2)
         self._register_hint(
-            self.serialize_task_scans_check, lambda: self.tr(
-                "启用后，不同任务的文件夹扫描将依次执行；扫描完成后，任务处理仍按并行任务设置运行。关闭后允许同时扫描，可能增加磁盘和 CPU 负载。保存后对新启动的任务生效。"))
+            self.serialize_task_scans_check, lambda: self.
+            tr("启用后，不同任务的文件夹扫描将依次执行；扫描完成后，任务处理仍按并行任务设置运行。关闭后允许同时扫描，可能增加磁盘和 CPU 负载。保存后对新启动的任务生效。"
+               ))
 
         return self.task_mgmt_group
 
@@ -818,9 +815,7 @@ class SettingsTab(QWidget):
                     parent=self,
                 )
             else:
-                show_success(self.tr("成功"),
-                             self.tr("设置已保存"),
-                             parent=self)
+                show_success(self.tr("成功"), self.tr("设置已保存"), parent=self)
 
         except Exception as e:
             QMessageBox.critical(self, self.tr("错误"),
@@ -939,10 +934,8 @@ class SettingsTab(QWidget):
         self.max_parallel_label.setText(self.tr("同时运行的任务数量:"))
         self.max_completed_label.setText(self.tr("已完成任务保留上限:"))
         self.max_completed_spin.setSpecialValueText(self.tr("0 = 不限制"))
-        self.max_completed_records_label.setText(
-            self.tr("完成记录保留数量:"))
-        self.max_completed_records_spin.setSpecialValueText(
-            self.tr("0 = 不保存"))
+        self.max_completed_records_label.setText(self.tr("完成记录保留数量:"))
+        self.max_completed_records_spin.setSpecialValueText(self.tr("0 = 不保存"))
         self.max_log_lines_label.setText(self.tr("运行日志最大行数:"))
 
         self.advanced_group.setTitle(self.tr("高级设置"))

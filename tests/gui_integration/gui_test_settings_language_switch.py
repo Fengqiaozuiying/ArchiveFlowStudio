@@ -65,6 +65,24 @@ class SettingsLanguageSwitchTests(unittest.TestCase):
         self.addCleanup(default_tab.close)
         self.assertTrue(default_tab.serialize_task_scans_check.isChecked())
 
+    def test_log_directory_input_aligns_and_is_taller_with_spaced_buttons(self):
+        settings_tab = SettingsTab(global_settings=GlobalSettings())
+        settings_tab.resize(1180, 750)
+        settings_tab.show()
+        self.app.processEvents()
+        self.addCleanup(settings_tab.close)
+
+        self.assertEqual(settings_tab.log_dir_edit.x(),
+                         settings_tab.max_log_lines_spin.x())
+        self.assertGreater(settings_tab.log_dir_edit.height(),
+                           settings_tab.max_log_lines_spin.height())
+        self.assertGreaterEqual(
+            settings_tab.log_dir_browse_btn.x() -
+            settings_tab.log_dir_edit.geometry().right(), 8)
+        self.assertGreaterEqual(
+            settings_tab.log_dir_clear_btn.x() -
+            settings_tab.log_dir_browse_btn.geometry().right(), 8)
+
     def test_saving_language_retranslates_settings_tab_and_hints(self):
         original_language = get_current_language()
         self.assertTrue(set_language("zh_cn"))

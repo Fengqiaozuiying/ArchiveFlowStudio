@@ -155,6 +155,39 @@ class StickyTasksViewTests(unittest.TestCase):
         self.assertIn("t1", self._visible_ids())
         self.assertEqual(self._refresh_and_widget_names(), {"t1"})
 
+    def test_group_loop_status_changes_coalesce_panel_refresh(self):
+        self.controller.tasks = {
+            f"t{index}": _make_task(
+                name=f"t{index}", status=TaskStatus.COUNTDOWN)
+            for index in range(3)
+        }
+        refreshes = []
+        self.view._refresh_timer.timeout.connect(
+            lambda: refreshes.append(True))
+
+        for task_id, task in self.controller.tasks.items():
+            self.controller.task_status_changed.emit(task_id, task.status)
+
+        self.assertTrue(self.view._refresh_timer.isActive())
+
+        self.app.processEvents()
+
+        self.assertFalse(self.view._refresh_timer.isActive())
+        self.assertEqual(len(refreshes), 1)
+        self.assertEqual(
+            self._refresh_and_widget_names(),
+            {"t0", "t1", "t2"},
+        )
+
+        for task_id, task in self.controller.tasks.items():
+            task.status = TaskStatus.IDLE
+            self.controller.task_status_changed.emit(task_id, task.status)
+
+        self.app.processEvents()
+
+        self.assertEqual(len(refreshes), 2)
+        self.assertEqual(self._refresh_and_widget_names(), set())
+
     def test_status_change_updates_existing_task_widgets_without_rebuilding(self):
         task = _make_task(status=TaskStatus.COUNTDOWN)
         task.countdown_remaining = 600
