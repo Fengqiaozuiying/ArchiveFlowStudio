@@ -17,7 +17,7 @@
   "serialize_task_scans": true,
   "overview_sort": "name",
   "startup_page": "last",
-  "last_page": "module_defaults",
+  "last_page": "tasks",
   "startup_minimize_to_tray": false,
   "startup_auto_open_sticky": false,
   "minimize_to_tray": true,
@@ -37,6 +37,6 @@
   "debug_mode": true,
   "auto_startup": false,
   "log_save_dir": "",
-  "_window_geometry": "AdnQywADAAAAAApQAAAA/AAAD8cAAAR/AAAKUAAAAPwAAA/HAAAEfwAAAAEAAAAABgAAAApQAAAA/AAAD8cAAAR/",
+  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
   "_window_maximized": false
 }

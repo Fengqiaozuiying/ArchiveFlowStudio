@@ -1,1 +1,10 @@
-{}
+{
+  "TdingTest": {
+    "enabled": true,
+    "interval": 600
+  },
+  "TestAA": {
+    "enabled": true,
+    "interval": 3600
+  }
+}

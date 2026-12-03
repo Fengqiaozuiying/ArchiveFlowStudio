@@ -43,6 +43,7 @@ class TaskRunReporter(QObject):
         self._progress_lock = threading.Lock()
         self._pending_progress: Dict[str, tuple[int, int]] = {}
         self._pending_module_progress: Dict[str, dict] = {}
+        self._pending_folder_progress: Dict[str, dict] = {}
         self._progress_wakeup_pending = False
         self._update_timer = QTimer(self)
         self._update_timer.setSingleShot(True)
@@ -80,7 +81,10 @@ class TaskRunReporter(QObject):
     def queue_module_progress_from_runner(self, task_id: str, info: dict):
         should_wake = False
         with self._progress_lock:
-            self._pending_module_progress[task_id] = dict(info)
+            pending = (self._pending_folder_progress
+                       if "folders_done" in info else
+                       self._pending_module_progress)
+            pending[task_id] = dict(info)
             if not self._progress_wakeup_pending:
                 self._progress_wakeup_pending = True
                 should_wake = True
@@ -267,13 +271,17 @@ class TaskRunReporter(QObject):
         with self._progress_lock:
             pending_progress = self._pending_progress
             pending_module_progress = self._pending_module_progress
+            pending_folder_progress = self._pending_folder_progress
             self._pending_progress = {}
             self._pending_module_progress = {}
+            self._pending_folder_progress = {}
             self._progress_wakeup_pending = False
 
         for task_id, (current, total) in pending_progress.items():
             self._on_progress_update(task_id, current, total)
         for task_id, info in pending_module_progress.items():
+            self._on_module_progress(task_id, info)
+        for task_id, info in pending_folder_progress.items():
             self._on_module_progress(task_id, info)
 
         if self._update_timer.isActive():

@@ -59,6 +59,11 @@ class ModuleCountTextTests(unittest.TestCase):
         task = _make_task(folders_done=12, folders_total=40)
         self.assertEqual(self._widget(task)._get_mid_text(), "12/40")
 
+    def test_progress_uses_module_basis_when_module_progress_is_zero(self):
+        task = _make_task(modules_done=0, modules_total=10,
+                          folders_done=2, folders_total=5)
+        self.assertEqual(self._widget(task)._get_progress(), 0.0)
+
     def test_completed_status_text_not_count(self):
         task = _make_task(status=TaskStatus.COMPLETED)
         widget = self._widget(task)

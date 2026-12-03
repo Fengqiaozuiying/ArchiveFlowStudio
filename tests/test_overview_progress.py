@@ -44,6 +44,11 @@ class ProgressPercentTests(unittest.TestCase):
                           folders_done=25, folders_total=100)
         self.assertAlmostEqual(_task_progress_percent(task), 25.0)
 
+    def test_zero_module_progress_does_not_mix_folder_count(self):
+        task = _make_task(modules_done=0, modules_total=10,
+                          folders_done=2, folders_total=5)
+        self.assertEqual(_task_progress_percent(task), 0.0)
+
     def test_zero_total_returns_zero(self):
         task = _make_task()
         self.assertEqual(_task_progress_percent(task), 0.0)

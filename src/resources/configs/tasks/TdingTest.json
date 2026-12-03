@@ -2,7 +2,7 @@
   "schema_version": 1,
   "task_id": "t_bd92fd85",
   "task_name": "TdingTest",
-  "schedule_time": 60,
+  "schedule_time": 600,
   "use_global_schedule": false,
   "debug": false,
   "max_runtime_seconds": 0,
@@ -10,6 +10,7 @@
   "directory": "C:\\Users\\tding1\\Downloads\\First OFF check",
   "list_depth": 6,
   "max_scan_folders": 99,
+  "scan_blacklist": [],
   "exclude_empty_folders": false,
   "modules": {
     "Test_Module": {
@@ -47,7 +48,7 @@
             ""
           ],
           "targetProtocol": "本地",
-          "targetDir": "C:/Users/tding1/Downloads/First OFF check",
+          "targetDir": "C:/Users/tding1/Downloads/GEN6_L2",
           "remoteHost": "",
           "remotePort": 0,
           "remoteUser": "",
@@ -101,5 +102,5 @@
   "log_save_enabled": true,
   "log_save_path": "C:\\MyCodeSpace\\90.Self Develop\\Python\\ArchiveFlowStudio\\logs\\新建任务1",
   "group_id": "g_fe36f61a",
-  "last_run_end_time": "2026-12-02T18:53:27.605649"
+  "last_run_end_time": "2026-12-03T15:06:42.471069"
 }

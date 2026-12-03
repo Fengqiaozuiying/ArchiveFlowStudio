@@ -334,8 +334,6 @@ class TaskRunner:
         self._modules_done = float(current)
         if total > 0:
             self._modules_total = int(total)
-        self._call_callback(self.progress_callback, self.task_id, current,
-                            total)
         if total > 0:
             self._call_callback(
                 self.module_callback, self.task_id, {

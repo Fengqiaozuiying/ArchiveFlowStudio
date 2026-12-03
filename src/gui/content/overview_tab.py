@@ -97,8 +97,13 @@ def _progress_qss(dark: bool, chunk_color: str) -> str:
 
 def _task_progress_percent(task) -> float:
     """任务进度百分比：模块口径优先，缺失时回退文件夹口径。"""
-    total = task.current_run_total_modules or task.total_folders or 0
-    done = task.current_run_modules_done or task.processed_folders or 0
+    module_total = task.current_run_total_modules or 0
+    if module_total > 0:
+        module_done = task.current_run_modules_done or 0
+        return min(100.0, (module_done / module_total) * 100)
+
+    total = task.total_folders or 0
+    done = task.processed_folders or 0
     if total > 0:
         return min(100.0, (done / total) * 100)
     return 0.0

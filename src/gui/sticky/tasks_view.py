@@ -98,9 +98,8 @@ class TasksView(QWidget):
                 widget for widget in self.findChildren(TaskWidget)
                 if widget._task is task
             ]
-            if widgets and all(
-                    widget._group_id == task.config.group_id
-                    for widget in widgets):
+            if widgets and all(widget._group_id == task.config.group_id
+                               for widget in widgets):
                 for widget in widgets:
                     widget.update_task(task, self._is_dark)
                 return
@@ -134,9 +133,9 @@ class TasksView(QWidget):
         now = time.monotonic()
         for tid in list(self._shown_finished):
             task = tasks.get(tid)
-            if (task is None or not task.status.is_finished()
-                    or self._finished_elapsed(tid, task, now)
-                    >= self._linger_seconds):
+            if (task is None
+                    or not task.status.is_finished() or self._finished_elapsed(
+                        tid, task, now) >= self._linger_seconds):
                 self._refresh()
                 break
 
@@ -480,7 +479,8 @@ class TaskWidget(QWidget):
             span = int(-progress * 360 * 16)
             painter.drawArc(arc_rect, 90 * 16, span)
 
-        breath_alpha = int(100 + 60 * abs(math.sin(self._breath_phase)))
+        breath_alpha = int(40 + 100 *
+                           (math.sin(self._breath_phase * 0.5) + 0.5))
         breath_color = QColor(color.red(), color.green(), color.blue(),
                               breath_alpha)
 
@@ -549,10 +549,15 @@ class TaskWidget(QWidget):
         if status == TaskStatus.COMPLETED:
             return 1.0
         if status.is_active():
-            total = self._task.current_run_total_modules or self._task.total_folders or 0
-            done = self._task.current_run_modules_done or self._task.processed_folders or 0
-            if total > 0:
-                return min(done / total, 1.0)
+            module_total = self._task.current_run_total_modules or 0
+            if module_total > 0:
+                module_done = self._task.current_run_modules_done or 0
+                return min(module_done / module_total, 1.0)
+
+            folder_total = self._task.total_folders or 0
+            folder_done = self._task.processed_folders or 0
+            if folder_total > 0:
+                return min(folder_done / folder_total, 1.0)
             return 0.0
         if status == TaskStatus.COUNTDOWN:
             remaining = getattr(self._task, 'countdown_remaining', 0) or 0

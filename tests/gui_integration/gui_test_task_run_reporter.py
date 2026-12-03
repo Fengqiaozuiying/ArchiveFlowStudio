@@ -12,6 +12,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 from src.controllers.task_run_reporter import TaskRunReporter
+from src.controllers.task_runner import TaskRunner
 from src.gui.content.statistics_tab import StatisticsTab
 from src.models.task import TaskConfig, TaskInfo
 
@@ -166,6 +167,48 @@ class TaskRunReporterTests(unittest.TestCase):
         self.assertEqual(entry["module_progress"], (10, 100))
         self.assertEqual(entry["changes"],
                          frozenset({"progress", "module_progress"}))
+
+    def test_folder_completion_does_not_replace_module_completion(self):
+        task = TaskInfo(task_id="task", config=TaskConfig())
+        reporter = TaskRunReporter({"task": task})
+
+        reporter.queue_module_progress_from_runner(
+            "task", {
+                "modules_done": 2,
+                "modules_total": 10,
+            })
+        reporter.queue_module_progress_from_runner(
+            "task", {
+                "folders_done": 1,
+                "folders_total": 5,
+            })
+        reporter._flush_task_updates()
+
+        self.assertEqual(task.current_run_modules_done, 2)
+        self.assertEqual(task.current_run_total_modules, 10)
+        self.assertEqual(task.processed_folders, 1)
+        self.assertEqual(task.total_folders, 5)
+
+    def test_module_progress_does_not_replace_folder_total(self):
+        task = TaskInfo(task_id="task", config=TaskConfig(),
+                        total_folders=5)
+        reporter = TaskRunReporter({"task": task})
+        runner = TaskRunner(
+            task_config=task.config,
+            task_id="task",
+            status_callback=Mock(),
+            log_callback=Mock(),
+            folder_callback=Mock(),
+            progress_callback=reporter.queue_progress_from_runner,
+            module_callback=reporter.queue_module_progress_from_runner,
+        )
+
+        runner._on_lam_progress(0.5, 10)
+        reporter._flush_task_updates()
+
+        self.assertEqual(task.current_run_modules_done, 0.5)
+        self.assertEqual(task.current_run_total_modules, 10)
+        self.assertEqual(task.total_folders, 5)
 
     def test_folder_changes_for_same_index_are_batched_to_latest_state(self):
         task = TaskInfo(task_id="task", config=TaskConfig())
