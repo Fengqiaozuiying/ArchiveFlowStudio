@@ -372,6 +372,7 @@ class TaskSettingsTab(QWidget):
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
         layout.setVerticalSpacing(8)
+        layout.setColumnStretch(4, 1)
 
         self.machine_name_label = QLabel(self.tr("名称:"))
         layout.addWidget(self.machine_name_label, 0, 0)
@@ -382,12 +383,12 @@ class TaskSettingsTab(QWidget):
         self.machine_name_edit = QLineEdit()
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
-        layout.addWidget(self.machine_name_edit, 0, 1, 1, 3)
+        layout.addWidget(self.machine_name_edit, 0, 1, 1, 4)
         self._register_hint(
             self.machine_name_edit,
             lambda: self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
-        self.max_runtime_label = QLabel(self.tr("单次运行时间上限(秒):"))
+        self.max_runtime_label = QLabel(self.tr("运行时限(秒):"))
         layout.addWidget(self.max_runtime_label, 1, 0)
         self._register_hint(
             self.max_runtime_label,
@@ -395,6 +396,7 @@ class TaskSettingsTab(QWidget):
 
         self.max_runtime_spin = NoWheelSpinBox()
         self.max_runtime_spin.setRange(0, 86400)
+        self.max_runtime_spin.setMinimumWidth(100)
         self.max_runtime_spin.setSpecialValueText(self.tr("不限制"))
         self.max_runtime_spin.setValue(0)
         layout.addWidget(self.max_runtime_spin, 1, 1)
@@ -410,8 +412,11 @@ class TaskSettingsTab(QWidget):
 
         self.schedule_spin = NoWheelSpinBox()
         self.schedule_spin.setRange(60, 86400)
+        self.schedule_spin.setMinimumWidth(100)
         self.schedule_spin.valueChanged.connect(self._on_schedule_changed)
         layout.addWidget(self.schedule_spin, 2, 1)
+        self.machine_name_edit.setMaximumWidth(
+            self.schedule_spin.minimumWidth() * 3)
         self._register_hint(
             self.schedule_spin, lambda: self.tr(
                 "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。"))
@@ -440,7 +445,7 @@ class TaskSettingsTab(QWidget):
             lambda: self.tr("启用后会输出更详细的运行日志，包含每个步骤的耗时、判断条件等信息。"))
         adv_layout.addWidget(self.debug_check)
         adv_layout.addStretch()
-        layout.addLayout(adv_layout, 3, 1, 1, 3)
+        layout.addLayout(adv_layout, 3, 1, 1, 4)
 
         return group
 
@@ -453,6 +458,7 @@ class TaskSettingsTab(QWidget):
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
         layout.setVerticalSpacing(8)
+        layout.setColumnStretch(2, 1)
 
         self.source_dir_label = QLabel(self.tr("源文件夹路径 *:"))
         layout.addWidget(self.source_dir_label, 0, 0)
@@ -483,6 +489,7 @@ class TaskSettingsTab(QWidget):
 
         self.list_depth_spin = NoWheelSpinBox()
         self.list_depth_spin.setRange(1, 10)
+        self.list_depth_spin.setMinimumWidth(100)
         self.list_depth_spin.setValue(3)
         layout.addWidget(self.list_depth_spin, 1, 1)
         self._register_hint(
@@ -492,21 +499,34 @@ class TaskSettingsTab(QWidget):
         self.list_depth_hint_label = QLabel(self.tr("(递归扫描子目录的最大层数)"))
         layout.addWidget(self.list_depth_hint_label, 1, 2, 1, 2)
 
-        self.max_scan_folders_label = QLabel(self.tr("扫描文件夹数量上限:"))
+        self.max_scan_folders_label = QLabel(self.tr("扫描数量上限:"))
         layout.addWidget(self.max_scan_folders_label, 2, 0)
         self.max_scan_folders_spin = NoWheelSpinBox()
         self.max_scan_folders_spin.setRange(10, 99)
+        self.max_scan_folders_spin.setMinimumWidth(100)
         self.max_scan_folders_spin.setValue(50)
         layout.addWidget(self.max_scan_folders_spin, 2, 1)
         self.max_scan_folders_hint_label = QLabel(self.tr("(超过上限时提前结束扫描)"))
         layout.addWidget(self.max_scan_folders_hint_label, 2, 2, 1, 2)
 
-        self.exclude_empty_folders_check = SVGCheckBox(
-            self.tr("扫描时排除空文件夹"))
+        self.exclude_empty_folders_check = SVGCheckBox(self.tr("扫描时排除空文件夹"))
         layout.addWidget(self.exclude_empty_folders_check, 3, 0, 1, 4)
+        self._register_hint(self.exclude_empty_folders_check,
+                            lambda: self.tr("启用后，扫描时跳过不包含任何文件或子文件夹的目录。"))
+
+        self.scan_blacklist_label = QLabel(self.tr("扫描黑名单:"))
+        layout.addWidget(self.scan_blacklist_label, 4, 0)
         self._register_hint(
-            self.exclude_empty_folders_check, lambda: self.tr(
-                "启用后，扫描时跳过不包含任何文件或子文件夹的目录。"))
+            self.scan_blacklist_label, lambda: self.tr(
+                "名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"))
+
+        self.scan_blacklist_edit = QLineEdit()
+        self.scan_blacklist_edit.setPlaceholderText(
+            self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
+        layout.addWidget(self.scan_blacklist_edit, 4, 1, 1, 3)
+        self._register_hint(
+            self.scan_blacklist_edit, lambda: self.tr(
+                "名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"))
 
         return group
 
@@ -685,9 +705,9 @@ class TaskSettingsTab(QWidget):
 
                 for row in range(table.rowCount()):
                     table.setRowHeight(row, 28)
-                table.setFixedHeight(
-                    table.horizontalHeader().height() +
-                    table.rowCount() * 28 + 2 * table.frameWidth())
+                table.setFixedHeight(table.horizontalHeader().height() +
+                                     table.rowCount() * 28 +
+                                     2 * table.frameWidth())
                 table.setProperty("_module_enabled", "true")
                 self._module_tables[module.name] = table
                 layout.addWidget(table)
@@ -1092,7 +1112,7 @@ class TaskSettingsTab(QWidget):
             self.cleanup_depth_spin,
             lambda: self.tr("清理空文件夹时向上递归的最大层数。必须小于或等于文件索引深度。范围 1 ~ 10。"))
 
-        self.cleanup_blacklist_label = QLabel(self.tr("文件夹黑名单 (跳过):"))
+        self.cleanup_blacklist_label = QLabel(self.tr("清理黑名单"))
         cleanup_layout.addWidget(self.cleanup_blacklist_label, 1, 0)
         self._register_hint(
             self.cleanup_blacklist_label, lambda: self.tr(
@@ -1195,6 +1215,9 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_spin.setValue(config.max_scan_folders)
         self.exclude_empty_folders_check.setChecked(
             config.exclude_empty_folders)
+        self.scan_blacklist_edit.setText(
+            ", ".join(config.scan_blacklist
+                      ) if isinstance(config.scan_blacklist, list) else "")
 
         # 处理（模块）：先按最新注册表同步分组（安装/卸载后即时刷新）
         self._sync_module_groups()
@@ -1253,6 +1276,11 @@ class TaskSettingsTab(QWidget):
         config.max_scan_folders = self.max_scan_folders_spin.value()
         config.exclude_empty_folders = (
             self.exclude_empty_folders_check.isChecked())
+        scan_blacklist_text = self.scan_blacklist_edit.text().strip()
+        config.scan_blacklist = [
+            item.strip() for item in scan_blacklist_text.split(",")
+            if item.strip()
+        ] if scan_blacklist_text else []
 
         # 处理
         self._collect_module_settings(config)
@@ -1271,7 +1299,7 @@ class TaskSettingsTab(QWidget):
         self.controller.update_task_settings(self.task_id, config)
         self.controller.save_task(self.task_id)
         self.settings_changed.emit()
-        self._set_hint(self.tr("✅ 设置已保存"))
+        self._set_hint(self.tr("✅ 任务 '%1' 设置已保存", config.task_name))
         self.settings_saved.emit(self.task_id)
 
     # ------------------------------------------------------------------ #
@@ -1546,12 +1574,11 @@ class TaskSettingsTab(QWidget):
             QMessageBox.warning(self, self.tr("模板不存在"),
                                 self.tr("未找到机器模板：%1", name))
             return
-        should_load = show_question(
-            self.tr("确认载入"),
-            self.tr("载入模板「%1」将覆盖当前设置，是否继续？", name),
-            parent=self,
-            yes_text=self.tr("载入"),
-            no_text=self.tr("取消"))
+        should_load = show_question(self.tr("确认载入"),
+                                    self.tr("载入模板「%1」将覆盖当前设置，是否继续？", name),
+                                    parent=self,
+                                    yes_text=self.tr("载入"),
+                                    no_text=self.tr("取消"))
         if not should_load:
             return
 
@@ -1579,7 +1606,7 @@ class TaskSettingsTab(QWidget):
             tpl_version = tpl_entry.get("_version")
             if tpl_version is not None and tpl_version != mod_def.version:
                 skipped.append(
-                    self.tr("📦 %1 / %2: 版本不匹配（模板 v%3，当前 v%4）",
+                    self.tr("%1 / %2: 版本不匹配（模板 v%3，当前 v%4）",
                             mod_def.display_name, mod_name, tpl_version,
                             mod_def.version))
                 continue
@@ -1594,7 +1621,7 @@ class TaskSettingsTab(QWidget):
                     if not isinstance(val, bool):
                         all_ok = False
                         skipped.append(
-                            self.tr("📦 %1 / %2: enabled 应为 bool，实际 %3",
+                            self.tr("%1 / %2: enabled 应为 bool，实际 %3",
                                     mod_def.display_name, mod_name,
                                     type(val).__name__))
                         break
@@ -1603,7 +1630,7 @@ class TaskSettingsTab(QWidget):
                 if expected and not self._check_value_type(val, expected):
                     all_ok = False
                     skipped.append(
-                        self.tr("📦 %1 / %2.%3: 应为 %4，实际 %5",
+                        self.tr("%1 / %2.%3: 应为 %4，实际 %5",
                                 mod_def.display_name, mod_name, key, expected,
                                 type(val).__name__))
                     break
@@ -1614,7 +1641,7 @@ class TaskSettingsTab(QWidget):
 
         for mod_name in template_modules:
             if mod_name not in current:
-                skipped.append(self.tr("📦 %1: 模板中存在但当前系统未注册该模块，已跳过", mod_name))
+                skipped.append(self.tr("%1: 模板中存在但当前系统未注册该模块，已跳过", mod_name))
 
         start = template.get("start", {})
         end = template.get("end", {})
@@ -1622,14 +1649,18 @@ class TaskSettingsTab(QWidget):
         self.source_dir_edit.setText(start.get("directory", ""))
         self.list_depth_spin.setValue(start.get("list_depth", 3))
         self.max_scan_folders_spin.setValue(start.get("max_scan_folders", 50))
-        config.exclude_empty_folders = start.get(
-            "exclude_empty_folders", False)
+        config.exclude_empty_folders = start.get("exclude_empty_folders",
+                                                 False)
         self.exclude_empty_folders_check.setChecked(
             config.exclude_empty_folders)
         self.machine_name_edit.setText(start.get("machine", name))
         config.directory = start.get("directory", "")
         config.list_depth = start.get("list_depth", 3)
         config.max_scan_folders = start.get("max_scan_folders", 50)
+        config.scan_blacklist = start.get("scan_blacklist", [])
+        self.scan_blacklist_edit.setText(
+            ", ".join(config.scan_blacklist
+                      ) if isinstance(config.scan_blacklist, list) else "")
 
         config.modules = merged
         config.module_order = list(current.keys())
@@ -1659,7 +1690,7 @@ class TaskSettingsTab(QWidget):
             QMessageBox.information(self, self.tr("模板部分跳过"), msg)
 
         self._set_hint(
-            self.tr("✅ 已载入机器模板%1",
+            self.tr("✅ 任务 '%1' 已载入机器模板%2", config.task_name,
                     self.tr("（部分跳过）") if skipped else ""))
 
         task.machine_name = self.machine_name_edit.text().strip()
@@ -1694,6 +1725,8 @@ class TaskSettingsTab(QWidget):
         except Exception:
             pass
 
+        task = self.controller.get_task(self.task_id)
+
         name = self.machine_name_edit.text().strip()
         if not name:
             self.machine_name_edit.setStyleSheet("border: 1px solid #e74c3c;")
@@ -1701,26 +1734,28 @@ class TaskSettingsTab(QWidget):
             QMessageBox.warning(self, self.tr("无法保存"), self.tr("机器名称不能为空"))
             return
 
-        task = self.controller.get_task(self.task_id)
         if not task:
             return
         self._collect_settings(task.config)
         result = self.controller.save_machine_template(name, task.config)
         if result == "exists":
-            should_overwrite = show_question(
-                self.tr("模板已存在"),
-                self.tr("模板「%1」已存在，是否覆盖？", name),
-                parent=self,
-                yes_text=self.tr("覆盖"),
-                no_text=self.tr("取消"))
+            should_overwrite = show_question(self.tr("模板已存在"),
+                                             self.tr("模板「%1」已存在，是否覆盖？", name),
+                                             parent=self,
+                                             yes_text=self.tr("覆盖"),
+                                             no_text=self.tr("取消"))
             if should_overwrite:
                 result = self.controller.save_machine_template(name,
                                                                task.config,
                                                                overwrite=True)
+            else:
+                result = "cancelled"
         if result == "ok":
-            self._set_hint(self.tr("✅ 机器模板已保存"))
+            self._set_hint(self.tr("✅ 机器模板「%1」已保存", name))
+        elif result == "cancelled":
+            self._set_hint(self.tr("机器模板保存已取消"))
         else:
-            self._set_hint(self.tr("保存机器模板失败"), error=True)
+            self._set_hint(self.tr("机器模板保存失败"), error=True)
 
     def _collect_settings(self, config):
         config.directory = self.source_dir_edit.text().strip()
@@ -1728,6 +1763,11 @@ class TaskSettingsTab(QWidget):
         config.max_scan_folders = self.max_scan_folders_spin.value()
         config.exclude_empty_folders = (
             self.exclude_empty_folders_check.isChecked())
+        scan_blacklist_text = self.scan_blacklist_edit.text().strip()
+        config.scan_blacklist = [
+            item.strip() for item in scan_blacklist_text.split(",")
+            if item.strip()
+        ] if scan_blacklist_text else []
         config.debug = self.debug_check.isChecked()
         config.max_runtime_seconds = self.max_runtime_spin.value()
         config.cleanup_enabled = self.cleanup_check.isChecked()
@@ -1765,10 +1805,6 @@ class TaskSettingsTab(QWidget):
 
             if index < len(hint_texts):
                 self.hint_label.setText(self.tr("💡 %1", hint_texts[index]))
-                theme_manager = get_theme_manager()
-                accent = current_colors()["accent"]
-                self.status_message.emit(
-                    self.tr("已跳转到: %1", hint_texts[index]), accent)
 
     def refresh(self):
         self._load_settings()
@@ -1797,7 +1833,7 @@ class TaskSettingsTab(QWidget):
         self.adv_label.setText(self.tr("高级设置:"))
         self.debug_check.setText(self.tr("调试模式"))
         self.debug_check.setToolTip(self.tr("启用详细的调试日志"))
-        self.max_runtime_label.setText(self.tr("单次运行时间上限(秒):"))
+        self.max_runtime_label.setText(self.tr("运行时限(秒):"))
         self.max_runtime_spin.setSpecialValueText(self.tr("不限制"))
 
         self.start_group.setTitle(self.tr("开始"))
@@ -1806,10 +1842,13 @@ class TaskSettingsTab(QWidget):
         self.browse_source_btn.setText(self.tr("浏览..."))
         self.list_depth_label.setText(self.tr("文件索引深度:"))
         self.list_depth_hint_label.setText(self.tr("(递归扫描子目录的最大层数)"))
-        self.max_scan_folders_label.setText(self.tr("扫描文件夹数量上限:"))
+        self.max_scan_folders_label.setText(self.tr("扫描数量上限:"))
         self.max_scan_folders_hint_label.setText(self.tr("(超过上限时提前结束扫描)"))
-        self.exclude_empty_folders_check.setText(
-            self.tr("扫描时排除空文件夹"))
+        self.exclude_empty_folders_check.setText(self.tr("扫描时排除空文件夹"))
+        self.scan_blacklist_label.setText(
+            self.tr("扫描黑名单:"))
+        self.scan_blacklist_edit.setPlaceholderText(
+            self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
 
         self.process_group.setTitle(self.tr("处理"))
         self.process_hint_label.setText(self.tr("以下为当前已注册的处理模块，每个模块可独立启用并配置。"))
@@ -1829,8 +1868,7 @@ class TaskSettingsTab(QWidget):
                 cb.setText(self.tr("启用模块"))
 
         for module_name, table in self._module_tables.items():
-            table.setHorizontalHeaderLabels(
-                self._precondition_header_labels())
+            table.setHorizontalHeaderLabels(self._precondition_header_labels())
             for prerequisite_name, name_item, _ in self._module_table_rows.get(
                     module_name, []):
                 prerequisite = modules_by_name.get(prerequisite_name)
@@ -1842,7 +1880,7 @@ class TaskSettingsTab(QWidget):
         self.cleanup_check.setToolTip(self.tr("完成所有任务后清理空的文件夹"))
         self.cleanup_box.setTitle(self.tr("清理空文件夹设置"))
         self.cleanup_depth_label.setText(self.tr("清理深度:"))
-        self.cleanup_blacklist_label.setText(self.tr("文件夹黑名单 (跳过):"))
+        self.cleanup_blacklist_label.setText(self.tr("清理黑名单"))
         self.cleanup_blacklist_edit.setPlaceholderText(
             self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
         self.log_save_check.setText(self.tr("保存日志到文件"))

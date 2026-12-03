@@ -52,7 +52,7 @@ class TaskConfig:
 
     结构分四段：
         通用     task_name / debug ...
-        开始     directory / list_depth / max_scan_folders / exclude_empty_folders
+        开始     directory / list_depth / max_scan_folders / exclude_empty_folders / scan_blacklist
         模块     modules / module_order  （各模块自行解析）
         结束     cleanup_* / log_save_*
 
@@ -92,6 +92,7 @@ class TaskConfig:
     task_id: str = ""
     last_run_end_time: Optional[str] = None
     exclude_empty_folders: bool = False
+    scan_blacklist: List[str] = field(default_factory=list)
 
     def __post_init__(self):
         self.max_scan_folders = min(99, max(10, int(self.max_scan_folders)))
@@ -145,6 +146,7 @@ class TaskConfig:
             'directory': self.directory,
             'list_depth': self.list_depth,
             'max_scan_folders': self.max_scan_folders,
+            'scan_blacklist': self.scan_blacklist,
             'exclude_empty_folders': self.exclude_empty_folders,
             'modules': self.modules,
             'module_order': self.module_order,
@@ -174,6 +176,7 @@ class TaskConfig:
             directory=data.get('directory', ''),
             list_depth=data.get('list_depth', 3),
             max_scan_folders=data.get('max_scan_folders', 50),
+            scan_blacklist=data.get('scan_blacklist', []),
             exclude_empty_folders=data.get('exclude_empty_folders', False),
             modules=modules,
             module_order=module_order,
@@ -215,6 +218,7 @@ class TaskConfig:
             self,
             modules=copy.deepcopy(self.modules),
             module_order=copy.deepcopy(self.module_order),
+            scan_blacklist=copy.deepcopy(self.scan_blacklist),
             cleanup_blacklist=copy.deepcopy(self.cleanup_blacklist),
         )
 

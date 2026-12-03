@@ -39,6 +39,7 @@ class TaskTemplateManagerTests(unittest.TestCase):
                 directory="C:\\Logs",
                 list_depth=4,
                 max_scan_folders=50,
+                scan_blacklist=["cache", ".git"],
                 exclude_empty_folders=True,
                 modules={"clean": {"enabled": True}},
                 module_order=["clean"],
@@ -73,6 +74,9 @@ class TaskTemplateManagerTests(unittest.TestCase):
             self.assertTrue(
                 saved["templates"]["Office"]["start"]
                 ["exclude_empty_folders"])
+            self.assertEqual(
+                saved["templates"]["Office"]["start"]["scan_blacklist"],
+                ["cache", ".git"])
 
 
 if __name__ == "__main__":

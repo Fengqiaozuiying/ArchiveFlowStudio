@@ -45,6 +45,8 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
             self.app.processEvents()
 
             self.assertEqual(settings_tab.machine_name_label.text(), "Name:")
+            self.assertEqual(settings_tab.max_runtime_label.text(),
+                             "Runtime limit (s):")
             self.assertEqual(settings_tab.schedule_label.text(),
                              "Loop interval:")
             self.assertEqual(settings_tab.source_dir_label.text(),
@@ -53,7 +55,7 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                              "(Max depth for recursive subdirectory scan)")
             self.assertEqual(settings_tab.max_scan_folders_spin.value(), 50)
             self.assertEqual(settings_tab.max_scan_folders_label.text(),
-                             "Maximum folders to scan:")
+                             "Scan count limit:")
             self.assertEqual(
                 settings_tab.max_scan_folders_hint_label.text(),
                 "(Stop scanning when the limit is exceeded)",
@@ -62,10 +64,16 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                 settings_tab.exclude_empty_folders_check.text(),
                 "Exclude empty folders while scanning",
             )
+            self.assertEqual(
+                settings_tab.scan_blacklist_label.text(),
+                "Scan blacklist",
+            )
             self.assertFalse(
                 settings_tab.exclude_empty_folders_check.isChecked())
             self.assertEqual(settings_tab.cleanup_depth_label.text(),
                              "Cleanup depth:")
+            self.assertEqual(settings_tab.cleanup_blacklist_label.text(),
+                             "Cleanup blacklist")
             self.assertEqual(settings_tab.log_save_path_label.text(),
                              "Save path:")
             self.assertEqual(
@@ -109,6 +117,57 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                  for row in range(prerequisite_table.rowCount())])
         finally:
             set_language(original_language)
+            settings_tab.close()
+
+    def test_scan_blacklist_loads_and_collects_comma_separated_names(self):
+        controller = Mock()
+        controller.get_machine_names.return_value = []
+        controller.get_machine_templates.return_value = []
+        config = TaskConfig(scan_blacklist=["cache", ".git"])
+        controller.get_task.return_value = TaskInfo(
+            task_id="test",
+            config=config,
+            machine_name="Test machine",
+        )
+        settings_tab = TaskSettingsTab("test", controller)
+        try:
+            self.assertEqual(settings_tab.scan_blacklist_edit.text(),
+                             "cache, .git")
+            settings_tab.scan_blacklist_edit.setText(" cache, .git , , ")
+
+            settings_tab._collect_settings(config)
+
+            self.assertEqual(config.scan_blacklist, ["cache", ".git"])
+        finally:
+            settings_tab.close()
+
+    def test_general_and_start_controls_stay_close_to_their_labels(self):
+        controller = Mock()
+        controller.get_machine_names.return_value = []
+        controller.get_machine_templates.return_value = []
+        controller.get_task.return_value = TaskInfo(
+            task_id="test",
+            config=TaskConfig(),
+            machine_name="Test machine",
+        )
+        settings_tab = TaskSettingsTab("test", controller)
+        settings_tab.resize(1080, 700)
+        settings_tab.show()
+        self.app.processEvents()
+        try:
+            self.assertEqual(settings_tab.scan_blacklist_label.text(),
+                             "扫描黑名单:")
+            for label, control in (
+                    (settings_tab.max_runtime_label,
+                     settings_tab.max_runtime_spin),
+                    (settings_tab.source_dir_label,
+                     settings_tab.source_dir_edit)):
+                gap = control.x() - label.x() - label.width()
+                self.assertLessEqual(gap, 20)
+            self.assertLessEqual(
+                settings_tab.machine_name_edit.width(),
+                settings_tab.schedule_spin.width() * 3)
+        finally:
             settings_tab.close()
 
 

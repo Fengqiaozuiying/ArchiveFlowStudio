@@ -57,8 +57,12 @@ LRELEASE = str(BASE / ".venv" / "Lib" / "site-packages" / "PySide6" /
                "lrelease.exe")
 
 EN_TRANSLATIONS = {
-    "扫描文件夹数量上限:":
-    "Maximum folders to scan:",
+    "扫描数量上限:":
+    "Scan count limit:",
+    "扫描黑名单:":
+    "Scan blacklist",
+    "名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。":
+    "Folders whose names exactly match an entry in the blacklist are skipped, including all subfolders. Separate names with commas, e.g. .git, cache, temp.",
     "(超过上限时提前结束扫描)":
     "(Stop scanning when the limit is exceeded)",
     "扫描时排除空文件夹":
@@ -225,8 +229,8 @@ EN_TRANSLATIONS = {
     "Empty folder cleanup settings",
     "清理深度:":
     "Cleanup depth:",
-    "文件夹黑名单 (跳过):":
-    "Folder blacklist (skip):",
+    "清理黑名单":
+    "Cleanup blacklist",
     "多个名称用逗号分隔, 如 .git, cache, temp":
     "Comma-separated, e.g. .git, cache, temp",
     "保存日志到文件":
@@ -239,8 +243,8 @@ EN_TRANSLATIONS = {
     "Save path:",
     "留空使用默认路径 (全局log路径\\任务名\\)":
     "Leave empty for default path (global log dir\\task name\\)",
-    "✅ 设置已保存":
-    "✅ Settings saved",
+    "✅ 任务 '%1' 设置已保存":
+    "✅ Task '%1' settings saved",
     "源文件夹路径不能为空":
     "Source folder path cannot be empty",
     "源文件夹路径无效: %1":
@@ -271,22 +275,22 @@ EN_TRANSLATIONS = {
     "Confirm Load",
     "载入模板「%1」将覆盖当前设置，是否继续？":
     "Loading template '%1' will overwrite current settings. Continue?",
-    "📦 %1 / %2: 版本不匹配（模板 v%3，当前 v%4）":
-    "📦 %1 / %2: version mismatch (template v%3, current v%4)",
-    "📦 %1 / %2: enabled 应为 bool，实际 %3":
-    "📦 %1 / %2: enabled should be bool, got %3",
-    "📦 %1 / %2.%3: 应为 %4，实际 %5":
-    "📦 %1 / %2.%3: expected %4, got %5",
-    "📦 %1: 模板中存在但当前系统未注册该模块，已跳过":
-    "📦 %1: in template but not registered, skipped",
+    "%1 / %2: 版本不匹配（模板 v%3，当前 v%4）":
+    "%1 / %2: version mismatch (template v%3, current v%4)",
+    "%1 / %2: enabled 应为 bool，实际 %3":
+    "%1 / %2: enabled should be bool, got %3",
+    "%1 / %2.%3: 应为 %4，实际 %5":
+    "%1 / %2.%3: expected %4, got %5",
+    "%1: 模板中存在但当前系统未注册该模块，已跳过":
+    "%1: in template but not registered, skipped",
     "模板载入完成，以下模块已被跳过：\n\n":
     "Template loaded. The following modules were skipped:\n\n",
     "\n\n建议配置完成后覆盖保存该模板，使其与当前模块版本同步。":
     "\n\nConsider overwriting the template after configuration to keep it in sync with current module versions.",
     "模板部分跳过":
     "Template Partially Skipped",
-    "✅ 已载入机器模板%1":
-    "✅ Machine template loaded%1",
+    "✅ 任务 '%1' 已载入机器模板%2":
+    "✅ Task '%1' machine template loaded%2",
     "（部分跳过）":
     " (partially skipped)",
     "请填写机器名称后再保存模板":
@@ -299,9 +303,11 @@ EN_TRANSLATIONS = {
     "Template Exists",
     "模板「%1」已存在，是否覆盖？":
     "Template '%1' already exists. Overwrite?",
-    "✅ 机器模板已保存":
-    "✅ Machine template saved",
-    "保存机器模板失败":
+    "✅ 机器模板「%1」已保存":
+    "✅ Machine template '%1' saved",
+    "机器模板保存已取消":
+    "Machine template save cancelled",
+    "机器模板保存失败":
     "Failed to save machine template",
     "通用: 配置名称、模式、循环时间及高级设置":
     "General: name, mode, schedule, advanced settings",
@@ -841,8 +847,6 @@ EN_TRANSLATIONS = {
     "Retry",
     "倒计时: %1":
     "Countdown: %1",
-    "已跳转到: %1":
-    "Jumped to: %1",
     "将鼠标悬停在设置项或按钮上方以获取提示":
     "Hover over settings or buttons for hints",
     "选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。":
@@ -1141,8 +1145,8 @@ EN_TRANSLATIONS = {
     "General",
     "处理":
     "Process",
-    "单次运行时间上限(秒):":
-    "Max runtime per run (seconds):",
+    "运行时限(秒):":
+    "Runtime limit (s):",
     "限制每次运行的最长时间（秒），到达上限后安全退出。0 表示不限制。":
     "Max duration per run in seconds. Safe exit when limit reached. 0 = unlimited.",
     "结束":

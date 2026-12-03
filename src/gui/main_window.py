@@ -36,8 +36,7 @@ class MainWindow(QMainWindow):
             self,
             config_path: str,
             global_settings: Optional[GlobalSettings] = None,
-            configuration_manager: Optional[
-                TaskConfigurationManager] = None):
+            configuration_manager: Optional[TaskConfigurationManager] = None):
         super().__init__()
 
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -47,14 +46,12 @@ class MainWindow(QMainWindow):
 
         self.config_path = config_path
         self._configuration_manager = (
-            configuration_manager
-            or TaskConfigurationManager(global_settings))
+            configuration_manager or TaskConfigurationManager(global_settings))
         self._global_settings = (
-            global_settings
-            if global_settings is not None
-            else self._configuration_manager.current_global_settings)
-        self.task_controller = TaskController(
-            config_path, self._configuration_manager)
+            global_settings if global_settings is not None else
+            self._configuration_manager.current_global_settings)
+        self.task_controller = TaskController(config_path,
+                                              self._configuration_manager)
         self.drag_position = None
         self._current_theme = None
         self._current_mode = "home"
@@ -301,8 +298,7 @@ class MainWindow(QMainWindow):
 
     def _on_app_settings_changed(self):
         gs = self.task_controller.get_global_settings()
-        self.sidebar.set_logo_visible(
-            getattr(gs, 'sidebar_show_logo', True))
+        self.sidebar.set_logo_visible(getattr(gs, 'sidebar_show_logo', True))
         self._apply_lan_sharing_settings(gs)
 
     def _on_theme_changed(self, theme: ThemeMode):
@@ -344,8 +340,6 @@ class MainWindow(QMainWindow):
         self._set_task_lock_border("transparent")
         self._pending_task_settings_id = None
         self._task_lock_flash_timer.stop()
-        idle = current_colors()["status_idle"]
-        self.status_bar.set_status(self.tr("就绪"), idle)
         if self._sticky_window:
             self._sticky_window.set_task_locked(False)
 
@@ -359,8 +353,8 @@ class MainWindow(QMainWindow):
 
         colors = current_colors()
         self._set_task_lock_border(
-            colors["status_error"] if self._task_lock_flash_count % 2 else
-            colors["accent"])
+            colors["status_error"] if self._task_lock_flash_count %
+            2 else colors["accent"])
 
     def _reject_locked_click(self):
         """拒绝锁定期间的外部点击"""
@@ -777,12 +771,12 @@ class MainWindow(QMainWindow):
         if task.loop_enabled:
             self.task_controller.stop_loop(task_id)
 
-        should_stop = show_question(
-            self.tr("确认停止"),
-            self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。", task.config.task_name),
-            parent=self,
-            yes_text=self.tr("强制停止"),
-            no_text=self.tr("取消"))
+        should_stop = show_question(self.tr("确认停止"),
+                                    self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。",
+                                            task.config.task_name),
+                                    parent=self,
+                                    yes_text=self.tr("强制停止"),
+                                    no_text=self.tr("取消"))
         if not should_stop:
             return
 
@@ -1061,14 +1055,14 @@ class MainWindow(QMainWindow):
                 status = self.tr("接收监听已启动，端口 %1").replace(
                     "%1", str(self._sharing_service.bound_port))
             else:
-                status = self.tr(
-                    "监听端口 %1 已启动；请设置共享口令以接收数据").replace(
-                        "%1", str(self._sharing_service.bound_port))
+                status = self.tr("监听端口 %1 已启动；请设置共享口令以接收数据").replace(
+                    "%1", str(self._sharing_service.bound_port))
             self._set_sharing_status(status)
         else:
             self._set_sharing_status(message, current_colors()["status_error"])
         if not ok:
-            self.status_bar.set_status(message, current_colors()["status_error"])
+            self.status_bar.set_status(message,
+                                       current_colors()["status_error"])
             return
         if self._sticky_window is not None:
             self._sticky_window.refresh_sharing_data()
@@ -1078,7 +1072,8 @@ class MainWindow(QMainWindow):
             message,
             current_colors()["status_warning" if running else "status_error"])
         if not running:
-            self.status_bar.set_status(message, current_colors()["status_error"])
+            self.status_bar.set_status(message,
+                                       current_colors()["status_error"])
 
     def _set_sharing_status(self, message: str, color: str = ""):
         color = color or current_colors()["status_warning"]
@@ -1105,8 +1100,8 @@ class MainWindow(QMainWindow):
 
     def _show_task_notification(self, title: str, message: str):
         if self._tray is not None:
-            self._tray.showMessage(
-                title, message, QSystemTrayIcon.Information, 5000)
+            self._tray.showMessage(title, message, QSystemTrayIcon.Information,
+                                   5000)
 
     def _load_app_icon(self) -> QIcon:
         """加载应用图标 - 优先使用 resources/icons/app_icon.ico"""

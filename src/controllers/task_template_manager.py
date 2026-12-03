@@ -70,6 +70,7 @@ class TaskTemplateManager:
                 "directory": config.directory,
                 "list_depth": config.list_depth,
                 "max_scan_folders": config.max_scan_folders,
+                "scan_blacklist": config.scan_blacklist,
                 "exclude_empty_folders": config.exclude_empty_folders,
             },
             "modules": serialized_modules,

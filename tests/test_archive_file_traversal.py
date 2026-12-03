@@ -13,15 +13,47 @@ class ArchiveFileTraversalTests(unittest.TestCase):
 
         self.assertEqual(config.max_scan_folders, 50)
         self.assertFalse(config.exclude_empty_folders)
+        self.assertEqual(config.scan_blacklist, [])
         self.assertEqual(
             TaskConfig.from_dict({"max_scan_folders": 100}).max_scan_folders,
             99)
         self.assertEqual(TaskConfig(max_scan_folders=2).max_scan_folders, 10)
         config.max_scan_folders = 25
         config.exclude_empty_folders = True
+        config.scan_blacklist = ["cache", ".git"]
         restored = TaskConfig.from_dict(config.to_dict())
         self.assertEqual(restored.max_scan_folders, 25)
         self.assertTrue(restored.exclude_empty_folders)
+        self.assertEqual(restored.scan_blacklist, ["cache", ".git"])
+        restored = config.clone()
+        restored.scan_blacklist.append("logs")
+        self.assertEqual(config.scan_blacklist, ["cache", ".git"])
+
+    def test_scan_blacklist_skips_matching_folder_names_and_subtrees(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            for path in (
+                    "cache/target",
+                    "cache-old/target",
+                    "parent/cache/target",
+            ):
+                (root / path).mkdir(parents=True, exist_ok=True)
+
+            traversal = ArchiveFileTraversal(
+                TaskConfig(directory=str(root),
+                           list_depth=2,
+                           scan_blacklist=["cache"]),
+                check_started=lambda: None,
+                is_interrupted=lambda: False,
+                log_info=lambda _message: None,
+            )
+
+            folders = traversal.get_all_folders()
+
+            self.assertEqual(
+                [folder.relative_path for folder in folders],
+                [["cache-old", "target"]],
+            )
 
     def test_scans_directories_to_configured_depth_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
