@@ -4,21 +4,47 @@
 """
 
 import math
+import random
 import time
 from datetime import datetime
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                               QFrame, QSizePolicy, QPushButton)
-from PySide6.QtCore import Qt, Signal, QTimer, QRectF, QPointF
+                               QFrame, QSizePolicy, QPushButton, QScrollArea,
+                               QScrollBar, QGraphicsOpacityEffect)
+from PySide6.QtCore import (Qt, Signal, QTimer, QRectF, QPointF, QEvent,
+                            QPropertyAnimation)
 from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QFontMetrics
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 from ...utils.theme_palette import accent_rgba, runtime_accent, current_colors
 
+TASK_CARD_WIDTH = 66
+TASK_CARD_HEIGHT = 88
+TASK_COLUMNS = 4
+TASK_VISIBLE_ROWS = 5
+TASK_SPACING = 5
+TASK_SCROLLBAR_WIDTH = 12
+CONTENT_HORIZONTAL_MARGINS = 12
+CONTENT_VERTICAL_MARGINS = 10
+TAB_ROW_HEIGHT = 28
+STATIC_BLUE_STATUSES = {
+    TaskStatus.COUNTDOWN,
+    TaskStatus.QUEUED,
+    TaskStatus.WAITING_RESUME,
+}
+
 
 class TasksView(QWidget):
     """任务面板主视图"""
+
+    MIN_WIDTH = (TASK_COLUMNS * TASK_CARD_WIDTH +
+                 (TASK_COLUMNS - 1) * TASK_SPACING +
+                 CONTENT_HORIZONTAL_MARGINS)
+    MIN_HEIGHT = (TAB_ROW_HEIGHT + CONTENT_VERTICAL_MARGINS +
+                  TASK_VISIBLE_ROWS * TASK_CARD_HEIGHT +
+                  (TASK_VISIBLE_ROWS - 1) * TASK_SPACING)
+    SCROLL_STEP = TASK_CARD_HEIGHT + TASK_SPACING
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(parent)
@@ -69,13 +95,130 @@ class TasksView(QWidget):
         )
         self._content_layout = QVBoxLayout(self._content_container)
         self._content_layout.setContentsMargins(6, 4, 6, 6)
-        self._content_layout.setSpacing(6)
+        self._content_layout.setSpacing(TASK_SPACING)
+
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setObjectName("sticky_tasks_scroll")
+        self._scroll_area.setWidgetResizable(True)
+        self._scroll_area.setFrameShape(QFrame.NoFrame)
+        self._scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._scroll_area.setFixedWidth(self.MIN_WIDTH)
+        self._scroll_area.setWidget(self._content_container)
+
+        self._source_scrollbar = self._scroll_area.verticalScrollBar()
+        self._source_scrollbar.setSingleStep(self.SCROLL_STEP)
+        self._source_scrollbar.valueChanged.connect(
+            self._scrollbar_value_changed)
+        self._source_scrollbar.rangeChanged.connect(
+            self._on_scroll_range_changed)
+
+        self._scrollbar = QScrollBar(Qt.Vertical,
+                                     self._scroll_area.viewport())
+        self._scrollbar.hide()
+        self._scrollbar.setObjectName("sticky_task_scrollbar")
+        self._scrollbar.setFixedWidth(TASK_SCROLLBAR_WIDTH)
+        self._scrollbar.setSingleStep(self.SCROLL_STEP)
+        self._scrollbar.valueChanged.connect(
+            self._source_scrollbar.setValue)
+        self._scrollbar.sliderPressed.connect(self._show_scrollbar)
+        self._scrollbar.installEventFilter(self)
+        self._scrollbar.setStyleSheet("""
+            QScrollBar#sticky_task_scrollbar:vertical {
+                background: transparent;
+                width: 12px;
+                margin: 0;
+            }
+            QScrollBar#sticky_task_scrollbar::handle:vertical {
+                background: rgba(128, 128, 128, 190);
+                border-radius: 5px;
+                min-height: 24px;
+            }
+            QScrollBar#sticky_task_scrollbar::handle:vertical:hover {
+                background: rgba(160, 160, 160, 220);
+            }
+            QScrollBar#sticky_task_scrollbar::add-line:vertical,
+            QScrollBar#sticky_task_scrollbar::sub-line:vertical,
+            QScrollBar#sticky_task_scrollbar::add-page:vertical,
+            QScrollBar#sticky_task_scrollbar::sub-page:vertical {
+                height: 0;
+                background: transparent;
+            }
+        """)
+        self._scrollbar_effect = QGraphicsOpacityEffect(self._scrollbar)
+        self._scrollbar_effect.setOpacity(0.0)
+        self._scrollbar.setGraphicsEffect(self._scrollbar_effect)
+        self._scrollbar_fade = QPropertyAnimation(
+            self._scrollbar_effect, b"opacity", self)
+        self._scrollbar_fade.setDuration(3000)
+        self._scrollbar_fade.setStartValue(1.0)
+        self._scrollbar_fade.setEndValue(0.0)
+        self._scrollbar_fade.finished.connect(self._hide_scrollbar)
+        self._scroll_area.viewport().installEventFilter(self)
+        self._position_scrollbar()
 
         main = QVBoxLayout(self)
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
         main.addLayout(self._tabs_layout)
-        main.addWidget(self._content_container, 1)
+        main.addWidget(self._scroll_area, 1)
+        self.setMinimumSize(self.MIN_WIDTH, self.MIN_HEIGHT)
+
+    def eventFilter(self, watched, event):
+        if watched is self._scroll_area.viewport():
+            if event.type() == QEvent.Resize:
+                self._position_scrollbar()
+            elif event.type() == QEvent.Wheel:
+                maximum = self._source_scrollbar.maximum()
+                delta = event.angleDelta().y()
+                if maximum > self._source_scrollbar.minimum() and delta:
+                    steps = max(1, int(round(abs(delta) / 120)))
+                    direction = -1 if delta > 0 else 1
+                    self._source_scrollbar.setValue(
+                        self._source_scrollbar.value() +
+                        direction * steps * self.SCROLL_STEP)
+                    self._show_scrollbar()
+                    event.accept()
+                    return True
+        elif watched is self._scrollbar and event.type() in (
+                QEvent.Enter, QEvent.MouseMove, QEvent.MouseButtonPress):
+            self._show_scrollbar()
+        return super().eventFilter(watched, event)
+
+    def _position_scrollbar(self):
+        viewport = self._scroll_area.viewport()
+        self._scrollbar.setGeometry(
+            viewport.width() - self._scrollbar.width(), 0,
+            self._scrollbar.width(), viewport.height())
+        self._scrollbar.raise_()
+        self._scrollbar.setPageStep(self._source_scrollbar.pageStep())
+
+    def _scrollbar_value_changed(self, value: int):
+        self._scrollbar.setValue(value)
+        self._show_scrollbar()
+
+    def _show_scrollbar(self, *_):
+        if self._source_scrollbar.maximum() <= \
+                self._source_scrollbar.minimum():
+            return
+        self._scrollbar_fade.stop()
+        self._scrollbar.show()
+        self._scrollbar.raise_()
+        self._scrollbar_effect.setOpacity(1.0)
+        self._scrollbar_fade.start()
+
+    def _on_scroll_range_changed(self, minimum: int, maximum: int):
+        self._scrollbar.setRange(minimum, maximum)
+        self._scrollbar.setPageStep(self._source_scrollbar.pageStep())
+        if maximum <= minimum:
+            self._scrollbar_fade.stop()
+            self._scrollbar_effect.setOpacity(0.0)
+            self._scrollbar.hide()
+
+    def _hide_scrollbar(self):
+        if self._source_scrollbar.maximum() > \
+                self._source_scrollbar.minimum():
+            self._scrollbar.hide()
 
     def set_linger_seconds(self, seconds: int):
         self._linger_seconds = max(1, seconds)
@@ -215,7 +358,7 @@ class TasksView(QWidget):
         # Tab 0: 全部
         all_frame = QFrame()
         all_grid = FlowLayout(all_frame)
-        all_grid.setSpacing(8)
+        all_grid.setSpacing(TASK_SPACING)
         all_grid.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         for tid in all_tids:
             task = visible[tid]
@@ -228,7 +371,7 @@ class TasksView(QWidget):
         for gid, tids in sorted_groups:
             grid_frame = QFrame()
             grid_layout = FlowLayout(grid_frame)
-            grid_layout.setSpacing(8)
+            grid_layout.setSpacing(TASK_SPACING)
             grid_layout.setAlignment(Qt.AlignLeft | Qt.AlignTop)
 
             for tid in tids:
@@ -351,6 +494,7 @@ class TasksView(QWidget):
         if idx == self._current_tab:
             return
         self._current_tab = idx
+        self._scrollbar.setValue(0)
         self._apply_tab_selection()
 
     def _apply_tab_selection(self):
@@ -372,23 +516,23 @@ class FlowLayout(QVBoxLayout):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setSpacing(8)
+        self.setSpacing(TASK_SPACING)
         self.setContentsMargins(0, 0, 0, 0)
         self._row_layouts = []
 
     def addWidget(self, widget):
         if not self._row_layouts:
             row = QHBoxLayout()
-            row.setSpacing(8)
+            row.setSpacing(TASK_SPACING)
             row.setContentsMargins(0, 0, 0, 0)
             row.setAlignment(Qt.AlignLeft)
             self._row_layouts.append(row)
             super().addLayout(row)
 
         row = self._row_layouts[-1]
-        if row.count() >= 4:
+        if row.count() >= TASK_COLUMNS:
             row = QHBoxLayout()
-            row.setSpacing(8)
+            row.setSpacing(TASK_SPACING)
             row.setContentsMargins(0, 0, 0, 0)
             row.setAlignment(Qt.AlignLeft)
             self._row_layouts.append(row)
@@ -405,9 +549,10 @@ class TaskWidget(QWidget):
         self._task = task
         self._group_id = task.config.group_id
         self._is_dark = is_dark
-        self._breath_phase = 0.0
+        self._breath_phase = random.uniform(0.0, math.tau)
+        self._breath_step = random.uniform(0.06, 0.10)
 
-        self.setFixedSize(70, 92)
+        self.setFixedSize(TASK_CARD_WIDTH, TASK_CARD_HEIGHT)
         self.setCursor(Qt.ArrowCursor)
 
         self._breath_timer = QTimer(self)
@@ -422,10 +567,20 @@ class TaskWidget(QWidget):
         self.update()
 
     def _advance_breath(self):
-        self._breath_phase += 0.08
-        if self._breath_phase > 6.28:
-            self._breath_phase -= 6.28
+        self._breath_phase = (self._breath_phase + self._breath_step) % (
+            2 * math.pi)
         self.update()
+
+    def _get_breath_color(self) -> QColor:
+        if self._task.status in STATIC_BLUE_STATUSES:
+            color = QColor("#3498db")
+            color.setAlphaF(0.7)
+            return color
+
+        color = self._get_status_color()
+        alpha = int(40 + 100 *
+                    (math.sin(self._breath_phase * 0.5) + 0.5))
+        return QColor(color.red(), color.green(), color.blue(), alpha)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -487,10 +642,7 @@ class TaskWidget(QWidget):
             span = int(-progress * 360 * 16)
             painter.drawArc(arc_rect, 90 * 16, span)
 
-        breath_alpha = int(40 + 100 *
-                           (math.sin(self._breath_phase * 0.5) + 0.5))
-        breath_color = QColor(color.red(), color.green(), color.blue(),
-                              breath_alpha)
+        breath_color = self._get_breath_color()
 
         inner_r = circle_r - 3
         if status.is_active(

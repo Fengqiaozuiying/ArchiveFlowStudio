@@ -465,7 +465,8 @@ class TaskGroupItem(QWidget):
         event.accept()
 
     def _show_context_menu(self, global_pos: QPoint):
-        menu = RoundedMenu(parent=self)
+        menu = RoundedMenu(parent=self.window())
+        menu.setAttribute(Qt.WA_TranslucentBackground, False)
 
         # 第一组：循环控制
         act_start_loop = QAction(self.tr("开始循环组"), menu)
@@ -494,6 +495,7 @@ class TaskGroupItem(QWidget):
         menu.addAction(act_move_down)
 
         sort_menu = RoundedMenu(self.tr("组内排序"), menu)
+        sort_menu.setAttribute(Qt.WA_TranslucentBackground, False)
         menu.addMenu(sort_menu)
         sort_options = [
             (SORT_MODE_NAME, self.tr("按任务名")),

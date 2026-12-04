@@ -4,10 +4,11 @@ import os
 import time
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, Signal
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from src.gui.sticky.tasks_view import TasksView, TaskWidget
@@ -93,6 +94,36 @@ class StickyTasksViewTests(unittest.TestCase):
             btn for btn in self.view.findChildren(QPushButton)
             if btn.objectName() == "sticky_tab"
         ]
+
+    def test_waiting_status_lights_are_constant_blue(self):
+        for status in (TaskStatus.COUNTDOWN, TaskStatus.QUEUED,
+                       TaskStatus.WAITING_RESUME):
+            widget = TaskWidget(_make_task(status=status), True)
+            try:
+                widget._breath_phase = 1.7
+                color = widget._get_breath_color()
+                self.assertEqual(color.name(), "#3498db")
+                self.assertAlmostEqual(color.alphaF(), 0.7, delta=0.0001)
+            finally:
+                widget._breath_timer.stop()
+
+    def test_active_task_breathing_phases_and_rates_are_independent(self):
+        with patch(
+                "src.gui.sticky.tasks_view.random.uniform",
+                side_effect=[0.1, 0.06, 2.0, 0.09]):
+            first = TaskWidget(
+                _make_task(status=TaskStatus.RUNNING), True)
+            second = TaskWidget(
+                _make_task(status=TaskStatus.RUNNING), True)
+        try:
+            self.assertNotEqual(first._breath_phase, second._breath_phase)
+            first._advance_breath()
+            second._advance_breath()
+            self.assertAlmostEqual(first._breath_phase, 0.16)
+            self.assertAlmostEqual(second._breath_phase, 2.09)
+        finally:
+            first._breath_timer.stop()
+            second._breath_timer.stop()
 
     def test_repeated_refresh_keeps_single_tab_row(self):
         self.controller.tasks = {}
@@ -187,6 +218,43 @@ class StickyTasksViewTests(unittest.TestCase):
 
         self.assertEqual(len(refreshes), 2)
         self.assertEqual(self._refresh_and_widget_names(), set())
+
+    def test_five_by_four_grid_scrolls_by_one_row(self):
+        self.controller.tasks = {
+            f"t{index}": _make_task(
+                name=f"t{index}", status=TaskStatus.COUNTDOWN)
+            for index in range(21)
+        }
+        self.view.resize(TasksView.MIN_WIDTH, TasksView.MIN_HEIGHT)
+        self.view.show()
+
+        self._refresh_and_widget_names()
+        self.app.processEvents()
+
+        grid = self.view._grid_frames[0].layout()
+        self.assertEqual(len(grid._row_layouts), 6)
+        self.assertEqual(grid.spacing(), 5)
+        self.assertEqual(grid._row_layouts[0].spacing(), 5)
+        self.assertEqual(grid._row_layouts[0].count(), 4)
+        self.assertEqual(
+            grid._row_layouts[0].itemAt(0).widget().width(), 66)
+        self.assertEqual(
+            grid._row_layouts[0].itemAt(0).widget().height(), 88)
+        self.assertEqual(self.view._scrollbar.singleStep(), 93)
+        self.assertEqual(self.view._scrollbar.maximum(), 93)
+        self.assertEqual(self.view._scrollbar_effect.opacity(), 0.0)
+
+        wheel_event = SimpleNamespace(
+            type=lambda: QEvent.Wheel,
+            angleDelta=lambda: QPoint(0, -120),
+            accept=lambda: None,
+        )
+        self.assertTrue(
+            self.view.eventFilter(self.view._scroll_area.viewport(),
+                                  wheel_event))
+        self.assertEqual(self.view._scrollbar.value(), 93)
+        self.assertEqual(self.view._scrollbar_effect.opacity(), 1.0)
+        self.assertEqual(self.view._scrollbar_fade.duration(), 3000)
 
     def test_status_change_updates_existing_task_widgets_without_rebuilding(self):
         task = _make_task(status=TaskStatus.COUNTDOWN)

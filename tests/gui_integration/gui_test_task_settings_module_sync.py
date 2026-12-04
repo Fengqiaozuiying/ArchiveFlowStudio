@@ -55,6 +55,22 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
         self.addCleanup(tab.close)
         return tab
 
+    def _make_template_tab(self, template_name):
+        controller = Mock()
+        controller.get_machine_names.return_value = [template_name]
+        controller.get_machine_templates.return_value = {
+            template_name: {"machine": template_name}
+        }
+        controller.get_machine_template.return_value = {
+            "machine": template_name
+        }
+        controller.delete_machine_template.return_value = "ok"
+        controller.get_task.return_value = TaskInfo(
+            task_id="t1", config=TaskConfig(), machine_name="M")
+        tab = TaskSettingsTab("t1", controller)
+        self.addCleanup(tab.close)
+        return tab, controller
+
     def test_rebuilds_groups_when_module_set_changes(self):
         tab = self._make_tab()
         # 模拟首次已构建、但分组里还是旧模块
@@ -112,6 +128,30 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
                         toolbar.indexOf(tab.machine_label))
         self.assertLess(toolbar.indexOf(tab.machine_label),
                         toolbar.indexOf(tab.machine_combo))
+
+    def test_machine_name_limit_and_template_delete_button(self):
+        template_name = "Office"
+        tab, _ = self._make_template_tab(template_name)
+
+        self.assertEqual(tab.machine_name_edit.maxLength(), 12)
+        tab.machine_name_edit.setText("1234567890123")
+        self.assertEqual(tab.machine_name_edit.text(), "123456789012")
+        toolbar = tab.layout().itemAt(0).layout()
+        self.assertGreater(toolbar.indexOf(tab.delete_template_btn),
+                           toolbar.indexOf(tab.machine_combo))
+
+    def test_delete_template_requires_confirmation_and_removes_selection(self):
+        tab, controller = self._make_template_tab("Office")
+
+        with patch(
+                "src.gui.content.task_settings_tab.show_question",
+                return_value=True) as confirm:
+            tab._delete_machine_template()
+
+        confirm.assert_called_once()
+        controller.delete_machine_template.assert_called_once_with("Office")
+        self.assertEqual(tab.machine_combo.count(), 0)
+        self.assertFalse(tab.delete_template_btn.isEnabled())
 
     def test_prerequisite_tables_fit_rows_without_internal_scrolling(self):
         tab = self._make_tab()

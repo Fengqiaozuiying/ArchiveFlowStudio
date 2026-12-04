@@ -164,9 +164,9 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
                      settings_tab.source_dir_edit)):
                 gap = control.x() - label.x() - label.width()
                 self.assertLessEqual(gap, 20)
-            self.assertLessEqual(
-                settings_tab.machine_name_edit.width(),
-                settings_tab.schedule_spin.width() * 3)
+            self.assertEqual(
+                settings_tab.machine_name_edit.maximumWidth(),
+                settings_tab.schedule_spin.minimumWidth() * 3 // 2)
         finally:
             settings_tab.close()
 

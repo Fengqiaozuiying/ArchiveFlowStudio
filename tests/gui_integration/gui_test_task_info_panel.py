@@ -26,6 +26,34 @@ class TaskInfoPanelTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_machine_name_is_fully_displayed_below_task_name(self):
+        machine_name = "机器名称完整显示测试示例"
+        task = TaskInfo(
+            task_id="task",
+            config=TaskConfig(task_name="Task", directory="C:\\Data"),
+            machine_name=machine_name,
+        )
+        controller = SimpleNamespace(get_task=Mock(return_value=task))
+        theme_manager = SimpleNamespace(
+            current_theme=ThemeMode.DARK,
+            current_theme_color=ThemeColor.NONE,
+        )
+
+        with patch("src.gui.theme.get_theme_manager",
+                   return_value=theme_manager), patch.object(
+                       TaskInfoPanel, "_set_btn_icon"):
+            panel = TaskInfoPanel("task", controller)
+            try:
+                self.assertEqual(panel.machine_label.text(), machine_name)
+                self.assertTrue(panel.machine_label.wordWrap())
+                self.assertLessEqual(
+                    panel.machine_label.fontMetrics().horizontalAdvance(
+                        machine_name),
+                    panel.machine_label.parentWidget().width())
+            finally:
+                panel.timer.stop()
+                panel.close()
+
     def test_completed_run_button_keeps_theme_accent(self):
         task = TaskInfo(
             task_id="task",

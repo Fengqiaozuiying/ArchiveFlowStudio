@@ -520,6 +520,9 @@ class TaskController(QObject):
         return self._template_manager.save_machine_template(
             name, config, overwrite)
 
+    def delete_machine_template(self, name: str) -> str:
+        return self._template_manager.delete_machine_template(name)
+
     def get_machine_names(self) -> List[str]:
         return self._template_manager.get_machine_names()
 

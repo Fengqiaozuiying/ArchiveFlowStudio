@@ -12,7 +12,8 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtCore import QPoint, Qt, QObject, Signal
+from PySide6.QtCore import (QCoreApplication, QEvent, QPoint, Qt, QObject,
+                            Signal)
 from PySide6.QtWidgets import QApplication, QLabel
 
 from src.gui.sticky.sharing_view import (DiskCapacityBar, DiskCapacityAxis,
@@ -21,6 +22,7 @@ from src.gui.sticky.sharing_view import (DiskCapacityBar, DiskCapacityAxis,
 from src.gui.sticky.sticky_nav import StickyNav
 from src.gui.sticky.sticky_settings_view import StickySettingsView
 from src.gui.sticky.sticky_window import StickyWindow
+from src.gui.sticky.tasks_view import TasksView
 from src.gui.sidebar.sidebar_widget import SidebarWidget
 from src.gui.widgets.spinbox import NoWheelComboBox
 from src.models.enums import TaskStatus
@@ -154,6 +156,54 @@ class LanSharingViewTests(unittest.TestCase):
             win._perf_monitor.stop()
             self.app.processEvents()
             win.close()
+
+    def test_sticky_window_fits_five_rows_of_four_tasks(self):
+        with patch(
+                "src.gui.sticky.perf_monitor.PerfMonitor._rebuild_drive_mapping"
+        ), patch("src.gui.sticky.sticky_window.PerfMonitor.start"):
+            win = StickyWindow(_TaskControllerStub(), GlobalSettings())
+        try:
+            win._task_controller.tasks = {
+                f"task-{index}": SimpleNamespace(
+                    config=SimpleNamespace(task_name=f"Task {index}",
+                                           group_id="group"),
+                    status=TaskStatus.COUNTDOWN,
+                    current_run_total_modules=0,
+                    current_run_modules_done=0,
+                    total_folders=0,
+                    processed_folders=0,
+                    start_time=None,
+                    end_time=None,
+                    countdown_remaining=0,
+                )
+                for index in range(21)
+            }
+            win.show()
+            win._tasks_view._refresh()
+            self.app.processEvents()
+
+            self.assertEqual(win.size().width(), StickyWindow.WINDOW_W)
+            self.assertEqual(win.size().height(), StickyWindow.WINDOW_H)
+            self.assertEqual(win._tasks_view._scroll_area.width(),
+                             TasksView.MIN_WIDTH)
+            self.assertEqual(
+                win._tasks_view._scroll_area.viewport().width(),
+                TasksView.MIN_WIDTH)
+            self.assertEqual(
+                win._tasks_view._scrollbar.parentWidget(),
+                win._tasks_view._scroll_area.viewport())
+            self.assertEqual(
+                win._tasks_view._scrollbar.geometry().right(),
+                win._tasks_view._scroll_area.viewport().width() - 1)
+            self.assertEqual(
+                win._tasks_view._scroll_area.verticalScrollBar().maximum(),
+                TasksView.SCROLL_STEP)
+        finally:
+            win._perf_monitor.stop()
+            win.close()
+            win.deleteLater()
+            self.app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
     def test_global_settings_sidebar_does_not_show_data_sharing(self):
         sidebar = SidebarWidget(_TaskControllerStub())

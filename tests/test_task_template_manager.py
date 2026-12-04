@@ -78,6 +78,27 @@ class TaskTemplateManagerTests(unittest.TestCase):
                 saved["templates"]["Office"]["start"]["scan_blacklist"],
                 ["cache", ".git"])
 
+    def test_delete_removes_template_and_invalidates_caches(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "machines.json"
+            path.write_text(json.dumps({
+                "templates": {
+                    "Office": {"machine": "Office"},
+                    "Studio": {"machine": "Studio"},
+                },
+            }), encoding="utf-8")
+            manager = TaskTemplateManager(path)
+            self.assertEqual(manager.get_machine_names(), ["Office", "Studio"])
+
+            self.assertEqual(manager.delete_machine_template("Office"), "ok")
+            self.assertIsNone(manager.get_machine_template("Office"))
+            self.assertEqual(manager.get_machine_names(), ["Studio"])
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8"))["templates"],
+                {"Studio": {"machine": "Studio"}})
+            self.assertEqual(
+                manager.delete_machine_template("Missing"), "not_found")
+
 
 if __name__ == "__main__":
     unittest.main()

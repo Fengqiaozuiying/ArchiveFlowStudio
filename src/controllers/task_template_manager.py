@@ -98,6 +98,28 @@ class TaskTemplateManager:
             operation_logger.log_error(f"机器模板保存失败 — name={name}", exc=e)
             return "invalid"
 
+    def delete_machine_template(self, name: str) -> str:
+        name = name.strip()
+        templates = self.get_machine_templates()
+        if not name or name not in templates:
+            return "not_found"
+
+        updated_templates = dict(templates)
+        del updated_templates[name]
+        path = self._config_path or get_config_path("machines.json")
+        try:
+            path.write_text(json.dumps({"templates": updated_templates},
+                                       ensure_ascii=False,
+                                       indent=2),
+                            encoding="utf-8")
+            self._templates_cache = updated_templates
+            self._machines_cache = None
+            operation_logger.log(f"机器模板删除成功 — name={name}")
+            return "ok"
+        except Exception as e:
+            operation_logger.log_error(f"机器模板删除失败 — name={name}", exc=e)
+            return "invalid"
+
     def get_machine_names(self) -> List[str]:
         return [
             machine.get("machine", f"机器{index}")

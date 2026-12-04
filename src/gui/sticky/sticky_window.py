@@ -32,8 +32,8 @@ class StickyWindow(QWidget):
     main_window_requested = Signal()
     global_settings_changed = Signal()
 
-    WINDOW_W = 340
-    WINDOW_H = 520
+    WINDOW_W = 50 + 14 + TasksView.MIN_WIDTH
+    WINDOW_H = 36 + 18 + TasksView.MIN_HEIGHT
 
     def __init__(self,
                  task_controller: TaskController,

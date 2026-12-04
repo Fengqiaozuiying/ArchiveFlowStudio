@@ -123,6 +123,8 @@ class TaskSettingsTab(QWidget):
             if self.machine_combo.findText(template_name) < 0:
                 self.machine_combo.addItem(template_name)
         _polish_combo(self.machine_combo)
+        self.machine_combo.currentTextChanged.connect(
+            self._update_delete_template_btn)
         self._register_hint(self.machine_combo,
                             self.tr("选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。"))
 
@@ -137,6 +139,12 @@ class TaskSettingsTab(QWidget):
         self.save_template_btn.clicked.connect(self._save_machine_template)
         self._register_hint(self.save_template_btn,
                             self.tr("将当前任务的所有设置保存为机器模板，方便下次一键复用。"))
+        self.delete_template_btn = QPushButton(self.tr("删除模板"))
+        self.delete_template_btn.clicked.connect(
+            self._delete_machine_template)
+        self._register_hint(
+            self.delete_template_btn,
+            self.tr("删除当前选中的机器模板。"))
         toolbar.addWidget(self.load_btn)
         toolbar.addSpacing(6)
         toolbar.addWidget(self.save_template_btn)
@@ -144,7 +152,10 @@ class TaskSettingsTab(QWidget):
         toolbar.addWidget(self.machine_label)
         toolbar.addSpacing(8)
         toolbar.addWidget(self.machine_combo)
+        toolbar.addSpacing(6)
+        toolbar.addWidget(self.delete_template_btn)
         toolbar.addStretch()
+        self._update_delete_template_btn()
 
         outer.addLayout(toolbar)
 
@@ -381,6 +392,7 @@ class TaskSettingsTab(QWidget):
             lambda: self.tr("当前机器的名称。该名称会显示在 info 界面和日志中，便于在多机器部署时区分来源。"))
 
         self.machine_name_edit = QLineEdit()
+        self.machine_name_edit.setMaxLength(12)
         self.machine_name_edit.setPlaceholderText(
             self.tr("当前机器名称 (将显示在 info 界面)"))
         layout.addWidget(self.machine_name_edit, 0, 1, 1, 4)
@@ -416,7 +428,7 @@ class TaskSettingsTab(QWidget):
         self.schedule_spin.valueChanged.connect(self._on_schedule_changed)
         layout.addWidget(self.schedule_spin, 2, 1)
         self.machine_name_edit.setMaximumWidth(
-            self.schedule_spin.minimumWidth() * 3)
+            self.schedule_spin.minimumWidth() * 3 // 2)
         self._register_hint(
             self.schedule_spin, lambda: self.tr(
                 "两次循环运行之间的间隔时间（单位: 秒）。范围 60 ~ 86400 秒。勾选「使用全局设置」可引用全局设置页的值。"))
@@ -1757,6 +1769,42 @@ class TaskSettingsTab(QWidget):
         else:
             self._set_hint(self.tr("机器模板保存失败"), error=True)
 
+    def _update_delete_template_btn(self):
+        self.delete_template_btn.setEnabled(
+            bool(self.machine_combo.currentText().strip()))
+
+    def _delete_machine_template(self):
+        name = self.machine_combo.currentText().strip()
+        if not name:
+            return
+
+        if self.controller.get_machine_template(name) is None:
+            QMessageBox.warning(
+                self, self.tr("模板不存在"),
+                self.tr("未找到机器模板：%1", name))
+            return
+
+        if not show_question(
+                self.tr("确认删除模板"),
+                self.tr("确定删除机器模板「%1」吗？此操作无法撤销。", name),
+                parent=self,
+                yes_text=self.tr("删除"),
+                no_text=self.tr("取消")):
+            return
+
+        result = self.controller.delete_machine_template(name)
+        if result != "ok":
+            QMessageBox.warning(
+                self, self.tr("删除失败"),
+                self.tr("机器模板「%1」删除失败。", name))
+            return
+
+        index = self.machine_combo.findText(name)
+        if index >= 0:
+            self.machine_combo.removeItem(index)
+        self._update_delete_template_btn()
+        self._set_hint(self.tr("✅ 机器模板「%1」已删除", name))
+
     def _collect_settings(self, config):
         config.directory = self.source_dir_edit.text().strip()
         config.list_depth = self.list_depth_spin.value()
@@ -1813,6 +1861,7 @@ class TaskSettingsTab(QWidget):
         self.machine_label.setText(self.tr("机器模板:"))
         self.load_btn.setText("  " + self.tr("载入"))
         self.save_template_btn.setText("  " + self.tr("保存模板"))
+        self.delete_template_btn.setText(self.tr("删除模板"))
         self.save_btn.setText("  " + self.tr("保存"))
 
         self.nav_list.item(0).setText(self.tr("通用"))

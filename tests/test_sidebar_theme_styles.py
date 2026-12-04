@@ -6,11 +6,13 @@
 
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QColor  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from src.gui.sidebar.task_group_item import TaskGroupItem  # noqa: E402
 from src.gui.sidebar.task_list_item import TaskListItem  # noqa: E402
@@ -19,6 +21,7 @@ from src.models.enums import TaskStatus  # noqa: E402
 from src.models.settings import ThemeColor, ThemeMode  # noqa: E402
 from src.utils.icon_loader import get_icon_loader  # noqa: E402
 from src.utils.theme_palette import palette_for  # noqa: E402
+from src.gui.widgets.rounded_menu import RoundedMenu  # noqa: E402
 
 
 class SidebarThemeStyleTests(unittest.TestCase):
@@ -45,6 +48,30 @@ class SidebarThemeStyleTests(unittest.TestCase):
                     if selected:
                         self.assertTrue(group.styleSheet())
                         self.assertTrue(item.styleSheet())
+
+    def test_group_context_menu_has_opaque_background(self):
+        container = QWidget()
+        group = TaskGroupItem("group-1", "测试组", parent=container)
+        menus = []
+
+        def capture_rendered_menu(menu, *_args):
+            menus.append(menu)
+            menu.show()
+            self.app.processEvents()
+            image = menu.grab().toImage()
+            menus.append(image.pixelColor(
+                image.width() - 5, image.height() // 2).alpha())
+            menu.close()
+
+        with patch.object(
+                RoundedMenu, "exec",
+                new=capture_rendered_menu):
+            group._show_context_menu(QPoint())
+
+        menu, background_alpha = menus
+        self.assertIs(menu.parentWidget(), group.window())
+        self.assertFalse(menu.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertEqual(background_alpha, 255)
 
     def test_item_editing_states_do_not_raise(self):
         _, item = self._make_widgets()
