@@ -99,12 +99,10 @@ KEEP_OUT_DIR_PARTS = {'_tcl_data', '_tk_data', 'tcl8'}
 def _keep(entry):
     dest = str(entry[0]).replace('\\', '/')
     parts = dest.split('/')
-    # 7-Zip：只留 x64 的 7za.exe 与 License.txt（arm64/平铺副本/dll/readme 全裁掉）
-    if '7zip' in parts:
-        name = parts[-1]
-        if name == 'License.txt':
-            return True
-        return 'x64' in parts and name == '7za.exe'
+    lower_parts = [part.lower() for part in parts]
+    if '7-zip' in lower_parts:
+        name = lower_parts[-1]
+        return name in {'7z.exe', '7z.dll', 'license.txt'}
     if parts[-1] in KEEP_OUT_NAMES:
         return False
     # numpy / numpy.libs / numpy-x.y.z.dist-info

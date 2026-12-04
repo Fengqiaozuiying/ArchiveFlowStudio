@@ -43,12 +43,14 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def _make_tab(self):
+    def _make_tab(self, config=None):
         controller = Mock()
         controller.get_machine_names.return_value = []
         controller.get_machine_templates.return_value = []
         controller.get_task.return_value = TaskInfo(
-            task_id="t1", config=TaskConfig(), machine_name="M")
+            task_id="t1",
+            config=config if config is not None else TaskConfig(),
+            machine_name="M")
         tab = TaskSettingsTab("t1", controller)
         self.addCleanup(tab.close)
         return tab

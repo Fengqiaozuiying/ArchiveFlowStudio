@@ -108,8 +108,6 @@ def _resolve_system_7z_path(custom_path: str = "") -> str:
     candidates = [
         r"C:\Program Files\7-Zip\7z.exe",
         r"C:\Program Files (x86)\7-Zip\7z.exe",
-        r"C:\Program Files\7-Zip\7za.exe",
-        r"C:\Program Files (x86)\7-Zip\7za.exe",
     ]
     for p in candidates:
         if _is_valid_7z(p):
@@ -142,11 +140,12 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
     errors = []
 
     engine = values.get("compression_engine", "auto")
-    if engine not in ("auto", "system_7z", "bundled"):
+    if engine not in ("auto", "system_7z", "bundled_7z 26.04"):
         errors.append(
             ValidationError(
                 key="compression_engine",
-                message="压缩引擎选项无效，应为 auto / system_7z / bundled",
+                message="压缩引擎选项无效，应为 auto / system_7z / "
+                "bundled_7z 26.04",
             ))
 
     if engine == "system_7z":
@@ -157,7 +156,14 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                 ValidationError(
                     key="seven_zip_path",
                     message="未找到 7z.exe，请安装 7-Zip 或指定正确路径，"
-                    "或将压缩引擎改为 auto / bundled",
+                    "或将压缩引擎改为 auto / bundled_7z 26.04",
+                ))
+    elif engine == "bundled_7z 26.04":
+        if not FileArchiver._bundled_7zip_26_04_path():
+            errors.append(
+                ValidationError(
+                    key="compression_engine",
+                    message="未找到程序自带的 7-Zip 26.04，请确认资源文件完整",
                 ))
 
     ts_fmt = values.get("name_timestamp_format")
@@ -289,7 +295,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
                                  all_done=True)
     else:
         if result == -88:
-            ctx.log(ctx.mtr('ArchiveManager.LogA_ConflictErr'), level='warning')
+            ctx.log(ctx.mtr('ArchiveManager.LogA_ConflictErr'),
+                    level='warning')
         else:
             ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
                     level='error')
@@ -310,7 +317,7 @@ MODULE = ModuleDefinition(
     name="File_Archiver",
     display_name="文件压缩模块",
     description=
-    "按时间阈值将源文件夹压缩为 7z/zip 归档文件，输出到指定目标目录。支持三种压缩引擎：自动选择、系统 7-Zip、自带库。",
+    "按时间阈值将源文件夹压缩为 7z/zip 归档文件，输出到指定目标目录。支持自动选择、系统 7-Zip 和自带 7-Zip 26.04。",
     settings=[
         SettingDefinition("sep_compress", "基本配置", "separator", None),
         SettingDefinition(
@@ -376,9 +383,9 @@ MODULE = ModuleDefinition(
             "压缩引擎",
             "choice",
             "auto",
-            choices=["auto", "system_7z", "bundled"],
+            choices=["auto", "system_7z", "bundled_7z 26.04"],
             description=
-            "auto = 优先查找系统安装的 7-Zip，找不到则使用程序自带库；system_7z = 强制使用系统 7-Zip（需已安装）；bundled = 强制使用程序自带压缩库。",
+            "auto = 优先查找系统安装的 7-Zip，找不到则使用程序自带的 7-Zip 26.04；system_7z = 使用系统或指定路径中的 7-Zip；bundled_7z 26.04 = 强制使用程序自带的 7-Zip 26.04。",
             grid=(3, 1)),
         SettingDefinition(
             "seven_zip_path",
@@ -502,17 +509,14 @@ class FileArchiver:
                 f"custom_path={custom!r}, bundled={bundled}",
                 level='debug')
 
-        if engine == "bundled":
-            if bundled:
-                return bundled
-            found = _resolve_system_7z_path(custom)
-            if found:
-                self.ctx.log(f"自带 7-Zip 不可用，回退到系统 7-Zip: {found}",
-                             level='warning')
-                self._log_7z_version(found)
-                return found
-            self.ctx.log("自带 7-Zip 与系统 7-Zip 均不可用", level='error')
-            return ""
+        if engine == "bundled_7z 26.04":
+            bundled_26_04 = self._bundled_7zip_26_04_path()
+            if not bundled_26_04:
+                self.ctx.log("未找到程序自带的 7-Zip 26.04", level='error')
+                return ""
+            self.ctx.log(f"使用程序自带 7-Zip 26.04: {bundled_26_04}", level='info')
+            self._log_7z_version(bundled_26_04)
+            return bundled_26_04
 
         if engine == "system_7z":
             found = _resolve_system_7z_path(custom)
@@ -520,9 +524,9 @@ class FileArchiver:
                 self.ctx.log(f"使用系统 7-Zip: {found}", level='info')
                 self._log_7z_version(found)
                 return found
-            self.ctx.log("未找到系统 7z.exe，回退到自带库", level='warning')
+            self.ctx.log("未找到系统 7z.exe，回退到自带 7-Zip 26.04", level='warning')
             if not bundled:
-                self.ctx.log("自带 7-Zip 不可用，无法执行压缩", level='error')
+                self.ctx.log("自带 7-Zip 26.04 不可用，无法执行压缩", level='error')
             return bundled
 
         found = _resolve_system_7z_path(custom)
@@ -531,9 +535,9 @@ class FileArchiver:
             self._log_7z_version(found)
             return found
         if not bundled:
-            self.ctx.log("未找到系统 7z.exe，且自带 7-Zip 不可用", level='error')
+            self.ctx.log("未找到系统 7z.exe，且自带 7-Zip 26.04 不可用", level='error')
             return ""
-        self.ctx.log("未找到系统 7z.exe，使用自带库", level='info')
+        self.ctx.log("未找到系统 7z.exe，使用自带 7-Zip 26.04", level='info')
         self._log_7z_version(bundled)
         return bundled
 
@@ -559,21 +563,17 @@ class FileArchiver:
 
     @staticmethod
     def _bundled_7zip_path() -> str:
-        """自带 7-Zip 可执行文件的绝对路径；找不到返回空字符串。
+        """自带 7-Zip 26.04 可执行文件的绝对路径。"""
+        return FileArchiver._bundled_7zip_26_04_path()
 
-        资源目录统一走 get_resources_dir()，这样开发态
-        (src/resources) 与打包态 (_internal/resources) 解析一致。
-        打包产物只保留 x64 一份，先试 x64，再退回旧的平铺布局。
-        """
+    @staticmethod
+    def _bundled_7zip_26_04_path() -> str:
+        """程序内置的 7-Zip 26.04 x64 可执行文件路径。"""
         try:
-            base = get_resources_dir() / "bin" / "7zip"
+            candidate = get_resources_dir() / "bin" / "7-Zip" / "7z.exe"
         except Exception:
             return ""
-
-        for candidate in (base / "x64" / "7za.exe", base / "7za.exe"):
-            if _is_valid_7z(str(candidate)):
-                return str(candidate)
-        return ""
+        return str(candidate) if _is_valid_7z(str(candidate)) else ""
 
     @staticmethod
     def _extract_filename(path_str: str) -> str:

@@ -7,7 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from src.core.core_Modules.file_archiver import FileArchiver, execute
+from src.core.core_Modules.file_archiver import (MODULE, FileArchiver,
+                                                 execute, paraCheck)
 from src.core.module_context import ModuleContext
 
 
@@ -198,6 +199,54 @@ class FileArchiverRetryTests(unittest.TestCase):
                 encoding="utf-8"), "first")
             self.assertEqual((target / "second.txt").read_text(
                 encoding="utf-8"), "second")
+
+
+class FileArchiverEngineTests(unittest.TestCase):
+
+    def test_selecting_7zip_26_04_uses_the_bundled_executable(self):
+        archiver = FileArchiverRetryTests._archiver()
+        archiver.settings = {"compression_engine": "bundled_7z 26.04"}
+        expected = FileArchiver._bundled_7zip_26_04_path()
+
+        self.assertTrue(expected)
+        with patch.object(archiver.ctx, "log"), patch.object(
+                archiver, "_log_7z_version"):
+            self.assertEqual(archiver._find_7zip(), expected)
+
+        engine_setting = next(setting for setting in MODULE.settings
+                              if setting.key == "compression_engine")
+        self.assertIn("bundled_7z 26.04", engine_setting.choices)
+        self.assertEqual(
+            paraCheck(MODULE, {
+                "compression_engine": "bundled_7z 26.04"
+            }), [])
+
+    def test_old_engine_values_are_rejected(self):
+        for old_value in ("bundled", "7-Zip 26.04"):
+            errors = paraCheck(
+                MODULE, {"compression_engine": old_value})
+            self.assertEqual(len(errors), 1)
+            self.assertEqual(errors[0].key, "compression_engine")
+
+    def test_7zip_26_04_selection_reports_missing_resource(self):
+        with patch.object(FileArchiver, "_bundled_7zip_26_04_path",
+                          return_value=""):
+            errors = paraCheck(
+                MODULE, {"compression_engine": "bundled_7z 26.04"})
+
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0].key, "compression_engine")
+
+    def test_auto_falls_back_to_the_new_bundled_7zip(self):
+        archiver = FileArchiverRetryTests._archiver()
+        expected = FileArchiver._bundled_7zip_26_04_path()
+
+        with patch(
+                "src.core.core_Modules.file_archiver._resolve_system_7z_path",
+                return_value=""), patch.object(
+                    archiver.ctx, "log"), patch.object(
+                        archiver, "_log_7z_version"):
+            self.assertEqual(archiver._find_7zip(), expected)
 
 
 if __name__ == "__main__":
