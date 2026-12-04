@@ -1,18 +1,1 @@
-{
-  "TdingTest": {
-    "enabled": true,
-    "interval": 600
-  },
-  "TestAA": {
-    "enabled": true,
-    "interval": 3600
-  },
-  "TdingTest (1)": {
-    "enabled": true,
-    "interval": 600
-  },
-  "TdingTest (1) (1)": {
-    "enabled": true,
-    "interval": 600
-  }
-}
+{}

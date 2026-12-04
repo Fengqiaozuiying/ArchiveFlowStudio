@@ -1,6 +1,7 @@
 """Authenticated, encrypted one-way LAN telemetry broadcasts."""
 
 import base64
+import ipaddress
 import json
 import logging
 import math
@@ -9,7 +10,7 @@ import socket
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 import psutil
@@ -50,6 +51,8 @@ class SharingConfig:
     drive: str
     sticky_drives: tuple[str, ...]
     secret: str
+    network_ip: str
+    network_broadcast: str
 
     @classmethod
     def from_settings(cls, settings: Any) -> "SharingConfig":
@@ -61,11 +64,55 @@ class SharingConfig:
             drive=str(settings.web_data_sharing_drive or "sticky"),
             sticky_drives=tuple(settings.sticky_drives_enabled or ()),
             secret=str(settings.web_data_sharing_secret or ""),
+            network_ip=str(
+                getattr(settings, "web_data_sharing_network_ip", "") or ""),
+            network_broadcast="",
         )
 
 
+@dataclass(frozen=True)
+class SharingNetwork:
+    name: str
+    address: str
+    broadcast: str
+
+
+def available_sharing_networks() -> list[SharingNetwork]:
+    try:
+        interfaces = psutil.net_if_addrs()
+        interface_stats = psutil.net_if_stats()
+    except (OSError, psutil.Error) as exc:
+        _LOG.warning("Could not enumerate sharing network interfaces: %s",
+                     exc)
+        return []
+
+    networks = []
+    for name, addresses in interfaces.items():
+        stats = interface_stats.get(name)
+        if stats is not None and not stats.isup:
+            continue
+        for address in addresses:
+            if address.family != socket.AF_INET or not address.netmask:
+                continue
+            try:
+                interface = ipaddress.IPv4Interface(
+                    f"{address.address}/{address.netmask}")
+            except ValueError:
+                continue
+            if (interface.ip.is_loopback or interface.ip.is_unspecified
+                    or interface.ip.is_multicast):
+                continue
+            networks.append(
+                SharingNetwork(name, str(interface.ip),
+                               str(interface.network.broadcast_address)))
+
+    return sorted(networks,
+                  key=lambda network: (network.name.casefold(),
+                                       ipaddress.IPv4Address(network.address)))
+
+
 class LanSharingService(QObject):
-    """Always receives peer updates; the enabled setting controls sending only."""
+    """Receive peer updates with a password; the enabled setting controls sending."""
 
     peers_changed = Signal(object)
     status_changed = Signal(bool, str)
@@ -74,6 +121,7 @@ class LanSharingService(QObject):
         super().__init__(parent)
         self._lock = threading.RLock()
         self._socket: Optional[socket.socket] = None
+        self._send_socket: Optional[socket.socket] = None
         self._thread: Optional[threading.Thread] = None
         self._task_status: Optional[str] = None
         self._stop_event: Optional[threading.Event] = None
@@ -90,15 +138,31 @@ class LanSharingService(QObject):
         return self._bound_port
 
     def configure(self, settings: Any) -> tuple[bool, str]:
-        """Apply settings immediately, keeping reception active when sending is off."""
+        """Apply settings immediately; reception needs a configured password."""
         try:
             config = SharingConfig.from_settings(settings)
+            networks = available_sharing_networks()
+            selected_network = next(
+                (network for network in networks
+                 if network.address == config.network_ip),
+                networks[0] if networks else None)
+            config = replace(
+                config,
+                network_ip=(selected_network.address
+                            if selected_network else ""),
+                network_broadcast=(selected_network.broadcast
+                                   if selected_network else
+                                   "255.255.255.255"))
             if not 1024 <= config.port <= 65535 and config.port != 0:
                 return False, self.tr("共享端口必须在 1024 到 65535 之间。")
             if config.secret and len(config.secret) < 12:
-                return False, self.tr("共享口令至少需要 12 个字符。")
+                self.stop()
+                return False, self.tr("共享口令需要大于等于12字符。")
             if len(config.secret) > 1024:
                 return False, self.tr("共享口令长度不能超过 1024 个字符。")
+            if not config.secret:
+                self.stop()
+                return True, ""
             cipher = _derive_fernet(config.secret)
         except (AttributeError, TypeError, ValueError, UnicodeError) as exc:
             return False, self.tr("共享设置无效：%1").replace("%1", str(exc))
@@ -106,21 +170,39 @@ class LanSharingService(QObject):
         with self._lock:
             old_config = self._config
             current_socket = self._socket
-            if current_socket is not None and old_config is not None:
-                if config.port == old_config.port:
-                    if config.task_status_id != old_config.task_status_id:
-                        self._task_status = None
-                    secret_changed = config.secret != old_config.secret
-                    self._config = config
-                    self._cipher = cipher
-                    if secret_changed:
-                        self._peers.clear()
-                        self.peers_changed.emit({})
-                    self.status_changed.emit(
-                        True,
-                        self.tr("正在接收，端口 %1").replace("%1",
-                                                      str(self._bound_port)))
-                    return True, ""
+        if (current_socket is not None and old_config is not None
+                and config.port == old_config.port):
+            new_send_socket = None
+            if config.network_ip != old_config.network_ip:
+                try:
+                    new_send_socket = self._create_send_socket(
+                        config.network_ip)
+                except OSError as exc:
+                    return False, self.tr(
+                        "无法绑定共享网段 %1：%2").replace(
+                            "%1", config.network_ip).replace("%2", str(exc))
+
+            with self._lock:
+                if config.task_status_id != old_config.task_status_id:
+                    self._task_status = None
+                secret_changed = config.secret != old_config.secret
+                old_send_socket = None
+                if new_send_socket is not None:
+                    old_send_socket = self._send_socket
+                    self._send_socket = new_send_socket
+                self._config = config
+                self._cipher = cipher
+                if secret_changed:
+                    self._peers.clear()
+                    self.peers_changed.emit({})
+                bound_port = self._bound_port
+            if old_send_socket is not None:
+                old_send_socket.close()
+            self.status_changed.emit(
+                True,
+                self.tr("正在接收，端口 %1").replace("%1",
+                                                  str(bound_port)))
+            return True, ""
 
         try:
             new_socket = self._create_socket(config.port)
@@ -128,12 +210,19 @@ class LanSharingService(QObject):
             message = self.tr("无法监听共享端口 %1：%2")
             return False, message.replace("%1", str(config.port)).replace(
                 "%2", str(exc))
+        try:
+            new_send_socket = self._create_send_socket(config.network_ip)
+        except OSError as exc:
+            new_socket.close()
+            return False, self.tr("无法绑定共享网段 %1：%2").replace(
+                "%1", config.network_ip).replace("%2", str(exc))
 
         self.stop()
         with self._lock:
             self._config = config
             self._cipher = cipher
             self._socket = new_socket
+            self._send_socket = new_send_socket
             self._bound_port = new_socket.getsockname()[1]
             self._peers.clear()
             stop_event = threading.Event()
@@ -164,13 +253,26 @@ class LanSharingService(QObject):
             udp_socket.close()
             raise
 
+    @staticmethod
+    def _create_send_socket(local_ip: str) -> socket.socket:
+        udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            udp_socket.bind((local_ip or "", 0))
+            return udp_socket
+        except Exception:
+            udp_socket.close()
+            raise
+
     def stop(self):
         with self._lock:
             stop_event = self._stop_event
             udp_socket = self._socket
+            send_socket = self._send_socket
             worker = self._thread
             self._stop_event = None
             self._socket = None
+            self._send_socket = None
             self._thread = None
             self._bound_port = None
             self._config = None
@@ -181,6 +283,8 @@ class LanSharingService(QObject):
             stop_event.set()
         if udp_socket is not None:
             udp_socket.close()
+        if send_socket is not None:
+            send_socket.close()
         if worker is not None and worker is not threading.current_thread():
             worker.join(timeout=2)
         self.peers_changed.emit({})
@@ -265,6 +369,7 @@ class LanSharingService(QObject):
             with self._lock:
                 config = self._config
                 cipher = self._cipher
+                send_socket = self._send_socket
             if config is None:
                 break
 
@@ -277,8 +382,11 @@ class LanSharingService(QObject):
                                    ensure_ascii=False,
                                    separators=(",", ":")).encode("utf-8"))
                     if len(payload) <= _MAX_DATAGRAM_SIZE:
-                        udp_socket.sendto(
-                            payload, ("255.255.255.255", self._bound_port))
+                        if send_socket is None:
+                            raise OSError("LAN sharing sender is unavailable")
+                        send_socket.sendto(
+                            payload,
+                            (config.network_broadcast, self._bound_port))
                     else:
                         _LOG.warning(
                             "Skipping LAN update: encrypted payload exceeds the datagram limit"

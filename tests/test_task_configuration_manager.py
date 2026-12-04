@@ -43,10 +43,14 @@ class TaskConfigurationManagerTests(unittest.TestCase):
         self.assertTrue(
             GlobalSettings.from_dict({}).serialize_task_scans)
 
-        settings = GlobalSettings(serialize_task_scans=False)
+        settings = GlobalSettings(
+            serialize_task_scans=False,
+            web_data_sharing_network_ip="192.168.25.10")
         restored = GlobalSettings.from_dict(settings.to_dict())
 
         self.assertFalse(restored.serialize_task_scans)
+        self.assertEqual(restored.web_data_sharing_network_ip,
+                         "192.168.25.10")
 
     def test_completed_record_limit_defaults_to_100_and_is_clamped(self):
         self.assertEqual(GlobalSettings().max_completed_records, 100)

@@ -166,6 +166,7 @@ class GlobalSettings:
     web_data_sharing_name: str = ""
     web_data_sharing_task_id: str = ""
     web_data_sharing_drive: str = "sticky"
+    web_data_sharing_network_ip: str = ""
     web_data_sharing_secret: str = ""
 
     # Debug / 性能追踪
@@ -214,6 +215,8 @@ class GlobalSettings:
             'web_data_sharing_name': self.web_data_sharing_name,
             'web_data_sharing_task_id': self.web_data_sharing_task_id,
             'web_data_sharing_drive': self.web_data_sharing_drive,
+            'web_data_sharing_network_ip': (
+                self.web_data_sharing_network_ip),
             'web_data_sharing_secret': self.web_data_sharing_secret,
             'debug_mode': self.debug_mode,
             'auto_startup': self.auto_startup,
@@ -281,6 +284,8 @@ class GlobalSettings:
             web_data_sharing_task_id=data.get('web_data_sharing_task_id', ''),
             web_data_sharing_drive=data.get('web_data_sharing_drive',
                                             'sticky'),
+            web_data_sharing_network_ip=data.get(
+                'web_data_sharing_network_ip', ''),
             web_data_sharing_secret=data.get('web_data_sharing_secret', ''),
             debug_mode=data.get('debug_mode', False),
             auto_startup=data.get('auto_startup', False),

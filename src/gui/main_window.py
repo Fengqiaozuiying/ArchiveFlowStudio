@@ -1055,8 +1055,7 @@ class MainWindow(QMainWindow):
                 status = self.tr("接收监听已启动，端口 %1").replace(
                     "%1", str(self._sharing_service.bound_port))
             else:
-                status = self.tr("监听端口 %1 已启动；请设置共享口令以接收数据").replace(
-                    "%1", str(self._sharing_service.bound_port))
+                status = self.tr("共享口令为空，接收监听已关闭。")
             self._set_sharing_status(status)
         else:
             self._set_sharing_status(message, current_colors()["status_error"])

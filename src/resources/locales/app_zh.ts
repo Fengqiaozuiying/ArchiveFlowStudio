@@ -173,8 +173,8 @@
     </message>
     <message>
         <location filename="../../network/lan_sharing.py" line="99" />
-        <source>共享口令至少需要 12 个字符。</source>
-        <translation>共享口令至少需要 12 个字符。</translation>
+        <source>共享口令需要大于等于12字符。</source>
+        <translation>共享口令需要大于等于12字符。</translation>
     </message>
     <message>
         <location filename="../../network/lan_sharing.py" line="101" />
@@ -365,8 +365,8 @@
     </message>
     <message>
         <location filename="../../gui/main_window.py" line="1058" />
-        <source>监听端口 %1 已启动；请设置共享口令以接收数据</source>
-        <translation>监听端口 %1 已启动；请设置共享口令以接收数据</translation>
+        <source>共享口令为空，接收监听已关闭。</source>
+        <translation>共享口令为空，接收监听已关闭。</translation>
     </message>
 </context>
 <context>
@@ -2168,8 +2168,8 @@
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="278" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="731" />
-        <source>启用数据共享（发送本机数据）</source>
-        <translation>启用数据共享（发送本机数据）</translation>
+        <source>启用本机数据分享</source>
+        <translation>启用本机数据分享</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="286" />
@@ -2178,10 +2178,15 @@
         <translation>共享端口:</translation>
     </message>
     <message>
+        <location filename="../../gui/sticky/sticky_settings_view.py" line="363" />
+        <source>分享网段:</source>
+        <translation>分享网段:</translation>
+    </message>
+    <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="300" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="733" />
-        <source>本机名称:</source>
-        <translation>本机名称:</translation>
+        <source>分享名称:</source>
+        <translation>分享名称:</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="305" />
@@ -2192,14 +2197,14 @@
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="312" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="736" />
-        <source>任务状态分享:</source>
-        <translation>任务状态分享:</translation>
+        <source>任务状态:</source>
+        <translation>任务状态:</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="322" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="738" />
-        <source>共享的硬盘:</source>
-        <translation>共享的硬盘:</translation>
+        <source>硬盘容量:</source>
+        <translation>硬盘容量:</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="326" />
@@ -2216,26 +2221,20 @@
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="350" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="743" />
-        <source>所有电脑必须设置相同口令（至少 12 个字符）</source>
-        <translation>所有电脑必须设置相同口令（至少 12 个字符）</translation>
+        <source>共享口令需要大于等于12字符</source>
+        <translation>共享口令需要大于等于12字符</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="358" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="746" />
-        <source>端口和口令必须与其他电脑一致；数据加密传输。口令明文保存在本机设置文件中，请勿分享该文件。设置保存后立即生效；关闭发送后仍保持接收。</source>
-        <translation>端口和口令必须与其他电脑一致；数据加密传输。口令明文保存在本机设置文件中，请勿分享该文件。设置保存后立即生效；关闭发送后仍保持接收。</translation>
+        <source>共享口令需要大于等于12字符。启用数据共享必须填写共享口令；端口与口令必须与其他电脑一致，用于数据加密传输：口令明文存储在本机设置中，设置保存后立即生效，关闭分享后仍然保持接收。</source>
+        <translation>共享口令需要大于等于12字符。启用数据共享必须填写共享口令；端口与口令必须与其他电脑一致，用于数据加密传输：口令明文存储在本机设置中，设置保存后立即生效，关闭分享后仍然保持接收。</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="383" />
         <location filename="../../gui/sticky/sticky_settings_view.py" line="737" />
         <source>不共享</source>
         <translation>不共享</translation>
-    </message>
-    <message>
-        <location filename="../../gui/sticky/sticky_settings_view.py" line="410" />
-        <location filename="../../gui/sticky/sticky_settings_view.py" line="428" />
-        <source>共享口令至少需要 12 个字符。</source>
-        <translation>共享口令至少需要 12 个字符。</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="492" />

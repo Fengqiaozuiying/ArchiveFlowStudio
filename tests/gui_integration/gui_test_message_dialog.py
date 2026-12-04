@@ -1,12 +1,13 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import (QApplication, QDialog, QPushButton,
+                               QSystemTrayIcon, QWidget)
 
 from src.gui.dialogs.message_dialog import MessageDialog, show_question
 from src.gui.system_tray import SystemTrayIcon
@@ -105,21 +106,68 @@ class MessageDialogTests(unittest.TestCase):
         requests = []
         tray.request_quit.connect(lambda: requests.append(True))
 
-        with patch("src.gui.system_tray.show_question",
-                   return_value=False) as prompt:
+        dialog = Mock()
+        dialog.exec.return_value = QDialog.Rejected
+        with patch("src.gui.system_tray.MessageDialog",
+                   return_value=dialog) as prompt:
             tray._on_quit_triggered()
 
         prompt.assert_called_once()
         self.assertIn("退出", prompt.call_args.args[1])
         self.assertEqual(requests, [])
 
-        with patch("src.gui.system_tray.show_question",
-                   return_value=True) as prompt:
+        dialog.exec.return_value = QDialog.Accepted
+        with patch("src.gui.system_tray.MessageDialog",
+                   return_value=dialog) as prompt:
             tray._on_quit_triggered()
 
         prompt.assert_called_once()
         self.assertEqual(requests, [True])
         tray.deleteLater()
+
+    def test_any_visible_dialog_suppresses_tray_menu_and_restores_sticky(self):
+        main_window = QWidget()
+        sticky_window = Mock()
+        sticky_window._always_on_top = True
+        sticky_window.isVisible.return_value = True
+        main_window._sticky_window = sticky_window
+        tray = SystemTrayIcon(QIcon(), main_window)
+        tray._task_controller = type(
+            "TaskControllerStub", (), {
+                "get_active_tasks": lambda self: []
+            })()
+        context_menu = tray.contextMenu()
+        dialog = MessageDialog("Title", "Message", parent=main_window)
+        dialog.setModal(False)
+        dialog.show()
+        self.app.processEvents()
+
+        self.assertIsNone(tray.contextMenu())
+        sticky_window._set_always_on_top.assert_any_call(False)
+        sticky_window.lower.assert_called_once()
+
+        requests = []
+        tray.request_show_window.connect(lambda: requests.append(True))
+        with patch("src.gui.system_tray.QApplication.alert") as alert, patch(
+                "src.gui.system_tray.MessageDialog") as create_dialog:
+            tray._on_activated(QSystemTrayIcon.Context)
+            tray._on_activated(QSystemTrayIcon.DoubleClick)
+            tray._on_quit_triggered()
+
+        self.assertEqual(alert.call_count, 3)
+        alert.assert_called_with(dialog, 0)
+        self.assertEqual(requests, [])
+        create_dialog.assert_not_called()
+
+        dialog.close()
+        self.app.processEvents()
+        tray._sync_dialog_state()
+        self.assertIs(tray.contextMenu(), context_menu)
+        sticky_window._set_always_on_top.assert_any_call(True)
+        sticky_window.raise_.assert_called_once()
+        tray.stop()
+        tray.deleteLater()
+        main_window.close()
 
 
 if __name__ == "__main__":

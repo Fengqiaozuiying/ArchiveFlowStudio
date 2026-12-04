@@ -27,7 +27,7 @@ from src.gui.sidebar.sidebar_widget import SidebarWidget
 from src.gui.widgets.spinbox import NoWheelComboBox
 from src.models.enums import TaskStatus
 from src.models.settings import GlobalSettings
-from src.network.lan_sharing import LanSharingService
+from src.network.lan_sharing import LanSharingService, SharingNetwork
 
 
 class _TaskControllerStub(QObject):
@@ -273,6 +273,8 @@ class LanSharingViewTests(unittest.TestCase):
                                       NoWheelComboBox)
                 self.assertEqual(
                     view.sharing_drive_combo.itemText(0), "同𐓏硬盘容量")
+                expected_network_ip = (
+                    view.sharing_network_combo.currentData())
                 view._save_settings()
 
             with config_path.open(encoding="utf-8") as config_file:
@@ -283,9 +285,43 @@ class LanSharingViewTests(unittest.TestCase):
             self.assertEqual(saved["web_data_sharing_task_id"], "task-1")
             self.assertNotIn("web_data_sharing_limagito", saved)
             self.assertEqual(saved["web_data_sharing_drive"], "sticky")
+            self.assertEqual(saved["web_data_sharing_network_ip"],
+                             expected_network_ip)
             self.assertEqual(saved["web_data_sharing_secret"],
                              "shared-secret-123")
             view.close()
+
+    def test_network_selection_falls_back_and_disabled_labels_are_greyed(self):
+        network = SharingNetwork(
+            "Ethernet", "192.168.25.10", "192.168.25.255")
+        settings = GlobalSettings(
+            web_data_sharing_network_ip="10.0.0.99",
+            web_data_sharing_secret="shared-secret-123",
+        )
+        with patch(
+                "src.gui.sticky.sticky_settings_view."
+                "available_sharing_networks",
+                return_value=[network]):
+            view = StickySettingsView(settings)
+
+        self.assertEqual(view.sharing_network_combo.count(), 1)
+        self.assertEqual(view.sharing_network_combo.currentData(),
+                         network.address)
+        self.assertEqual(settings.web_data_sharing_network_ip,
+                         network.address)
+        self.assertFalse(view.sharing_network_label.isEnabled())
+        self.assertFalse(view.sharing_name_label.isEnabled())
+        self.assertFalse(view.sharing_name_edit.isEnabled())
+        self.assertTrue(view.sharing_port_label.isEnabled())
+        self.assertTrue(view.sharing_port_spin.isEnabled())
+        self.assertTrue(view.sharing_secret_label.isEnabled())
+        self.assertTrue(view.sharing_secret_edit.isEnabled())
+
+        view._set_sharing_controls_enabled(True)
+        self.assertTrue(view.sharing_network_label.isEnabled())
+        self.assertTrue(view.sharing_name_label.isEnabled())
+        self.assertTrue(view.sharing_name_edit.isEnabled())
+        view.close()
 
     def test_shared_task_options_follow_task_renames(self):
         task_controller = _TaskControllerStub()
@@ -302,7 +338,7 @@ class LanSharingViewTests(unittest.TestCase):
         self.assertEqual(view.sharing_task_combo.currentText(), "After")
         view.close()
 
-    def test_disabling_sharing_restores_a_short_uncommitted_password(self):
+    def test_invalid_password_is_cleared_without_blocking_settings(self):
         settings = GlobalSettings(
             web_data_sharing_enabled=True,
             web_data_sharing_secret="shared-secret-123",
@@ -314,12 +350,112 @@ class LanSharingViewTests(unittest.TestCase):
                     return_value=config_path):
                 view = StickySettingsView(settings)
                 view.sharing_secret_edit.setText("short")
-                view.sharing_enabled_check.setChecked(False)
+                view.sharing_secret_edit.editingFinished.emit()
+                view.sharing_port_spin.setValue(8766)
 
             self.assertFalse(settings.web_data_sharing_enabled)
-            self.assertEqual(view.sharing_secret_edit.text(),
-                             "shared-secret-123")
+            self.assertEqual(view.sharing_secret_edit.text(), "")
+            self.assertEqual(settings.web_data_sharing_secret, "")
+            self.assertEqual(settings.web_data_sharing_port, 8766)
+            self.assertIn("共享口令需要大于等于12字符",
+                          view.sharing_info_label.text())
+            self.assertFalse(hasattr(view, "sharing_secret_hint_label"))
+            self.assertFalse(view.sharing_enabled_check.isEnabled())
+            self.assertIn("#d4ac0d", view.sharing_info_label.styleSheet())
+            for step in range(6):
+                view._sharing_info_flash_timer.stop()
+                view._flash_sharing_info_label()
+                expected_color = "#e74c3c" if step % 2 == 0 else "#d4ac0d"
+                self.assertIn(expected_color,
+                              view.sharing_info_label.styleSheet())
+            self.assertEqual(view._sharing_info_flash_step, 6)
             view.close()
+
+    def test_empty_password_is_cleared_and_disables_sharing(self):
+        settings = GlobalSettings(
+            web_data_sharing_enabled=True,
+            web_data_sharing_secret="",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "settings.json"
+            with patch(
+                    "src.gui.sticky.sticky_settings_view.get_config_path",
+                    return_value=config_path):
+                view = StickySettingsView(settings)
+                view.sharing_secret_edit.setText("short")
+                view.sharing_secret_edit.editingFinished.emit()
+
+            self.assertFalse(settings.web_data_sharing_enabled)
+            self.assertEqual(view.sharing_secret_edit.text(), "")
+            self.assertEqual(settings.web_data_sharing_secret, "")
+            self.assertIn("共享口令需要大于等于12字符",
+                          view.sharing_info_label.text())
+            self.assertFalse(view.sharing_enabled_check.isEnabled())
+            view.close()
+
+    def test_sharing_cannot_be_enabled_until_password_has_12_characters(
+            self):
+        settings = GlobalSettings(web_data_sharing_secret="")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "settings.json"
+            with patch(
+                    "src.gui.sticky.sticky_settings_view.get_config_path",
+                    return_value=config_path):
+                view = StickySettingsView(settings)
+                self.assertFalse(view.sharing_enabled_check.isEnabled())
+                self.assertFalse(view.sharing_enabled_check.isChecked())
+
+                view.sharing_secret_edit.setText("123456789012")
+                view.sharing_secret_edit.editingFinished.emit()
+                self.assertTrue(view.sharing_enabled_check.isEnabled())
+                view.sharing_enabled_check.setChecked(True)
+
+            self.assertTrue(settings.web_data_sharing_enabled)
+            self.assertTrue(view.sharing_name_edit.isEnabled())
+            view.close()
+
+    def test_sharing_labels_use_updated_names(self):
+        view = StickySettingsView(GlobalSettings())
+
+        self.assertEqual(view.sharing_enabled_check.text(), "启用本机数据分享")
+        self.assertEqual(view.sharing_network_label.text(), "分享网段:")
+        self.assertEqual(view.sharing_name_label.text(), "分享名称:")
+        self.assertEqual(view.sharing_task_label.text(), "任务状态:")
+        self.assertEqual(view.sharing_drive_label.text(), "硬盘容量:")
+        view.close()
+
+    def test_sticky_sharing_inputs_render_borders(self):
+        settings = GlobalSettings(
+            web_data_sharing_enabled=True,
+            web_data_sharing_secret="shared-secret-123")
+        network = SharingNetwork(
+            "Ethernet", "192.168.25.10", "192.168.25.255")
+        with patch(
+                "src.gui.sticky.sticky_settings_view."
+                "available_sharing_networks",
+                return_value=[network]):
+            view = StickySettingsView(settings)
+        try:
+            view.show()
+            self.app.processEvents()
+            inputs = (
+                view.sharing_secret_edit,
+                view.sharing_network_combo,
+                view.sharing_port_spin,
+                view.sharing_name_edit,
+                view.sharing_task_combo,
+                view.sharing_drive_combo,
+            )
+            for control in inputs:
+                image = control.grab().toImage()
+                x = image.width() // 2
+                self.assertNotEqual(
+                    image.pixelColor(x, 0), image.pixelColor(x, 2))
+        finally:
+            view.close()
+            view.deleteLater()
+            QCoreApplication.sendPostedEvents(view, QEvent.DeferredDelete)
+            self.app.processEvents()
 
     def test_disk_bars_share_the_largest_capacity_scale(self):
         service = LanSharingService()

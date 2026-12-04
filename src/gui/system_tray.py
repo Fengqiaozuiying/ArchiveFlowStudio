@@ -3,11 +3,13 @@
 系统托盘图标 —— 常驻显示，右键菜单 + 悬停统计提示
 """
 
-from PySide6.QtCore import Qt, Signal, QTimer
+from typing import cast
+
+from PySide6.QtCore import QEvent, Qt, Signal, QTimer
 from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 from .widgets.rounded_menu import RoundedMenu
-from .dialogs.message_dialog import show_question
+from .dialogs.message_dialog import MessageDialog
 
 from ..utils.constants import APP_NAME
 from ..utils.user_operation_logger import operation_logger
@@ -46,12 +48,20 @@ class SystemTrayIcon(QSystemTrayIcon):
         super().__init__(icon, parent)
 
         self._task_controller = None
+        self._quit_confirmation_dialog = None
+        self._popup_blocking_tray = False
+        self._modal_sticky_window = None
+        self._modal_sticky_was_topmost = False
+        self._stopping = False
         self._tooltip_timer = QTimer(self)
         self._tooltip_timer.setInterval(2000)
         self._tooltip_timer.timeout.connect(self._refresh_tooltip)
 
         self._build_menu()
         self.activated.connect(self._on_activated)
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
 
     def set_task_controller(self, controller):
         """注入 TaskController，用于统计任务状态"""
@@ -65,12 +75,17 @@ class SystemTrayIcon(QSystemTrayIcon):
 
     def stop(self):
         """停止刷新并隐藏"""
+        self._stopping = True
         self._tooltip_timer.stop()
         self.hide()
+        app = QApplication.instance()
+        if app is not None:
+            app.removeEventFilter(self)
 
     # ---------- 菜单 ----------
     def _build_menu(self):
         menu = RoundedMenu()
+        self._context_menu = menu
 
         self.open_action = QAction(self.tr("打开 %1", APP_NAME), self)
         self.open_action.triggered.connect(self.request_show_window)
@@ -92,15 +107,103 @@ class SystemTrayIcon(QSystemTrayIcon):
 
     # ---------- 事件 ----------
     def _on_activated(self, reason):
+        dialog = self._visible_dialog()
+        if dialog is not None:
+            self._block_tray_for_popup()
+            self._activate_dialog(dialog)
+            return
         if reason == QSystemTrayIcon.DoubleClick:
             operation_logger.log_tray_action("双击托盘图标 → 请求显示主窗口")
             self.request_show_window.emit()
+
+    def eventFilter(self, watched, event):
+        if isinstance(watched, QDialog):
+            if event.type() == QEvent.Show:
+                self._block_tray_for_popup()
+                QTimer.singleShot(0, self._activate_visible_dialog)
+            elif event.type() in (QEvent.Hide, QEvent.Close):
+                QTimer.singleShot(0, self._sync_dialog_state)
+        return super().eventFilter(watched, event)
+
+    def _visible_dialog(self):
+        app = QApplication.instance()
+        if app is None:
+            return None
+
+        dialog = QApplication.activeModalWidget()
+        if isinstance(dialog, QDialog) and dialog.isVisible():
+            return dialog
+
+        dialog = QApplication.activeWindow()
+        if isinstance(dialog, QDialog) and dialog.isVisible():
+            return dialog
+
+        return next((widget for widget in QApplication.topLevelWidgets()
+                     if isinstance(widget, QDialog) and widget.isVisible()),
+                    None)
+
+    def _block_tray_for_popup(self):
+        if not self._popup_blocking_tray:
+            self._popup_blocking_tray = True
+            self.setContextMenu(cast(QMenu, None))
+            if self._context_menu.isVisible():
+                self._context_menu.close()
+
+            sticky_window = getattr(self.parent(), "_sticky_window", None)
+            self._modal_sticky_was_topmost = bool(
+                sticky_window is not None
+                and sticky_window._always_on_top)
+            self._modal_sticky_window = (
+                sticky_window if self._modal_sticky_was_topmost else None)
+            if (sticky_window is not None
+                    and self._modal_sticky_was_topmost):
+                sticky_window._set_always_on_top(False)
+                sticky_window.lower()
+    def _activate_dialog(self, dialog):
+        QApplication.alert(dialog, 0)
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _activate_visible_dialog(self):
+        dialog = self._visible_dialog()
+        if dialog is not None:
+            dialog.raise_()
+            dialog.activateWindow()
+
+    def _sync_dialog_state(self):
+        if self._stopping:
+            return
+        dialog = self._visible_dialog()
+        if dialog is not None:
+            self._block_tray_for_popup()
+            return
+        if not self._popup_blocking_tray:
+            return
+
+        self._popup_blocking_tray = False
+        self.setContextMenu(self._context_menu)
+        sticky_window = self._modal_sticky_window
+        self._modal_sticky_window = None
+        if (self._modal_sticky_was_topmost and not self._stopping
+                and sticky_window is not None
+                and getattr(self.parent(), "_sticky_window", None)
+                is sticky_window):
+            sticky_window._set_always_on_top(True)
+            if sticky_window.isVisible():
+                sticky_window.raise_()
+        self._modal_sticky_was_topmost = False
 
     def _on_quit_triggered(self):
         """
         从托盘菜单触发退出 —— 这里只做弹窗确认,
         真正的退出由 MainWindow.request_quit 的接收方处理, 以便复用 closeEvent 逻辑。
         """
+        dialog = self._visible_dialog()
+        if dialog is not None or self._quit_confirmation_dialog is not None:
+            dialog = dialog or self._quit_confirmation_dialog
+            self._activate_dialog(dialog)
+            return
+
         active_count = 0
         if self._task_controller:
             try:
@@ -120,12 +223,26 @@ class SystemTrayIcon(QSystemTrayIcon):
         else:
             message = self.tr("确定要退出 %1 吗？", APP_NAME)
 
-        should_exit = show_question(
-            self.tr("确认退出"),
-            message,
-            yes_text=self.tr("退出"),
-            no_text=self.tr("取消"),
-        )
+        parent = self.parent()
+        dialog = None
+        try:
+            dialog = MessageDialog(
+                self.tr("确认退出"),
+                message,
+                MessageDialog.TYPE_QUESTION,
+                parent=parent,
+                yes_text=self.tr("退出"),
+                no_text=self.tr("取消"),
+            )
+            dialog.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            self._quit_confirmation_dialog = dialog
+            should_exit = dialog.exec() == QDialog.Accepted
+        finally:
+            self._quit_confirmation_dialog = None
+            if dialog is not None:
+                dialog.deleteLater()
+            self._sync_dialog_state()
+
         if not should_exit:
             return
 

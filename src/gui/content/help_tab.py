@@ -358,7 +358,7 @@ class HelpTab(QWidget):
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('📋 开启步骤')}</b>
     <ol style="padding-left:18px; margin:6px 0 0 0;">
-        <li>{self.tr('在悬浮窗「设置」页的「数据共享」中，为所有设备设置相同端口和至少 12 个字符的共享口令。')}</li>
+        <li>{self.tr('在悬浮窗「设置」页的「数据共享」中，为所有设备设置相同端口和至少 12 个字符的共享口令，并选择用于广播的本机 IPv4 地址。')}</li>
         <li>{self.tr('启用数据共享后，本机数据会发送给使用相同口令的设备；可在悬浮窗的「信息共享」页面查看。')}</li>
         <li>{self.tr('设置保存后立即生效。请确认系统防火墙允许该端口的 UDP 广播与接收。')}</li>
     </ol>
