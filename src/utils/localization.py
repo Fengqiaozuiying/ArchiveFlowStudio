@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from .constants import DEFAULT_LANGUAGE
+from .constants import DEFAULT_LANGUAGE, VERSION
 from .path_utils import get_locales_dir
 
 
@@ -112,8 +112,8 @@ class LocalizationManager:
         default_data = {
             # ============ 应用通用 ============
             "AppName": "ArchiveFlow Studio",
-            "AppTitle": "ArchiveFlow Studio - v2.0",
-            "AppVersion": "2.0.0",
+            "AppTitle": f"ArchiveFlow Studio - v{VERSION}",
+            "AppVersion": VERSION,
 
             # ============ 状态 ============
             "Status_Pending": "等待中",

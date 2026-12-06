@@ -1,4 +1,5 @@
 {
+  "config_version": "0.9.1.22",
   "theme": "dark",
   "theme_color": "garnet",
   "language": "zh_cn",
@@ -11,7 +12,6 @@
   "log_level": "info",
   "log_retention_days": 30,
   "max_log_lines": 200,
-  "max_completed_tasks": 20,
   "max_completed_records": 100,
   "max_parallel_tasks": 4,
   "serialize_task_scans": true,
@@ -33,11 +33,11 @@
   "web_data_sharing_name": "",
   "web_data_sharing_task_id": "",
   "web_data_sharing_drive": "sticky",
+  "web_data_sharing_network_ip": "10.125.53.7",
   "web_data_sharing_secret": "123456789012",
   "debug_mode": true,
   "auto_startup": false,
   "log_save_dir": "",
   "_window_geometry": "AdnQywADAAAAAABzAAAARAAABYsAAANKAAAAcwAAAEQAAAWLAAADSgAAAAAAAAAABgAAAABzAAAARAAABYsAAANK",
-  "_window_maximized": false,
-  "web_data_sharing_network_ip": "10.125.53.7"
+  "_window_maximized": false
 }

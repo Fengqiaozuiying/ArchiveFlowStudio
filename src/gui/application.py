@@ -207,6 +207,7 @@ def run_gui_application():
     window.apply_startup_behavior()
     profiler.info("▶ splash.close() 调用")
     splash.close()
+    window.schedule_startup_task_config_upgrade_summary()
     profiler.info("▶ 进入 app.exec() — 事件循环启动")
     operation_logger.log_app_start()
 

@@ -11,6 +11,8 @@ from typing import List, Optional
 from ..models.task import TaskConfig
 from ..utils.path_utils import get_tasks_dir
 from ..utils.user_operation_logger import operation_logger
+from .task_config_upgrade_manager import (TaskConfigUpgradeEvent,
+                                          TaskConfigUpgradeManager)
 
 _logger = logging.getLogger(__name__)
 
@@ -20,8 +22,16 @@ class TaskStore:
 
     def __init__(self, tasks_dir: Optional[Path] = None):
         self._tasks_dir = tasks_dir or get_tasks_dir()
+        self._config_upgrade_manager = TaskConfigUpgradeManager(
+            self._tasks_dir)
+        self._upgrade_events: List[TaskConfigUpgradeEvent] = []
+
+    @property
+    def upgrade_events(self) -> tuple[TaskConfigUpgradeEvent, ...]:
+        return tuple(self._upgrade_events)
 
     def load_configs(self) -> List[TaskConfig]:
+        self._upgrade_events = []
         if not self._tasks_dir.exists():
             return []
 
@@ -30,6 +40,12 @@ class TaskStore:
             if task_path.name.startswith("_"):
                 continue
             try:
+                upgrade_event = self._config_upgrade_manager.upgrade_file(
+                    task_path)
+                if upgrade_event:
+                    self._upgrade_events.append(upgrade_event)
+                    if upgrade_event.action == "incompatible":
+                        continue
                 config = TaskConfig.from_dict(
                     json.loads(task_path.read_text(encoding="utf-8")))
                 if not isinstance(config.task_name, str):
@@ -50,6 +66,14 @@ class TaskStore:
         if not task_path.exists():
             available = [path.stem for path in self._tasks_dir.glob("*.json")]
             raise FileNotFoundError(f"任务 '{task_name}' 不存在。可用任务: {available}")
+
+        upgrade_event = self._config_upgrade_manager.upgrade_file(task_path)
+        if upgrade_event:
+            self._upgrade_events.append(upgrade_event)
+            if upgrade_event.action == "incompatible":
+                raise ValueError(
+                    f"任务 '{task_name}' 的配置版本不兼容，已移至 "
+                    f"{upgrade_event.backup_path}")
 
         data = json.loads(task_path.read_text(encoding="utf-8"))
         return TaskConfig.from_dict(data)

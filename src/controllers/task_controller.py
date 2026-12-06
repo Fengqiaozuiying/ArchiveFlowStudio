@@ -151,6 +151,8 @@ class TaskController(QObject):
             self.task_status_changed.emit)
         self._load_groups()
         self._maintenance.load_saved_tasks()
+        self.startup_task_config_upgrade_events = (
+            self._task_store.upgrade_events)
         self._rebuild_group_task_orders()
 
     def set_notifications_enabled(self, enabled: bool):

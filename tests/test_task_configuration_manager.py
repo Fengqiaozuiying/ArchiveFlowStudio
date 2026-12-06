@@ -9,6 +9,7 @@ from src.core.core_Modules.module_api import ValidationError
 from src.models.settings import GlobalSettings
 from src.models.task import TaskConfig
 from src.utils.path_utils import get_project_root
+from src.version import APP_VERSION
 
 
 class TaskConfigurationManagerTests(unittest.TestCase):
@@ -29,10 +30,20 @@ class TaskConfigurationManagerTests(unittest.TestCase):
             with patch(
                     "src.controllers.task_configuration_manager.get_config_path",
                     return_value=path):
-                path.write_text(json.dumps({"max_completed_tasks": 3}),
-                                encoding="utf-8")
+                path.write_text(
+                    json.dumps({
+                        "max_completed_tasks": 3,
+                        "serialize_task_scans": False,
+                        "config_version": "0.9.1.21",
+                    }),
+                    encoding="utf-8")
                 self.assertNotIn("max_completed_tasks",
                                  manager.get_global_settings().to_dict())
+            saved_data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved_data["config_version"], APP_VERSION)
+            self.assertFalse(saved_data["serialize_task_scans"])
+            self.assertNotIn("max_completed_tasks", saved_data)
+            self.assertFalse((Path(temp_dir) / "OldVersion").exists())
 
     def test_legacy_task_end_time_is_ignored(self):
         config = TaskConfig.from_dict({

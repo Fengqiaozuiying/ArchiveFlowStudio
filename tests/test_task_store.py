@@ -26,6 +26,7 @@ class TaskStoreTests(unittest.TestCase):
                 (tasks_dir / "Archive_Logs.json").read_text(
                     encoding="utf-8"))
             self.assertEqual(saved_data["schema_version"], 1)
+            self.assertEqual(saved_data["config_version"], "1.a")
             self.assertEqual(
                 store.load_config("Archive/Logs").task_id, "task-1")
 
@@ -52,26 +53,61 @@ class TaskStoreTests(unittest.TestCase):
             with self.assertLogs("src.controllers.task_store",
                                  level="WARNING") as logs:
                 self.assertEqual(store.load_configs(), [])
-            self.assertEqual(len(logs.output), 2)
+            self.assertEqual(len(logs.output), 1)
+            self.assertFalse((tasks_dir / "invalid.json").exists())
+            invalid_event = next(
+                event for event in store.upgrade_events
+                if event.task_name == "invalid")
+            self.assertEqual(invalid_event.action, "incompatible")
+            self.assertEqual(invalid_event.old_version, "格式无效")
 
-    def test_load_migrates_unversioned_config_and_resaves_current_version(
+    def test_load_migrates_unversioned_config_and_backups_original(
             self):
         with tempfile.TemporaryDirectory() as temp_dir:
             tasks_dir = Path(temp_dir)
             store = TaskStore(tasks_dir)
             legacy_data = TaskConfig(task_id="legacy",
                                      task_name="Legacy").to_dict()
-            legacy_data.pop("schema_version")
-            (tasks_dir / "Legacy.json").write_text(
-                json.dumps(legacy_data), encoding="utf-8")
+            legacy_data.pop("config_version")
+            legacy_data["last_run_end_time"] = "2026-01-02T03:04:05"
+            legacy_path = tasks_dir / "Legacy.json"
+            original_contents = json.dumps(legacy_data)
+            legacy_path.write_text(original_contents, encoding="utf-8")
 
             loaded = store.load_config("Legacy")
 
             self.assertEqual(loaded.task_id, "legacy")
-            self.assertTrue(store.save_config("legacy", loaded))
             migrated = json.loads(
-                (tasks_dir / "Legacy.json").read_text(encoding="utf-8"))
+                legacy_path.read_text(encoding="utf-8"))
             self.assertEqual(migrated["schema_version"], 1)
+            self.assertEqual(migrated["config_version"], "1.a")
+            self.assertNotIn("last_run_end_time", migrated)
+
+            event = store.upgrade_events[0]
+            self.assertEqual(event.action, "updated")
+            self.assertEqual(
+                json.loads(event.backup_path.read_text(encoding="utf-8")),
+                legacy_data)
+
+    def test_incompatible_config_is_moved_to_old_version_and_not_loaded(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tasks_dir = Path(temp_dir)
+            store = TaskStore(tasks_dir)
+            config_data = TaskConfig(
+                task_id="future", task_name="Future").to_dict()
+            config_data["config_version"] = "2.a"
+            task_path = tasks_dir / "Future.json"
+            task_path.write_text(json.dumps(config_data), encoding="utf-8")
+
+            self.assertEqual(store.load_configs(), [])
+
+            self.assertFalse(task_path.exists())
+            event = store.upgrade_events[0]
+            self.assertEqual(event.action, "incompatible")
+            self.assertEqual(event.old_version, "2.a")
+            self.assertEqual(
+                json.loads(event.backup_path.read_text(encoding="utf-8")),
+                config_data)
 
     def test_load_rejects_future_schema_and_logs_skipped_task(self):
         with tempfile.TemporaryDirectory() as temp_dir:

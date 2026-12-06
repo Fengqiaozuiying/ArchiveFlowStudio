@@ -4,12 +4,14 @@
 import json
 import logging
 import os
+import tempfile
 from typing import Optional
 
 from ..core.core_Modules import ModuleRegistry
 from ..models.settings import GlobalSettings
 from ..models.task import TaskConfig
 from ..utils.path_utils import get_config_path, is_program_directory
+from ..version import APP_VERSION
 
 _logger = logging.getLogger(__name__)
 
@@ -36,22 +38,62 @@ class TaskConfigurationManager:
         self._last_load_error = None
         try:
             settings_path = get_config_path("settings.json")
-            if settings_path.exists():
-                with open(settings_path, 'r', encoding='utf-8') as file:
-                    data = json.load(file)
-                if not isinstance(data, dict):
-                    raise TypeError("settings.json 根节点必须为对象")
-                self._global_settings = GlobalSettings.from_dict(data)
-            else:
+            if not settings_path.exists():
                 self._global_settings = GlobalSettings()
+                return self._global_settings
+            with open(settings_path, 'r', encoding='utf-8') as file:
+                data = json.load(file)
+            if not isinstance(data, dict):
+                raise TypeError("settings.json 根节点必须为对象")
+            self._global_settings = GlobalSettings.from_dict(data)
         except (OSError, TypeError, ValueError) as exc:
             self._last_load_error = str(exc)
             _logger.warning("全局设置加载失败，使用默认值: %s", exc)
             self._global_settings = GlobalSettings()
+            return self._global_settings
+
+        if data.get("config_version") != APP_VERSION:
+            try:
+                self._save_global_settings(settings_path,
+                                           self._global_settings)
+            except (OSError, TypeError, ValueError) as exc:
+                self._last_load_error = str(exc)
+                _logger.warning("全局设置版本升级失败: %s", exc)
         return self._global_settings or GlobalSettings()
 
     def get_global_settings(self) -> GlobalSettings:
         return self.load_global_settings()
+
+    @staticmethod
+    def _save_global_settings(settings_path, settings: GlobalSettings):
+        temp_path = None
+        try:
+            settings_path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=settings_path.parent,
+                    prefix=f".{settings_path.name}.",
+                    suffix=".tmp",
+                    delete=False) as temp_file:
+                temp_path = temp_file.name
+                json.dump(settings.to_dict(),
+                          temp_file,
+                          ensure_ascii=False,
+                          indent=2)
+                temp_file.flush()
+                os.fsync(temp_file.fileno())
+            os.replace(temp_path, settings_path)
+            temp_path = None
+        finally:
+            if temp_path is not None:
+                try:
+                    os.unlink(temp_path)
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_error:
+                    _logger.warning("清理全局设置临时文件失败 %s: %s",
+                                    temp_path, cleanup_error)
 
     @staticmethod
     def task_config_errors(config: TaskConfig) -> list[str]:

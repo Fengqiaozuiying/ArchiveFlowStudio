@@ -4,8 +4,7 @@
 """
 
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                               QMessageBox, QApplication, QFrame,
-                               QSystemTrayIcon)
+                               QApplication, QFrame, QSystemTrayIcon)
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QGuiApplication, QIcon
 import json
@@ -26,7 +25,7 @@ from .navigation.nav_column import NavColumn
 from .sidebar.sidebar_widget import SidebarWidget
 from .content.content_widget import ContentWidget
 from .system_tray import SystemTrayIcon
-from .dialogs.message_dialog import show_question
+from .dialogs.message_dialog import show_info, show_question
 
 
 class MainWindow(QMainWindow):
@@ -52,6 +51,8 @@ class MainWindow(QMainWindow):
             self._configuration_manager.current_global_settings)
         self.task_controller = TaskController(config_path,
                                               self._configuration_manager)
+        self._startup_task_config_upgrade_events = (
+            self.task_controller.startup_task_config_upgrade_events)
         self.drag_position = None
         self._current_theme = None
         self._current_mode = "home"
@@ -1079,6 +1080,34 @@ class MainWindow(QMainWindow):
         self._sharing_status = (message, color)
         if self._sticky_window is not None:
             self._sticky_window.set_sharing_status(message, color)
+
+    def schedule_startup_task_config_upgrade_summary(self):
+        if self._startup_task_config_upgrade_events:
+            QTimer.singleShot(0, self._show_task_config_upgrade_summary)
+
+    def _show_task_config_upgrade_summary(self):
+        messages = []
+        for event in self._startup_task_config_upgrade_events:
+            if event.action == "updated":
+                message = self.tr(
+                    "任务 '%1' 配置已从 %2 升级到 %3。")
+                message = message.replace("%1", event.task_name)
+                message = message.replace("%2", event.old_version)
+                message = message.replace("%3", event.new_version)
+            else:
+                message = self.tr(
+                    "任务 '%1' 配置无法兼容（版本：%2；当前版本：%3），"
+                    "已移至旧版本目录，未加载。")
+                message = message.replace("%1", event.task_name)
+                message = message.replace("%2", event.old_version)
+                message = message.replace("%3", event.new_version)
+            messages.append(message)
+
+        backup_dir = self._startup_task_config_upgrade_events[
+            0].backup_path.parent
+        messages.append(
+            self.tr("备份目录：%1").replace("%1", str(backup_dir)))
+        show_info(self.tr("任务配置升级"), "\n\n".join(messages), parent=self)
 
     # ========== 系统托盘 ==========
     def _setup_tray(self):

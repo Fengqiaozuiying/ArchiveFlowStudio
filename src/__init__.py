@@ -12,7 +12,8 @@ import stat
 import sys
 from pathlib import Path
 
-__version__ = "2.0.0"
+from .version import APP_VERSION as __version__
+
 __author__ = "Yingest"
 
 

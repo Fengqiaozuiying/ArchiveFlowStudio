@@ -13,6 +13,7 @@ import copy
 
 from .enums import TaskStatus
 from .folder import FolderInfo, FolderStats
+from ..version import TASK_CONFIG_VERSION
 
 
 @dataclass
@@ -135,6 +136,7 @@ class TaskConfig:
     def to_dict(self) -> dict:
         return {
             'schema_version': self.CURRENT_SCHEMA_VERSION,
+            'config_version': TASK_CONFIG_VERSION,
             'task_id': self.task_id,
             'task_name': self.task_name,
             'schedule_time': self.schedule_time,

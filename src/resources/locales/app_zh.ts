@@ -368,6 +368,22 @@
         <source>共享口令为空，接收监听已关闭。</source>
         <translation>共享口令为空，接收监听已关闭。</translation>
     </message>
+    <message>
+        <source>任务 '%1' 配置已从 %2 升级到 %3。</source>
+        <translation>任务 '%1' 配置已从 %2 升级到 %3。</translation>
+    </message>
+    <message>
+        <source>任务 '%1' 配置无法兼容（版本：%2；当前版本：%3），已移至旧版本目录，未加载。</source>
+        <translation>任务 '%1' 配置无法兼容（版本：%2；当前版本：%3），已移至旧版本目录，未加载。</translation>
+    </message>
+    <message>
+        <source>备份目录：%1</source>
+        <translation>备份目录：%1</translation>
+    </message>
+    <message>
+        <source>任务配置升级</source>
+        <translation>任务配置升级</translation>
+    </message>
 </context>
 <context>
     <name>MessageDialog</name>

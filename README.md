@@ -91,9 +91,9 @@ python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
 
 开发环境默认从 `src/resources/` 读取只读资源，配置保存在 `src/resources/configs/`。打包环境的只读资源由统一路径解析器从可执行文件旁的 `resources/`、`_internal/resources/` 或 `src/resources/` 查找；可变配置独立保存在 exe 同级的 `config/`。
 
-- `config/settings.json`：应用设置，包括语言、主题模式（系统/浅色/深色）、主题颜色（无/绛红/珊瑚/琥珀/苔绿/青岚）、并发数和数据共享选项。开发环境对应 `src/resources/configs/settings.json`。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
+- `config/settings.json`：应用设置，包括语言、主题模式（系统/浅色/深色）、主题颜色（无/绛红/珊瑚/琥珀/苔绿/青岚）、并发数和数据共享选项。设置文件版本随应用版本自动更新，不备份也不提示。开发环境对应 `src/resources/configs/settings.json`。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
 - `config/machines.json`：机器模板，由模板管理界面维护。
-- `config/tasks/*.json`：已保存任务；任务配置包含 `schema_version`，无版本号的旧配置会按旧版格式读取并在保存时升级。
+- `config/tasks/*.json`：已保存任务。`schema_version` 标识 JSON 结构版本，`config_version` 标识应用配置版本（当前为 `1.a`）。启动时会自动迁移兼容的旧配置，迁移前备份至 `config/tasks/OldVersion/` 并汇总提示；不兼容的配置会移入该目录且不加载。无 `config_version` 的旧配置会迁移到 `1.a`，并移除已废弃的 `last_run_end_time` 字段。
 - `config/tasks/_groups.json`、`_loop_state.json`：任务分组顺序和循环运行状态。
 - `config/modules/`：模块默认设置、模块顺序和统计数据。
 - 首次启动会将随程序打包的默认配置复制到 `config/`；从旧版升级时，也会从原 `resources/configs/`（或 `_internal/resources/configs/`）迁移配置。

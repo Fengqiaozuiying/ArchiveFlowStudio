@@ -368,6 +368,22 @@ Current module will be aborted immediately.</translation>
         <source>共享口令为空，接收监听已关闭。</source>
         <translation>The password is empty; receiving has been stopped.</translation>
     </message>
+    <message>
+        <source>任务 '%1' 配置已从 %2 升级到 %3。</source>
+        <translation>Task '%1' configuration was upgraded from %2 to %3.</translation>
+    </message>
+    <message>
+        <source>任务 '%1' 配置无法兼容（版本：%2；当前版本：%3），已移至旧版本目录，未加载。</source>
+        <translation>Task '%1' configuration (version %2; current version %3) is incompatible. It was moved to the old-version backup and was not loaded.</translation>
+    </message>
+    <message>
+        <source>备份目录：%1</source>
+        <translation>Backup directory: %1</translation>
+    </message>
+    <message>
+        <source>任务配置升级</source>
+        <translation>Task Configuration Upgrade</translation>
+    </message>
 </context>
 <context>
     <name>MessageDialog</name>

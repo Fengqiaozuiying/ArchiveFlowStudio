@@ -6,9 +6,11 @@
 import os
 from pathlib import Path
 
+from ..version import APP_VERSION
+
 # ============ 应用信息 ============
 APP_NAME = "ArchiveFlow Studio"
-VERSION = "2.0.0"
+VERSION = APP_VERSION
 AUTHOR = "Yingest"
 COPYRIGHT = f"Copyright (c) 2026 {AUTHOR}"
 

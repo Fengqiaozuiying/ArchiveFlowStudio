@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from typing import Optional, List
 from enum import Enum
 
+from ..version import APP_VERSION
+
 _DEFAULT_MAX_PARALLEL_TASKS = 5
 
 
@@ -180,6 +182,7 @@ class GlobalSettings:
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
+            'config_version': APP_VERSION,
             'theme': self.theme.value,
             'theme_color': self.theme_color.value,
             'language': self.language.value,
