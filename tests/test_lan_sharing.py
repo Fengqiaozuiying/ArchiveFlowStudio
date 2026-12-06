@@ -219,6 +219,14 @@ class LanSharingTests(unittest.TestCase):
             self.service._validate_payload(
                 self._payload(cpu_percent=float("nan")), "192.168.1.25"))
 
+    def test_payload_allows_lan_clock_skew_within_peer_timeout(self):
+        payload = self._payload(sent_at=time.time() - 240)
+        self.assertIsNotNone(
+            self.service._validate_payload(payload, "192.168.1.25"))
+        payload = self._payload(sent_at=time.time() - 301)
+        self.assertIsNone(
+            self.service._validate_payload(payload, "192.168.1.25"))
+
     def test_collected_payload_contains_a_valid_boot_id(self):
         with patch.object(self.service, "_collect_drives", return_value=[]), \
                 patch("src.network.lan_sharing.psutil.cpu_percent",

@@ -26,6 +26,7 @@ _KEY_SALT = b"LogFiles_Auto_CleanZip.LanSharing.v1"
 _KEY_ITERATIONS = 310_000
 _MAX_DATAGRAM_SIZE = 32 * 1024
 _PEER_TIMEOUT_SECONDS = 300
+_MAX_PACKET_CLOCK_SKEW_SECONDS = 300
 _MAX_PEERS = 256
 _TASK_STATUS_VALUES = frozenset(status.value for status in TaskStatus)
 
@@ -418,10 +419,19 @@ class LanSharingService(QObject):
             return
         try:
             data = json.loads(cipher.decrypt(payload).decode("utf-8"))
-        except (InvalidToken, UnicodeDecodeError, json.JSONDecodeError):
+        except InvalidToken:
+            _LOG.debug("Rejected LAN telemetry from %s: invalid password or ciphertext",
+                       source_ip)
+            return
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            _LOG.debug("Rejected LAN telemetry from %s: invalid JSON payload",
+                       source_ip)
             return
         peer = self._validate_payload(data, source_ip)
-        if peer is None or peer["node_id"] == self._node_id:
+        if peer is None:
+            _LOG.debug("Rejected LAN telemetry payload from %s", source_ip)
+            return
+        if peer["node_id"] == self._node_id:
             return
 
         with self._lock:
@@ -468,7 +478,8 @@ class LanSharingService(QObject):
             sent_at = float(sent_at)
         except (OverflowError, ValueError):
             return None
-        if (not math.isfinite(sent_at) or abs(time.time() - sent_at) > 30
+        if (not math.isfinite(sent_at)
+                or abs(time.time() - sent_at) > _MAX_PACKET_CLOCK_SKEW_SECONDS
                 or sequence < 0):
             return None
 
