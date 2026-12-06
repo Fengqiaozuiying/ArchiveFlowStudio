@@ -12,12 +12,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 
+from src.controllers.completed_record_store import CompletedRecordStore
 from src.controllers.task_controller import TaskController
 from src.controllers.task_group_manager import TaskGroupManager
 from src.controllers.task_lifecycle_coordinator import TaskLifecycleCoordinator
 from src.controllers.task_store import TaskStore
 from src.models.enums import TaskStatus
-from src.models.settings import GlobalSettings
 from src.models.task import TaskConfig
 
 
@@ -47,6 +47,9 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
 
         with patch("src.controllers.task_controller.TaskStore",
                    return_value=TaskStore(tasks_dir)), \
+                patch("src.controllers.task_controller.CompletedRecordStore",
+                      return_value=CompletedRecordStore(
+                          config_dir / "completed_records")), \
                 patch("src.controllers.task_controller.TaskGroupManager",
                       side_effect=create_group_manager), \
                 patch("src.controllers.task_controller.TaskLifecycleCoordinator",
@@ -104,7 +107,7 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
                 "restored",
                 TaskConfig(task_id="restored",
                            task_name="Restored",
-                           last_run_end_time="2026-01-02T03:04:05"))
+                           schedule_time=41))
             (Path(temp_dir) / "_loop_state.json").write_text(
                 json.dumps({
                     "Restored": {
@@ -120,18 +123,15 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
             self.assertIsNotNone(task)
             self.assertEqual(task.status, TaskStatus.IDLE)
             self.assertTrue(task.loop_enabled)
-            self.assertEqual(task.config.schedule_time, 17)
-            self.assertEqual(task.end_time,
-                             datetime.fromisoformat("2026-01-02T03:04:05"))
+            self.assertEqual(task.config.schedule_time, 41)
+            self.assertIsNone(task.end_time)
             self.assertEqual(controller.get_task_order_in_group("default"),
                              ["restored"])
             controller.cleanup()
 
-    def test_completion_cleanup_removes_oldest_task_from_all_stores(self):
+    def test_task_finish_does_not_remove_completed_task_configs(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             controller = self._create_controller(temp_dir)
-            controller._maintenance._get_global_settings = (
-                lambda: GlobalSettings(max_completed_tasks=1))
             removed = []
             controller.task_removed.connect(removed.append)
             task_ids = {}
@@ -139,6 +139,10 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
                 task_id = controller.add_task(TaskConfig(task_name=name))
                 controller.save_task(task_id)
                 task_ids[name] = task_id
+            controller._completed_record_store.append_batch(
+                task_ids["Older"], [], "completed", max_records=100)
+            older_records = controller._completed_record_store.load(
+                task_ids["Older"])
 
             controller.tasks[task_ids["Older"]].status = TaskStatus.COMPLETED
             controller.tasks[task_ids["Older"]].end_time = datetime(2026, 1, 1)
@@ -147,15 +151,19 @@ class TaskControllerMaintenanceTests(unittest.TestCase):
 
             controller._lifecycle.tasks_finished.emit()
 
-            self.assertNotIn(task_ids["Older"], controller.tasks)
+            self.assertIn(task_ids["Older"], controller.tasks)
             self.assertIn(task_ids["Newer"], controller.tasks)
-            self.assertEqual(removed, [task_ids["Older"]])
+            self.assertEqual(removed, [])
+            self.assertEqual(
+                controller._completed_record_store.load(task_ids["Older"]),
+                older_records,
+            )
             self.assertEqual(controller.get_task_order_in_group("default"),
-                             [task_ids["Newer"]])
+                             [task_ids["Older"], task_ids["Newer"]])
             self.assertEqual(
                 [config.task_name
                  for config in controller._task_store.load_configs()],
-                ["Newer"],
+                ["Newer", "Older"],
             )
             controller.cleanup()
 

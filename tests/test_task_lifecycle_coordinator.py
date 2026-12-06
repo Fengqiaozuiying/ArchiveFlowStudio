@@ -15,6 +15,48 @@ from src.models.task import TaskConfig, TaskInfo
 
 class TaskLifecycleCoordinatorTests(unittest.TestCase):
 
+    def test_start_loop_preserves_task_schedule_and_only_persists_enabled_state(
+            self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            task = TaskInfo(
+                task_id="loop",
+                config=TaskConfig(
+                    task_id="loop",
+                    task_name="loop",
+                    directory=temp_dir,
+                    schedule_time=37,
+                    use_global_schedule=True,
+                ),
+            )
+            tasks = {"loop": task}
+            task_store = TaskStore(Path(temp_dir) / "tasks")
+            task_store.save_config("loop", task.config)
+            lifecycle = TaskLifecycleCoordinator(
+                tasks=tasks,
+                runners={},
+                scheduler=TaskScheduler(),
+                run_reporter=TaskRunReporter(tasks),
+                get_global_settings=lambda: GlobalSettings(
+                    global_schedule_time=90),
+                validate_task_config=lambda _config: True,
+                loop_state_path=Path(temp_dir) / "_loop_state.json",
+            )
+
+            try:
+                with patch.object(
+                        task_store, "save_config",
+                        wraps=task_store.save_config) as save_config:
+                    self.assertTrue(lifecycle.start_task_loop("loop"))
+                    save_config.assert_not_called()
+
+                self.assertEqual(task.config.schedule_time, 37)
+                self.assertEqual(
+                    task_store.load_config("loop").schedule_time, 37)
+                self.assertEqual(lifecycle.load_loop_state(),
+                                 {"loop": {"enabled": True}})
+            finally:
+                lifecycle.cleanup()
+
     def test_invalid_config_is_reported_to_ui_and_task_log(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             task = TaskInfo(
@@ -28,7 +70,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners={},
                 scheduler=TaskScheduler(),
-                task_store=TaskStore(Path(temp_dir) / "tasks"),
                 run_reporter=reporter,
                 get_global_settings=GlobalSettings,
                 validate_task_config=lambda _config: False,
@@ -76,7 +117,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners=runners,
                 scheduler=TaskScheduler(),
-                task_store=TaskStore(Path(temp_dir) / "tasks"),
                 run_reporter=TaskRunReporter(tasks),
                 get_global_settings=lambda: GlobalSettings(
                     serialize_task_scans=False),
@@ -120,7 +160,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners={},
                 scheduler=scheduler,
-                task_store=TaskStore(Path(temp_dir) / "tasks"),
                 run_reporter=TaskRunReporter(tasks),
                 get_global_settings=GlobalSettings,
                 validate_task_config=lambda config: bool(config.task_name),
@@ -164,7 +203,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners=runners,
                 scheduler=scheduler,
-                task_store=task_store,
                 run_reporter=reporter,
                 get_global_settings=lambda: GlobalSettings(
                     max_parallel_tasks=1),
@@ -198,18 +236,18 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                                      TaskStatus.QUEUED)
                     self.assertEqual(scheduler.peek_queued(), "queued")
 
-                    lifecycle._on_status_change("active",
-                                                TaskStatus.COMPLETED, "done")
+                    with patch.object(
+                            task_store, "save_config",
+                            wraps=task_store.save_config) as save_config:
+                        lifecycle._on_status_change(
+                            "active", TaskStatus.COMPLETED, "done")
+                        save_config.assert_not_called()
 
                 self.assertEqual(tasks["active"].status,
                                  TaskStatus.COMPLETED)
                 self.assertEqual(tasks["queued"].status, TaskStatus.PENDING)
                 self.assertIsNone(scheduler.peek_queued())
                 self.assertIn(("queued", TaskStatus.PENDING), status_changes)
-                self.assertEqual(
-                    [config.task_name for config in task_store.load_configs()],
-                    ["active"],
-                )
             finally:
                 tasks["queued"].status = TaskStatus.COMPLETED
                 lifecycle.cleanup()
@@ -234,7 +272,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners=runners,
                 scheduler=scheduler,
-                task_store=TaskStore(Path(temp_dir) / "tasks"),
                 run_reporter=TaskRunReporter(tasks),
                 get_global_settings=lambda: GlobalSettings(
                     max_parallel_tasks=1),
@@ -299,7 +336,6 @@ class TaskLifecycleCoordinatorTests(unittest.TestCase):
                 tasks=tasks,
                 runners={},
                 scheduler=scheduler,
-                task_store=TaskStore(Path(temp_dir) / "tasks"),
                 run_reporter=TaskRunReporter(tasks),
                 get_global_settings=lambda: GlobalSettings(
                     max_parallel_tasks=1),

@@ -22,7 +22,7 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                 side_effect=AssertionError("settings should not be reloaded")):
             self.assertIs(manager.current_global_settings, settings)
 
-    def test_global_settings_are_reloaded_from_config_file(self):
+    def test_legacy_completed_task_limit_is_ignored(self):
         manager = TaskConfigurationManager()
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "settings.json"
@@ -31,13 +31,17 @@ class TaskConfigurationManagerTests(unittest.TestCase):
                     return_value=path):
                 path.write_text(json.dumps({"max_completed_tasks": 3}),
                                 encoding="utf-8")
-                self.assertEqual(
-                    manager.get_global_settings().max_completed_tasks, 3)
+                self.assertNotIn("max_completed_tasks",
+                                 manager.get_global_settings().to_dict())
 
-                path.write_text(json.dumps({"max_completed_tasks": 7}),
-                                encoding="utf-8")
-                self.assertEqual(
-                    manager.get_global_settings().max_completed_tasks, 7)
+    def test_legacy_task_end_time_is_ignored(self):
+        config = TaskConfig.from_dict({
+            "task_name": "Legacy",
+            "last_run_end_time": "2026-01-02T03:04:05",
+        })
+
+        self.assertEqual(config.task_name, "Legacy")
+        self.assertNotIn("last_run_end_time", config.to_dict())
 
     def test_task_scan_serialization_setting_defaults_on_and_round_trips(self):
         self.assertTrue(

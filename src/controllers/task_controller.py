@@ -121,7 +121,6 @@ class TaskController(QObject):
             tasks=self.tasks,
             runners=self.runners,
             scheduler=self._scheduler,
-            task_store=self._task_store,
             run_reporter=self._run_reporter,
             get_global_settings=self._configuration_manager.
             get_global_settings,
@@ -141,11 +140,8 @@ class TaskController(QObject):
             tasks=self.tasks,
             task_store=self._task_store,
             group_manager=self._group_manager,
-            get_global_settings=(
-                self._configuration_manager.get_global_settings),
             load_loop_state=self._lifecycle.load_loop_state,
             schedule_restored_loop=self._lifecycle.schedule_restored_loop,
-            save_loop_state=self._lifecycle.save_loop_state,
             lock=self._lock,
             parent=self,
         )
@@ -153,8 +149,6 @@ class TaskController(QObject):
         self._maintenance.task_removed.connect(self.task_removed.emit)
         self._maintenance.task_status_changed.connect(
             self.task_status_changed.emit)
-        self._lifecycle.tasks_finished.connect(
-            self._maintenance.cleanup_old_completed_tasks)
         self._load_groups()
         self._maintenance.load_saved_tasks()
         self._rebuild_group_task_orders()
@@ -171,7 +165,6 @@ class TaskController(QObject):
 
     def add_task(self, config: TaskConfig, group_id: str | None = None) -> str:
         tid = self._maintenance.add_task(config, group_id)
-        self._maintenance.cleanup_old_completed_tasks()
         return tid
 
     def start_task_once(self, task_id: str) -> bool:

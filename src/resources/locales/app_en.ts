@@ -1452,18 +1452,6 @@ Install modules only from sources you trust. Continue?</translation>
         <translation>Number of tasks allowed to run in parallel. New tasks beyond this limit will enter a queue and run automatically after previous ones finish. Default: 1 (serial execution).</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="416" />
-        <location filename="../../gui/content/settings_tab.py" line="940" />
-        <source>已完成任务保留上限:</source>
-        <translation>Completed task retention limit:</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/settings_tab.py" line="420" />
-        <location filename="../../gui/content/settings_tab.py" line="428" />
-        <source>超过此上限时自动清理最早完成的任务配置。0 表示不限制。</source>
-        <translation>Automatically remove the oldest completed task configurations when this limit is exceeded. 0 means unlimited.</translation>
-    </message>
-    <message>
         <location filename="../../gui/content/settings_tab.py" line="431" />
         <location filename="../../gui/content/settings_tab.py" line="943" />
         <source>完成记录保留数量:</source>
@@ -1539,12 +1527,6 @@ Install modules only from sources you trust. Continue?</translation>
         <location filename="../../gui/content/settings_tab.py" line="961" />
         <source>任务管理</source>
         <translation>Task Management</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/settings_tab.py" line="424" />
-        <location filename="../../gui/content/settings_tab.py" line="941" />
-        <source>0 = 不限制</source>
-        <translation>0 = unlimited</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="447" />

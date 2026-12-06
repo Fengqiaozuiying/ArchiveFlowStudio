@@ -19,7 +19,6 @@ from ..utils.user_operation_logger import operation_logger
 from .task_runner import TaskRunner
 from .task_run_reporter import TaskRunReporter
 from .task_scheduler import TaskScheduler
-from .task_store import TaskStore
 
 class TaskLifecycleCoordinator(QObject):
     """协调任务状态、并行运行器及循环执行。"""
@@ -36,7 +35,6 @@ class TaskLifecycleCoordinator(QObject):
                  tasks: Dict[str, TaskInfo],
                  runners: Dict[str, TaskRunner],
                  scheduler: TaskScheduler,
-                 task_store: TaskStore,
                  run_reporter: TaskRunReporter,
                  get_global_settings: Callable[[], GlobalSettings],
                  validate_task_config: Callable[[TaskConfig], bool],
@@ -48,7 +46,6 @@ class TaskLifecycleCoordinator(QObject):
         self.tasks = tasks
         self.runners = runners
         self._scheduler = scheduler
-        self._task_store = task_store
         self._run_reporter = run_reporter
         self._get_global_settings = get_global_settings
         self._validate_task_config = validate_task_config
@@ -105,8 +102,6 @@ class TaskLifecycleCoordinator(QObject):
 
         task.loop_enabled = True
         delay = self._resolve_schedule_time(task)
-        task.config.schedule_time = delay
-        self._task_store.save_config(task_id, task.config)
         self.save_loop_state()
         operation_logger.log_task_loop_start(task_id, delay)
 
@@ -352,7 +347,6 @@ class TaskLifecycleCoordinator(QObject):
         if not task or not task.loop_enabled or task.status != TaskStatus.IDLE:
             return
         delay = self._resolve_schedule_time(task)
-        task.config.schedule_time = delay
         task.status = TaskStatus.COUNTDOWN
         self.task_status_changed.emit(task_id, TaskStatus.COUNTDOWN)
         self._scheduler.start_countdown(task_id, delay)
@@ -392,8 +386,6 @@ class TaskLifecycleCoordinator(QObject):
         if status.is_finished():
             task.end_time = datetime.now()
             task.running_config = None
-            task.config.last_run_end_time = task.end_time.isoformat()
-            self._task_store.save_config(task_id, task.config)
 
             if status == TaskStatus.COMPLETED:
                 if task.current_run_modules_done > 0:
@@ -433,10 +425,7 @@ class TaskLifecycleCoordinator(QObject):
 
     def save_loop_state(self):
         state = {
-            task.config.task_name: {
-                "enabled": True,
-                "interval": self._resolve_schedule_time(task),
-            }
+            task.config.task_name: {"enabled": True}
             for task in self.tasks.values() if task.loop_enabled
         }
         try:

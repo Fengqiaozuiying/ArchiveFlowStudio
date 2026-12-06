@@ -1452,18 +1452,6 @@
         <translation>允许同时并行执行的任务数。超过此数量时新启动的任务将进入队列等待前序任务完成后自动执行。默认 1（单任务串行）。</translation>
     </message>
     <message>
-        <location filename="../../gui/content/settings_tab.py" line="416" />
-        <location filename="../../gui/content/settings_tab.py" line="940" />
-        <source>已完成任务保留上限:</source>
-        <translation>已完成任务保留上限:</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/settings_tab.py" line="420" />
-        <location filename="../../gui/content/settings_tab.py" line="428" />
-        <source>超过此上限时自动清理最早完成的任务配置。0 表示不限制。</source>
-        <translation>超过此上限时自动清理最早完成的任务配置。0 表示不限制。</translation>
-    </message>
-    <message>
         <location filename="../../gui/content/settings_tab.py" line="431" />
         <location filename="../../gui/content/settings_tab.py" line="943" />
         <source>完成记录保留数量:</source>
@@ -1539,12 +1527,6 @@
         <location filename="../../gui/content/settings_tab.py" line="961" />
         <source>任务管理</source>
         <translation>任务管理</translation>
-    </message>
-    <message>
-        <location filename="../../gui/content/settings_tab.py" line="424" />
-        <location filename="../../gui/content/settings_tab.py" line="941" />
-        <source>0 = 不限制</source>
-        <translation>0 = 不限制</translation>
     </message>
     <message>
         <location filename="../../gui/content/settings_tab.py" line="447" />

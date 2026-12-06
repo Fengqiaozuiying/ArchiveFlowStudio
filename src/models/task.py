@@ -90,7 +90,6 @@ class TaskConfig:
 
     # ========== 元信息 ==========
     task_id: str = ""
-    last_run_end_time: Optional[str] = None
     exclude_empty_folders: bool = False
     scan_blacklist: List[str] = field(default_factory=list)
 
@@ -156,7 +155,6 @@ class TaskConfig:
             'log_save_enabled': self.log_save_enabled,
             'log_save_path': self.log_save_path,
             'group_id': self.group_id,
-            'last_run_end_time': self.last_run_end_time,
         }
 
     @classmethod
@@ -186,7 +184,6 @@ class TaskConfig:
             log_save_enabled=data.get('log_save_enabled', False),
             log_save_path=data.get('log_save_path', ''),
             group_id=data.get('group_id', 'default'),
-            last_run_end_time=data.get('last_run_end_time'),
         )
 
     @classmethod
