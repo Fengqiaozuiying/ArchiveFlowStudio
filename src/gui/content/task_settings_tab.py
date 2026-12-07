@@ -137,11 +137,8 @@ class TaskSettingsTab(QWidget):
         self._register_hint(self.save_template_btn,
                             self.tr("将当前任务的所有设置保存为机器模板，方便下次一键复用。"))
         self.delete_template_btn = QPushButton(self.tr("删除模板"))
-        self.delete_template_btn.clicked.connect(
-            self._delete_machine_template)
-        self._register_hint(
-            self.delete_template_btn,
-            self.tr("删除当前选中的机器模板。"))
+        self.delete_template_btn.clicked.connect(self._delete_machine_template)
+        self._register_hint(self.delete_template_btn, self.tr("删除当前选中的机器模板。"))
         toolbar.addWidget(self.load_btn)
         toolbar.addSpacing(6)
         toolbar.addWidget(self.save_template_btn)
@@ -270,7 +267,7 @@ class TaskSettingsTab(QWidget):
 
         save_wrap = QWidget()
         wrap_layout = QVBoxLayout(save_wrap)
-        wrap_layout.setContentsMargins(0, 20, 0, 0)
+        wrap_layout.setContentsMargins(0, 15, 0, 0)
         wrap_layout.addWidget(self.save_btn)
         bar_layout.addWidget(save_wrap, 0, Qt.AlignTop)
 
@@ -519,16 +516,18 @@ class TaskSettingsTab(QWidget):
         self.scan_blacklist_label = QLabel(self.tr("扫描黑名单:"))
         layout.addWidget(self.scan_blacklist_label, 4, 0)
         self._register_hint(
-            self.scan_blacklist_label, lambda: self.tr(
-                "名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"))
+            self.scan_blacklist_label, lambda: self.
+            tr("名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"
+               ))
 
         self.scan_blacklist_edit = QLineEdit()
         self.scan_blacklist_edit.setPlaceholderText(
             self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
         layout.addWidget(self.scan_blacklist_edit, 4, 1, 1, 3)
         self._register_hint(
-            self.scan_blacklist_edit, lambda: self.tr(
-                "名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"))
+            self.scan_blacklist_edit, lambda: self.
+            tr("名称与黑名单完全匹配的文件夹将跳过扫描，其下级目录也不会扫描。多个名称用英文逗号分隔，如 .git, cache, temp。"
+               ))
 
         return group
 
@@ -1769,24 +1768,21 @@ class TaskSettingsTab(QWidget):
             return
 
         if self.controller.get_machine_template(name) is None:
-            QMessageBox.warning(
-                self, self.tr("模板不存在"),
-                self.tr("未找到机器模板：%1", name))
+            QMessageBox.warning(self, self.tr("模板不存在"),
+                                self.tr("未找到机器模板：%1", name))
             return
 
-        if not show_question(
-                self.tr("确认删除模板"),
-                self.tr("确定删除机器模板「%1」吗？此操作无法撤销。", name),
-                parent=self,
-                yes_text=self.tr("删除"),
-                no_text=self.tr("取消")):
+        if not show_question(self.tr("确认删除模板"),
+                             self.tr("确定删除机器模板「%1」吗？此操作无法撤销。", name),
+                             parent=self,
+                             yes_text=self.tr("删除"),
+                             no_text=self.tr("取消")):
             return
 
         result = self.controller.delete_machine_template(name)
         if result != "ok":
-            QMessageBox.warning(
-                self, self.tr("删除失败"),
-                self.tr("机器模板「%1」删除失败。", name))
+            QMessageBox.warning(self, self.tr("删除失败"),
+                                self.tr("机器模板「%1」删除失败。", name))
             return
 
         index = self.machine_combo.findText(name)
@@ -1884,8 +1880,7 @@ class TaskSettingsTab(QWidget):
         self.max_scan_folders_label.setText(self.tr("扫描数量上限:"))
         self.max_scan_folders_hint_label.setText(self.tr("(超过上限时提前结束扫描)"))
         self.exclude_empty_folders_check.setText(self.tr("扫描时排除空文件夹"))
-        self.scan_blacklist_label.setText(
-            self.tr("扫描黑名单:"))
+        self.scan_blacklist_label.setText(self.tr("扫描黑名单:"))
         self.scan_blacklist_edit.setPlaceholderText(
             self.tr("多个名称用逗号分隔, 如 .git, cache, temp"))
 

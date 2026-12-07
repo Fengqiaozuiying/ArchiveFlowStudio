@@ -4,13 +4,14 @@ ArchiveFlow Studio is a Windows desktop tool for log archiving and file processi
 
 ## Version and latest updates
 
-- **Current application version: `0.9.1.23`.**
-- This release improves sticky-window network adapter filtering and drive charts; uses the theme color for waiting states; aligns the completed-records and file-list controls and tables; and refines task-settings hints, template buttons, and navigation selection/hover styles.
+- **Current application version: `0.9.1.24`.**
+- This release standardizes the machine-template configuration at `config/template.json`. The old `machines.json` is no longer read; the new file is created when a template is saved.
 
 ### Version history
 
 The historical versions and revision numbers below are summarized from the project SVN log:
 
+- **0.9.1.24**: Renamed the machine-template configuration to `config/template.json` and updated template persistence and command-line task loading; the old `machines.json` is not supported.
 - **0.9.1.23**: Filtered unusable interfaces from the sticky-window network list and refined the drive-capacity chart; themed waiting states; aligned completed-records controls and tables with the file list; refined task-settings hints, template buttons, and navigation states; renamed the label to “Mode opacity.”
 - **0.9.1.22**: Added task-configuration version migration, legacy backups, and a startup summary; global settings now track the application version; removed the completed-task limit and unused persisted run-end time; fixed LAN data sharing and limited sends to a 300-second window.
 - **0.9.1.21**: Added template deletion; improved machine-name input and sticky-window task display; fixed transparent backgrounds in group context menus.
