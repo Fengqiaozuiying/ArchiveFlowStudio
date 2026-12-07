@@ -4,8 +4,9 @@ from pathlib import Path
 
 from src.models.settings import GlobalSettings, ThemeColor, ThemeMode
 from src.utils.theme_palette import (DISK_CAPACITY_COLORS, METRICS,
+                                     current_palette, current_status_color,
                                      palette_for, resolve_stylesheet,
-                                     status_color_token)
+                                     set_current_palette, status_color_token)
 
 
 class ThemePaletteTests(unittest.TestCase):
@@ -113,6 +114,20 @@ class ThemePaletteTests(unittest.TestCase):
 
         self.assertIsNone(status_color_token("unknown"))
 
+    def test_countdown_color_uses_active_theme_accent(self):
+        original_palette = current_palette()
+        try:
+            palette = palette_for(ThemeMode.DARK, ThemeColor.CORAL)
+            set_current_palette(palette)
+
+            self.assertEqual(
+                current_status_color("countdown", "#3498db"),
+                palette.colors["status_countdown"])
+            self.assertEqual(
+                current_status_color("running", "#27ae60"), "#27ae60")
+        finally:
+            set_current_palette(original_palette)
+
     def test_light_and_dark_tokens_share_the_same_contract(self):
         light = palette_for(ThemeMode.LIGHT).colors
         dark = palette_for(ThemeMode.DARK).colors
@@ -156,6 +171,26 @@ class ThemePaletteTests(unittest.TestCase):
                       "    border: 1px solid @border@;\n"
                       "    border-radius: 8px;",
                       qss)
+
+    def test_settings_navigation_selection_and_hover_styles(self):
+        styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"
+        qss = (styles_dir / "theme.qss").read_text(encoding="utf-8")
+
+        for state, declarations in (
+                ("selected", ("background-color: @selection@;",
+                              "color: @selection_text@;")),
+                ("hover", ("background-color: @alternate_hover@;",)),
+                ("selected:hover", ("background-color: @selection@;",
+                                    "color: @accent_hover@;"))):
+            with self.subTest(state=state):
+                item_style = re.search(
+                    rf"QListWidget#settings_nav::item:{state}\s*\{{([^}}]*)\}}",
+                    qss)
+                self.assertIsNotNone(item_style)
+                for declaration in declarations:
+                    self.assertIn(declaration, item_style.group(1))
+                self.assertRegex(item_style.group(1),
+                                 r"\bborder-radius:\s*4px;")
 
     def test_accent_palettes_resolve_stylesheet_colors(self):
         styles_dir = Path(__file__).resolve().parents[1] / "src" / "gui" / "styles"

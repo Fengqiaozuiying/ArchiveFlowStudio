@@ -2,14 +2,15 @@
 
 import os
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QTreeWidgetItem
 
 from src.gui.content.completed_records_tab import CompletedRecordsTab
+from src.gui.content.task_files_tab import TaskFilesTab
 
 
 class _FakeController(QObject):
@@ -29,6 +30,69 @@ class CompletedRecordsTabTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def test_refresh_button_matches_folder_list_clear_button(self):
+        controller = _FakeController()
+        controller.records = [{
+            "batch": "A",
+            "kind": "folder",
+            "folder_name": "folder",
+            "start_time": "2026-01-01T10:00:00",
+            "end_time": "2026-01-01T10:01:00",
+            "summary": "done",
+        }]
+        with patch.object(TaskFilesTab, "_connect_signals"), patch.object(
+                TaskFilesTab, "refresh"):
+            files_tab = TaskFilesTab("task", Mock())
+        files_tab.tree.addTopLevelItem(
+            QTreeWidgetItem(["1", "folder", "2026-01-01"]))
+        records_tab = CompletedRecordsTab("task", controller)
+        records_tab.refresh(show_latest=True)
+        self.addCleanup(files_tab.close)
+        self.addCleanup(records_tab.close)
+        files_tab.resize(900, 600)
+        records_tab.resize(900, 600)
+        files_tab.show()
+        records_tab.show()
+        self.app.processEvents()
+
+        self.assertEqual(files_tab.clear_btn.styleSheet(),
+                         records_tab.refresh_button.styleSheet())
+        self.assertEqual(files_tab.clear_btn.styleSheet(),
+                         records_tab.next_button.styleSheet())
+        self.assertEqual(files_tab.clear_btn.styleSheet(),
+                         records_tab.previous_button.styleSheet())
+        button_heights = {
+            files_tab.clear_btn.sizeHint().height(),
+            records_tab.refresh_button.sizeHint().height(),
+            records_tab.previous_button.sizeHint().height(),
+            records_tab.next_button.sizeHint().height(),
+        }
+        self.assertEqual(len(button_heights), 1)
+        button_widths = {
+            files_tab.clear_btn.width(),
+            records_tab.refresh_button.width(),
+            records_tab.previous_button.width(),
+            records_tab.next_button.width(),
+        }
+        self.assertEqual(len(button_widths), 1)
+        self.assertEqual(files_tab.clear_btn.geometry().top(),
+                         records_tab.refresh_button.geometry().top())
+        self.assertEqual(files_tab.clear_btn.geometry().left(),
+                         records_tab.refresh_button.geometry().left())
+        self.assertEqual(files_tab.tree.geometry().getRect(),
+                         records_tab.table.geometry().getRect())
+        self.assertEqual(files_tab.tree.header().height(),
+                         records_tab.table.horizontalHeader().height())
+        self.assertEqual(
+            files_tab.tree.visualItemRect(
+                files_tab.tree.topLevelItem(0)).height(),
+            records_tab.table.rowHeight(0))
+        self.assertEqual(
+            [files_tab.tree.columnWidth(i) for i in range(3)],
+            [records_tab.table.columnWidth(i) for i in range(3)])
+        self.assertTrue(files_tab.clear_btn.icon().isNull())
+        self.assertTrue(records_tab.refresh_button.icon().isNull())
 
     def test_pagination_and_deferred_refresh_when_page_is_open(self):
         controller = _FakeController()

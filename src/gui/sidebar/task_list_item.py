@@ -12,6 +12,7 @@ from PySide6.QtGui import QKeyEvent
 from ...models.enums import TaskStatus
 from ...utils.constants import STATUS_BLINK_DIM_OPACITY, STATUS_BLINK_INTERVAL_MS
 from ...utils.icon_loader import get_icon_loader
+from ...utils.theme_palette import current_status_color
 
 _IDLE_QSS = """
     QWidget#task_list_item {
@@ -323,7 +324,8 @@ class TaskListItem(QWidget):
             self.status_dot.setVisible(False)
             return
         self.status_dot.setVisible(True)
-        self._dot_color = self._status.dot_color()
+        self._dot_color = current_status_color(self._status.value,
+                                               self._status.dot_color())
         self._dot_blink_on = True
         symbol = self._status.dot_symbol()
         self.status_dot.setText(symbol)
@@ -412,7 +414,8 @@ class TaskListItem(QWidget):
             text = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
         self.countdown_label.setText(text)
-        color = self._status.dot_color()
+        color = current_status_color(self._status.value,
+                                     self._status.dot_color())
         self.countdown_label.setStyleSheet(
             f"color: {color}; {_STATUS_INFO_QSS}")
         self.countdown_label.setVisible(

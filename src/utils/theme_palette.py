@@ -114,7 +114,7 @@ _LIGHT_TOKENS: Dict[str, str] = {
     "status_warning": "#f39c12",
     "status_error": "#e74c3c",
     "status_idle": "#95a5a6",
-    "status_countdown": "#3498db",
+    "status_countdown": "#007acc",
     "status_queued": "#5eaa83",
     "status_running": "#27ae60",
     "status_pausing": "#f39c12",
@@ -212,7 +212,7 @@ _DARK_TOKENS: Dict[str, str] = {
     "status_warning": "#f39c12",
     "status_error": "#e74c3c",
     "status_idle": "#95a5a6",
-    "status_countdown": "#3498db",
+    "status_countdown": "#007acc",
     "status_queued": "#5eaa83",
     "status_running": "#27ae60",
     "status_pausing": "#f39c12",
@@ -468,6 +468,13 @@ def status_color_token(status: str) -> Optional[str]:
         "failed": "status_failed",
         "interrupted": "status_interrupted",
     }.get(status)
+
+
+def current_status_color(status: str, default_color: str) -> str:
+    """Use the active theme's countdown color while preserving other defaults."""
+    if status == "countdown":
+        return current_colors()["status_countdown"]
+    return default_color
 
 
 def status_color(theme,

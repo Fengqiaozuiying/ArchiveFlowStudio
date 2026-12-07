@@ -19,11 +19,17 @@ from ..widgets.spinbox import NoWheelComboBox
 from ..widgets.rounded_menu import RoundedMenu
 from ...utils.theme_palette import current_colors
 
+FILE_LIST_CONTENT_MARGINS = (10, 10, 10, 10)
+FILE_LIST_LAYOUT_SPACING = 6
+FILE_LIST_TOOLBAR_HEIGHT = 22
+FILE_LIST_CLEAR_BUTTON_TEXT = "清空文件列表"
+FILE_LIST_INDEX_WIDTH = 50
+FILE_LIST_NAME_WIDTH = 240
+FILE_LIST_TIME_WIDTH = 135
+FILE_LIST_ROW_HEIGHT = 20
+
 # 列宽常量：初次建表与模块列重建共用同一组值，
 # 避免两处写死不同宽度造成"保存设置后列宽跳一下"。
-_COL_INDEX_WIDTH = 50
-_COL_NAME_WIDTH = 240
-_COL_TIME_WIDTH = 135
 _COL_MODULE_WIDTH = 150
 
 _HEADER_CORNER_RADIUS = 3
@@ -240,11 +246,13 @@ class TaskFilesTab(QWidget):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setContentsMargins(*FILE_LIST_CONTENT_MARGINS)
+        layout.setSpacing(FILE_LIST_LAYOUT_SPACING)
 
         toolbar = QHBoxLayout()
 
-        self.clear_btn = QPushButton(self.tr("清空文件列表"))
+        self.clear_btn = QPushButton(self.tr(FILE_LIST_CLEAR_BUTTON_TEXT))
+        self.clear_btn.setMinimumHeight(FILE_LIST_TOOLBAR_HEIGHT)
         self.clear_btn.clicked.connect(self.clear_file_list)
         toolbar.addWidget(self.clear_btn)
 
@@ -278,11 +286,11 @@ class TaskFilesTab(QWidget):
         ])
         self.tree.headerItem().setTextAlignment(
             0, Qt.AlignRight | Qt.AlignVCenter)
-        self.tree.header().setMinimumSectionSize(_COL_INDEX_WIDTH)
+        self.tree.header().setMinimumSectionSize(FILE_LIST_INDEX_WIDTH)
         self.tree.header().setSectionResizeMode(0,
                                                 QHeaderView.ResizeToContents)
-        self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
-        self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
+        self.tree.setColumnWidth(1, FILE_LIST_NAME_WIDTH)
+        self.tree.setColumnWidth(2, FILE_LIST_TIME_WIDTH)
         self.tree.setAlternatingRowColors(True)
         # QTreeWidget 默认把最后一列拉伸填满视口，导致最后一个模块列宽得离谱；
         # 关掉后最后一列保持设定宽度，右侧多出来的空间留白。
@@ -350,8 +358,8 @@ class TaskFilesTab(QWidget):
 
         self.tree.header().setSectionResizeMode(0,
                                                 QHeaderView.ResizeToContents)
-        self.tree.setColumnWidth(1, _COL_NAME_WIDTH)
-        self.tree.setColumnWidth(2, _COL_TIME_WIDTH)
+        self.tree.setColumnWidth(1, FILE_LIST_NAME_WIDTH)
+        self.tree.setColumnWidth(2, FILE_LIST_TIME_WIDTH)
         for i in range(3, total_cols):
             self.tree.setColumnWidth(i, _COL_MODULE_WIDTH)
 

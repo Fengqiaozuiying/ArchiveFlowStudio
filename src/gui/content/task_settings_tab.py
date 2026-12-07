@@ -84,7 +84,6 @@ class TaskSettingsTab(QWidget):
 
         get_theme_manager().theme_changed.connect(self._on_app_theme_changed)
         self._update_save_btn_style()
-        self._update_template_btns_icons()
 
     def _register_hint(self, widget, text: str | Callable[[], str]):
         self._hint_map[widget] = text
@@ -128,14 +127,12 @@ class TaskSettingsTab(QWidget):
         self._register_hint(self.machine_combo,
                             self.tr("选择要载入的机器模板。模板包含源路径、索引深度、模块配置等预设值，一键套用。"))
 
-        self.load_btn = QPushButton("  " + self.tr("载入"))
-        self.load_btn.setIconSize(QSize(18, 18))
+        self.load_btn = QPushButton(self.tr("载入"))
         self.load_btn.clicked.connect(self._load_machine_template)
         self._register_hint(self.load_btn,
                             self.tr("从机器模板中载入所有设置（源路径、索引深度、模块配置等）到当前任务。"))
 
-        self.save_template_btn = QPushButton("  " + self.tr("保存模板"))
-        self.save_template_btn.setIconSize(QSize(18, 18))
+        self.save_template_btn = QPushButton(self.tr("保存模板"))
         self.save_template_btn.clicked.connect(self._save_machine_template)
         self._register_hint(self.save_template_btn,
                             self.tr("将当前任务的所有设置保存为机器模板，方便下次一键复用。"))
@@ -254,6 +251,7 @@ class TaskSettingsTab(QWidget):
         """)
         self.hint_label.setWordWrap(True)
         self.hint_label.setFixedHeight(36)
+        self.hint_label.setContentsMargins(0, -4, 0, 0)
         self.hint_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         hint_layout.addWidget(self.hint_label)
 
@@ -322,17 +320,18 @@ class TaskSettingsTab(QWidget):
     def _on_app_theme_changed(self, theme: ThemeMode):
         self._update_hint_style()
         self._update_save_btn_style()
-        self._update_template_btns_icons()
         self._refresh_content_icons()
 
     def _update_hint_style(self):
         theme_manager = get_theme_manager()
         colors = current_colors()
+        background = (colors["surface"] if theme_manager.current_theme.is_dark
+                      else colors["selection_soft"])
         self.hint_group.setStyleSheet(f"""
             QGroupBox {{
                 border: 1px solid {colors["accent"]};
                 border-radius: 4px;
-                background-color: {colors["selection_soft"]};
+                background-color: {background};
             }}
             QGroupBox::title {{
                 color: {colors["accent"]};
@@ -364,15 +363,6 @@ class TaskSettingsTab(QWidget):
         self.save_btn.setIcon(
             loader.get_colored_icon("content/tasks_save.svg",
                                     colors["primary_button_text"], 20))
-
-    def _update_template_btns_icons(self):
-        theme_manager = get_theme_manager()
-        color = current_colors()["primary_button_text"]
-        loader = get_icon_loader()
-        self.load_btn.setIcon(
-            loader.get_colored_icon("content/tasks_download.svg", color, 18))
-        self.save_template_btn.setIcon(
-            loader.get_colored_icon("content/tasks_upload.svg", color, 18))
 
     # ------------------------------------------------------------------ #
     # 1. 通用
@@ -1859,8 +1849,8 @@ class TaskSettingsTab(QWidget):
 
     def _retranslate(self):
         self.machine_label.setText(self.tr("机器模板:"))
-        self.load_btn.setText("  " + self.tr("载入"))
-        self.save_template_btn.setText("  " + self.tr("保存模板"))
+        self.load_btn.setText(self.tr("载入"))
+        self.save_template_btn.setText(self.tr("保存模板"))
         self.delete_template_btn.setText(self.tr("删除模板"))
         self.save_btn.setText("  " + self.tr("保存"))
 

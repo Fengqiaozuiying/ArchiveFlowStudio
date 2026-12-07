@@ -238,9 +238,9 @@ class DrivesChart(QWidget):
         total_w = int(bar_area_w * min(total_gb / x_max_gb, 1.0))
         used_w = int(bar_area_w * min(used_gb / x_max_gb, 1.0))
 
-        bar_y = y
-        bar_h = rh
-        bar_r = min(4, rh // 2)
+        bar_h = max(1, rh // 2)
+        bar_y = y + (rh - bar_h) // 2
+        bar_r = min(4, bar_h // 2)
 
         painter.setPen(Qt.NoPen)
         painter.setBrush(colors['bar_bg'])
@@ -252,14 +252,14 @@ class DrivesChart(QWidget):
 
         label = drive['label']
         free_str = self._format_gb_short(free_gb)
-        lbl_y = bar_y + (bar_h + fm.ascent() - fm.descent()) // 2
+        lbl_y = y + (rh + fm.ascent() - fm.descent()) // 2
         painter.setPen(text_color)
         painter.drawText(2, lbl_y, label)
         painter.drawText(FREE_START_X, lbl_y, free_str)
 
         pct_text = f"{percent:.0f}%"
         pct_x = bar_left + used_w + 4
-        pct_y = bar_y + (bar_h + fm.ascent() - fm.descent()) // 2
+        pct_y = lbl_y
         painter.setPen(used_color)
         painter.drawText(pct_x, pct_y, pct_text)
 

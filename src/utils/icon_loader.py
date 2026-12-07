@@ -223,9 +223,12 @@ class IconLoader:
         svg_ref = icon_map.get(status, "sidebar/tasks_status_idle.svg")
 
         try:
-            icon_color = TaskStatus(status).dot_color()
+            icon_color = status_color(self._current_theme, status,
+                                      self._current_theme_color)
         except ValueError:
-            icon_color = TaskStatus.IDLE.dot_color()
+            icon_color = status_color(
+                self._current_theme, TaskStatus.IDLE.value,
+                self._current_theme_color)
         ring_color = self.get_theme_color("normal")
 
         icon = QIcon()
@@ -271,9 +274,12 @@ class IconLoader:
         svg_path, fragment_id = self._resolve_svg_path(svg_ref)
 
         try:
-            icon_color = TaskStatus(status).dot_color()
+            icon_color = status_color(self._current_theme, status,
+                                      self._current_theme_color)
         except ValueError:
-            icon_color = TaskStatus.IDLE.dot_color()
+            icon_color = status_color(
+                self._current_theme, TaskStatus.IDLE.value,
+                self._current_theme_color)
         ring_color = self.get_theme_color("normal")
 
         if not svg_path.exists():

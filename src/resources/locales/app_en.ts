@@ -2154,8 +2154,8 @@ Theme will apply on next startup</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="250" />
-        <source>离开时透明度</source>
-        <translation>Opacity when inactive</translation>
+        <source>模式透明度</source>
+        <translation>Mode opacity</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="257" />

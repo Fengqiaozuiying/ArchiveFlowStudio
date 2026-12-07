@@ -129,6 +129,14 @@ class TaskSettingsModuleSyncTests(unittest.TestCase):
         self.assertLess(toolbar.indexOf(tab.machine_label),
                         toolbar.indexOf(tab.machine_combo))
 
+    def test_template_buttons_have_no_icons_or_icon_padding(self):
+        tab = self._make_tab()
+
+        self.assertTrue(tab.load_btn.icon().isNull())
+        self.assertTrue(tab.save_template_btn.icon().isNull())
+        self.assertEqual(tab.load_btn.text(), tab.tr("载入"))
+        self.assertEqual(tab.save_template_btn.text(), tab.tr("保存模板"))
+
     def test_machine_name_limit_and_template_delete_button(self):
         template_name = "Office"
         tab, _ = self._make_template_tab(template_name)

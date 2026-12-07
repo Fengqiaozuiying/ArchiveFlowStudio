@@ -23,6 +23,10 @@ skip_dirs = {'Lib', 'Modules', '__pycache__'}
 skip_files = {'.gitkeep', '__init__.py'}
 
 datas = []
+datas.extend([
+    (str(project_root / 'README.md'), '.'),
+    (str(project_root / 'README.en.md'), '.'),
+])
 if resources_dir.exists():
     for item in resources_dir.iterdir():
         if item.name in skip_dirs or item.name in skip_files or item.name.startswith('.'):

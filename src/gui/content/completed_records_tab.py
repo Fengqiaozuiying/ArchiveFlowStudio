@@ -9,26 +9,43 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QHeaderView)
 
 from ...controllers.task_controller import TaskController
+from .task_files_tab import (FILE_LIST_CONTENT_MARGINS,
+                             FILE_LIST_CLEAR_BUTTON_TEXT,
+                             FILE_LIST_INDEX_WIDTH,
+                             FILE_LIST_LAYOUT_SPACING,
+                             FILE_LIST_NAME_WIDTH,
+                             FILE_LIST_ROW_HEIGHT,
+                             FILE_LIST_TOOLBAR_HEIGHT,
+                             FILE_LIST_TIME_WIDTH)
 from ...utils.theme_palette import current_colors
 
 _TABLE_STYLE = """
     QTableWidget {
-        background-color: @surface@;
+        background-color: @base@;
         alternate-background-color: @alternate@;
         border: 1px solid @border@;
-        border-radius: 6px;
+        border-radius: 4px;
         gridline-color: @border@;
         color: @text@;
         selection-background-color: @selection@;
         selection-color: @selection_text@;
     }
+    QTableWidget::item {
+        padding: 4px;
+    }
+    QHeaderView {
+        background-color: @title_surface@;
+        border-top-left-radius: 4px;
+    }
     QHeaderView::section {
-        background-color: @inset_surface@;
-        color: @muted@;
-        font-weight: bold;
+        background-color: @title_surface@;
+        color: @text@;
+        padding: 4px 8px;
         border: none;
-        border-bottom: 2px solid @border@;
-        padding: 8px;
+        border-right: 1px solid @border@;
+    }
+    QHeaderView::section:first {
+        border-top-left-radius: 3px;
     }
 """
 
@@ -58,11 +75,12 @@ class CompletedRecordsTab(QWidget):
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(*FILE_LIST_CONTENT_MARGINS)
+        layout.setSpacing(FILE_LIST_LAYOUT_SPACING)
 
         toolbar = QHBoxLayout()
         self.refresh_button = QPushButton(self.tr("刷新"))
+        self.refresh_button.setMinimumHeight(FILE_LIST_TOOLBAR_HEIGHT)
         self.refresh_button.clicked.connect(self._refresh_latest)
         toolbar.addWidget(self.refresh_button)
         toolbar.addStretch()
@@ -73,14 +91,17 @@ class CompletedRecordsTab(QWidget):
         toolbar.addStretch()
 
         self.previous_button = QPushButton(self.tr("上一页"))
+        self.previous_button.setMinimumHeight(FILE_LIST_TOOLBAR_HEIGHT)
         self.previous_button.clicked.connect(self._show_previous_page)
         toolbar.addWidget(self.previous_button)
         self.page_label = QLabel()
         self.page_label.setAlignment(Qt.AlignCenter)
         toolbar.addWidget(self.page_label)
         self.next_button = QPushButton(self.tr("下一页"))
+        self.next_button.setMinimumHeight(FILE_LIST_TOOLBAR_HEIGHT)
         self.next_button.clicked.connect(self._show_next_page)
         toolbar.addWidget(self.next_button)
+        self._sync_toolbar_button_widths()
         layout.addLayout(toolbar)
 
         self.table = QTableWidget(0, 5)
@@ -91,18 +112,23 @@ class CompletedRecordsTab(QWidget):
         self.table.setSortingEnabled(False)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        self.table.verticalHeader().setDefaultSectionSize(
+            FILE_LIST_ROW_HEIGHT)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         header = self.table.horizontalHeader()
+        header.setMinimumSectionSize(FILE_LIST_INDEX_WIDTH)
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.Interactive)
-        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.Interactive)
+        header.setSectionResizeMode(3, QHeaderView.Interactive)
         header.setSectionResizeMode(4, QHeaderView.Stretch)
-        self.table.setColumnWidth(1, 200)
-        self.table.setColumnWidth(2, 155)
-        self.table.setColumnWidth(3, 155)
+        self.table.setColumnWidth(0, FILE_LIST_INDEX_WIDTH)
+        self.table.setColumnWidth(1, FILE_LIST_NAME_WIDTH)
+        self.table.setColumnWidth(2, FILE_LIST_TIME_WIDTH)
+        self.table.setColumnWidth(3, FILE_LIST_TIME_WIDTH)
         layout.addWidget(self.table, 1)
 
         self.empty_label = QLabel(self.tr("暂无完成记录"))
@@ -119,6 +145,15 @@ class CompletedRecordsTab(QWidget):
             self.tr("结束时间"),
             self.tr("模块执行总结"),
         ]
+
+    def _sync_toolbar_button_widths(self):
+        refresh_text = self.refresh_button.text()
+        self.refresh_button.setText(self.tr(FILE_LIST_CLEAR_BUTTON_TEXT))
+        button_width = self.refresh_button.sizeHint().width()
+        self.refresh_button.setText(refresh_text)
+        for button in (self.refresh_button, self.previous_button,
+                       self.next_button):
+            button.setFixedWidth(button_width)
 
     def refresh(self, show_latest: bool = False):
         try:
@@ -278,14 +313,8 @@ class CompletedRecordsTab(QWidget):
         from ..styles import apply_style
         apply_style(self.table, _TABLE_STYLE)
         colors = current_colors()
-        self.refresh_button.setStyleSheet(
-            f"color: {colors['text']};")
         self.range_label.setStyleSheet(f"color: {colors['text']};")
         self.page_label.setStyleSheet(f"color: {colors['text']};")
-        self.previous_button.setStyleSheet(
-            f"color: {colors['text']};")
-        self.next_button.setStyleSheet(
-            f"color: {colors['text']};")
         self.empty_label.setStyleSheet(
             f"color: {colors['muted']}; font-size: 15px;")
         if self.table.rowCount():
@@ -305,6 +334,7 @@ class CompletedRecordsTab(QWidget):
         self.refresh_button.setText(self.tr("刷新"))
         self.previous_button.setText(self.tr("上一页"))
         self.next_button.setText(self.tr("下一页"))
+        self._sync_toolbar_button_widths()
         self.table.setHorizontalHeaderLabels(self._headers())
         self._populate_table()
 

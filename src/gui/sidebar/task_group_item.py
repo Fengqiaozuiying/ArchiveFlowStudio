@@ -6,7 +6,7 @@ from ...models.enums import TaskStatus
 from ...models.group import (SORT_MODE_CREATED, SORT_MODE_NAME,
                              SORT_MODE_STATUS)
 from ...utils.constants import STATUS_BLINK_INTERVAL_MS
-from ...utils.theme_palette import current_colors
+from ...utils.theme_palette import current_colors, current_status_color
 from ..styles import apply_style
 from ..widgets.rounded_menu import RoundedMenu
 
@@ -272,7 +272,7 @@ class TaskGroupItem(QWidget):
 
         for idx in indices:
             status = self._all_statuses[idx]
-            color = status.dot_color()
+            color = current_status_color(status.value, status.dot_color())
             blink_mode = status.dot_blink()
 
             lbl = QLabel("●")
@@ -327,11 +327,16 @@ class TaskGroupItem(QWidget):
     def _render_summary_simple(self):
         color_counts = {}
         for status in self._all_statuses:
-            c = status.dot_color()
+            c = current_status_color(status.value, status.dot_color())
             color_counts[c] = color_counts.get(c, 0) + 1
 
         parts = []
-        for color in STATUS_ORDER:
+        status_order = [
+            current_status_color("countdown", "#3498db")
+            if color == "#3498db" else color
+            for color in STATUS_ORDER
+        ]
+        for color in status_order:
             count = color_counts.get(color, 0)
             if count > 0:
                 parts.append(f'<span style="color:{color};">●</span>{count}')
@@ -350,7 +355,7 @@ class TaskGroupItem(QWidget):
         for st in _STATUS_DETAIL_ORDER:
             count = status_counts.get(st, 0)
             if count > 0:
-                color = st.dot_color()
+                color = current_status_color(st.value, st.dot_color())
                 blink = st.dot_blink()
                 name = st.display_name()
 

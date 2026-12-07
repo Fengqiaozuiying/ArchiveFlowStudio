@@ -2,7 +2,8 @@
 
 import os
 import unittest
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -10,6 +11,7 @@ from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QTableWidget
 
 from src.gui.content.task_settings_tab import TaskSettingsTab
+from src.models.settings import ThemeMode
 from src.models.task import TaskConfig, TaskInfo
 from src.utils.translator import get_current_language, set_language
 
@@ -141,6 +143,41 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
         finally:
             settings_tab.close()
 
+    def test_hint_background_matches_global_settings_theme_colors(self):
+        controller = Mock()
+        controller.get_machine_names.return_value = []
+        controller.get_machine_templates.return_value = []
+        controller.get_task.return_value = TaskInfo(
+            task_id="test",
+            config=TaskConfig(),
+            machine_name="Test machine",
+        )
+        settings_tab = TaskSettingsTab("test", controller)
+        colors = {
+            "accent": "#ff0000",
+            "surface": "#222222",
+            "selection_soft": "#555555",
+        }
+
+        try:
+            for theme, expected_background in (
+                    (ThemeMode.DARK, colors["surface"]),
+                    (ThemeMode.LIGHT, colors["selection_soft"])):
+                with patch(
+                        "src.gui.content.task_settings_tab.get_theme_manager",
+                        return_value=SimpleNamespace(current_theme=theme)), \
+                        patch(
+                            "src.gui.content.task_settings_tab.current_colors",
+                            return_value=colors):
+                    settings_tab._update_hint_style()
+
+                self.assertIn(
+                    f"background-color: {expected_background};",
+                    settings_tab.hint_group.styleSheet(),
+                )
+        finally:
+            settings_tab.close()
+
     def test_general_and_start_controls_stay_close_to_their_labels(self):
         controller = Mock()
         controller.get_machine_names.return_value = []
@@ -167,6 +204,74 @@ class TaskSettingsLanguageSwitchTests(unittest.TestCase):
             self.assertEqual(
                 settings_tab.machine_name_edit.maximumWidth(),
                 settings_tab.schedule_spin.minimumWidth() * 3 // 2)
+        finally:
+            settings_tab.close()
+
+    def test_hint_text_moves_up_and_keeps_single_and_double_line_alignment(self):
+        controller = Mock()
+        controller.get_machine_names.return_value = []
+        controller.get_machine_templates.return_value = []
+        controller.get_task.return_value = TaskInfo(
+            task_id="test",
+            config=TaskConfig(),
+            machine_name="Test machine",
+        )
+        settings_tab = TaskSettingsTab("test", controller)
+        settings_tab.resize(1060, 740)
+        settings_tab.show()
+        self.app.processEvents()
+        label = settings_tab.hint_label
+        configured_top_margin = label.contentsMargins().top()
+        two_line_text = (
+            "Hint This is a longer message that should wrap onto exactly "
+            "two lines in the hint area. It keeps first line alignment stable."
+        )
+
+        def glyph_rows():
+            image = label.grab().toImage()
+            return [
+                y for y in range(image.height())
+                if any(
+                    (lambda pixel: pixel.alpha() > 0 and
+                     pixel.red() < 210 and pixel.green() < 220 and
+                     pixel.blue() < 220)(image.pixelColor(x, y))
+                    for x in range(image.width())
+                )
+            ]
+
+        try:
+            self.assertEqual(configured_top_margin, -4)
+            label.setContentsMargins(0, 0, 0, 0)
+            label.setText("Hint")
+            self.app.processEvents()
+            baseline_single_top = min(glyph_rows())
+            label.setText(two_line_text)
+            self.app.processEvents()
+            baseline_two_line_rows = glyph_rows()
+            baseline_two_line_top = min(baseline_two_line_rows)
+            baseline_bands = 1 + sum(
+                current > previous + 1
+                for previous, current in zip(
+                    baseline_two_line_rows, baseline_two_line_rows[1:])
+            )
+            self.assertEqual(baseline_single_top, baseline_two_line_top)
+            self.assertEqual(baseline_bands, 2)
+
+            label.setContentsMargins(0, configured_top_margin, 0, 0)
+            label.setText("Hint")
+            self.app.processEvents()
+            shifted_single_top = min(glyph_rows())
+            label.setText(two_line_text)
+            self.app.processEvents()
+            shifted_two_line_rows = glyph_rows()
+
+            self.assertEqual(shifted_single_top,
+                             min(shifted_two_line_rows))
+            self.assertEqual(shifted_single_top, baseline_single_top - 4)
+            self.assertGreaterEqual(shifted_single_top, 0)
+            self.assertLess(max(shifted_two_line_rows), label.height())
+            self.assertEqual(label.contentsMargins().top(),
+                             configured_top_margin)
         finally:
             settings_tab.close()
 

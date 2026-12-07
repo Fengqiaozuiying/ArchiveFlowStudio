@@ -95,14 +95,16 @@ class StickyTasksViewTests(unittest.TestCase):
             if btn.objectName() == "sticky_tab"
         ]
 
-    def test_waiting_status_lights_are_constant_blue(self):
+    def test_waiting_status_lights_use_theme_accent(self):
+        accent = "#dc6b5b"
+        set_runtime_accent(accent)
         for status in (TaskStatus.COUNTDOWN, TaskStatus.QUEUED,
                        TaskStatus.WAITING_RESUME):
             widget = TaskWidget(_make_task(status=status), True)
             try:
                 widget._breath_phase = 1.7
                 color = widget._get_breath_color()
-                self.assertEqual(color.name(), "#3498db")
+                self.assertEqual(color.name(), accent)
                 self.assertAlmostEqual(color.alphaF(), 0.7, delta=0.0001)
             finally:
                 widget._breath_timer.stop()

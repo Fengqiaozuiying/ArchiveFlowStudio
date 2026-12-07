@@ -9,7 +9,7 @@ from enum import Enum
 class TaskStatus(Enum):
     """任务运行状态枚举 — 支持单次运行 + 循环倒计时 + 暂停/停止请求 + 并行队列"""
     IDLE = "idle"  # 空闲/完成/停止后
-    COUNTDOWN = "countdown"  # 循环模式倒计时等待中 (蓝色闪烁点)
+    COUNTDOWN = "countdown"  # 循环模式倒计时等待中 (主题色闪烁点)
     QUEUED = "queued"  # 并行队列中, 等待执行槽位空闲 (◉ 外圈圆滑中间, 快速闪烁)
     PENDING = "pending"  # 启动后等待线程初始化
     RUNNING = "running"  # 正常运行中 (绿色常亮点, 橘黄暂停图标)
@@ -42,7 +42,7 @@ class TaskStatus(Enum):
         """状态点颜色"""
         return {
             TaskStatus.IDLE: "#95a5a6",
-            TaskStatus.COUNTDOWN: "#3498db",
+            TaskStatus.COUNTDOWN: "#007acc",
             TaskStatus.QUEUED: "#5eaa83",
             TaskStatus.PENDING: "#5eaa83",
             TaskStatus.RUNNING: "#27ae60",

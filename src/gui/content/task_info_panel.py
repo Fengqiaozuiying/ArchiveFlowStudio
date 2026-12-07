@@ -13,6 +13,7 @@ from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
 from ...utils.constants import STATUS_BLINK_DIM_OPACITY, STATUS_BLINK_INTERVAL_MS
 from ...utils.icon_loader import get_icon_loader
+from ...utils.theme_palette import current_status_color
 
 
 class DualTextProgressBar(QProgressBar):
@@ -299,7 +300,8 @@ class TaskInfoPanel(QWidget):
 
         # 状态
         status_text = task.status.display_name()
-        color = task.status.dot_color()
+        color = current_status_color(task.status.value,
+                                     task.status.dot_color())
         self.status_label.setText(self.tr("状态: %1", status_text))
         self.status_label.setStyleSheet(f"font-size: 13px; color: {color};")
 

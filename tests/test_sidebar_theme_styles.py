@@ -20,7 +20,8 @@ from src.gui.theme import get_theme_manager  # noqa: E402
 from src.models.enums import TaskStatus  # noqa: E402
 from src.models.settings import ThemeColor, ThemeMode  # noqa: E402
 from src.utils.icon_loader import get_icon_loader  # noqa: E402
-from src.utils.theme_palette import palette_for  # noqa: E402
+from src.utils.theme_palette import (current_status_color,
+                                     palette_for)  # noqa: E402
 from src.gui.widgets.rounded_menu import RoundedMenu  # noqa: E402
 
 
@@ -101,8 +102,11 @@ class SidebarThemeStyleTests(unittest.TestCase):
             item.set_task_status(TaskStatus.COUNTDOWN)
             item.set_countdown(90)
             self.assertEqual(item.countdown_label.text(), "00:01:30")
-            self.assertIn(f"color: {TaskStatus.COUNTDOWN.dot_color()}",
-                          item.countdown_label.styleSheet())
+            countdown_color = current_status_color(
+                "countdown", TaskStatus.COUNTDOWN.dot_color())
+            self.assertIn(
+                f"color: {countdown_color}",
+                item.countdown_label.styleSheet())
         finally:
             item._runtime_timer.stop()
             item.close()

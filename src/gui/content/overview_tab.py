@@ -23,7 +23,7 @@ from ...utils.constants import (STATUS_BLINK_INTERVAL_MS,
                                 STATUS_BLINK_DIM_OPACITY)
 from ...utils.path_utils import get_icons_dir
 from ...utils.icon_loader import get_icon_loader
-from ...utils.theme_palette import current_colors
+from ...utils.theme_palette import current_colors, current_status_color
 from .page_title import PageHeader, apply_page_title
 
 _LOGO_SCALE = 0.75
@@ -427,7 +427,7 @@ class _TaskRow(QFrame):
             self._refresh_icon(status)
             self._prev_status = status
 
-        dot_color = status.dot_color()
+        dot_color = current_status_color(status.value, status.dot_color())
         self._status.setText(status.display_name())
         self._status.setStyleSheet(
             f"font-size:12px; font-weight:600; background: transparent; color: {dot_color};"
@@ -567,7 +567,8 @@ class OverviewTab(QWidget):
                                        icon_path="content/home_running.svg")
         self._card_countdown = _StatCard(self.tr("倒计时中"),
                                          "0",
-                                         "#3498db",
+                                         current_status_color(
+                                             "countdown", "#3498db"),
                                          icon_path="content/home_sheduled.svg")
         self._card_idle = _StatCard(self.tr("就绪 / 空闲"),
                                     "0",

@@ -17,7 +17,8 @@ from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QFontMetrics
 
 from ...controllers.task_controller import TaskController
 from ...models.enums import TaskStatus
-from ...utils.theme_palette import accent_rgba, runtime_accent, current_colors
+from ...utils.theme_palette import (accent_rgba, runtime_accent,
+                                    current_colors, current_status_color)
 
 TASK_CARD_WIDTH = 66
 TASK_CARD_HEIGHT = 88
@@ -28,7 +29,7 @@ TASK_SCROLLBAR_WIDTH = 12
 CONTENT_HORIZONTAL_MARGINS = 12
 CONTENT_VERTICAL_MARGINS = 10
 TAB_ROW_HEIGHT = 28
-STATIC_BLUE_STATUSES = {
+STATIC_ACCENT_STATUSES = {
     TaskStatus.COUNTDOWN,
     TaskStatus.QUEUED,
     TaskStatus.WAITING_RESUME,
@@ -572,8 +573,8 @@ class TaskWidget(QWidget):
         self.update()
 
     def _get_breath_color(self) -> QColor:
-        if self._task.status in STATIC_BLUE_STATUSES:
-            color = QColor("#3498db")
+        if self._task.status in STATIC_ACCENT_STATUSES:
+            color = QColor(runtime_accent())
             color.setAlphaF(0.7)
             return color
 
@@ -729,7 +730,8 @@ class TaskWidget(QWidget):
 
     def _get_status_color(self) -> QColor:
         status = self._task.status
-        return QColor(status.dot_color())
+        return QColor(
+            current_status_color(status.value, status.dot_color()))
 
     def _get_circle_text(self) -> str:
         status = self._task.status

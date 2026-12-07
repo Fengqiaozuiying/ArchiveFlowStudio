@@ -2,6 +2,39 @@
 
 ArchiveFlow Studio is a Windows desktop tool for log archiving and file processing. It walks directories according to saved tasks, runs ordered module pipelines, and provides task grouping, recurring schedules, run logs, statistics, and encrypted LAN status sharing.
 
+## Version and latest updates
+
+- **Current application version: `0.9.1.23`.**
+- This release improves sticky-window network adapter filtering and drive charts; uses the theme color for waiting states; aligns the completed-records and file-list controls and tables; and refines task-settings hints, template buttons, and navigation selection/hover styles.
+
+### Version history
+
+The historical versions and revision numbers below are summarized from the project SVN log:
+
+- **0.9.1.23**: Filtered unusable interfaces from the sticky-window network list and refined the drive-capacity chart; themed waiting states; aligned completed-records controls and tables with the file list; refined task-settings hints, template buttons, and navigation states; renamed the label to “Mode opacity.”
+- **0.9.1.22**: Added task-configuration version migration, legacy backups, and a startup summary; global settings now track the application version; removed the completed-task limit and unused persisted run-end time; fixed LAN data sharing and limited sends to a 300-second window.
+- **0.9.1.21**: Added template deletion; improved machine-name input and sticky-window task display; fixed transparent backgrounds in group context menus.
+- **0.9.1.20**: Updated the bundled 7-Zip executable name and added `rclone copy`.
+- **0.9.1.19**: Improved the global log-directory control.
+- **0.9.1.18**: Fixed a brief window flash in the upper-right corner when enabling multiple tasks while sticky-window tasks were open.
+- **0.9.1.17**: Fixed several discovered issues.
+- **0.9.1.16**: Improved system prompts, added a folder-scan exclusion list, and refined settings display.
+- **0.9.1.15**: Improved archive time-status display, module-install success prompts, copy/move path validation, folder-status prompts, and localization support.
+- **0.9.1.14**: Added skipping of empty folders during scans.
+- **0.9.1.13**: Improved log structure for easier archiving.
+- **0.9.1.12**: Added crash logs.
+- **0.9.1.11**: Fixed duplicate checkboxes.
+- **0.9.1.10**: Refactored file-handling and image-compression modules; added failure actions and retries; improved module display and translations.
+- **0.9.1.9**: Fixed several issues.
+- **0.9.1.8**: Fixed several issues.
+- **0.9.1.7**: Added a maximum file-scan limit to prevent scans from stalling.
+- **0.9.1.6**: Improved the UI.
+- **0.9.1.5**: Added retry-on-failure.
+- **0.9.1.4**: Fixed known issues.
+- **0.9.1.3**: Fixed an image-compression issue.
+- **0.9.1.2**: Fixed a window flicker issue.
+- **0.9.1.1**: First recorded Beta version.
+
 ## Features
 
 - Task management: create, duplicate, group, start, stop, and run saved archive tasks in loops.
@@ -84,7 +117,7 @@ The task name must match a task saved in the GUI. Command-line mode does not ope
 Build the executable with:
 
 ```powershell
-python -m PyInstaller --clean --noconfirm LogArchiveManager.spec
+python -m PyInstaller --clean --noconfirm ArchiveFlowStudio.spec
 ```
 
 The packaged application is written to `dist/ArchiveFlowStudio/ArchiveFlowStudio.exe`.
@@ -93,9 +126,9 @@ The packaged application is written to `dist/ArchiveFlowStudio/ArchiveFlowStudio
 
 In development, read-only resources are loaded from `src/resources/` and mutable configuration is stored in `src/resources/configs/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable; mutable configuration is stored separately in `config/` beside the executable.
 
-- `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
+- `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. Its version follows the application version and is updated automatically without backups or an upgrade prompt. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
 - `config/machines.json`: Machine templates managed by the template UI.
-- `config/tasks/*.json`: Saved tasks. Task files include `schema_version`; older unversioned files are loaded as the legacy format and upgraded when saved.
+- `config/tasks/*.json`: Saved tasks. `schema_version` identifies the JSON structure; `config_version` identifies the application configuration version (currently `1.a`). Compatible legacy files are migrated on startup and backed up under `config/tasks/OldVersion/`; incompatible files are moved there and skipped, with a startup summary shown. Unversioned files are migrated to `1.a`, including removal of the obsolete `last_run_end_time` field.
 - `config/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.
 - `config/modules/`: Module defaults, module order, and statistics.
 - On first launch, packaged defaults are copied to `config/`; when upgrading, existing configuration is migrated from the former `resources/configs/` (or `_internal/resources/configs/`) location.

@@ -2155,8 +2155,8 @@
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="250" />
-        <source>离开时透明度</source>
-        <translation>离开时透明度</translation>
+        <source>模式透明度</source>
+        <translation>模式透明度</translation>
     </message>
     <message>
         <location filename="../../gui/sticky/sticky_settings_view.py" line="257" />

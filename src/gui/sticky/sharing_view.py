@@ -13,7 +13,8 @@ from ...models.enums import TaskStatus
 from ...network.lan_sharing import LanSharingService
 from ...utils.constants import (STATUS_BLINK_DIM_OPACITY,
                                 STATUS_BLINK_INTERVAL_MS)
-from ...utils.theme_palette import DISK_CAPACITY_COLORS
+from ...utils.theme_palette import (DISK_CAPACITY_COLORS,
+                                    current_status_color)
 
 PEER_NAME_WIDTH = 65
 CHART_PREFIX_WIDTH = 15
@@ -298,7 +299,8 @@ class UsageMetricRow(QWidget):
 
         self._task_status_dot.setText(status.dot_symbol())
         self._task_status_dot.setStyleSheet(
-            f"color: {status.dot_color()}; font-size: 12px;")
+            f"color: {current_status_color(status.value, status.dot_color())};"
+            " font-size: 12px;")
         blink_mode = status.dot_blink()
         if blink_mode == "fast":
             self._status_blink_timer.start(STATUS_BLINK_INTERVAL_MS)
@@ -309,7 +311,8 @@ class UsageMetricRow(QWidget):
         if self._task_status is None:
             return
         self._status_blink_on = not self._status_blink_on
-        color = self._task_status.dot_color()
+        color = current_status_color(self._task_status.value,
+                                     self._task_status.dot_color())
         if not self._status_blink_on:
             color = self._hex_to_rgba(color, STATUS_BLINK_DIM_OPACITY)
         self._task_status_dot.setText(self._task_status.dot_symbol())

@@ -5,6 +5,8 @@
 
 import os
 import json
+import ipaddress
+import socket
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QFrame, QScrollArea,
@@ -46,18 +48,31 @@ def scan_disks():
 def scan_net_interfaces():
     import psutil
     ifaces = []
-    try:
-        for name, addrs in psutil.net_if_addrs().items():
-            ipv4 = next((a.address for a in addrs if a.family == 2), None)
-            ifaces.append({
-                'name': name,
-                'display': name,
-                'ipv4': ipv4 or "",
-            })
-    except Exception:
-        pass
-    if not ifaces:
-        ifaces.append({'name': "", 'display': "自动", 'ipv4': ""})
+    addresses = psutil.net_if_addrs()
+    interface_stats = psutil.net_if_stats()
+    for name, addrs in addresses.items():
+        stats = interface_stats.get(name)
+        if stats is None or not stats.isup:
+            continue
+
+        usable_addresses = []
+        for address in addrs:
+            if address.family not in (socket.AF_INET, socket.AF_INET6):
+                continue
+            ip = ipaddress.ip_address(address.address.split("%", 1)[0])
+            if not (ip.is_loopback or ip.is_link_local or ip.is_unspecified
+                    or ip.is_multicast):
+                usable_addresses.append(address)
+        if not usable_addresses:
+            continue
+
+        ipv4 = next((a.address for a in usable_addresses
+                     if a.family == socket.AF_INET), "")
+        ifaces.append({
+            'name': name,
+            'display': name,
+            'ipv4': ipv4,
+        })
     return ifaces
 
 
@@ -248,7 +263,7 @@ class StickySettingsView(QWidget):
         layout.addWidget(self._build_section_title(self.tr("迷你模式")))
 
         opacity_row = QHBoxLayout()
-        opacity_label = QLabel(self.tr("离开时透明度"))
+        opacity_label = QLabel(self.tr("模式透明度"))
         opacity_row.addWidget(opacity_label)
         self.opacity_slider = QSlider(Qt.Horizontal)
         self.opacity_slider.setRange(20, 100)

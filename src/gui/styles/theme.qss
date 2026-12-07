@@ -825,13 +825,21 @@ QListWidget#settings_nav::item {
 }
 
 QListWidget#settings_nav::item:selected {
-    background-color: @selection_soft@;
-    color: @accent@;
+    background-color: @selection@;
+    color: @selection_text@;
     font-weight: bold;
+    border-radius: 4px;
 }
 
 QListWidget#settings_nav::item:hover {
     background-color: @alternate_hover@;
+    border-radius: 4px;
+}
+
+QListWidget#settings_nav::item:selected:hover {
+    background-color: @selection@;
+    color: @accent_hover@;
+    border-radius: 4px;
 }
 
 QListWidget#settings_nav QScrollBar:horizontal {
