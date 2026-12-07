@@ -5,13 +5,13 @@ ArchiveFlow Studio 是面向 Windows 的日志归档与文件处理桌面工具�
 ## 版本与最近更新
 
 - **当前应用版本：`0.9.1.24`。**
-- 本次更新将机器模板配置统一为 `config/template.json`；旧 `machines.json` 不再读取，缺少新文件时会在保存模板时创建。
+- 本次更新将机器模板配置统一为 `config/template.json`；旧 `machines.json` 不再读取。任务配置只使用 `config/tasks.json`，保留其版本升级和写入备份，不再导入旧单任务文件或迁移旧目录布局。
 
 ### 版本历史
 
 以下历史版本与修订号整理自项目 SVN 记录：
 
-- **0.9.1.24**：机器模板配置文件统一改为 `config/template.json`，更新模板读写和命令行任务加载入口；不再兼容旧 `machines.json`。
+- **0.9.1.24**：机器模板配置文件统一改为 `config/template.json`，更新模板读写和命令行任务加载入口；不再读取旧 `machines.json`、单任务文件或旧配置目录布局；保留 `tasks.json` 版本升级与备份。
 - **0.9.1.23**：过滤悬浮窗网卡列表中的无效接口并调整磁盘容量条；等待状态跟随主题色；统一完成记录与文件列表的控件尺寸和表格样式；优化任务设置页提示布局与背景、模板按钮和导航高亮样式，并将“离开时透明度”更名为“模式透明度”。
 - **0.9.1.22**：增加任务配置版本迁移、旧配置备份与启动汇总提示；全局配置版本跟随应用版本自动更新；移除已完成任务数量上限和无用的结束时间持久化，解决数据分享不显示的问题。
 - **0.9.1.21**：增加模板删除按钮；优化机器名称输入和悬浮窗任务显示；修复组右键菜单背景透明问题。
@@ -126,12 +126,12 @@ python -m PyInstaller --clean --noconfirm ArchiveFlowStudio.spec
 开发环境默认从 `src/resources/` 读取只读资源，配置保存在 `src/resources/configs/`。打包环境的只读资源由统一路径解析器从可执行文件旁的 `resources/`、`_internal/resources/` 或 `src/resources/` 查找；可变配置独立保存在 exe 同级的 `config/`。
 
 - `config/settings.json`：应用设置，包括语言、主题模式（系统/浅色/深色）、主题颜色（无/绛红/珊瑚/琥珀/苔绿/青岚）、并发数和数据共享选项。设置文件版本随应用版本自动更新，不提示升级；写入前会保留 `.bak` 备份。开发环境对应 `src/resources/configs/settings.json`。共享口令用于认证与加密，并以明文保存在该文件中；请勿分享此文件。
-- `config/template.json`：机器模板，由模板管理界面维护。
-- `config/tasks.json`：所有已保存任务以 `task_id` 为键保存在同一文件中，`config_version` 位于文件首项；旧版 `config/tasks/*.json` 会在启动时合并迁移。配置写入失败不会破坏现有文件，并保留 `.bak` 备份。
+- `config/template.json`：机器模板，由模板管理界面维护；缺少时保存模板会创建该文件。
+- `config/tasks.json`：所有已保存任务以 `task_id` 为键保存在同一文件中，`config_version` 位于文件首项；旧版 `config/Tasks/*.json` 不会导入。后续版本升级仍会执行配置迁移，写入失败不会破坏现有文件，并保留 `.bak` 备份。
 - `config/groups.json`、`config/loop_state.json`：任务分组顺序和循环运行状态。
-- `config/modules.json`：模块默认设置与加载顺序；旧版 `config/modules/*.json` 和 `_Order.json` 会在启动时合并迁移。
+- `config/modules.json`：模块默认设置与加载顺序；旧版 `config/modules/*.json` 和 `_Order.json` 不会导入。
 - `config/statistics.json`：模块运行统计数据。
-- 首次启动会将随程序打包的默认配置复制到 `config/`；从旧版升级时，也会从原 `resources/configs/`（或 `_internal/resources/configs/`）迁移配置。
+- 首次启动会将当前程序随包提供的默认配置复制到 `config/`。旧配置目录和文件名不会自动迁移；程序仅使用当前路径，配置文件按各自的创建规则生成。
 - 更新打包版时保留 exe 同级的 `config/`，只替换程序文件和 `_internal/` 内容。
 - `src/core/core_Modules/`：随程序提供的内置模块；`src/resources/Modules/`：安装的扩展模块。
 - 内置模块包括“文件处理模块”和“文件压缩模块”；模块通过 `ModuleRegistry` 自动发现。

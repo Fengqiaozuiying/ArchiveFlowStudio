@@ -1,6 +1,5 @@
 """Versioned migration and backup of task configuration files."""
 
-import json
 import logging
 import re
 import shutil
@@ -39,61 +38,6 @@ class TaskConfigUpgradeManager:
     def __init__(self, tasks_dir: Path):
         self._tasks_dir = tasks_dir
         self._backup_batch_dir: Optional[Path] = None
-
-    def upgrade_file(self, task_path: Path) -> Optional[TaskConfigUpgradeEvent]:
-        try:
-            data = json.loads(task_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return self._quarantine_invalid_file(task_path)
-        if not isinstance(data, dict):
-            return self._quarantine_invalid_file(task_path)
-
-        old_version = data.get("config_version")
-        if old_version == self.CURRENT_VERSION:
-            return None
-
-        task_name = data.get("task_name")
-        if not isinstance(task_name, str) or not task_name:
-            task_name = task_path.stem
-
-        migration_chain = self._migration_chain(old_version)
-        if migration_chain is None:
-            backup_path = self._move_to_old_version(task_path)
-            _logger.warning(
-                "任务配置版本不兼容，已移至备份目录: %s (version=%r)",
-                task_path, old_version)
-            return TaskConfigUpgradeEvent(
-                task_name=task_name,
-                old_version=self._display_version(old_version),
-                new_version=self.CURRENT_VERSION,
-                action="incompatible",
-                backup_path=backup_path,
-            )
-
-        backup_path = self._copy_to_old_version(task_path)
-        migrated_data = dict(data)
-        version = old_version
-        for target_version, migrate in migration_chain:
-            migrate(migrated_data)
-            migrated_data["config_version"] = target_version
-            version = target_version
-
-        if version != self.CURRENT_VERSION:
-            raise ValueError(
-                f"任务配置迁移未达到当前版本 {self.CURRENT_VERSION}: "
-                f"{version!r}")
-
-        self._write_json_atomically(task_path, migrated_data)
-        _logger.info("任务配置已升级: %s (%s -> %s)", task_name,
-                     self._display_version(old_version),
-                     self.CURRENT_VERSION)
-        return TaskConfigUpgradeEvent(
-            task_name=task_name,
-            old_version=self._display_version(old_version),
-            new_version=self.CURRENT_VERSION,
-            action="updated",
-            backup_path=backup_path,
-        )
 
     def upgrade_document(
             self, document_path: Path,
@@ -136,18 +80,6 @@ class TaskConfigUpgradeManager:
             old_version=self._display_version(old_version),
             new_version=self.CURRENT_VERSION,
             action="updated",
-            backup_path=backup_path,
-        )
-
-    def _quarantine_invalid_file(self,
-                                 task_path: Path) -> TaskConfigUpgradeEvent:
-        backup_path = self._move_to_old_version(task_path)
-        _logger.warning("任务配置格式无效，已移至备份目录: %s", task_path)
-        return TaskConfigUpgradeEvent(
-            task_name=task_path.stem,
-            old_version="格式无效",
-            new_version=self.CURRENT_VERSION,
-            action="incompatible",
             backup_path=backup_path,
         )
 

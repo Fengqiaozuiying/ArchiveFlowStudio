@@ -89,95 +89,22 @@ def get_configs_dir() -> Path:
     if getattr(sys, "frozen", False):
         config_dir = Path(sys.executable).parent / "config"
         config_dir.mkdir(parents=True, exist_ok=True)
-        _migrate_legacy_configs(config_dir)
+        _seed_packaged_configs(config_dir)
     else:
         config_dir = get_resources_dir() / "configs"
     config_dir.mkdir(parents=True, exist_ok=True)
-    _migrate_legacy_config_layout(config_dir)
     return config_dir
 
 
-def _migrate_legacy_config_layout(config_dir: Path) -> None:
-    """Move known legacy config files into the flat configuration directory."""
-    migrations = (
-        (config_dir / "_tasks.json", config_dir / "tasks.json"),
-        (config_dir / "_tasks.json.bak", config_dir / "tasks.json.bak"),
-        (config_dir / "_modules.json", config_dir / "modules.json"),
-        (config_dir / "_modules.json.bak", config_dir / "modules.json.bak"),
-        (config_dir / "tasks" / "_groups.json", config_dir / "groups.json"),
-        (config_dir / "tasks" / "_groups.json.bak",
-         config_dir / "groups.json.bak"),
-        (config_dir / "tasks" / "_loop_state.json",
-         config_dir / "loop_state.json"),
-        (config_dir / "tasks" / "_loop_state.json.bak",
-         config_dir / "loop_state.json.bak"),
-        (config_dir / "tasks" / "_loop_states.json",
-         config_dir / "loop_state.json"),
-        (config_dir / "tasks" / "_loop_states.json.bak",
-         config_dir / "loop_state.json.bak"),
-        (config_dir / "_loop_states.json", config_dir / "loop_state.json"),
-        (config_dir / "_loop_states.json.bak",
-         config_dir / "loop_state.json.bak"),
-        (config_dir / "_groups.json", config_dir / "groups.json"),
-        (config_dir / "_groups.json.bak", config_dir / "groups.json.bak"),
-        (config_dir / "_loop_state.json", config_dir / "loop_state.json"),
-        (config_dir / "_loop_state.json.bak",
-         config_dir / "loop_state.json.bak"),
-        (config_dir / "modules" / "_statistics.json",
-         config_dir / "statistics.json"),
-        (config_dir / "modules" / "_statistics.json.bak",
-         config_dir / "statistics.json.bak"),
-        (config_dir / "modules" / "_statustics.json",
-         config_dir / "statistics.json"),
-        (config_dir / "modules" / "_statustics.json.bak",
-         config_dir / "statistics.json.bak"),
-        (config_dir / "_statistics.json", config_dir / "statistics.json"),
-        (config_dir / "_statistics.json.bak",
-         config_dir / "statistics.json.bak"),
-        (config_dir / "_statustics.json", config_dir / "statistics.json"),
-        (config_dir / "_statustics.json.bak",
-         config_dir / "statistics.json.bak"),
-    )
-    for source, target in migrations:
-        if source.exists() and not target.exists():
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(source), str(target))
-            except OSError:
-                _logger.warning("旧配置迁移失败 %s -> %s", source, target,
-                                exc_info=True)
-
-    old_versions = config_dir / "tasks" / "OldVersion"
-    if old_versions.exists() and not (config_dir / "OldVersion").exists():
-        try:
-            shutil.move(str(old_versions), str(config_dir / "OldVersion"))
-        except OSError:
-            _logger.warning("旧任务配置备份目录迁移失败: %s", old_versions,
-                            exc_info=True)
-
-    for legacy_dir in (config_dir / "tasks", config_dir / "modules"):
-        try:
-            legacy_dir.rmdir()
-        except OSError:
-            pass
-
-
-def _migrate_legacy_configs(config_dir: Path) -> None:
-    """Copy configs from the packaged resource locations once."""
+def _seed_packaged_configs(config_dir: Path) -> None:
+    """Seed a new external config directory from the packaged defaults once."""
     migration_marker = config_dir / ".legacy-config-migrated"
     if migration_marker.exists():
         return
 
-    executable_dir = Path(sys.executable).parent
-    legacy_dirs = (
-        executable_dir / "resources" / "configs",
-        executable_dir / "_internal" / "resources" / "configs",
-        executable_dir / "src" / "resources" / "configs",
-    )
-    for legacy_dir in legacy_dirs:
-        if legacy_dir.is_dir():
-            shutil.copytree(legacy_dir, config_dir, dirs_exist_ok=True)
-            break
+    packaged_configs = get_resources_dir() / "configs"
+    if packaged_configs.is_dir():
+        shutil.copytree(packaged_configs, config_dir, dirs_exist_ok=True)
 
     migration_marker.touch()
 
@@ -195,16 +122,6 @@ def get_config_path(filename: str) -> Path:
     config_dir = get_configs_dir()
     config_dir.mkdir(parents=True, exist_ok=True)
     return config_dir / filename
-
-
-def get_tasks_dir() -> Path:
-    """获取配置根目录；任务集合保存为 config/tasks.json。"""
-    return get_configs_dir()
-
-
-def get_legacy_tasks_dir() -> Path:
-    """Return the former config/tasks directory without creating it."""
-    return get_configs_dir() / "tasks"
 
 
 def get_icons_dir() -> Path:
@@ -354,6 +271,5 @@ TASKS_CONFIG_PATH = get_config_path("tasks.yaml")
 SETTINGS_CONFIG_PATH = get_config_path("settings.json")
 
 # Task state files are stored in the config root.
-TASKS_DIR = get_tasks_dir()
 LOOP_STATE_PATH = get_config_path("loop_state.json")
 GROUPS_PATH = get_config_path("groups.json")

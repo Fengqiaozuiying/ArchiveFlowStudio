@@ -764,7 +764,7 @@ class ModuleEditPage(_ModulePageBase):
 #  页面三：默认配置（类似任务设置 Handle 格式）
 # =====================================================================
 class ModuleDefaultsPage(_ModulePageBase):
-    """已加载模块的默认配置表单，保存到 configs/modules/{name}.json。"""
+    """已加载模块的默认配置表单，保存到 configs/modules.json。"""
 
     def __init__(self, task_controller: TaskController, parent=None):
         super().__init__(task_controller, parent)

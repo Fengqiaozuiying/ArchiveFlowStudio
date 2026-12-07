@@ -1,5 +1,5 @@
 {
-  "config_version": "0.9.1.23",
+  "config_version": "0.9.1.24",
   "theme": "dark",
   "theme_color": "amber",
   "language": "zh_cn",
@@ -38,6 +38,6 @@
   "debug_mode": true,
   "auto_startup": false,
   "log_save_dir": "",
-  "_window_geometry": "AdnQywADAAAAAAJEAAAA9gAAB7sAAAR5AAACRAAAAPYAAAe7AAAEeQAAAAAAAAAACgAAAAJEAAAA9gAAB7sAAAR5",
+  "_window_geometry": "AdnQywADAAAAAAQ+AAACegAACbUAAAX9AAAEPgAAAnoAAAm1AAAF/QAAAAAAAAAACgAAAAQ+AAACegAACbUAAAX9",
   "_window_maximized": false
 }

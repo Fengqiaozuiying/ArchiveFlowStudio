@@ -246,10 +246,6 @@ class ModuleRegistry:
     # 路径
     # ------------------------------------------------------------------
     @property
-    def _config_base(self) -> Path:
-        return get_configs_dir() / "modules"
-
-    @property
     def _order_path(self) -> Path:
         return self._modules_path
 
@@ -259,59 +255,18 @@ class ModuleRegistry:
 
     def _load_modules_document(self) -> Dict[str, Any]:
         self._modules_document_error = False
-        document: Dict[str, Any] = {}
-        if self._modules_path.exists():
-            try:
-                data = load_json_with_backup(self._modules_path)
-                if isinstance(data, dict):
-                    document = data
-                else:
-                    raise TypeError("modules.json 根节点必须为对象")
-            except (OSError, TypeError, ValueError) as exc:
-                self._modules_document_error = True
-                logging.getLogger(__name__).warning(
-                    "模块配置文件加载失败 %s: %s", self._modules_path, exc)
-                return {}
-
-        legacy_paths = []
-        order_path = self._config_base / "_Order.json"
-        if order_path.exists():
-            try:
-                order_data = json.loads(order_path.read_text(encoding="utf-8"))
-                legacy_order = (order_data.get("order", [])
-                                if isinstance(order_data, dict)
-                                else order_data)
-                if "order" not in document:
-                    document["order"] = legacy_order
-                legacy_paths.append(order_path)
-            except (OSError, TypeError, ValueError) as exc:
-                logging.getLogger(__name__).warning(
-                    "旧模块顺序配置加载失败 %s: %s", order_path, exc)
-
-        for path in sorted(self._config_base.glob("*.json")):
-            if path.name.startswith("_"):
-                continue
-            try:
-                module_data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(module_data, dict):
-                    document.setdefault(path.stem, module_data)
-                    legacy_paths.append(path)
-            except (OSError, TypeError, ValueError) as exc:
-                logging.getLogger(__name__).warning(
-                    "旧模块配置加载失败 %s: %s", path, exc)
-
-        if legacy_paths and self._write_modules_document(document):
-            for path in legacy_paths:
-                try:
-                    path.unlink()
-                except OSError as exc:
-                    logging.getLogger(__name__).warning(
-                        "清理已合并模块配置失败 %s: %s", path, exc)
-            try:
-                self._config_base.rmdir()
-            except OSError:
-                pass
-        return document
+        if not self._modules_path.exists():
+            return {}
+        try:
+            data = load_json_with_backup(self._modules_path)
+            if not isinstance(data, dict):
+                raise TypeError("modules.json 根节点必须为对象")
+            return data
+        except (OSError, TypeError, ValueError) as exc:
+            self._modules_document_error = True
+            logging.getLogger(__name__).warning(
+                "模块配置文件加载失败 %s: %s", self._modules_path, exc)
+            return {}
 
     def _write_modules_document(self, document: Dict[str, Any]) -> bool:
         try:
@@ -319,7 +274,7 @@ class ModuleRegistry:
             return True
         except (OSError, TypeError, ValueError) as exc:
             logging.getLogger(__name__).error(
-                "保存合并模块配置失败 %s: %s", self._modules_path, exc)
+                "保存模块配置失败 %s: %s", self._modules_path, exc)
             return False
 
     @property
@@ -710,18 +665,11 @@ class ModuleRegistry:
     # ------------------------------------------------------------------
     # 默认设置
     # ------------------------------------------------------------------
-    def _load_default_settings(self,
-                               config_dir: Optional[Path] = None) -> None:
-        document = (self._load_modules_document()
-                    if config_dir is None else {})
+    def _load_default_settings(self) -> None:
+        document = self._load_modules_document()
         for name, definition in self._modules.items():
             try:
-                if config_dir is not None:
-                    data = json.loads(
-                        (config_dir / f"{name}.json").read_text(
-                            encoding="utf-8"))
-                else:
-                    data = document.get(name, {})
+                data = document.get(name, {})
                 values = data.get("settings", data)
             except (OSError, ValueError, AttributeError):
                 continue

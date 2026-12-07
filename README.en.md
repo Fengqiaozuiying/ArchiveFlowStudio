@@ -5,13 +5,13 @@ ArchiveFlow Studio is a Windows desktop tool for log archiving and file processi
 ## Version and latest updates
 
 - **Current application version: `0.9.1.24`.**
-- This release standardizes the machine-template configuration at `config/template.json`. The old `machines.json` is no longer read; the new file is created when a template is saved.
+- This release standardizes the machine-template configuration at `config/template.json`. The old `machines.json` is no longer read. Tasks use only `config/tasks.json`; its version upgrades and write backups remain, but old per-task files and directory layouts are not migrated.
 
 ### Version history
 
 The historical versions and revision numbers below are summarized from the project SVN log:
 
-- **0.9.1.24**: Renamed the machine-template configuration to `config/template.json` and updated template persistence and command-line task loading; the old `machines.json` is not supported.
+- **0.9.1.24**: Renamed the machine-template configuration to `config/template.json` and updated template persistence and command-line task loading; stopped reading `machines.json`, individual task files, and old configuration layouts while retaining `tasks.json` version upgrades and backups.
 - **0.9.1.23**: Filtered unusable interfaces from the sticky-window network list and refined the drive-capacity chart; themed waiting states; aligned completed-records controls and tables with the file list; refined task-settings hints, template buttons, and navigation states; renamed the label to “Mode opacity.”
 - **0.9.1.22**: Added task-configuration version migration, legacy backups, and a startup summary; global settings now track the application version; removed the completed-task limit and unused persisted run-end time; fixed LAN data sharing and limited sends to a 300-second window.
 - **0.9.1.21**: Added template deletion; improved machine-name input and sticky-window task display; fixed transparent backgrounds in group context menus.
@@ -128,12 +128,12 @@ The packaged application is written to `dist/ArchiveFlowStudio/ArchiveFlowStudio
 In development, read-only resources are loaded from `src/resources/` and mutable configuration is stored in `src/resources/configs/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable; mutable configuration is stored separately in `config/` beside the executable.
 
 - `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. Its version follows the application version and is updated automatically without an upgrade prompt; writes retain a `.bak` copy. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
-- `config/template.json`: Machine templates managed by the template UI.
-- `config/tasks.json`: All saved tasks are keyed by `task_id`, with `config_version` as the first entry. Legacy `config/tasks/*.json` files are merged on startup. Writes are atomic and retain a `.bak` copy.
+- `config/template.json`: Machine templates managed by the template UI; the file is created when a template is saved if it does not exist.
+- `config/tasks.json`: All saved tasks are keyed by `task_id`, with `config_version` as the first entry. Legacy `config/Tasks/*.json` files are not imported. Future version upgrades remain enabled; writes are atomic and retain a `.bak` copy.
 - `config/groups.json` and `config/loop_state.json`: Task grouping/order and recurring-run state.
-- `config/modules.json`: Module defaults and load order. Legacy `config/modules/*.json` and `_Order.json` files are merged on startup.
+- `config/modules.json`: Module defaults and load order. Legacy `config/modules/*.json` and `_Order.json` files are not imported.
 - `config/statistics.json`: Module runtime statistics.
-- On first launch, packaged defaults are copied to `config/`; when upgrading, existing configuration is migrated from the former `resources/configs/` (or `_internal/resources/configs/`) location.
+- On first launch, the current packaged defaults are copied to `config/`. Old configuration paths and filenames are not migrated; the application uses current paths and creates configuration files according to each handler's normal behavior.
 - When updating a packaged build, keep the executable's sibling `config/` directory and replace only the program files and `_internal/` contents.
 - `src/core/core_Modules/`: Built-in modules. `src/resources/Modules/` contains installed extensions.
 - Built-in modules include file handling and file archiving. `ModuleRegistry` discovers modules automatically.
