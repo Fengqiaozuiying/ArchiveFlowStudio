@@ -1,7 +1,6 @@
 # src/controllers/task_lifecycle_coordinator.py
 """任务启动、控制及运行状态迁移。"""
 
-import json
 import os
 import threading
 import time
@@ -14,6 +13,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from ..models.enums import TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.task import TaskConfig, TaskInfo
+from ..utils.json_config import load_json_with_backup, write_json_atomic
 from ..utils.path_utils import LOOP_STATE_PATH
 from ..utils.user_operation_logger import operation_logger
 from .task_runner import TaskRunner
@@ -330,11 +330,12 @@ class TaskLifecycleCoordinator(QObject):
 
     def load_loop_state(self) -> Dict[str, object]:
         try:
-            with self._loop_state_path.open("r", encoding="utf-8") as file:
-                data = json.load(file)
-                return data if isinstance(data, dict) else {}
+            data = load_json_with_backup(self._loop_state_path)
+            if isinstance(data, dict):
+                return data
         except Exception:
             return {}
+        return {}
 
     def schedule_restored_loop(self, task_id: str):
         self._scheduler.schedule_once(
@@ -429,9 +430,7 @@ class TaskLifecycleCoordinator(QObject):
             for task in self.tasks.values() if task.loop_enabled
         }
         try:
-            os.makedirs(os.path.dirname(self._loop_state_path), exist_ok=True)
-            with self._loop_state_path.open("w", encoding="utf-8") as file:
-                json.dump(state, file, ensure_ascii=False, indent=2)
+            write_json_atomic(self._loop_state_path, state)
             operation_logger.log_dbg(
                 f"循环状态已保存 — {len(state)} 个循环任务, "
                 f"path={os.path.basename(self._loop_state_path)}")

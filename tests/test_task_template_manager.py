@@ -11,9 +11,20 @@ from src.models.task import TaskConfig
 
 class TaskTemplateManagerTests(unittest.TestCase):
 
+    def test_default_config_path_is_template_json(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "template.json"
+            with patch(
+                    "src.controllers.task_template_manager.get_config_path",
+                    return_value=path) as get_config_path:
+                self.assertEqual(
+                    TaskTemplateManager().get_machine_templates(), {})
+
+            get_config_path.assert_called_once_with("template.json")
+
     def test_loads_templates_and_caches_machine_list(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            path = Path(temp_dir) / "machines.json"
+            path = Path(temp_dir) / "template.json"
             templates = {
                 "templates": {
                     "Office": {
@@ -33,7 +44,7 @@ class TaskTemplateManagerTests(unittest.TestCase):
 
     def test_save_serializes_module_versions_and_invalidates_caches(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            path = Path(temp_dir) / "machines.json"
+            path = Path(temp_dir) / "template.json"
             manager = TaskTemplateManager(path)
             config = TaskConfig(
                 directory="C:\\Logs",
@@ -80,7 +91,7 @@ class TaskTemplateManagerTests(unittest.TestCase):
 
     def test_delete_removes_template_and_invalidates_caches(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            path = Path(temp_dir) / "machines.json"
+            path = Path(temp_dir) / "template.json"
             path.write_text(json.dumps({
                 "templates": {
                     "Office": {"machine": "Office"},

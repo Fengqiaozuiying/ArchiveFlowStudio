@@ -19,6 +19,7 @@ import re
 import shutil
 import stat
 import sys
+import tempfile
 import threading
 import uuid
 import zipfile
@@ -26,6 +27,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+from ...utils.json_config import load_json_with_backup, write_json_atomic
+from ...utils.path_utils import get_configs_dir
 
 
 @dataclass(frozen=True)
@@ -230,6 +234,7 @@ class ModuleRegistry:
         self.package_name = package_name
         self._modules: Dict[str, ModuleDefinition] = {}
         self._loaded_order: List[str] = []
+        self._modules_document_error = False
 
     @classmethod
     def invalidate_cache(cls):
@@ -242,11 +247,80 @@ class ModuleRegistry:
     # ------------------------------------------------------------------
     @property
     def _config_base(self) -> Path:
-        return _get_resources_root() / "configs" / "modules"
+        return get_configs_dir() / "modules"
 
     @property
     def _order_path(self) -> Path:
-        return self._config_base / "_Order.json"
+        return self._modules_path
+
+    @property
+    def _modules_path(self) -> Path:
+        return get_configs_dir() / "modules.json"
+
+    def _load_modules_document(self) -> Dict[str, Any]:
+        self._modules_document_error = False
+        document: Dict[str, Any] = {}
+        if self._modules_path.exists():
+            try:
+                data = load_json_with_backup(self._modules_path)
+                if isinstance(data, dict):
+                    document = data
+                else:
+                    raise TypeError("modules.json 根节点必须为对象")
+            except (OSError, TypeError, ValueError) as exc:
+                self._modules_document_error = True
+                logging.getLogger(__name__).warning(
+                    "模块配置文件加载失败 %s: %s", self._modules_path, exc)
+                return {}
+
+        legacy_paths = []
+        order_path = self._config_base / "_Order.json"
+        if order_path.exists():
+            try:
+                order_data = json.loads(order_path.read_text(encoding="utf-8"))
+                legacy_order = (order_data.get("order", [])
+                                if isinstance(order_data, dict)
+                                else order_data)
+                if "order" not in document:
+                    document["order"] = legacy_order
+                legacy_paths.append(order_path)
+            except (OSError, TypeError, ValueError) as exc:
+                logging.getLogger(__name__).warning(
+                    "旧模块顺序配置加载失败 %s: %s", order_path, exc)
+
+        for path in sorted(self._config_base.glob("*.json")):
+            if path.name.startswith("_"):
+                continue
+            try:
+                module_data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(module_data, dict):
+                    document.setdefault(path.stem, module_data)
+                    legacy_paths.append(path)
+            except (OSError, TypeError, ValueError) as exc:
+                logging.getLogger(__name__).warning(
+                    "旧模块配置加载失败 %s: %s", path, exc)
+
+        if legacy_paths and self._write_modules_document(document):
+            for path in legacy_paths:
+                try:
+                    path.unlink()
+                except OSError as exc:
+                    logging.getLogger(__name__).warning(
+                        "清理已合并模块配置失败 %s: %s", path, exc)
+            try:
+                self._config_base.rmdir()
+            except OSError:
+                pass
+        return document
+
+    def _write_modules_document(self, document: Dict[str, Any]) -> bool:
+        try:
+            write_json_atomic(self._modules_path, document)
+            return True
+        except (OSError, TypeError, ValueError) as exc:
+            logging.getLogger(__name__).error(
+                "保存合并模块配置失败 %s: %s", self._modules_path, exc)
+            return False
 
     @property
     def _install_dir(self) -> Path:
@@ -559,14 +633,9 @@ class ModuleRegistry:
     # 已加载顺序
     # ------------------------------------------------------------------
     def _load_loaded_order(self) -> List[str]:
-        path = self._order_path
-        order: List[str] = []
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            order = data.get("order", []) if isinstance(data, dict) else data
-            if not isinstance(order, list):
-                order = []
-        except (OSError, ValueError, TypeError):
+        data = self._load_modules_document()
+        order = data.get("order", [])
+        if not isinstance(order, list):
             order = []
 
         available = set(self._modules)
@@ -582,12 +651,12 @@ class ModuleRegistry:
         for name in order:
             if name in available and name not in normalized:
                 normalized.append(name)
-        path = self._order_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"order": normalized},
-                                   ensure_ascii=False,
-                                   indent=2),
-                        encoding="utf-8")
+        document = self._load_modules_document()
+        if self._modules_document_error:
+            return list(self._loaded_order)
+        document["order"] = normalized
+        if not self._write_modules_document(document):
+            return list(self._loaded_order)
         self._loaded_order = normalized
         ModuleRegistry.invalidate_cache()
         return normalized
@@ -643,12 +712,16 @@ class ModuleRegistry:
     # ------------------------------------------------------------------
     def _load_default_settings(self,
                                config_dir: Optional[Path] = None) -> None:
-        if config_dir is None:
-            config_dir = self._config_base
+        document = (self._load_modules_document()
+                    if config_dir is None else {})
         for name, definition in self._modules.items():
-            config_path = config_dir / f"{name}.json"
             try:
-                data = json.loads(config_path.read_text(encoding="utf-8"))
+                if config_dir is not None:
+                    data = json.loads(
+                        (config_dir / f"{name}.json").read_text(
+                            encoding="utf-8"))
+                else:
+                    data = document.get(name, {})
                 values = data.get("settings", data)
             except (OSError, ValueError, AttributeError):
                 continue
@@ -677,25 +750,25 @@ class ModuleRegistry:
                               values: Dict[str, Any],
                               enabled: bool = True,
                               on_failure: str = "continue") -> bool:
-        path = self._config_base / f"{module_name}.json"
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({
+            document = self._load_modules_document()
+            if self._modules_document_error:
+                return False
+            document[module_name] = {
                 "settings": values,
                 "enabled": enabled,
                 "on_failure": on_failure,
-            }, ensure_ascii=False, indent=2), encoding="utf-8")
-            return True
+            }
+            return self._write_modules_document(document)
         except (OSError, TypeError, ValueError):
             return False
 
     def load_default_settings(self, module_name: str) -> Dict[str, Any]:
         """返回完整默认配置：{"settings": {...}, "enabled": bool, "on_failure": str}。"""
-        path = self._config_base / f"{module_name}.json"
         result = {"settings": {}, "enabled": True, "on_failure": "continue"}
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
+            data = self._load_modules_document().get(module_name, {})
+        except (OSError, TypeError, ValueError):
             return result
         if not isinstance(data, dict):
             return result

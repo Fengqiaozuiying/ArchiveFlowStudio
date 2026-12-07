@@ -2,12 +2,10 @@
 
 import json
 import logging
-import os
-import shutil
-import tempfile
-import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from ..utils.json_config import restore_json_backup, write_json_atomic
 
 _logger = logging.getLogger(__name__)
 
@@ -23,8 +21,7 @@ class StatisticsStore:
         if self._path is None:
             from ..utils.path_utils import get_configs_dir
 
-            base = get_configs_dir() / "modules"
-            path = base / "_statistics.json"
+            path = get_configs_dir() / "statistics.json"
         else:
             path = self._path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,30 +46,14 @@ class StatisticsStore:
             _logger.info("StatisticsStore 已从备份恢复 (%d 条)",
                          len(records))
         try:
-            shutil.copy2(backup, path)
-        except Exception:
-            pass
+            restore_json_backup(path)
+        except OSError:
+            _logger.warning("StatisticsStore 备份恢复失败: %s", path,
+                            exc_info=True)
         return records
 
     def save(self, records: List[dict]) -> None:
-        path = self.path
-        if path.exists():
-            try:
-                shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
-            except Exception:
-                pass
-
-        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as file:
-                json.dump(records, file, ensure_ascii=False, indent=2)
-            self._replace_with_retry(tmp_path, path)
-        except Exception:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-            raise
+        write_json_atomic(self.path, records, replace_retries=5)
 
     @staticmethod
     def _read_json(path: Path, failure_message: str) -> Any:
@@ -97,14 +78,3 @@ class StatisticsStore:
                 for key, value in raw.items() if isinstance(value, dict)
             }
         return None
-
-    @staticmethod
-    def _replace_with_retry(tmp_path: str, path: Path) -> None:
-        for attempt in range(5):
-            try:
-                os.replace(tmp_path, path)
-                return
-            except PermissionError:
-                if attempt == 4:
-                    raise
-                time.sleep(0.1 * (2**attempt))

@@ -3,9 +3,6 @@
 
 import json
 import logging
-import os
-import shutil
-import tempfile
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
@@ -16,6 +13,7 @@ from ..models.group import (DEFAULT_GROUP_ID, SORT_MODE_CREATED,
                             SORT_MODE_NAME, SORT_MODE_STATUS, SORT_MODES,
                             TaskGroup, new_group_id)
 from ..models.task import TaskInfo
+from ..utils.json_config import write_json_atomic
 from ..utils.path_utils import GROUPS_PATH
 from ..utils.user_operation_logger import operation_logger
 
@@ -97,27 +95,8 @@ class TaskGroupManager(QObject):
 
     def save(self):
         try:
-            os.makedirs(os.path.dirname(self._path), exist_ok=True)
             data = [group.to_dict() for group in self.groups.values()]
-            if self._path.exists():
-                try:
-                    shutil.copy2(
-                        self._path,
-                        self._path.with_suffix(self._path.suffix + ".bak"))
-                except Exception:
-                    pass
-            fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(self._path),
-                                            suffix=".tmp")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
-                    json.dump(data, file, ensure_ascii=False, indent=2)
-                os.replace(tmp_path, self._path)
-            except Exception:
-                try:
-                    os.unlink(tmp_path)
-                except Exception:
-                    pass
-                raise
+            write_json_atomic(self._path, data)
         except Exception as e:
             _logger.error("_save_groups 保存失败: %s", e)
 

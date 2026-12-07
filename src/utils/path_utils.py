@@ -6,11 +6,14 @@
 """
 
 import os
+import logging
 import shutil
 import sys
 import time
 from pathlib import Path
 from typing import Optional
+
+_logger = logging.getLogger(__name__)
 
 
 def get_project_root() -> Path:
@@ -90,7 +93,73 @@ def get_configs_dir() -> Path:
     else:
         config_dir = get_resources_dir() / "configs"
     config_dir.mkdir(parents=True, exist_ok=True)
+    _migrate_legacy_config_layout(config_dir)
     return config_dir
+
+
+def _migrate_legacy_config_layout(config_dir: Path) -> None:
+    """Move known legacy config files into the flat configuration directory."""
+    migrations = (
+        (config_dir / "_tasks.json", config_dir / "tasks.json"),
+        (config_dir / "_tasks.json.bak", config_dir / "tasks.json.bak"),
+        (config_dir / "_modules.json", config_dir / "modules.json"),
+        (config_dir / "_modules.json.bak", config_dir / "modules.json.bak"),
+        (config_dir / "tasks" / "_groups.json", config_dir / "groups.json"),
+        (config_dir / "tasks" / "_groups.json.bak",
+         config_dir / "groups.json.bak"),
+        (config_dir / "tasks" / "_loop_state.json",
+         config_dir / "loop_state.json"),
+        (config_dir / "tasks" / "_loop_state.json.bak",
+         config_dir / "loop_state.json.bak"),
+        (config_dir / "tasks" / "_loop_states.json",
+         config_dir / "loop_state.json"),
+        (config_dir / "tasks" / "_loop_states.json.bak",
+         config_dir / "loop_state.json.bak"),
+        (config_dir / "_loop_states.json", config_dir / "loop_state.json"),
+        (config_dir / "_loop_states.json.bak",
+         config_dir / "loop_state.json.bak"),
+        (config_dir / "_groups.json", config_dir / "groups.json"),
+        (config_dir / "_groups.json.bak", config_dir / "groups.json.bak"),
+        (config_dir / "_loop_state.json", config_dir / "loop_state.json"),
+        (config_dir / "_loop_state.json.bak",
+         config_dir / "loop_state.json.bak"),
+        (config_dir / "modules" / "_statistics.json",
+         config_dir / "statistics.json"),
+        (config_dir / "modules" / "_statistics.json.bak",
+         config_dir / "statistics.json.bak"),
+        (config_dir / "modules" / "_statustics.json",
+         config_dir / "statistics.json"),
+        (config_dir / "modules" / "_statustics.json.bak",
+         config_dir / "statistics.json.bak"),
+        (config_dir / "_statistics.json", config_dir / "statistics.json"),
+        (config_dir / "_statistics.json.bak",
+         config_dir / "statistics.json.bak"),
+        (config_dir / "_statustics.json", config_dir / "statistics.json"),
+        (config_dir / "_statustics.json.bak",
+         config_dir / "statistics.json.bak"),
+    )
+    for source, target in migrations:
+        if source.exists() and not target.exists():
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(source), str(target))
+            except OSError:
+                _logger.warning("旧配置迁移失败 %s -> %s", source, target,
+                                exc_info=True)
+
+    old_versions = config_dir / "tasks" / "OldVersion"
+    if old_versions.exists() and not (config_dir / "OldVersion").exists():
+        try:
+            shutil.move(str(old_versions), str(config_dir / "OldVersion"))
+        except OSError:
+            _logger.warning("旧任务配置备份目录迁移失败: %s", old_versions,
+                            exc_info=True)
+
+    for legacy_dir in (config_dir / "tasks", config_dir / "modules"):
+        try:
+            legacy_dir.rmdir()
+        except OSError:
+            pass
 
 
 def _migrate_legacy_configs(config_dir: Path) -> None:
@@ -129,10 +198,13 @@ def get_config_path(filename: str) -> Path:
 
 
 def get_tasks_dir() -> Path:
-    """获取任务保存目录（config/tasks/）。"""
-    tasks_dir = get_configs_dir() / "tasks"
-    tasks_dir.mkdir(parents=True, exist_ok=True)
-    return tasks_dir
+    """获取配置根目录；任务集合保存为 config/tasks.json。"""
+    return get_configs_dir()
+
+
+def get_legacy_tasks_dir() -> Path:
+    """Return the former config/tasks directory without creating it."""
+    return get_configs_dir() / "tasks"
 
 
 def get_icons_dir() -> Path:
@@ -281,7 +353,7 @@ MACHINES_CONFIG_PATH = get_config_path("machines.yaml")
 TASKS_CONFIG_PATH = get_config_path("tasks.yaml")
 SETTINGS_CONFIG_PATH = get_config_path("settings.json")
 
-# tasks/ 子目录下的状态文件
+# Task state files are stored in the config root.
 TASKS_DIR = get_tasks_dir()
-LOOP_STATE_PATH = get_tasks_dir() / "_loop_state.json"
-GROUPS_PATH = get_tasks_dir() / "_groups.json"
+LOOP_STATE_PATH = get_config_path("loop_state.json")
+GROUPS_PATH = get_config_path("groups.json")

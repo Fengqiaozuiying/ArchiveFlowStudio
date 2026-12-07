@@ -1,12 +1,12 @@
 # src/controllers/task_template_manager.py
 """机器模板的读取、缓存和保存。"""
 
-import json
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from ..core.core_Modules import ModuleRegistry
 from ..models.task import TaskConfig
+from ..utils.json_config import load_json_with_backup, write_json_atomic
 from ..utils.path_utils import get_config_path
 from ..utils.user_operation_logger import operation_logger
 
@@ -22,9 +22,9 @@ class TaskTemplateManager:
     def get_machine_templates(self) -> Dict[str, dict]:
         if self._templates_cache is not None:
             return self._templates_cache
-        path = self._config_path or get_config_path("machines.json")
+        path = self._config_path or get_config_path("template.json")
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = load_json_with_backup(path)
             result = data.get("templates", data) if isinstance(
                 data.get("templates"), dict) else data
             self._templates_cache = result
@@ -83,12 +83,9 @@ class TaskTemplateManager:
                 "log_save_path": config.log_save_path,
             },
         }
-        path = self._config_path or get_config_path("machines.json")
+        path = self._config_path or get_config_path("template.json")
         try:
-            path.write_text(json.dumps({"templates": templates},
-                                       ensure_ascii=False,
-                                       indent=2),
-                            encoding="utf-8")
+            write_json_atomic(path, {"templates": templates})
             self._templates_cache = None
             self._machines_cache = None
             operation_logger.log(
@@ -106,12 +103,9 @@ class TaskTemplateManager:
 
         updated_templates = dict(templates)
         del updated_templates[name]
-        path = self._config_path or get_config_path("machines.json")
+        path = self._config_path or get_config_path("template.json")
         try:
-            path.write_text(json.dumps({"templates": updated_templates},
-                                       ensure_ascii=False,
-                                       indent=2),
-                            encoding="utf-8")
+            write_json_atomic(path, {"templates": updated_templates})
             self._templates_cache = updated_templates
             self._machines_cache = None
             operation_logger.log(f"机器模板删除成功 — name={name}")

@@ -786,10 +786,11 @@ class StickySettingsView(QWidget):
 
     def _save_settings(self):
         try:
+            from ...utils.json_config import (load_json_with_backup,
+                                              write_json_atomic)
             settings_path = get_config_path("settings.json")
             try:
-                with open(settings_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
+                data = load_json_with_backup(settings_path)
             except (OSError, ValueError):
                 data = {}
 
@@ -813,9 +814,7 @@ class StickySettingsView(QWidget):
             data['web_data_sharing_secret'] = (
                 self._gs.web_data_sharing_secret)
 
-            os.makedirs(os.path.dirname(str(settings_path)), exist_ok=True)
-            with open(settings_path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            write_json_atomic(settings_path, data)
         except Exception as e:
             print(f"[StickySettings] 保存失败: {e}")
 

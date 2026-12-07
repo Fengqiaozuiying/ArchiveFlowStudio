@@ -571,9 +571,9 @@ class SettingsTab(QWidget):
             try:
                 settings_path = get_config_path("settings.json")
                 if settings_path.exists():
-                    with open(settings_path, 'r', encoding='utf-8') as f:
-                        data = json.load(f)
-                        self.settings = GlobalSettings.from_dict(data)
+                    from ...utils.json_config import load_json_with_backup
+                    data = load_json_with_backup(settings_path)
+                    self.settings = GlobalSettings.from_dict(data)
             except Exception as e:
                 print(f"加载设置失败: {e}")
 
@@ -734,8 +734,8 @@ class SettingsTab(QWidget):
 
             settings_data = self.settings.to_dict()
             try:
-                with open(settings_path, 'r', encoding='utf-8') as f:
-                    current_data = json.load(f)
+                from ...utils.json_config import load_json_with_backup
+                current_data = load_json_with_backup(settings_path)
             except FileNotFoundError:
                 current_data = {}
             if not isinstance(current_data, dict):
@@ -746,8 +746,8 @@ class SettingsTab(QWidget):
                 if key in current_data:
                     settings_data[key] = current_data[key]
 
-            with open(settings_path, 'w', encoding='utf-8') as f:
-                json.dump(settings_data, f, ensure_ascii=False, indent=2)
+            from ...utils.json_config import write_json_atomic
+            write_json_atomic(settings_path, settings_data)
 
             # ---- 开机自启注册表同步 ----
             try:

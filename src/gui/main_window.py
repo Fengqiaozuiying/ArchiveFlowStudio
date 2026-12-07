@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
 from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QGuiApplication, QIcon
 import json
+from pathlib import Path
 from typing import Optional
 
 from ..controllers.task_controller import TaskController
@@ -670,18 +671,17 @@ class MainWindow(QMainWindow):
 
             gs.last_page = page_id
 
+            from ..utils.json_config import (load_json_with_backup,
+                                             write_json_atomic)
             from ..utils.path_utils import get_config_path
             settings_path = get_config_path("settings.json")
             if settings_path.exists():
-                with open(settings_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
+                data = load_json_with_backup(settings_path)
             else:
                 data = {}
             data['startup_page'] = gs.startup_page.value
             data['last_page'] = gs.last_page
-            settings_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(settings_path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            write_json_atomic(settings_path, data)
         except Exception as e:
             print(f"保存最后页面失败: {e}")
 
@@ -795,10 +795,11 @@ class MainWindow(QMainWindow):
 
     def _save_window_geometry(self):
         try:
+            from ..utils.json_config import (load_json_with_backup,
+                                             write_json_atomic)
             path = self._settings_path()
             try:
-                with open(path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
+                data = load_json_with_backup(Path(path))
             except (OSError, ValueError):
                 data = {}
 
@@ -806,19 +807,16 @@ class MainWindow(QMainWindow):
             data['_window_geometry'] = raw.decode()
             data['_window_maximized'] = self.isMaximized()
 
-            import os
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            write_json_atomic(Path(path), data)
         except Exception as e:
             print(f"保存窗口位置失败: {e}")
 
     def _restore_window_geometry(self):
         try:
             path = self._settings_path()
+            from ..utils.json_config import load_json_with_backup
             try:
-                with open(path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
+                data = load_json_with_backup(Path(path))
             except (OSError, ValueError):
                 data = {}
 

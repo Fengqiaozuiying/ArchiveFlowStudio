@@ -61,9 +61,9 @@ class StatisticsManagerSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "_statistics.json"
             self.manager._store = StatisticsStore(path)
-            with patch("src.models.statistics_store.os.replace",
+            with patch("src.utils.json_config.os.replace",
                        side_effect=replace_with_transient_lock), patch(
-                           "src.models.statistics_store.time.sleep") as sleep:
+                           "src.utils.json_config.time.sleep") as sleep:
                 self.manager.save()
 
             self.assertEqual(attempts, 3)
@@ -77,10 +77,10 @@ class StatisticsManagerSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "_statistics.json"
             self.manager._store = StatisticsStore(path)
-            with patch("src.models.statistics_store.os.replace",
+            with patch("src.utils.json_config.os.replace",
                        side_effect=PermissionError(
                            5, "Access is denied", str(path))) as replace, \
-                    patch("src.models.statistics_store.time.sleep") as sleep:
+                    patch("src.utils.json_config.time.sleep") as sleep:
                 with self.assertLogs("src.models.statistics",
                                      level="ERROR"):
                     self.manager.save()

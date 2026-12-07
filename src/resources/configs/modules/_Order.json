@@ -1,8 +1,0 @@
-{
-  "order": [
-    "Test_Module",
-    "Image_Compressor",
-    "File_Handler",
-    "File_Archiver"
-  ]
-}

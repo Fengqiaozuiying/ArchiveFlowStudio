@@ -1,11 +1,9 @@
 """Per-task completed-run history persistence."""
 
-import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
+from ..utils.json_config import load_json_with_backup, write_json_atomic
 from ..utils.path_utils import get_configs_dir
 
 
@@ -76,7 +74,7 @@ class CompletedRecordStore:
         if not path.exists():
             return {"last_batch": None, "records": []}
 
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = load_json_with_backup(path)
         if not isinstance(document, dict):
             raise ValueError("完成记录文件必须是 JSON 对象")
         records = document.get("records")
@@ -138,31 +136,7 @@ class CompletedRecordStore:
 
     def _write_document(self, task_id: str, document: dict[str, Any]):
         path = self._path(task_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                    mode="w",
-                    encoding="utf-8",
-                    dir=path.parent,
-                    prefix=f".{path.name}.",
-                    suffix=".tmp",
-                    delete=False) as temp_file:
-                temp_path = Path(temp_file.name)
-                json.dump(document,
-                          temp_file,
-                          ensure_ascii=False,
-                          indent=2)
-                temp_file.flush()
-                os.fsync(temp_file.fileno())
-            os.replace(temp_path, path)
-            temp_path = None
-        finally:
-            if temp_path is not None:
-                try:
-                    temp_path.unlink()
-                except FileNotFoundError:
-                    pass
+        write_json_atomic(path, document)
 
     def _path(self, task_id: str) -> Path:
         task_id = str(task_id)

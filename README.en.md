@@ -126,11 +126,12 @@ The packaged application is written to `dist/ArchiveFlowStudio/ArchiveFlowStudio
 
 In development, read-only resources are loaded from `src/resources/` and mutable configuration is stored in `src/resources/configs/`. In packaged builds, the resource resolver checks `resources/`, `_internal/resources/`, and `src/resources/` beside the executable; mutable configuration is stored separately in `config/` beside the executable.
 
-- `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. Its version follows the application version and is updated automatically without backups or an upgrade prompt. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
-- `config/machines.json`: Machine templates managed by the template UI.
-- `config/tasks/*.json`: Saved tasks. `schema_version` identifies the JSON structure; `config_version` identifies the application configuration version (currently `1.a`). Compatible legacy files are migrated on startup and backed up under `config/tasks/OldVersion/`; incompatible files are moved there and skipped, with a startup summary shown. Unversioned files are migrated to `1.a`, including removal of the obsolete `last_run_end_time` field.
-- `config/tasks/_groups.json` and `_loop_state.json`: Task grouping/order and recurring-run state.
-- `config/modules/`: Module defaults, module order, and statistics.
+- `config/settings.json`: Application settings, including language, theme mode (system/light/dark), accent color (none/garnet/coral/amber/moss/Ying), concurrency, and data sharing. Its version follows the application version and is updated automatically without an upgrade prompt; writes retain a `.bak` copy. In development, this is `src/resources/configs/settings.json`. The shared password is used for authentication and encryption and is stored in plaintext in this file; do not share it.
+- `config/template.json`: Machine templates managed by the template UI.
+- `config/tasks.json`: All saved tasks are keyed by `task_id`, with `config_version` as the first entry. Legacy `config/tasks/*.json` files are merged on startup. Writes are atomic and retain a `.bak` copy.
+- `config/groups.json` and `config/loop_state.json`: Task grouping/order and recurring-run state.
+- `config/modules.json`: Module defaults and load order. Legacy `config/modules/*.json` and `_Order.json` files are merged on startup.
+- `config/statistics.json`: Module runtime statistics.
 - On first launch, packaged defaults are copied to `config/`; when upgrading, existing configuration is migrated from the former `resources/configs/` (or `_internal/resources/configs/`) location.
 - When updating a packaged build, keep the executable's sibling `config/` directory and replace only the program files and `_internal/` contents.
 - `src/core/core_Modules/`: Built-in modules. `src/resources/Modules/` contains installed extensions.

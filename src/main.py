@@ -34,7 +34,7 @@ def _load_saved_task_config(task_name: str):
 
     task_config = TaskStore().load_config(task_name)
 
-    machines_path = get_config_path("machines.json")
+    machines_path = get_config_path("template.json")
     machines = []
     if machines_path.exists():
         machines_data = json.loads(machines_path.read_text(encoding="utf-8"))

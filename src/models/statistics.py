@@ -17,7 +17,7 @@ _logger = logging.getLogger(__name__)
 class StatisticsManager:
     """模块统计管理器
 
-    单例模式，数据写入 resources/configs/modules/_statistics.json。
+    单例模式，数据写入 config/statistics.json。
     模块卸载后统计记录不删除，持久保留。
     """
 

@@ -2,15 +2,14 @@
 
 import json
 import logging
-import os
 import re
 import shutil
-import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Literal, Optional
 
+from ..utils.json_config import write_json_atomic
 from ..version import TASK_CONFIG_INITIAL_VERSION, TASK_CONFIG_VERSION
 
 _logger = logging.getLogger(__name__)
@@ -90,6 +89,50 @@ class TaskConfigUpgradeManager:
                      self.CURRENT_VERSION)
         return TaskConfigUpgradeEvent(
             task_name=task_name,
+            old_version=self._display_version(old_version),
+            new_version=self.CURRENT_VERSION,
+            action="updated",
+            backup_path=backup_path,
+        )
+
+    def upgrade_document(
+            self, document_path: Path,
+            document: dict) -> tuple[dict, Optional[TaskConfigUpgradeEvent]]:
+        """Upgrade a task bundle whose version is stored at the root."""
+        old_version = document.get("config_version")
+        if old_version == self.CURRENT_VERSION:
+            return document, None
+
+        migration_chain = self._migration_chain(old_version)
+        if migration_chain is None:
+            backup_path = self._move_to_old_version(document_path)
+            _logger.warning(
+                "任务配置集合版本不兼容，已移至备份目录: %s (version=%r)",
+                document_path, old_version)
+            return document, TaskConfigUpgradeEvent(
+                task_name="任务配置集合",
+                old_version=self._display_version(old_version),
+                new_version=self.CURRENT_VERSION,
+                action="incompatible",
+                backup_path=backup_path,
+            )
+
+        backup_path = self._copy_to_old_version(document_path)
+        migrated_document = dict(document)
+        for task_id, task_data in document.items():
+            if task_id == "config_version" or not isinstance(task_data, dict):
+                continue
+            migrated_task = dict(task_data)
+            for _, migrate in migration_chain:
+                migrate(migrated_task)
+            migrated_document[task_id] = migrated_task
+
+        migrated_document["config_version"] = self.CURRENT_VERSION
+        self._write_json_atomically(document_path, migrated_document)
+        _logger.info("任务配置集合已升级: %s (%s -> %s)", document_path,
+                     self._display_version(old_version), self.CURRENT_VERSION)
+        return migrated_document, TaskConfigUpgradeEvent(
+            task_name="任务配置集合",
             old_version=self._display_version(old_version),
             new_version=self.CURRENT_VERSION,
             action="updated",
@@ -187,27 +230,4 @@ class TaskConfigUpgradeManager:
 
     @staticmethod
     def _write_json_atomically(path: Path, data: dict):
-        temp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                    mode="w",
-                    encoding="utf-8",
-                    dir=path.parent,
-                    prefix=f".{path.name}.",
-                    suffix=".tmp",
-                    delete=False) as temp_file:
-                temp_path = Path(temp_file.name)
-                json.dump(data, temp_file, ensure_ascii=False, indent=2)
-                temp_file.flush()
-                os.fsync(temp_file.fileno())
-            os.replace(temp_path, path)
-            temp_path = None
-        finally:
-            if temp_path is not None:
-                try:
-                    temp_path.unlink()
-                except FileNotFoundError:
-                    pass
-                except OSError as cleanup_error:
-                    _logger.warning("清理任务升级临时文件失败 %s: %s",
-                                    temp_path, cleanup_error)
+        write_json_atomic(path, data)

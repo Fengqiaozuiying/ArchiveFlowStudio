@@ -1,0 +1,65 @@
+{
+  "order": [
+    "Test_Module",
+    "Image_Compressor",
+    "File_Handler",
+    "File_Archiver"
+  ],
+  "File_Archiver": {
+    "settings": {
+      "target_directory": "",
+      "save_depth": 1,
+      "time_threshold": 100,
+      "compression_format": "7z",
+      "compression_level": "normal",
+      "compression_threads": 0,
+      "extra_arguments": "",
+      "compression_engine": "auto",
+      "seven_zip_path": "",
+      "name_separator": "_",
+      "name_timestamp_format": "%y%m%d%H%M%S"
+    },
+    "enabled": false,
+    "on_failure": "continue"
+  },
+  "File_Handler": {
+    "settings": {
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": true,
+      "delete_on_failure": true,
+      "windows_notification": false
+    },
+    "enabled": false,
+    "on_failure": "continue"
+  },
+  "Image_Compressor": {
+    "settings": {
+      "time_threshold": 10,
+      "markDepth": 0,
+      "task_lists": [],
+      "retry_count": 3,
+      "retry_delay": 0.1,
+      "force_mark_success": true,
+      "delete_on_failure": true,
+      "windows_notification": false
+    },
+    "enabled": true,
+    "on_failure": "continue"
+  },
+  "Test_Module": {
+    "settings": {
+      "tick_interval": 0.15,
+      "force_result": "success",
+      "scan_duration_seconds": 5.0,
+      "scan_max_children": 20,
+      "process_duration_seconds": 10.0,
+      "simulate_error_count": 0
+    },
+    "enabled": false,
+    "on_failure": "continue"
+  }
+}

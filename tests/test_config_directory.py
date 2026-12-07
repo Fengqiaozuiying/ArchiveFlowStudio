@@ -19,6 +19,30 @@ class ConfigDirectoryTests(unittest.TestCase):
             self.assertEqual(config_dir, resources / "configs")
             self.assertTrue(config_dir.is_dir())
 
+    def test_legacy_config_files_move_to_root_and_empty_dirs_are_removed(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_dir = Path(temp_dir) / "config"
+            tasks_dir = config_dir / "tasks"
+            modules_dir = config_dir / "modules"
+            tasks_dir.mkdir(parents=True)
+            modules_dir.mkdir()
+            (tasks_dir / "_groups.json").write_text("[]", encoding="utf-8")
+            (tasks_dir / "_loop_state.json").write_text("{}",
+                                                        encoding="utf-8")
+            (modules_dir / "_statistics.json").write_text("[]",
+                                                          encoding="utf-8")
+
+            path_utils._migrate_legacy_config_layout(config_dir)
+
+            self.assertEqual((config_dir / "groups.json").read_text("utf-8"),
+                             "[]")
+            self.assertEqual(
+                (config_dir / "loop_state.json").read_text("utf-8"), "{}")
+            self.assertEqual(
+                (config_dir / "statistics.json").read_text("utf-8"), "[]")
+            self.assertFalse(tasks_dir.exists())
+            self.assertFalse(modules_dir.exists())
+
     def test_frozen_uses_config_directory_next_to_executable(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             executable = Path(temp_dir) / "ArchiveFlowStudio.exe"
