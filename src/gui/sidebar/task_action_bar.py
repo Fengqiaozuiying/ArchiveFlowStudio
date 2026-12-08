@@ -37,6 +37,7 @@ class TaskActionButton(QPushButton):
         self._current_context = "task"
         self._opacity_effect = None
         self._blink_on = True
+        self._is_active = None
         self._blink_timer = QTimer(self)
         self._blink_timer.setInterval(STATUS_BLINK_INTERVAL_MS)
         self._blink_timer.timeout.connect(self._toggle_blink)
@@ -47,6 +48,17 @@ class TaskActionButton(QPushButton):
         self.setToolTip(tooltip)
         self.setIconSize(QSize(20, 20))
         self._setup_style()
+        self.set_active(False)
+
+    def set_active(self, active: bool):
+        active = bool(active)
+        if getattr(self, "_is_active", None) == active:
+            return
+        self._is_active = active
+        self.setProperty("active", "true" if active else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
 
     def set_task_icon(self, svg_path: str):
         self._task_svg_path = svg_path
@@ -78,15 +90,27 @@ class TaskActionButton(QPushButton):
         self.setStyleSheet("""
             QPushButton {
                 background: transparent;
-                border: none;
+                border: 1px solid transparent;
                 border-radius: 4px;
-                padding: 4px;
+                padding: 3px;
             }
             QPushButton:hover {
                 background: rgba(0, 188, 212, 30);
             }
             QPushButton:pressed {
                 background: rgba(0, 188, 212, 50);
+            }
+            QPushButton[active="true"] {
+                background: rgba(0, 188, 212, 45);
+                border: 1px solid rgba(0, 188, 212, 100);
+            }
+            QPushButton[active="true"]:hover {
+                background: rgba(0, 188, 212, 65);
+                border: 1px solid rgba(0, 188, 212, 140);
+            }
+            QPushButton[active="true"]:pressed {
+                background: rgba(0, 188, 212, 90);
+                border: 1px solid rgba(0, 188, 212, 180);
             }
             QPushButton:disabled {
                 background: transparent;
@@ -147,6 +171,8 @@ class TaskActionBar(QWidget):
         self._task_run_btn_mode = self.MODE_RUN
         self._blink_btn = None
         self._context = "none"
+        self._loop_on = False
+        self._is_running = False
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -214,6 +240,9 @@ class TaskActionBar(QWidget):
     def set_group_context(self, has_idle: bool, has_stoppable: bool):
         """选中组时的状态"""
         self._context = "group"
+        self._loop_on = False
+        self._is_running = False
+        self.run_btn.set_active(False)
         self.run_btn.setGraphicsEffect(None)
         self.run_btn.setToolTip(self.tr("组批量运行"))
         self.run_btn.set_context("group")
@@ -228,6 +257,9 @@ class TaskActionBar(QWidget):
     def set_no_context(self):
         """无选中项"""
         self._context = "none"
+        self._loop_on = False
+        self._is_running = False
+        self.run_btn.set_active(False)
         self.run_btn.setGraphicsEffect(None)
         self.run_btn.setToolTip(self.tr("循环运行"))
         self.add_btn.setEnabled(True)
@@ -259,12 +291,21 @@ class TaskActionBar(QWidget):
             self.run_once_btn.set_task_icon(
                 str(base / "tasks_button_run_once.svg"))
 
-    def set_run_btn_loop_mode(self, loop_on: bool):
-        """设置 run_btn 的循环模式 tooltip (可用性由 sidebar 控制)"""
-        if loop_on:
-            self.run_btn.setToolTip(self.tr("循环运行中"))
+    def set_run_btn_loop_mode(self, loop_on: bool, is_running: bool = False):
+        """设置 run_btn 的循环模式状态与 tooltip (可用性由 sidebar 控制)"""
+        self._loop_on = bool(loop_on)
+        self._is_running = bool(is_running)
+        self.run_btn.set_active(self._loop_on)
+        if self._is_running:
+            if self._loop_on:
+                self.run_btn.setToolTip(self.tr("取消循环 (本轮后停止)"))
+            else:
+                self.run_btn.setToolTip(self.tr("循环运行 (本轮后循环)"))
         else:
-            self.run_btn.setToolTip(self.tr("循环运行"))
+            if self._loop_on:
+                self.run_btn.setToolTip(self.tr("取消循环"))
+            else:
+                self.run_btn.setToolTip(self.tr("循环运行"))
 
     # ==================================================================
     # 闪烁控制
@@ -310,6 +351,10 @@ class TaskActionBar(QWidget):
         self.run_once_btn.setToolTip(self.tr("单次运行"))
         if self._context == "group":
             self.run_btn.setToolTip(self.tr("组批量运行"))
+        elif self._context == "task":
+            self.set_run_btn_loop_mode(self._loop_on, self._is_running)
+        else:
+            self.run_btn.setToolTip(self.tr("循环运行"))
         self.stop_btn.setToolTip(self.tr("停止"))
         self.add_btn.setToolTip(self.tr("新建"))
         self.clone_btn.setToolTip(self.tr("创建副本"))

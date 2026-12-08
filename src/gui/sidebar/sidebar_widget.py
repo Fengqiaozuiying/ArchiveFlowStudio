@@ -758,7 +758,11 @@ class SidebarWidget(QWidget):
         if context == "group" and self._selected_group_id:
             self._start_group_loop(self._selected_group_id)
         elif context == "task" and self._selected_id:
-            self.task_run_requested.emit(self._selected_id, "loop")
+            task = self.task_controller.get_task(self._selected_id)
+            if task and task.loop_enabled:
+                self.task_run_requested.emit(self._selected_id, "stop_loop")
+            else:
+                self.task_run_requested.emit(self._selected_id, "loop")
 
     def _on_stop_clicked(self):
         if self._selected_kind == "group" and self._selected_group_id:
@@ -842,7 +846,12 @@ class SidebarWidget(QWidget):
         act_run = menu.addAction(self.tr("立即运行"))
         act_run.setEnabled(can_run_once and not is_active)
 
-        act_loop = menu.addAction(self.tr("开始循环"))
+        is_running = is_active or s.is_queued()
+        if task.loop_enabled:
+            act_loop_text = self.tr("取消循环") if is_running else self.tr("停止循环")
+        else:
+            act_loop_text = self.tr("开始循环")
+        act_loop = menu.addAction(act_loop_text)
         act_loop.setEnabled(can_loop)
 
         act_stop = menu.addAction(self.tr("立即停止"))
@@ -879,8 +888,12 @@ class SidebarWidget(QWidget):
 
         act_run.triggered.connect(
             lambda: self.task_run_requested.emit(task_id, "once"))
-        act_loop.triggered.connect(
-            lambda: self.task_run_requested.emit(task_id, "loop"))
+        if task.loop_enabled:
+            act_loop.triggered.connect(
+                lambda: self.task_run_requested.emit(task_id, "stop_loop"))
+        else:
+            act_loop.triggered.connect(
+                lambda: self.task_run_requested.emit(task_id, "loop"))
         act_stop.triggered.connect(
             lambda: self.task_stop_requested.emit(task_id))
         act_move_up.triggered.connect(
@@ -1057,7 +1070,7 @@ class SidebarWidget(QWidget):
     # ================================================================
 
     def _update_action_bar_state(self):
-        if self._selected_kind != "task" or not self._selected_task:
+        if self._selected_kind != "task" or not self._selected_id:
             if self._selected_kind == "group" and self._selected_group_id:
                 has_idle = self._group_has_idle_tasks(self._selected_group_id)
                 has_stoppable = self._group_has_stoppable_tasks(
@@ -1066,11 +1079,18 @@ class SidebarWidget(QWidget):
             else:
                 self.action_bar.set_no_context()
             return
-        task = self._selected_task
+        task = self.task_controller.get_task(self._selected_id)
+        if not task:
+            self.action_bar.set_no_context()
+            return
+        self._selected_task = task
+        self._update_action_bar_for_task(task)
+
+    def _update_action_bar_for_task(self, task: TaskInfo):
         s = task.status
-        has_loop = (not task.loop_enabled) and s.can_toggle_loop()
+        can_loop = s.can_toggle_loop()
         has_stoppable = s.can_stop()
-        self.action_bar.set_task_context(has_loop, has_stoppable)
+        self.action_bar.set_task_context(can_loop, has_stoppable)
         self.action_bar.delete_btn.setEnabled(s.is_idle())
 
         mode = TaskActionBar.MODE_RUN
@@ -1100,10 +1120,8 @@ class SidebarWidget(QWidget):
         elif s == TaskStatus.STOPPING:
             self.action_bar.start_stop_blink()
 
-        if task.loop_enabled:
-            self.action_bar.set_run_btn_loop_mode(True)
-        else:
-            self.action_bar.set_run_btn_loop_mode(False)
+        is_running = s.is_active() or s.is_queued()
+        self.action_bar.set_run_btn_loop_mode(task.loop_enabled, is_running=is_running)
 
     # ================================================================
     # Collapse / drag / theme / navigation

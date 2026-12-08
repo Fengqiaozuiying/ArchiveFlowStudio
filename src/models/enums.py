@@ -112,8 +112,8 @@ class TaskStatus(Enum):
                         TaskStatus.FAILED, TaskStatus.INTERRUPTED)
 
     def can_toggle_loop(self) -> bool:
-        """是否允许切换循环模式 (除停止中/启动中外的所有状态)"""
-        return self not in (TaskStatus.STOPPING, TaskStatus.PENDING)
+        """是否允许切换循环模式 (除停止中外的所有状态)"""
+        return self != TaskStatus.STOPPING
 
     def can_pause(self) -> bool:
         """是否允许发出暂停请求"""

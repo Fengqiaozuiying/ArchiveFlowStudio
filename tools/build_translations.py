@@ -487,6 +487,20 @@ EN_TRANSLATIONS = {
     "Running in loop",
     "循环运行":
     "Loop",
+    "取消循环 (本轮后停止)":
+    "Cancel Loop (Stop after current run)",
+    "循环运行 (本轮后循环)":
+    "Loop Run (Loop after current run)",
+    "取消循环":
+    "Cancel Loop",
+    "停止循环":
+    "Stop Loop",
+    "任务 '%1' 将在本次运行完成后自动进入循环模式":
+    "Task '%1' will enter loop mode after current run finishes",
+    "已取消任务 '%1' 的循环模式，本次运行完成后停止":
+    "Loop mode cancelled for task '%1', will stop after current run",
+    "任务 '%1' 无法停止循环":
+    "Failed to stop loop for task '%1'",
     "单次运行":
     "Once",
     "暂停":

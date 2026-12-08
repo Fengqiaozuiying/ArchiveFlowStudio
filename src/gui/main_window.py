@@ -689,21 +689,42 @@ class MainWindow(QMainWindow):
         pass
 
     def _on_task_run_requested(self, task_id: str, mode: str):
-        """侧边栏 run 请求 — mode: 'once' | 'loop' | 'now'"""
+        """侧边栏 run 请求 — mode: 'once' | 'loop' | 'stop_loop' | 'now'"""
         task = self.task_controller.get_task(task_id)
         if not task:
             return
 
         colors = current_colors()
         if mode == "loop":
+            was_active = task.status.is_active() or task.status.is_queued()
             if self.task_controller.start_loop(task_id):
-                self.status_bar.set_status(
-                    self.tr("任务 '%1' 已开启循环模式", task.config.task_name),
-                    colors["status_countdown"])
+                if was_active:
+                    self.status_bar.set_status(
+                        self.tr("任务 '%1' 将在本次运行完成后自动进入循环模式",
+                                task.config.task_name),
+                        colors["status_countdown"])
+                else:
+                    self.status_bar.set_status(
+                        self.tr("任务 '%1' 已开启循环模式", task.config.task_name),
+                        colors["status_countdown"])
             else:
                 self.status_bar.set_status(
                     self.tr("任务 '%1' 无法启动循环", task.config.task_name),
                     colors["status_error"])
+            return
+
+        if mode == "stop_loop":
+            was_active = task.status.is_active() or task.status.is_queued()
+            if self.task_controller.stop_loop(task_id):
+                if was_active:
+                    self.status_bar.set_status(
+                        self.tr("已取消任务 '%1' 的循环模式，本次运行完成后停止",
+                                task.config.task_name),
+                        colors["status_idle"])
+                else:
+                    self.status_bar.set_status(
+                        self.tr("循环任务 '%1' 已停止", task.config.task_name),
+                        colors["status_idle"])
             return
 
         if mode == "now":
@@ -769,9 +790,6 @@ class MainWindow(QMainWindow):
         if not task.status.is_active():
             return
 
-        if task.loop_enabled:
-            self.task_controller.stop_loop(task_id)
-
         should_stop = show_question(self.tr("确认停止"),
                                     self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。",
                                             task.config.task_name),
@@ -780,6 +798,9 @@ class MainWindow(QMainWindow):
                                     no_text=self.tr("取消"))
         if not should_stop:
             return
+
+        if task.loop_enabled:
+            self.task_controller.stop_loop(task_id)
 
         if self.task_controller.stop_task(task_id):
             self.status_bar.set_status(self.tr("正在停止任务..."),

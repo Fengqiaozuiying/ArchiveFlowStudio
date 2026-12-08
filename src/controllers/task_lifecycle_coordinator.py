@@ -399,7 +399,7 @@ class TaskLifecycleCoordinator(QObject):
             self.run_finished.emit(task_id, status)
 
             if status == TaskStatus.COMPLETED and task.loop_enabled:
-                if old_status in (TaskStatus.STOPPING, TaskStatus.PAUSING):
+                if old_status == TaskStatus.STOPPING:
                     self.check_and_start_queued()
                     return
                 delay = self._resolve_schedule_time(task)
