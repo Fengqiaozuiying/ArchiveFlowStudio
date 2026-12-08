@@ -129,6 +129,8 @@ class TaskGroupItem(QWidget):
     move_up_requested = Signal(str)
     move_down_requested = Signal(str)
     sort_requested = Signal(str, str)
+    export_group_requested = Signal(str)
+    import_config_requested = Signal(str)
 
     def __init__(self,
                  group_id: str,
@@ -537,6 +539,19 @@ class TaskGroupItem(QWidget):
             act_delete.triggered.connect(
                 lambda: self.delete_requested.emit(self.group_id))
             menu.addAction(act_delete)
+
+        menu.addSeparator()
+
+        # 第四组：导入 / 导出
+        act_export_group = QAction(self.tr("导出分组"), menu)
+        act_export_group.triggered.connect(
+            lambda: self.export_group_requested.emit(self.group_id))
+        menu.addAction(act_export_group)
+
+        act_import_config = QAction(self.tr("导入配置..."), menu)
+        act_import_config.triggered.connect(
+            lambda: self.import_config_requested.emit(self.group_id))
+        menu.addAction(act_import_config)
 
         self.right_clicked.emit(self.group_id, global_pos)
         menu.exec(global_pos)

@@ -12,7 +12,7 @@
 
 from .enums import TaskStatus, TaskMode
 from .folder import FolderInfo, FolderStats
-from .task import TaskConfig, TaskInfo, CCTaskConfig
+from .task import TaskConfig, TaskInfo, CCTaskConfig, ImportResult
 from .settings import GlobalSettings, ThemeColor, ThemeMode, Language
 
 __all__ = [
@@ -26,5 +26,6 @@ __all__ = [
     "TaskConfig",
     "TaskInfo",
     "CCTaskConfig",
+    "ImportResult",
     "GlobalSettings",
 ]

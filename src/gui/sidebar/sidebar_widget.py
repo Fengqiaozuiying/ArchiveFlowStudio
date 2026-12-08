@@ -3,7 +3,7 @@ from typing import Optional, Dict, List
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
                                QLabel, QSizePolicy, QFrame, QPushButton,
-                               QMessageBox, QInputDialog,
+                               QMessageBox, QInputDialog, QFileDialog,
                                QGraphicsOpacityEffect)
 from PySide6.QtCore import Qt, Signal, QSize, QEvent, QPoint, QMimeData
 from PySide6.QtGui import QDrag, QDragEnterEvent, QDropEvent, QMovie
@@ -18,7 +18,9 @@ from .task_action_bar import TaskActionBar
 from ...core.core_Modules import ModuleRegistry
 from ..styles import apply_style
 from ..widgets.rounded_menu import RoundedMenu
-from ..dialogs.message_dialog import show_question
+from ..dialogs.message_dialog import (show_question, show_info, show_warning,
+                                      show_error, show_success)
+from ..dialogs.task_conflict_dialog import TaskConflictDialog
 from ...utils.theme_palette import current_colors
 
 
@@ -162,6 +164,20 @@ class SidebarWidget(QWidget):
         scroll.setWidget(self.content_widget)
         layout.addWidget(scroll)
 
+        # 侧边栏空白区域上下文菜单
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(
+            lambda pos: self._show_blank_context_menu(self.mapToGlobal(pos)))
+        scroll.setContextMenuPolicy(Qt.CustomContextMenu)
+        scroll.customContextMenuRequested.connect(
+            lambda pos: self._show_blank_context_menu(scroll.mapToGlobal(pos)))
+        scroll.viewport().setContextMenuPolicy(Qt.CustomContextMenu)
+        scroll.viewport().customContextMenuRequested.connect(
+            lambda pos: self._show_blank_context_menu(scroll.viewport().mapToGlobal(pos)))
+        self.content_widget.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.content_widget.customContextMenuRequested.connect(
+            lambda pos: self._show_blank_context_menu(self.content_widget.mapToGlobal(pos)))
+
         self._drag_hint_widget = None
 
     def resizeEvent(self, event):
@@ -249,6 +265,9 @@ class SidebarWidget(QWidget):
             gitem.move_up_requested.connect(self._move_group_up)
             gitem.move_down_requested.connect(self._move_group_down)
             gitem.sort_requested.connect(self._sort_group_tasks)
+            gitem.export_group_requested.connect(self._export_group_dialog)
+            gitem.import_config_requested.connect(
+                lambda _gid=gid: self._import_config_dialog(target_group_id=_gid))
             self.group_items[gid] = gitem
             self.content_layout.addWidget(gitem)
 
@@ -880,9 +899,10 @@ class SidebarWidget(QWidget):
 
         menu.addSeparator()
 
-        # 第三组：重命名 / 创建副本 / 删除任务
+        # 第三组：重命名 / 创建副本 / 导出任务 / 删除任务
         act_rename = menu.addAction(self.tr("重命名"))
         act_clone = menu.addAction(self.tr("创建副本"))
+        act_export = menu.addAction(self.tr("导出任务"))
         act_delete = menu.addAction(self.tr("删除任务"))
         act_delete.setEnabled(not is_active)
 
@@ -902,6 +922,7 @@ class SidebarWidget(QWidget):
             lambda: self._move_task_in_group(task_id, 1))
         act_rename.triggered.connect(lambda: self._rename_task_dialog(task_id))
         act_clone.triggered.connect(lambda: self._clone_task(task_id))
+        act_export.triggered.connect(lambda: self._export_task_dialog(task_id))
         act_delete.triggered.connect(lambda: self._delete_task_dialog(task_id))
 
         menu.exec(global_pos)
@@ -1003,6 +1024,124 @@ class SidebarWidget(QWidget):
             no_text=self.tr("取消"))
         if should_delete:
             self.task_controller.delete_group(group_id)
+
+    def _show_blank_context_menu(self, global_pos: QPoint):
+        menu = RoundedMenu(parent=self)
+        act_new_task = menu.addAction(self.tr("新建任务"))
+        act_new_group = menu.addAction(self.tr("新建分组"))
+        menu.addSeparator()
+        act_import = menu.addAction(self.tr("导入配置..."))
+
+        act_new_task.triggered.connect(lambda: self._add_task_to_group(DEFAULT_GROUP_ID))
+        act_new_group.triggered.connect(self._new_group_dialog)
+        act_import.triggered.connect(lambda: self._import_config_dialog(target_group_id=None))
+
+        menu.exec(global_pos)
+
+    def _export_task_dialog(self, task_id: str):
+        task = self.task_controller.get_task(task_id)
+        if not task:
+            return
+        safe_name = "".join(
+            c for c in task.config.task_name
+            if c not in r'\/:*?"<>|').strip() or "task"
+        default_file = f"{safe_name}.json"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            self.tr("导出任务配置"),
+            default_file,
+            self.tr("JSON 配置文件 (*.json);;所有文件 (*.*)"),
+        )
+        if not file_path:
+            return
+        if self.task_controller.export_task(task_id, file_path):
+            show_success(
+                self.tr("导出成功"),
+                self.tr("任务配置已成功导出至：\n%1").replace("%1", file_path),
+                parent=self,
+            )
+        else:
+            show_error(
+                self.tr("导出失败"),
+                self.tr("无法导出任务配置至指定路径。"),
+                parent=self,
+            )
+
+    def _export_group_dialog(self, group_id: str):
+        group = self.task_controller.get_group(group_id)
+        if not group:
+            return
+        safe_name = "".join(
+            c for c in group.name if c not in r'\/:*?"<>|').strip() or "group"
+        default_file = f"{safe_name}.json"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            self.tr("导出分组配置"),
+            default_file,
+            self.tr("JSON 配置文件 (*.json);;所有文件 (*.*)"),
+        )
+        if not file_path:
+            return
+        if self.task_controller.export_group(group_id, file_path):
+            show_success(
+                self.tr("导出成功"),
+                self.tr("分组配置及组内任务已成功导出至：\n%1").replace("%1", file_path),
+                parent=self,
+            )
+        else:
+            show_error(
+                self.tr("导出失败"),
+                self.tr("无法导出分组配置至指定路径。"),
+                parent=self,
+            )
+
+    def _import_config_dialog(self, target_group_id: Optional[str] = None):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            self.tr("导入任务配置"),
+            "",
+            self.tr("JSON 配置文件 (*.json);;所有文件 (*.*)"),
+        )
+        if not file_path:
+            return
+
+        conflicts = self.task_controller.preview_import_conflicts(file_path)
+        conflict_policy = "rename"
+        if conflicts:
+            chosen = TaskConflictDialog.prompt_conflict(conflicts, parent=self)
+            if chosen is None:
+                return
+            conflict_policy = chosen
+
+        result = self.task_controller.import_tasks_from_file(
+            file_path,
+            conflict_policy=conflict_policy,
+            target_group_id=target_group_id,
+        )
+
+        if not result.success and not result.imported_task_ids and not result.skipped_tasks:
+            err_msg = "\n".join(result.errors) if result.errors else self.tr("未能导入任何任务配置。")
+            show_error(self.tr("导入失败"), err_msg, parent=self)
+            return
+
+        lines = [self.tr("成功导入 %1 个任务。").replace("%1", str(len(result.imported_task_ids)))]
+        if result.renamed_tasks:
+            details = ", ".join(f"{k} → {v}" for k, v in result.renamed_tasks.items())
+            lines.append(self.tr("已重命名冲突任务：%1").replace("%1", details))
+        if result.overwritten_tasks:
+            lines.append(self.tr("已覆盖同名任务：%1").replace("%1", ", ".join(result.overwritten_tasks)))
+        if result.skipped_tasks:
+            lines.append(self.tr("已跳过同名任务：%1").replace("%1", ", ".join(result.skipped_tasks)))
+        if result.errors:
+            lines.append(self.tr("部分错误：\n%1").replace("%1", "\n".join(f"• {e}" for e in result.errors)))
+
+        if result.invalid_path_warnings:
+            lines.append("\n" + self.tr("⚠️ 路径警告（源目录在当前主机不存在，请稍后检查配置）：\n%1").replace(
+                "%1", "\n".join(f"• {w}" for w in result.invalid_path_warnings)
+            ))
+            show_warning(self.tr("导入完成（包含警告）"), "\n".join(lines), parent=self)
+        else:
+            show_success(self.tr("导入成功"), "\n".join(lines), parent=self)
 
     def _start_group_loop(self, group_id: str):
         for tid in self.task_controller.get_task_order_in_group(group_id):

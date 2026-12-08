@@ -17,11 +17,11 @@
 import logging
 import threading
 from pathlib import Path
-from typing import Dict, Optional, List
+from typing import Any, Dict, Optional, List
 
 from PySide6.QtCore import QObject, Signal
 
-from ..models.task import TaskInfo, TaskConfig
+from ..models.task import TaskInfo, TaskConfig, ImportResult
 from ..models.enums import ModuleExecStatus, TaskStatus
 from ..models.settings import GlobalSettings
 from ..models.group import TaskGroup
@@ -149,6 +149,8 @@ class TaskController(QObject):
         self._maintenance.task_removed.connect(self.task_removed.emit)
         self._maintenance.task_status_changed.connect(
             self.task_status_changed.emit)
+        self._maintenance.task_settings_updated.connect(
+            self.task_settings_updated.emit)
         self._load_groups()
         self._maintenance.load_saved_tasks()
         self.startup_task_config_upgrade_events = (
@@ -584,6 +586,39 @@ class TaskController(QObject):
 
     def clone_task(self, task_id: str) -> Optional[str]:
         return self._maintenance.clone_task(task_id)
+
+    # ==================================================================
+    # 导入 / 导出
+    # ==================================================================
+
+    def export_task(self, task_id: str, file_path: str | Path) -> bool:
+        return self._maintenance.export_task(task_id, file_path)
+
+    def export_group(self, group_id: str, file_path: str | Path) -> bool:
+        return self._maintenance.export_group(group_id, file_path)
+
+    def import_tasks_from_file(
+        self,
+        file_path: str | Path,
+        conflict_policy: str = "rename",
+        target_group_id: Optional[str] = None,
+    ) -> ImportResult:
+        return self._maintenance.import_tasks_from_file(
+            file_path, conflict_policy, target_group_id
+        )
+
+    def import_tasks_from_dict(
+        self,
+        data: Any,
+        conflict_policy: str = "rename",
+        target_group_id: Optional[str] = None,
+    ) -> ImportResult:
+        return self._maintenance.import_tasks_from_dict(
+            data, conflict_policy, target_group_id
+        )
+
+    def preview_import_conflicts(self, file_path: str | Path) -> List[str]:
+        return self._maintenance.preview_import_conflicts(file_path)
 
     def cleanup(self):
         if self._is_cleaning:

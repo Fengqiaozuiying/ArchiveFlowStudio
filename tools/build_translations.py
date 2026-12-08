@@ -57,6 +57,74 @@ LRELEASE = str(BASE / ".venv" / "Lib" / "site-packages" / "PySide6" /
                "lrelease.exe")
 
 EN_TRANSLATIONS = {
+    "导出任务":
+    "Export Task",
+    "导出分组":
+    "Export Group",
+    "新建分组":
+    "New Group",
+    "导入配置...":
+    "Import Config...",
+    "导出任务配置":
+    "Export Task Configuration",
+    "导出分组配置":
+    "Export Group Configuration",
+    "导入任务配置":
+    "Import Task Configuration",
+    "JSON 配置文件 (*.json);;所有文件 (*.*)":
+    "JSON Config Files (*.json);;All Files (*.*)",
+    "导出成功":
+    "Export Successful",
+    "导出失败":
+    "Export Failed",
+    "导入成功":
+    "Import Successful",
+    "导入失败":
+    "Import Failed",
+    "导入完成（包含警告）":
+    "Import Completed (with warnings)",
+    "任务配置已成功导出至：\n%1":
+    "Task configuration successfully exported to:\n%1",
+    "无法导出任务配置至指定路径。":
+    "Failed to export task configuration to the specified path.",
+    "分组配置及组内任务已成功导出至：\n%1":
+    "Group configuration and tasks successfully exported to:\n%1",
+    "无法导出分组配置至指定路径。":
+    "Failed to export group configuration to the specified path.",
+    "未能导入任何任务配置。":
+    "No task configurations were imported.",
+    "成功导入 %1 个任务。":
+    "Successfully imported %1 tasks.",
+    "已重命名冲突任务：%1":
+    "Renamed conflicting tasks: %1",
+    "已覆盖同名任务：%1":
+    "Overwritten existing tasks: %1",
+    "已跳过同名任务：%1":
+    "Skipped duplicate tasks: %1",
+    "部分错误：\n%1":
+    "Partial errors:\n%1",
+    "⚠️ 路径警告（源目录在当前主机不存在，请稍后检查配置）：\n%1":
+    "⚠️ Path warning (source directory does not exist on current host, please check configuration later):\n%1",
+    "任务导入冲突":
+    "Task Import Conflict",
+    "检测到同名任务冲突":
+    "Conflicting Task Names Detected",
+    "导入的配置文件中存在与现有任务同名的配置。请选择冲突解决策略：":
+    "The imported configuration contains tasks with the same names as existing tasks. Please choose a conflict resolution policy:",
+    "冲突任务列表 (%1 项)：":
+    "Conflicting Tasks (%1 items):",
+    "跳过同名":
+    "Skip Duplicates",
+    "忽略同名任务，仅导入其他不重名的任务":
+    "Ignore duplicate tasks and only import non-conflicting tasks",
+    "覆盖现有":
+    "Overwrite Existing",
+    "使用导入的配置覆盖同名任务（空闲任务生效，运行中任务将阻止覆盖）":
+    "Overwrite existing tasks with imported configurations (applies to idle tasks only; running tasks will block overwrite)",
+    "重命名创建副本":
+    "Rename and Create Copy",
+    "自动为导入任务重命名（如：任务名 (1)），保留现有任务":
+    "Automatically rename imported tasks (e.g., Task Name (1)), keeping existing tasks intact",
     "扫描数量上限:":
     "Scan count limit:",
     "扫描黑名单:":

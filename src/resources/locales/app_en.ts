@@ -1722,184 +1722,307 @@ Theme will apply on next startup</translation>
 <context>
     <name>SidebarWidget</name>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="331" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1202" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="350" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1341" />
         <source>总览</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="401" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1221" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="420" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1360" />
         <source>帮助</source>
         <translation>Help</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="349" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1209" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="368" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1348" />
         <source>主题</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="354" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1211" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="373" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1350" />
         <source>语言</source>
         <translation>Language</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="357" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1212" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="376" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1351" />
         <source>定时</source>
         <translation>Schedule</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="846" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="865" />
         <source>立即运行</source>
         <translation>Run Now</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="857" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="876" />
         <source>立即停止</source>
         <translation>Stop Now</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="863" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="882" />
         <source>上移一行</source>
         <translation>Move Up</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="866" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="885" />
         <source>下移一行</source>
         <translation>Move Down</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="884" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="903" />
         <source>重命名</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="886" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="906" />
         <source>删除任务</source>
         <translation>Delete Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1227" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1031" />
+        <source>新建分组</source>
+        <translation>New Group</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1033" />
+        <source>导入配置...</source>
+        <translation>Import Config...</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1051" />
+        <source>导出任务配置</source>
+        <translation>Export Task Configuration</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1053" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1081" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1103" />
+        <source>JSON 配置文件 (*.json);;所有文件 (*.*)</source>
+        <translation>JSON Config Files (*.json);;All Files (*.*)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1059" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1087" />
+        <source>导出成功</source>
+        <translation>Export Successful</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1060" />
+        <source>任务配置已成功导出至：
+%1</source>
+        <translation>Task configuration successfully exported to:
+%1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1065" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1093" />
+        <source>导出失败</source>
+        <translation>Export Failed</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1066" />
+        <source>无法导出任务配置至指定路径。</source>
+        <translation>Failed to export task configuration to the specified path.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1079" />
+        <source>导出分组配置</source>
+        <translation>Export Group Configuration</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1088" />
+        <source>分组配置及组内任务已成功导出至：
+%1</source>
+        <translation>Group configuration and tasks successfully exported to:
+%1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1094" />
+        <source>无法导出分组配置至指定路径。</source>
+        <translation>Failed to export group configuration to the specified path.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1101" />
+        <source>导入任务配置</source>
+        <translation>Import Task Configuration</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1123" />
+        <source>未能导入任何任务配置。</source>
+        <translation>No task configurations were imported.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1124" />
+        <source>导入失败</source>
+        <translation>Import Failed</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1127" />
+        <source>成功导入 %1 个任务。</source>
+        <translation>Successfully imported %1 tasks.</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1130" />
+        <source>已重命名冲突任务：%1</source>
+        <translation>Renamed conflicting tasks: %1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1132" />
+        <source>已覆盖同名任务：%1</source>
+        <translation>Overwritten existing tasks: %1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1134" />
+        <source>已跳过同名任务：%1</source>
+        <translation>Skipped duplicate tasks: %1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1136" />
+        <source>部分错误：
+%1</source>
+        <translation>Partial errors:
+%1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1139" />
+        <source>⚠️ 路径警告（源目录在当前主机不存在，请稍后检查配置）：
+%1</source>
+        <translation>⚠️ Path warning (source directory does not exist on current host, please check configuration later):
+%1</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1142" />
+        <source>导入完成（包含警告）</source>
+        <translation>Import Completed (with warnings)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1144" />
+        <source>导入成功</source>
+        <translation>Import Successful</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1366" />
         <source>模块总览</source>
         <translation>Module Overview</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="622" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="874" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="641" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="893" />
         <source>默认组</source>
         <translation>Default Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="334" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1203" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="353" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1342" />
         <source>统计</source>
         <translation>Statistics</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="351" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1210" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="370" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1349" />
         <source>启动页</source>
         <translation>Startup Page</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="359" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1213" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="378" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1352" />
         <source>任务管理</source>
         <translation>Task Management</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="362" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1214" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="381" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1353" />
         <source>高级设置</source>
         <translation>Advanced</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="377" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="396" />
         <source>已加载模块</source>
         <translation>Loaded Modules</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="380" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1228" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="399" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1367" />
         <source>编辑模块</source>
         <translation>Edit Modules</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="383" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1229" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="402" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1368" />
         <source>默认设置</source>
         <translation>Default Settings</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="399" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1220" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="418" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1359" />
         <source>关于</source>
         <translation>About</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="678" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="680" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="697" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="699" />
         <source>新建任务%1</source>
         <translation>New Task %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="690" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="709" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1030" />
         <source>新建任务</source>
         <translation>New Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="698" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="717" />
         <source>任务名称已存在</source>
         <translation>Task name already exists</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="700" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="719" />
         <source>新建名称重复：%1</source>
         <translation>Duplicate name: %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="736" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="962" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="755" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="983" />
         <source>无法删除</source>
         <translation>Cannot Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="737" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="963" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="756" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="984" />
         <source>任务 '%1' 正在运行，请先停止任务后再删除。</source>
         <translation>Task '%1' is running. Stop it first before deleting.</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="741" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="966" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="760" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="987" />
         <source>确认删除</source>
         <translation>Confirm Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="742" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="967" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="761" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="988" />
         <source>确定要删除任务 '%1' 吗？</source>
         <translation>Are you sure you want to delete task '%1'?</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="744" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="969" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="763" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="990" />
         <source>删除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="745" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="794" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="970" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1003" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="764" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="813" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="991" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1024" />
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="787" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="806" />
         <source>以下任务正在运行，确定要强制停止吗？
 
 %1</source>
@@ -1908,89 +2031,94 @@ Theme will apply on next startup</translation>
 %1</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="790" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="809" />
         <source>确认停止</source>
         <translation>Confirm Stop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="793" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="812" />
         <source>强制停止</source>
         <translation>Force stop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="851" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="870" />
         <source>取消循环</source>
         <translation>Cancel Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="851" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="870" />
         <source>停止循环</source>
         <translation>Stop Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="853" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="872" />
         <source>开始循环</source>
         <translation>Start Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="869" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="888" />
         <source>移动到组</source>
         <translation>Move to Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="885" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="904" />
         <source>创建副本</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="921" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="905" />
+        <source>导出任务</source>
+        <translation>Export Task</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="942" />
         <source>重命名任务</source>
         <translation>Rename Task</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="922" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="943" />
         <source>任务名称:</source>
         <translation>Task name:</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="934" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="955" />
         <source>重命名失败</source>
         <translation>Rename failed</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="935" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="956" />
         <source>任务名称 '%1' 已存在</source>
         <translation>Task name '%1' already exists</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="979" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1000" />
         <source>重命名组</source>
         <translation>Rename Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="980" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="988" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1001" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1009" />
         <source>组名:</source>
         <translation>Group name:</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="987" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1008" />
         <source>新建组</source>
         <translation>New Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="989" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1010" />
         <source>新组</source>
         <translation>New Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="999" />
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1002" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1020" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1023" />
         <source>删除组</source>
         <translation>Delete Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/sidebar_widget.py" line="1000" />
+        <location filename="../../gui/sidebar/sidebar_widget.py" line="1021" />
         <source>确定要删除组 '%1' 吗？组内任务将移至默认组。</source>
         <translation>Delete group '%1'? Tasks inside will be moved to the default group.</translation>
     </message>
@@ -2443,69 +2571,127 @@ All running tasks will be stopped.</translation>
 <context>
     <name>TaskActionBar</name>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="203" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="358" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="204" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="359" />
         <source>新建</source>
         <translation>New</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="208" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="359" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="209" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="360" />
         <source>创建副本</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="214" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="360" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="215" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="361" />
         <source>删除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="246" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="352" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="247" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="353" />
         <source>组批量运行</source>
         <translation>Run Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="300" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="301" />
         <source>取消循环 (本轮后停止)</source>
         <translation>Cancel Loop (Stop after current run)</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="302" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="303" />
         <source>循环运行 (本轮后循环)</source>
         <translation>Loop Run (Loop after current run)</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="305" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="306" />
         <source>取消循环</source>
         <translation>Cancel Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="182" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="350" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="183" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="351" />
         <source>单次运行</source>
         <translation>Once</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="188" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="263" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="307" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="356" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="189" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="264" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="308" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="357" />
         <source>循环运行</source>
         <translation>Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_action_bar.py" line="196" />
-        <location filename="../../gui/sidebar/task_action_bar.py" line="357" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="197" />
+        <location filename="../../gui/sidebar/task_action_bar.py" line="358" />
         <source>停止</source>
         <translation>Stop</translation>
     </message>
 </context>
 <context>
+    <name>TaskConflictDialog</name>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="33" />
+        <source>任务导入冲突</source>
+        <translation>Task Import Conflict</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="61" />
+        <source>检测到同名任务冲突</source>
+        <translation>Conflicting Task Names Detected</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="75" />
+        <source>导入的配置文件中存在与现有任务同名的配置。请选择冲突解决策略：</source>
+        <translation>The imported configuration contains tasks with the same names as existing tasks. Please choose a conflict resolution policy:</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="86" />
+        <source>冲突任务列表 (%1 项)：</source>
+        <translation>Conflicting Tasks (%1 items):</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="122" />
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="128" />
+        <source>跳过同名</source>
+        <translation>Skip Duplicates</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="129" />
+        <source>忽略同名任务，仅导入其他不重名的任务</source>
+        <translation>Ignore duplicate tasks and only import non-conflicting tasks</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="133" />
+        <source>覆盖现有</source>
+        <translation>Overwrite Existing</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="135" />
+        <source>使用导入的配置覆盖同名任务（空闲任务生效，运行中任务将阻止覆盖）</source>
+        <translation>Overwrite existing tasks with imported configurations (applies to idle tasks only; running tasks will block overwrite)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="140" />
+        <source>重命名创建副本</source>
+        <translation>Rename and Create Copy</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dialogs/task_conflict_dialog.py" line="142" />
+        <source>自动为导入任务重命名（如：任务名 (1)），保留现有任务</source>
+        <translation>Automatically rename imported tasks (e.g., Task Name (1)), keeping existing tasks intact</translation>
+    </message>
+</context>
+<context>
     <name>TaskController</name>
     <message>
-        <location filename="../../controllers/task_controller.py" line="390" />
+        <location filename="../../controllers/task_controller.py" line="392" />
         <source>本批次：文件夹 %1 个；模块完成 %2，失败 %3，跳过 %4，中止 %5，待执行 %6。</source>
         <translation>This batch: %1 folders; modules completed %2, failed %3, skipped %4, aborted %5, waiting %6.</translation>
     </message>
@@ -2642,64 +2828,74 @@ All running tasks will be stopped.</translation>
 <context>
     <name>TaskGroupItem</name>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="520" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="522" />
         <source>重命名组</source>
         <translation>Rename Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="490" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="492" />
         <source>上移一组</source>
         <translation>Move Group Up</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="477" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="479" />
         <source>开始循环组</source>
         <translation>Start Group Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="482" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="484" />
         <source>停止循环组</source>
         <translation>Stop Group Loop</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="496" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="498" />
         <source>下移一组</source>
         <translation>Move Group Down</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="502" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="504" />
         <source>组内排序</source>
         <translation>Sort Within Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="506" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="508" />
         <source>按任务名</source>
         <translation>By Task Name</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="507" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="509" />
         <source>按创建时间</source>
         <translation>By Creation Time</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="508" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="510" />
         <source>按状态</source>
         <translation>By Status</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="525" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="527" />
         <source>组内创建任务</source>
         <translation>New Task in Group</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="530" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="532" />
         <source>在下方创建新组</source>
         <translation>Create New Group Below</translation>
     </message>
     <message>
-        <location filename="../../gui/sidebar/task_group_item.py" line="536" />
+        <location filename="../../gui/sidebar/task_group_item.py" line="538" />
         <source>删除组</source>
         <translation>Delete Group</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/task_group_item.py" line="546" />
+        <source>导出分组</source>
+        <translation>Export Group</translation>
+    </message>
+    <message>
+        <location filename="../../gui/sidebar/task_group_item.py" line="551" />
+        <source>导入配置...</source>
+        <translation>Import Config...</translation>
     </message>
 </context>
 <context>

@@ -393,3 +393,17 @@ class TaskFilter:
         if self.date_to and task.created_at > self.date_to:
             return False
         return True
+
+
+@dataclass
+class ImportResult:
+    """任务与分组导入结果"""
+    success: bool = True
+    imported_task_ids: List[str] = field(default_factory=list)
+    imported_group_ids: List[str] = field(default_factory=list)
+    renamed_tasks: Dict[str, str] = field(default_factory=dict)
+    overwritten_tasks: List[str] = field(default_factory=list)
+    skipped_tasks: List[str] = field(default_factory=list)
+    invalid_path_warnings: List[str] = field(default_factory=list)
+    errors: List[str] = field(default_factory=list)
+

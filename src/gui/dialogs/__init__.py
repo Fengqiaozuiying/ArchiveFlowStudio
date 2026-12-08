@@ -4,5 +4,6 @@
 """
 
 from .message_dialog import MessageDialog
+from .task_conflict_dialog import TaskConflictDialog
 
-__all__ = ["MessageDialog"]
+__all__ = ["MessageDialog", "TaskConflictDialog"]
