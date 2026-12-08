@@ -370,17 +370,21 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, watched, event):
         """新建任务未保存时拦截任务设置页外部点击"""
-        if (self._pending_task_settings_id
-                and event.type() == QEvent.MouseButtonPress):
-            view = self.content.task_views.get(self._pending_task_settings_id)
-            settings_tab = view.settings_tab if view else None
-            if settings_tab:
-                global_pos = event.globalPosition().toPoint()
-                settings_pos = settings_tab.mapFromGlobal(global_pos)
-                if not settings_tab.rect().contains(settings_pos):
-                    self._reject_locked_click()
-                    return True
-
+        try:
+            if not hasattr(self, "_pending_task_settings_id"):
+                return False
+            if (self._pending_task_settings_id
+                    and event.type() == QEvent.MouseButtonPress):
+                view = self.content.task_views.get(self._pending_task_settings_id)
+                settings_tab = view.settings_tab if view else None
+                if settings_tab:
+                    global_pos = event.globalPosition().toPoint()
+                    settings_pos = settings_tab.mapFromGlobal(global_pos)
+                    if not settings_tab.rect().contains(settings_pos):
+                        self._reject_locked_click()
+                        return True
+        except (RuntimeError, SystemError):
+            pass
         return False
 
     def _toggle_sidebar(self):
