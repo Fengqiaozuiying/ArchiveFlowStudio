@@ -5,18 +5,20 @@ import time
 import queue
 import threading
 import binascii
+import hashlib
 from pathlib import Path
 import re
 import json
 import shutil
 import subprocess
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 from threading import Event
 
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
 from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
+from ...utils.module_translator import module_translation as m_tr
 from ...utils.path_utils import get_resources_dir
 from ...utils.subprocess_utils import hidden_process_kwargs
 
@@ -29,8 +31,16 @@ MODULE_TRANSLATIONS = {
     "TarExist": "重命名目标文件夹:'%s' 存在,\n 请重命名或将其删除后点击确认",
     "ContinueDel": "已完成压缩，开始删除",
     "Stop": "压缩任务停止",
-    "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)"
+    "Zip_TimeCheck": "文件 %s 未到压缩时间 (还需 %.1f 分钟)",
+    "Verify_Start": "正在验证压缩包完整性...",
+    "Verify_Pass": "压缩包完整性校验通过",
+    "Verify_Fail": "压缩包损坏，已拦截删除源文件操作并报警",
+    "Verify_Interrupted": "压缩包校验任务被中断",
+    "Verify_Digest": "压缩包校验摘要 (SHA-256): %s",
 }
+
+m_tr.register_module_translations("File_Archiver", MODULE_TRANSLATIONS)
+m_tr.register_module_translations("file_archiver", MODULE_TRANSLATIONS)
 
 _7Z_STANDARD_CODES = {
     0: "成功 (No error)",
@@ -41,11 +51,53 @@ _7Z_STANDARD_CODES = {
     255: "用户手动中止",
 }
 
+_INTERNAL_CODES = {
+    -70: "合并文件夹失败",
+    -71: "重命名文件夹失败",
+    -72: "创建文件列表失败",
+    -73: "未找到 7-Zip 可执行文件",
+    -85: "压缩包完整性校验失败 (Archive verification failed)",
+    -88: "目标路径冲突",
+    -90: "删除源文件失败",
+    -99: "任务被用户中断",
+    -100: "未知意外异常",
+}
+
+
+def _is_truthy(val: Any, default: bool = True) -> bool:
+    """安全解析布尔配置值。"""
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return val != 0
+    if isinstance(val, str):
+        v = val.strip().lower()
+        if v in ("true", "1", "yes", "on"):
+            return True
+        if v in ("false", "0", "no", "off"):
+            return False
+    return default
+
+
+def _tr(ctx: Optional[ModuleContext], key: str, fallback: str) -> str:
+    """安全翻译辅助。若 ctx.mtr(key) 未注册而返回 key 本身，回退到 MODULE_TRANSLATIONS 或 fallback。"""
+    if ctx is not None:
+        try:
+            val = ctx.mtr(key)
+            if val and val != key and not val.endswith(f".{key}"):
+                return val
+        except Exception:
+            pass
+    return MODULE_TRANSLATIONS.get(key, fallback)
+
 
 def _explain_exit_code(code: int) -> str:
     """把 7-Zip 返回码翻译成人类可读的描述。
 
     标准码 (0/1/2/7/8/255) 直接查表。
+    内部错误码 (-70 ~ -100) 查内部表。
     非标准负数/巨大正数通常是 Windows SEH 异常码 (STATUS_*),
     转换成 0xHEX 格式方便查 Windows 文档。
     """
@@ -53,6 +105,8 @@ def _explain_exit_code(code: int) -> str:
         return "未知 (None)"
     if code in _7Z_STANDARD_CODES:
         return f"{_7Z_STANDARD_CODES[code]} ({code})"
+    if code in _INTERNAL_CODES:
+        return f"{_INTERNAL_CODES[code]} ({code})"
 
     # Windows 异常码通常是 0xC0000xxx, 作为 signed int 显示为巨大正数或负数
     hex_code = f"0x{code & 0xFFFFFFFF:08X}"
@@ -223,6 +277,16 @@ def paraCheck(module_def: ModuleDefinition, values: dict) -> list:
                     ", ".join(conflicts),
                 ))
 
+    verify_archive = values.get("verify_archive")
+    if verify_archive is not None and verify_archive != "":
+        if not isinstance(verify_archive, bool) and str(
+                verify_archive).lower() not in ("true", "false", "0", "1"):
+            errors.append(
+                ValidationError(
+                    key="verify_archive",
+                    message="压缩完整性校验选项必须是布尔值",
+                ))
+
     return errors
 
 
@@ -297,6 +361,11 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         if result == -88:
             ctx.log(ctx.mtr('ArchiveManager.LogA_ConflictErr'),
                     level='warning')
+        elif result == -85:
+            ctx.log(
+                _tr(ctx, 'Verify_Fail', "压缩包损坏，已拦截删除源文件操作并报警"),
+                level='critical')
+            manager._flush_locker("⚠︎校验失败")
         else:
             ctx.log(f"[AR]  [Error]  {Archiver.new_path_name_type}",
                     level='error')
@@ -304,12 +373,13 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             ctx.log(f"错误码解读: {_explain_exit_code(result)}", level='error')
             manager._flush_locker(f"⚠︎{result}")
         ctx.log(ctx.mtr('Stop'), level='error')
+        err_msg = _tr(ctx, 'Verify_Fail', "压缩包损坏，已拦截删除源文件操作并报警") if result == -85 else f"压缩错误: {result}"
         folder.set_module_status(MODULE.name,
                                  success=False,
                                  completion=0.0,
                                  all_done=False,
                                  all_processed=True,
-                                 error_message=f"压缩错误: {result}")
+                                 error_message=err_msg)
     return
 
 
@@ -376,6 +446,14 @@ MODULE = ModuleDefinition(
             "",
             description=
             "可选。直接传递给 7-Zip 的额外命令行参数。多个参数用空格分隔, 如: -m0=LZMA2 -mfb=128。高级用户使用, 留空则忽略。\n参考文档: https://documentation.help/7-Zip-18.0/add1.html"
+        ),
+        SettingDefinition(
+            "verify_archive",
+            "压缩完整性校验",
+            "boolean",
+            True,
+            description=
+            "压缩完成后执行 7z 测试命令 (7z t) 检验压缩包完整性。校验通过才允许删除源文件，若损坏则拦截删除并报警。",
         ),
         SettingDefinition("sep_engine", "引擎配置", "separator", None),
         SettingDefinition(
@@ -449,6 +527,10 @@ def _build_zip_opts(settings: dict) -> List[str]:
         extra_parts = extra.split()
         opts.extend(extra_parts)
 
+    password = str(settings.get("password", "") or "").strip()
+    if password:
+        opts.append(f"-p{password}")
+
     return opts
 
 
@@ -463,7 +545,9 @@ class FileArchiver:
                  settings: dict | None = None,
                  delete: bool = True,
                  control=None,
-                 progress_reporter: Optional[Callable[[float], None]] = None):
+                 progress_reporter: Optional[Callable[[float], None]] = None,
+                 verify_archive: Optional[bool] = None,
+                 stop_event: Optional[Any] = None):
         self.settings = settings or {}
         self.zip_opts = zip_opts
         sep = str(self.settings.get("name_separator", "_") or "_")
@@ -475,18 +559,217 @@ class FileArchiver:
         self._workpath_name = f"{basename}_{crc}"
         self.target_path = target_path
         self.ctx = ctx
-        self.delete = delete
+
+        if "delete_source" in self.settings:
+            self.delete = _is_truthy(self.settings["delete_source"])
+        elif "delete" in self.settings:
+            self.delete = _is_truthy(self.settings["delete"])
+        else:
+            self.delete = delete
+
+        if verify_archive is not None:
+            self.verify_archive = bool(verify_archive)
+        else:
+            self.verify_archive = _is_truthy(
+                self.settings.get("verify_archive", True))
+
         self.interrupted = False
         self.control = control
+        self.stop_event = stop_event
         self._progress_reporter = progress_reporter
         self.name_created = False
         self.new_path_name = ""
         self.new_path_name_type = ""
+        self.archive_sha256: Optional[str] = None
         self.executable_path = self._find_7zip()
 
     # ------------------------------------------------------------------
-    # 工具方法
+    # 工具方法与完整性校验
     # ------------------------------------------------------------------
+    def _is_stop_requested(self) -> bool:
+        """检查是否收到外部中断/停止信号。"""
+        if self.interrupted:
+            return True
+        if self.stop_event is not None:
+            se = self.stop_event
+            if callable(se):
+                if se():
+                    return True
+            elif hasattr(se, "is_set"):
+                if se.is_set():
+                    return True
+            elif bool(se):
+                return True
+        if self.control is not None:
+            stop_req = getattr(self.control, "stop_requested", None)
+            if callable(stop_req):
+                return bool(stop_req())
+            elif isinstance(stop_req, bool):
+                return stop_req
+            elif hasattr(self.control, "is_set"):
+                return bool(self.control.is_set())
+        return False
+
+    def _extract_password_opt(self) -> Optional[str]:
+        """提取密码参数（若有）。优先从 settings 中获取，其次从 zip_opts 提取。"""
+        pwd = self.settings.get("password")
+        if pwd:
+            return f"-p{pwd}"
+        for opt in self.zip_opts:
+            if opt.startswith("-p") or opt.startswith("-P"):
+                return opt
+        return None
+
+    def calculate_sha256(self,
+                         file_path: str,
+                         chunk_size: int = 1024 * 1024) -> Optional[str]:
+        """计算指定归档文件的 SHA-256 校验和，便于审计。支持中途响应中断。"""
+        if not file_path or not os.path.isfile(file_path):
+            return None
+        sha256 = hashlib.sha256()
+        try:
+            with open(file_path, "rb") as f:
+                while True:
+                    if self._is_stop_requested():
+                        return None
+                    chunk = f.read(chunk_size)
+                    if not chunk:
+                        break
+                    sha256.update(chunk)
+            return sha256.hexdigest()
+        except Exception as e:
+            self.ctx.log(f"计算 SHA-256 失败: {e}", level='warning')
+            return None
+
+    def verify_archive_integrity(self, archive_path: str) -> Tuple[bool, str]:
+        """执行 7z t 完整性测试命令校验压缩包。
+
+        返回 (is_valid, message)。
+        若被中断返回 (False, "interrupted")。
+        若校验失败返回 (False, error_details)。
+        若校验通过返回 (True, "Everything is Ok")。
+        """
+        if not self.executable_path or not os.path.isfile(self.executable_path):
+            return False, f"未找到可用的 7-Zip 可执行文件: {self.executable_path!r}"
+        if not os.path.isfile(archive_path):
+            return False, f"压缩包文件不存在: {archive_path}"
+
+        cmd = [self.executable_path, "t", "-bso1", "-bse1"]
+        pwd_opt = self._extract_password_opt()
+        if pwd_opt:
+            cmd.append(pwd_opt)
+        cmd.append(archive_path)
+
+        display_cmd = " ".join(
+            re.sub(r'^-p.+', '-p******', arg) for arg in cmd)
+        self.ctx.log(f"执行完整性校验: {display_cmd}", level='debug')
+
+        output_lines: List[str] = []
+        try:
+            with subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                    **hidden_process_kwargs(),
+            ) as proc:
+                q: "queue.Queue[Optional[str]]" = queue.Queue()
+
+                def _reader():
+                    try:
+                        if proc.stdout is not None:
+                            for ln in proc.stdout:
+                                q.put(ln)
+                    except Exception:
+                        pass
+                    finally:
+                        q.put(None)
+
+                reader_thread = threading.Thread(target=_reader, daemon=True)
+                reader_thread.start()
+
+                while True:
+                    try:
+                        line = q.get(timeout=0.2)
+                    except queue.Empty:
+                        if self._is_stop_requested():
+                            self.interrupted = True
+                            self.ctx.log(
+                                _tr(self.ctx, "Verify_Interrupted",
+                                    "压缩包校验任务被中断"),
+                                level='warning')
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+                                proc.wait()
+                            return False, "interrupted"
+                        continue
+
+                    if self._is_stop_requested():
+                        self.interrupted = True
+                        self.ctx.log(
+                            _tr(self.ctx, "Verify_Interrupted",
+                                "压缩包校验任务被中断"),
+                            level='warning')
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            proc.kill()
+                            proc.wait()
+                        return False, "interrupted"
+
+                    if line is None:
+                        break
+
+                    stripped = line.strip()
+                    if stripped:
+                        output_lines.append(stripped)
+
+                proc.wait()
+                ret = proc.returncode
+
+        except Exception as e:
+            self.ctx.log(f"执行完整性校验子进程异常: {e}", level='error')
+            return False, str(e)
+
+        if ret != 0:
+            err_detail = "\n".join(output_lines[-10:]) if output_lines else f"退出码 {ret}"
+            return False, f"7-Zip 测试退出码非 0 ({ret})\n{err_detail}"
+
+        # 检查输出中是否有错误关键词
+        error_keywords = [
+            "crc error",
+            "crc failed",
+            "data error",
+            "headers error",
+            "can't open as archive",
+            "cannot open",
+            "is not archive",
+            "sub items errors",
+            "archives with errors",
+            "unexpected end of data",
+            "errors:",
+        ]
+        detected_errors = []
+        for ln in output_lines:
+            ln_lower = ln.lower()
+            for kw in error_keywords:
+                if kw in ln_lower:
+                    detected_errors.append(ln)
+                    break
+
+        if detected_errors:
+            return False, "输出中检测到错误: " + "; ".join(detected_errors[:5])
+
+        everything_ok = any("everything is ok" in ln.lower() for ln in output_lines)
+        if not everything_ok:
+            return False, "7-Zip 测试未返回 'Everything is Ok' 标识"
+
+        return True, "Everything is Ok"
     @staticmethod
     def _compute_workpath_suffix(orig_path: str) -> str:
         h = binascii.crc32(orig_path.encode()) & 0xFFFFFFFF
@@ -1033,10 +1316,17 @@ class FileArchiver:
             self.ctx.log(f"创建文件列表失败: {e}", level='error')
             return -72
 
+        pwd_opt = self._extract_password_opt()
+        zip_opts = list(self.zip_opts)
+        if pwd_opt and not any(
+                opt.startswith("-p") or opt.startswith("-P") for opt in zip_opts):
+            zip_opts.append(pwd_opt)
+
         cmd = (f'"{self.executable_path}" a -bso1 -bsp1 -bse1 '
-               f'{" ".join(self.zip_opts)} '
+               f'{" ".join(zip_opts)} '
                f'"{self.new_path_name}" "{os.path.join(workpath, "*")}"')
-        self.ctx.log(f"执行: {cmd}", level='debug')
+        display_cmd = re.sub(r'-p\S+', '-p******', cmd)
+        self.ctx.log(f"执行: {display_cmd}", level='debug')
 
         if self.ctx.debug:
             work_size = self._dir_size(workpath)
@@ -1054,7 +1344,10 @@ class FileArchiver:
             if target_free >= 0:
                 self.ctx.log(f"目标盘剩余空间: {self._human_size(target_free)}",
                              level='debug')
-            self.ctx.log(f"压缩参数: {' '.join(self.zip_opts)}", level='debug')
+            display_opts = [
+                re.sub(r'^-p.+', '-p******', o) for o in zip_opts
+            ]
+            self.ctx.log(f"压缩参数: {' '.join(display_opts)}", level='debug')
 
         t0 = time.time()
         returncode = self._zip_core(cmd)
@@ -1078,6 +1371,56 @@ class FileArchiver:
                     f"→ {self._human_size(arc_size)} "
                     f"({ratio:.1f}%)",
                     level='debug')
+
+            # ----------------------------------------------------------
+            # 完整性检验与安全删除门禁 (Safety Deletion Gate)
+            # ----------------------------------------------------------
+            if self.verify_archive:
+                self.ctx.tick_action("verifying",
+                                     os.path.basename(self.new_path_name_type))
+                self.ctx.log(
+                    _tr(self.ctx, "Verify_Start", "正在验证压缩包完整性..."),
+                    level='info')
+
+                is_valid, verify_msg = self.verify_archive_integrity(
+                    self.new_path_name_type)
+
+                if self.interrupted or self._is_stop_requested():
+                    return -99
+
+                if not is_valid:
+                    self.ctx.log(
+                        _tr(self.ctx, "Verify_Fail",
+                            "压缩包损坏，已拦截删除源文件操作并报警"),
+                        level='critical')
+                    self.ctx.log(f"完整性校验失败详情: {verify_msg}", level='error')
+                    self.ctx.store_log(
+                        action="VERIFY",
+                        msg=f"{self.new_path_name_type} 校验失败: {verify_msg}",
+                        result="FAIL",
+                        level="error")
+                    # 安全删除门禁拦截：校验失败绝对禁止删除源文件！
+                    return -85
+
+                self.ctx.log(
+                    _tr(self.ctx, "Verify_Pass", "压缩包完整性校验通过"),
+                    level='info')
+
+                sha256_hash = self.calculate_sha256(self.new_path_name_type)
+                self.archive_sha256 = sha256_hash
+                if sha256_hash:
+                    digest_fmt = _tr(self.ctx, "Verify_Digest",
+                                     "压缩包校验摘要 (SHA-256): %s")
+                    try:
+                        digest_msg = (digest_fmt % sha256_hash) if "%s" in digest_fmt else f"{digest_fmt}: {sha256_hash}"
+                    except Exception:
+                        digest_msg = f"压缩包校验摘要 (SHA-256): {sha256_hash}"
+                    self.ctx.log(digest_msg, level='info')
+                    self.ctx.store_log(
+                        action="VERIFY",
+                        msg=f"{self.new_path_name_type} SHA256={sha256_hash}",
+                        result="PASS",
+                        level="info")
 
             if self.delete:
                 self.ctx.tick_action("deleting", os.path.basename(workpath))
@@ -1141,6 +1484,24 @@ class FileArchiver:
             if is_renamed:
                 has_marker = self._check_delete_marker(self.path)
                 if has_marker:
+                    # 安全删除门禁：检查待删除标志对应的压缩包是否存在且完整
+                    if self.verify_archive:
+                        if not os.path.isfile(self.new_path_name_type):
+                            self.ctx.log(
+                                f"发现待删除标志但压缩包不存在: {self.new_path_name_type}，拦截删除源文件",
+                                level='critical')
+                            returncode = -85
+                            return returncode
+                        is_valid, verify_msg = self.verify_archive_integrity(
+                            self.new_path_name_type)
+                        if not is_valid:
+                            self.ctx.log(
+                                _tr(self.ctx, "Verify_Fail",
+                                    "压缩包损坏，已拦截删除源文件操作并报警"),
+                                level='critical')
+                            returncode = -85
+                            return returncode
+
                     self._clear_delete_marker(self.path)
                     self.ctx.tick_action(
                         "deleting",
