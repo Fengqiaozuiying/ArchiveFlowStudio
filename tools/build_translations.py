@@ -205,6 +205,18 @@ EN_TRANSLATIONS = {
     "Task '%1' is misconfigured or cannot start",
     "确认停止":
     "Confirm Stop",
+    "停止确认":
+    "Stop Confirmation",
+    "任务 '%1' 正在运行且已开启循环模式。\n请选择停止操作：":
+    "Task '%1' is running and loop mode is enabled.\nPlease choose a stop action:",
+    "停止任务":
+    "Stop Task",
+    "终止循环":
+    "End Loop",
+    "停止任务并终止循环":
+    "Stop Task & End Loop",
+    "立即停止任务":
+    "Stop Task Immediately",
     "任务当前无法停止":
     "Task cannot be stopped right now",
     "保存设置":
@@ -555,12 +567,6 @@ EN_TRANSLATIONS = {
     "Running in loop",
     "循环运行":
     "Loop",
-    "取消循环 (本轮后停止)":
-    "Cancel Loop (Stop after current run)",
-    "循环运行 (本轮后循环)":
-    "Loop Run (Loop after current run)",
-    "取消循环":
-    "Cancel Loop",
     "停止循环":
     "Stop Loop",
     "任务 '%1' 将在本次运行完成后自动进入循环模式":

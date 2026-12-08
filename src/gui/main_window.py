@@ -27,6 +27,7 @@ from .sidebar.sidebar_widget import SidebarWidget
 from .content.content_widget import ContentWidget
 from .system_tray import SystemTrayIcon
 from .dialogs.message_dialog import show_info, show_question
+from .dialogs.task_stop_dialog import show_task_stop_dialog
 
 
 class MainWindow(QMainWindow):
@@ -787,27 +788,54 @@ class MainWindow(QMainWindow):
             self.task_controller.stop_task(task_id)
             return
 
-        if not task.status.is_active():
-            return
-
-        should_stop = show_question(self.tr("确认停止"),
-                                    self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。",
-                                            task.config.task_name),
-                                    parent=self,
-                                    yes_text=self.tr("强制停止"),
-                                    no_text=self.tr("取消"))
-        if not should_stop:
+        if not (task.status.is_active() or task.status == TaskStatus.QUEUED):
             return
 
         if task.loop_enabled:
-            self.task_controller.stop_loop(task_id)
-
-        if self.task_controller.stop_task(task_id):
-            self.status_bar.set_status(self.tr("正在停止任务..."),
-                                       current_colors()["status_error"])
+            action = show_task_stop_dialog(task.config.task_name, parent=self)
+            if action == "stop_task":
+                if self.task_controller.stop_task(task_id):
+                    task.loop_enabled = True
+                    if hasattr(self.task_controller, "save_loop_state"):
+                        self.task_controller.save_loop_state()
+                    self.status_bar.set_status(self.tr("正在停止任务..."),
+                                               current_colors()["status_error"])
+                else:
+                    self.status_bar.set_status(self.tr("任务当前无法停止"),
+                                               current_colors()["status_error"])
+            elif action == "stop_loop":
+                self.task_controller.stop_loop(task_id)
+                self.status_bar.set_status(
+                    self.tr("已取消任务 '%1' 的循环模式，本次运行完成后停止",
+                            task.config.task_name),
+                    current_colors()["status_idle"])
+            elif action == "stop_all":
+                self.task_controller.stop_loop(task_id)
+                if self.task_controller.stop_task(task_id):
+                    self.status_bar.set_status(self.tr("正在停止任务..."),
+                                               current_colors()["status_error"])
+                else:
+                    self.status_bar.set_status(self.tr("任务当前无法停止"),
+                                               current_colors()["status_error"])
+            elif action == "cancel":
+                return
         else:
-            self.status_bar.set_status(self.tr("任务当前无法停止"),
-                                       current_colors()["status_error"])
+            should_stop = show_question(
+                self.tr("确认停止"),
+                self.tr("确定要强制停止任务 '%1' 吗？\n当前模块将被立即中止。",
+                        task.config.task_name),
+                parent=self,
+                yes_text=self.tr("强制停止"),
+                no_text=self.tr("取消"))
+            if not should_stop:
+                return
+
+            if self.task_controller.stop_task(task_id):
+                self.status_bar.set_status(self.tr("正在停止任务..."),
+                                           current_colors()["status_error"])
+            else:
+                self.status_bar.set_status(self.tr("任务当前无法停止"),
+                                           current_colors()["status_error"])
 
     @staticmethod
     def _settings_path():

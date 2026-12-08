@@ -12,7 +12,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -22,6 +22,7 @@ from src.controllers.task_controller import TaskController
 from src.controllers.task_lifecycle_coordinator import TaskLifecycleCoordinator
 from src.controllers.task_run_reporter import TaskRunReporter
 from src.controllers.task_scheduler import TaskScheduler
+from src.gui.dialogs.task_stop_dialog import TaskStopDialog, show_task_stop_dialog
 from src.gui.main_window import MainWindow
 from src.gui.sidebar.sidebar_widget import SidebarWidget
 from src.gui.sidebar.task_action_bar import TaskActionBar, TaskActionButton
@@ -237,40 +238,23 @@ class TaskLoopTransitionUITests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_action_button_active_property_and_style(self):
+    def test_action_button_no_active_property_or_style(self):
         btn = TaskActionButton("run", "循环运行")
-        self.assertFalse(btn._is_active)
-        btn.set_active(True)
-        self.assertTrue(btn._is_active)
-        self.assertEqual(btn.property("active"), "true")
-        btn.set_active(False)
-        self.assertFalse(btn._is_active)
-        self.assertEqual(btn.property("active"), "false")
+        self.assertFalse(hasattr(btn, "_is_active"))
+        self.assertFalse(hasattr(btn, "set_active"))
+        self.assertNotIn('active="true"', btn.styleSheet())
+        self.assertNotIn("border: 1px solid rgba(0, 188, 212", btn.styleSheet())
 
     def test_task_action_bar_loop_tooltips_and_modes(self):
         bar = TaskActionBar()
         bar.set_task_context(has_loop=True, has_stoppable=True)
 
-        # 运行中 + 激活
-        bar.set_run_btn_loop_mode(loop_on=True, is_running=True)
-        self.assertEqual(bar.run_btn.property("active"), "true")
-        self.assertIn("取消循环", bar.run_btn.toolTip())
-        self.assertIn("本轮后停止", bar.run_btn.toolTip())
+        # 循环已开启
+        bar.set_run_btn_loop_mode(loop_on=True)
+        self.assertEqual(bar.run_btn.toolTip(), "循环运行中")
 
-        # 运行中 + 未激活
-        bar.set_run_btn_loop_mode(loop_on=False, is_running=True)
-        self.assertEqual(bar.run_btn.property("active"), "false")
-        self.assertIn("循环运行", bar.run_btn.toolTip())
-        self.assertIn("本轮后循环", bar.run_btn.toolTip())
-
-        # 空闲/倒计时 + 激活
-        bar.set_run_btn_loop_mode(loop_on=True, is_running=False)
-        self.assertEqual(bar.run_btn.property("active"), "true")
-        self.assertEqual(bar.run_btn.toolTip(), "取消循环")
-
-        # 空闲 + 未激活
-        bar.set_run_btn_loop_mode(loop_on=False, is_running=False)
-        self.assertEqual(bar.run_btn.property("active"), "false")
+        # 循环未开启
+        bar.set_run_btn_loop_mode(loop_on=False)
         self.assertEqual(bar.run_btn.toolTip(), "循环运行")
 
     def test_sidebar_update_action_bar_for_running_task(self):
@@ -287,24 +271,22 @@ class TaskLoopTransitionUITests(unittest.TestCase):
             task = controller.get_task("t1")
             task.status = TaskStatus.RUNNING
 
-            # 未开启循环时
+            # 未开启循环时：循环按钮可用，Tooltip 为循环运行
             task.loop_enabled = False
             sidebar._update_action_bar_for_task(task)
             self.assertTrue(sidebar.action_bar.run_btn.isEnabled())
-            self.assertEqual(sidebar.action_bar.run_btn.property("active"), "false")
-            self.assertIn("循环运行 (本轮后循环)", sidebar.action_bar.run_btn.toolTip())
+            self.assertEqual(sidebar.action_bar.run_btn.toolTip(), "循环运行")
 
-            # 开启循环后
+            # 开启循环后：循环按钮呈现灰色禁用（与组按钮一致），Tooltip 为循环运行中
             task.loop_enabled = True
             sidebar._update_action_bar_for_task(task)
-            self.assertTrue(sidebar.action_bar.run_btn.isEnabled())
-            self.assertEqual(sidebar.action_bar.run_btn.property("active"), "true")
-            self.assertIn("取消循环 (本轮后停止)", sidebar.action_bar.run_btn.toolTip())
+            self.assertFalse(sidebar.action_bar.run_btn.isEnabled())
+            self.assertEqual(sidebar.action_bar.run_btn.toolTip(), "循环运行中")
 
             sidebar.close()
             controller.cleanup()
 
-    def test_sidebar_run_btn_click_triggers_loop_and_stop_loop(self):
+    def test_sidebar_run_btn_click_triggers_loop_only(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             config_file = Path(temp_dir) / "config" / "settings.json"
             config_file.parent.mkdir(parents=True, exist_ok=True)
@@ -329,12 +311,160 @@ class TaskLoopTransitionUITests(unittest.TestCase):
             sidebar._on_run_btn_clicked("task")
             self.assertEqual(run_requests[-1], ("t1", "loop"))
 
-            # loop_enabled == True 时点击应触发 "stop_loop"
+            # 已移除 stop_loop 分支，再次调用 _on_run_btn_clicked 依然只触发 "loop"
             task.loop_enabled = True
             sidebar._on_run_btn_clicked("task")
-            self.assertEqual(run_requests[-1], ("t1", "stop_loop"))
+            self.assertEqual(run_requests[-1], ("t1", "loop"))
 
             sidebar.close()
+            controller.cleanup()
+
+    def test_task_stop_dialog_options(self):
+        # 测试四选项对话框交互与返回值
+        dialog = TaskStopDialog("TestTask")
+        self.assertEqual(dialog.selected_action, "cancel")
+
+        # 点击停止任务
+        dialog._on_stop_task()
+        self.assertEqual(dialog.selected_action, "stop_task")
+
+        # 点击终止循环
+        dialog._on_stop_loop()
+        self.assertEqual(dialog.selected_action, "stop_loop")
+
+        # 点击停止任务并终止循环
+        dialog._on_stop_all()
+        self.assertEqual(dialog.selected_action, "stop_all")
+
+        # 点击取消
+        dialog._on_cancel()
+        self.assertEqual(dialog.selected_action, "cancel")
+        dialog.close()
+
+    def test_main_window_stop_requested_scenario_a_single_run_no_loop(self):
+        # 场景 A: 单次执行未开启循环 -> show_question 确认弹窗
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_file = Path(temp_dir) / "config" / "settings.json"
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+            config_file.write_text("{}", encoding="utf-8")
+
+            main_win = MainWindow(str(config_file))
+            controller = main_win.task_controller
+
+            config = TaskConfig(task_id="t1", task_name="MyTask", directory=temp_dir)
+            controller.tasks["t1"] = TaskInfo(task_id="t1", config=config)
+            task = controller.get_task("t1")
+            task.status = TaskStatus.RUNNING
+            task.loop_enabled = False
+
+            with patch("src.gui.main_window.show_question", return_value=False) as mock_q, \
+                 patch("src.gui.main_window.show_task_stop_dialog") as mock_stop_dlg:
+                main_win._on_task_stop_requested("t1")
+                mock_q.assert_called_once()
+                mock_stop_dlg.assert_not_called()
+                # 取消时不应停止
+                self.assertEqual(task.status, TaskStatus.RUNNING)
+
+            with patch("src.gui.main_window.show_question", return_value=True) as mock_q, \
+                 patch.object(controller, "stop_task", return_value=True) as mock_stop:
+                main_win._on_task_stop_requested("t1")
+                mock_q.assert_called_once()
+                mock_stop.assert_called_once_with("t1")
+                self.assertIn("正在停止任务...", main_win.status_bar.status_label.text())
+
+            main_win.close()
+            controller.cleanup()
+
+    def test_main_window_stop_requested_scenario_b_running_with_loop(self):
+        # 场景 B: 单次执行且已开启循环 -> 四选项对话框
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_file = Path(temp_dir) / "config" / "settings.json"
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+            config_file.write_text("{}", encoding="utf-8")
+
+            main_win = MainWindow(str(config_file))
+            controller = main_win.task_controller
+
+            config = TaskConfig(task_id="t1", task_name="MyTask", directory=temp_dir)
+            controller.tasks["t1"] = TaskInfo(task_id="t1", config=config)
+            task = controller.get_task("t1")
+            task.status = TaskStatus.RUNNING
+            task.loop_enabled = True
+
+            # 选项 1: 取消 -> 不执行任何停止动作，继续运行并保持循环
+            with patch("src.gui.main_window.show_task_stop_dialog", return_value="cancel") as mock_dlg, \
+                 patch.object(controller, "stop_loop") as mock_stop_loop, \
+                 patch.object(controller, "stop_task") as mock_stop_task:
+                main_win._on_task_stop_requested("t1")
+                mock_dlg.assert_called_once()
+                mock_stop_loop.assert_not_called()
+                mock_stop_task.assert_not_called()
+                self.assertTrue(task.loop_enabled)
+
+            # 选项 2: 停止任务 -> 中止当前进程而不取消循环 (仅调用 stop_task，保留 loop_enabled = True)
+            with patch("src.gui.main_window.show_task_stop_dialog", return_value="stop_task") as mock_dlg, \
+                 patch.object(controller, "stop_loop") as mock_stop_loop, \
+                 patch.object(controller, "stop_task", return_value=True) as mock_stop_task:
+                main_win._on_task_stop_requested("t1")
+                mock_dlg.assert_called_once()
+                mock_stop_loop.assert_not_called()
+                mock_stop_task.assert_called_once_with("t1")
+                self.assertTrue(task.loop_enabled)
+                self.assertIn("正在停止任务...", main_win.status_bar.status_label.text())
+
+            # 选项 3: 终止循环 -> 仅取消后续循环，当前运行继续跑完
+            with patch("src.gui.main_window.show_task_stop_dialog", return_value="stop_loop") as mock_dlg, \
+                 patch.object(controller, "stop_loop") as mock_stop_loop, \
+                 patch.object(controller, "stop_task") as mock_stop_task:
+                main_win._on_task_stop_requested("t1")
+                mock_dlg.assert_called_once()
+                mock_stop_loop.assert_called_once_with("t1")
+                mock_stop_task.assert_not_called()
+                self.assertIn("已取消任务 'MyTask' 的循环模式，本次运行完成后停止",
+                              main_win.status_bar.status_label.text())
+
+            # 选项 4: 停止任务并终止循环 -> 中止当前进程并立即取消循环
+            with patch("src.gui.main_window.show_task_stop_dialog", return_value="stop_all") as mock_dlg, \
+                 patch.object(controller, "stop_loop") as mock_stop_loop, \
+                 patch.object(controller, "stop_task", return_value=True) as mock_stop_task:
+                main_win._on_task_stop_requested("t1")
+                mock_dlg.assert_called_once()
+                mock_stop_loop.assert_called_once_with("t1")
+                mock_stop_task.assert_called_once_with("t1")
+                self.assertIn("正在停止任务...", main_win.status_bar.status_label.text())
+
+            main_win.close()
+            controller.cleanup()
+
+    def test_main_window_stop_requested_scenario_c_countdown_no_dialog(self):
+        # 场景 C: COUNTDOWN 倒计时状态 -> 直接停止倒计时，绝对不弹窗
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_file = Path(temp_dir) / "config" / "settings.json"
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+            config_file.write_text("{}", encoding="utf-8")
+
+            main_win = MainWindow(str(config_file))
+            controller = main_win.task_controller
+
+            config = TaskConfig(task_id="t1", task_name="MyTask", directory=temp_dir)
+            controller.tasks["t1"] = TaskInfo(task_id="t1", config=config)
+            task = controller.get_task("t1")
+            task.status = TaskStatus.COUNTDOWN
+            task.loop_enabled = True
+
+            with patch("src.gui.main_window.show_question") as mock_q, \
+                 patch("src.gui.main_window.show_task_stop_dialog") as mock_dlg, \
+                 patch.object(controller, "stop_loop") as mock_stop_loop:
+                main_win._on_task_stop_requested("t1")
+                # 绝对不弹窗
+                mock_q.assert_not_called()
+                mock_dlg.assert_not_called()
+                # 直接停止
+                mock_stop_loop.assert_called_once_with("t1")
+                self.assertIn("循环任务 'MyTask' 已停止",
+                              main_win.status_bar.status_label.text())
+
+            main_win.close()
             controller.cleanup()
 
     def test_main_window_status_bar_hints_for_running_transitions(self):

@@ -183,6 +183,9 @@ class TaskController(QObject):
     def stop_loop(self, task_id: str) -> bool:
         return self._lifecycle.stop_loop(task_id)
 
+    def save_loop_state(self):
+        return self._lifecycle.save_loop_state()
+
     # ==================================================================
     # 暂停 / 继续 / 停止
     # ==================================================================

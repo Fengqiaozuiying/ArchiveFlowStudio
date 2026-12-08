@@ -777,11 +777,7 @@ class SidebarWidget(QWidget):
         if context == "group" and self._selected_group_id:
             self._start_group_loop(self._selected_group_id)
         elif context == "task" and self._selected_id:
-            task = self.task_controller.get_task(self._selected_id)
-            if task and task.loop_enabled:
-                self.task_run_requested.emit(self._selected_id, "stop_loop")
-            else:
-                self.task_run_requested.emit(self._selected_id, "loop")
+            self.task_run_requested.emit(self._selected_id, "loop")
 
     def _on_stop_clicked(self):
         if self._selected_kind == "group" and self._selected_group_id:
@@ -865,13 +861,8 @@ class SidebarWidget(QWidget):
         act_run = menu.addAction(self.tr("立即运行"))
         act_run.setEnabled(can_run_once and not is_active)
 
-        is_running = is_active or s.is_queued()
-        if task.loop_enabled:
-            act_loop_text = self.tr("取消循环") if is_running else self.tr("停止循环")
-        else:
-            act_loop_text = self.tr("开始循环")
-        act_loop = menu.addAction(act_loop_text)
-        act_loop.setEnabled(can_loop)
+        act_loop = menu.addAction(self.tr("开始循环"))
+        act_loop.setEnabled(can_loop and not task.loop_enabled)
 
         act_stop = menu.addAction(self.tr("立即停止"))
         act_stop.setEnabled(can_stop)
@@ -908,12 +899,8 @@ class SidebarWidget(QWidget):
 
         act_run.triggered.connect(
             lambda: self.task_run_requested.emit(task_id, "once"))
-        if task.loop_enabled:
-            act_loop.triggered.connect(
-                lambda: self.task_run_requested.emit(task_id, "stop_loop"))
-        else:
-            act_loop.triggered.connect(
-                lambda: self.task_run_requested.emit(task_id, "loop"))
+        act_loop.triggered.connect(
+            lambda: self.task_run_requested.emit(task_id, "loop"))
         act_stop.triggered.connect(
             lambda: self.task_stop_requested.emit(task_id))
         act_move_up.triggered.connect(
@@ -1227,9 +1214,9 @@ class SidebarWidget(QWidget):
 
     def _update_action_bar_for_task(self, task: TaskInfo):
         s = task.status
-        can_loop = s.can_toggle_loop()
+        has_loop = (not task.loop_enabled) and s.can_toggle_loop()
         has_stoppable = s.can_stop()
-        self.action_bar.set_task_context(can_loop, has_stoppable)
+        self.action_bar.set_task_context(has_loop, has_stoppable)
         self.action_bar.delete_btn.setEnabled(s.is_idle())
 
         mode = TaskActionBar.MODE_RUN
@@ -1259,8 +1246,7 @@ class SidebarWidget(QWidget):
         elif s == TaskStatus.STOPPING:
             self.action_bar.start_stop_blink()
 
-        is_running = s.is_active() or s.is_queued()
-        self.action_bar.set_run_btn_loop_mode(task.loop_enabled, is_running=is_running)
+        self.action_bar.set_run_btn_loop_mode(task.loop_enabled)
 
     # ================================================================
     # Collapse / drag / theme / navigation
