@@ -13,13 +13,15 @@ class RoundedMenu(QMenu):
 
     def __init__(self, title: str = "", parent=None):
         super().__init__(title, parent)
-        self.setWindowFlag(Qt.FramelessWindowHint, True)
+        self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
 
     def showEvent(self, event):
         super().showEvent(event)
-        apply_rounded_mask(self)
+        if not self.testAttribute(Qt.WA_TranslucentBackground):
+            apply_rounded_mask(self)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        apply_rounded_mask(self)
+        if not self.testAttribute(Qt.WA_TranslucentBackground):
+            apply_rounded_mask(self)
