@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+# Add project root to the Python path
+project_root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(project_root))
+
 """侧边栏组/任务项的主题样式回归测试。
 
 这些控件在启动时会被逐项刷新样式；如果模板常量引用写错（例如把模块级
