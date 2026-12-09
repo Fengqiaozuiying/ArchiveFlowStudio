@@ -378,6 +378,9 @@ class SidebarWidget(QWidget):
             (loader.get_sidebar_settings_icon("task", 20), self.tr("任务管理"),
              "taskmanager",
              loader.icons_dir / "sidebar" / "settings_task.svg"),
+            (loader.get_sidebar_settings_icon("hotkey", 20), self.tr("快捷键"),
+             "shortcuts",
+             loader.icons_dir / "sidebar" / "settings_hotkey.svg"),
             (loader.get_sidebar_settings_icon("adv", 20), self.tr("高级设置"),
              "advanced", loader.icons_dir / "sidebar" / "settings_adv.svg"),
         ]

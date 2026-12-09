@@ -123,6 +123,20 @@ class MainWindowShortcutsTest(unittest.TestCase):
         tab._reset_shortcuts()
         self.assertEqual(tab.toggle_sticky_edit.text(), "Ctrl+Shift+A")
 
+    def test_sidebar_shortcuts_item_navigates_to_shortcuts_group(self):
+        """侧栏快捷键入口应定位到全局快捷键分组。"""
+        shortcut_item = next(
+            item for item in self.main_win.sidebar.settings_items
+            if item.property("item_id") == "shortcuts")
+        self.assertEqual(shortcut_item.text_label.text(), "快捷键")
+
+        self.main_win._current_mode = "settings"
+        with patch.object(
+                self.main_win.content.settings_tab, "_navigate_to") as navigate:
+            self.main_win._on_sidebar_item_clicked("shortcuts")
+
+        navigate.assert_called_once_with(5)
+
 
     def test_help_tab_content_rendering(self):
         """测试帮助文档页面渲染包含 Phase 1 新特性文档"""

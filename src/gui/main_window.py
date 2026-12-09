@@ -591,7 +591,8 @@ class MainWindow(QMainWindow):
                     "language": 2,
                     "schedule": 3,
                     "taskmanager": 4,
-                    "advanced": 5,
+                    "shortcuts": 5,
+                    "advanced": 6,
                 }
                 index = nav_map.get(item_id)
                 if index is not None and hasattr(settings_tab, '_navigate_to'):
@@ -966,15 +967,7 @@ class MainWindow(QMainWindow):
     def _on_shortcut_pause_all(self):
         """快捷键触发：一键发出“暂停请求”给所有当前正在运行的任务 (Ctrl+Shift+Q)"""
         active_tasks = self.task_controller.get_active_tasks()
-        if isinstance(active_tasks, dict):
-            task_ids = list(active_tasks.keys())
-        elif isinstance(active_tasks, (list, tuple, set)):
-            task_ids = [
-                getattr(t, "task_id", t) if not isinstance(t, str) else t
-                for t in active_tasks
-            ]
-        else:
-            task_ids = []
+        task_ids = list(active_tasks.keys())
 
         paused_count = 0
         for tid in task_ids:
