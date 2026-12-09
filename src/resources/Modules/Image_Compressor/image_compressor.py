@@ -20,6 +20,7 @@ from src.core.core_Modules.file_processing_base import (
 from src.core.archive_file_traversal import LogFolderDir
 from src.core.archive_manager import LogArchiveManager
 from src.core.module_context import ModuleContext
+from src.core.errors import ArchiveInterruptedError
 
 MODULE_TRANSLATIONS = {
     **BASE_MODULE_TRANSLATIONS,
@@ -290,8 +291,14 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         retry_delay=settings.get("retry_delay", 0.1),
         force_mark_success=settings.get("force_mark_success", False),
         delete_on_failure=settings.get("delete_on_failure", False),
-        windows_notification=settings.get("windows_notification", False))
-    ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
+        windows_notification=settings.get("windows_notification", False),
+        control=manager.control)
+    try:
+        ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
+    except ArchiveInterruptedError:
+        ctx.log(ctx.mtr('Task_Interrupt'))
+        all_ok = False
+        ccd, skd = handler.ccd, handler.skd
 
     cc_count, sk_count = ccd, skd
 
@@ -408,6 +415,14 @@ class ImageCompress(FileProcessingBase):
         stem = os.path.splitext(src_name)[0]
         return f"{src_name}->{stem}.{fmt}"
 
+    @staticmethod
+    def _safe_remove_file(path: str):
+        if path and os.path.exists(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
     def _perform_action(self, path: str, task: Tuple,
                         relative_parts: List[str], file_name: str):
         re_ph = relative_parts
@@ -418,18 +433,28 @@ class ImageCompress(FileProcessingBase):
         if not os.path.isfile(path):
             raise PermanentActionError(f"{self.ctx.mtr('Not_A_File')}: {path}")
 
-        result, reason = convert_image_with_error(path, output_format)
-        if result == -3:
-            raise OSError(reason or self.ctx.mtr("Convert_Failed"))
-        if result != 0:
-            raise PermanentActionError(
-                f"{reason or self.ctx.mtr('Converter_No_Detail')} (code {result})"
-            )
-
         output_ext = output_format.lower()
         if not output_ext.startswith("."):
             output_ext = "." + output_ext
         output_path = os.path.splitext(path)[0] + output_ext
-        self._record_log(action="Convert", msg=f"{path} -> {output_path}")
-        os.remove(path)
-        self._record_log(action="Delete", msg=path)
+
+        if self.control and self.control.stop_requested:
+            raise ArchiveInterruptedError()
+
+        try:
+            result, reason = convert_image_with_error(path, output_format)
+            if self.control and self.control.stop_requested:
+                raise ArchiveInterruptedError()
+            if result == -3:
+                raise OSError(reason or self.ctx.mtr("Convert_Failed"))
+            if result != 0:
+                raise PermanentActionError(
+                    f"{reason or self.ctx.mtr('Converter_No_Detail')} (code {result})"
+                )
+
+            self._record_log(action="Convert", msg=f"{path} -> {output_path}")
+            os.remove(path)
+            self._record_log(action="Delete", msg=path)
+        except ArchiveInterruptedError:
+            self._safe_remove_file(output_path)
+            raise

@@ -10,6 +10,12 @@ from src.core.errors import ArchiveInterruptedError
 from src.core.archive_file_traversal import LogFolderDir
 from src.core.core_Modules.file_archiver import FileArchiver
 from src.core.core_Modules.file_handler import FileHandler
+from src.resources.Modules.Image_Compressor.image_compressor import (
+    ImageCompress,
+    MODULE_TRANSLATIONS,
+    execute as image_compress_execute,
+)
+from PIL import Image
 
 
 @pytest.fixture
@@ -105,3 +111,100 @@ def test_archive_cancellation(test_dirs):
 
     assert cancel_called == [True], "Cancel hook should be called upon stop request"
     assert control.stop_requested, "Stop should be marked requested"
+
+
+def test_image_compress_pre_conversion_cancellation(test_dirs):
+    """Verify that ImageCompress._perform_action raises ArchiveInterruptedError if stopped before conversion."""
+    source_dir, _ = test_dirs
+    bmp_path = source_dir / "sample.bmp"
+    Image.new("RGB", (4, 4), (255, 0, 0)).save(bmp_path, format="BMP")
+
+    control = ControlEvent()
+    control.request_stop()
+    ctx = MagicMock()
+    ctx.mtr.side_effect = lambda key: key
+
+    compressor = ImageCompress(str(source_dir), [], ctx, control=control)
+
+    with pytest.raises(ArchiveInterruptedError):
+        compressor._perform_action(
+            str(bmp_path),
+            ("CompressBMP", "jpg", 0, [r".*"]),
+            [],
+            bmp_path.name
+        )
+
+    assert bmp_path.exists(), "Original file should not be removed"
+    assert not (source_dir / "sample.jpg").exists(), "Target file should not exist"
+
+
+def test_image_compress_cleanup_on_interruption(test_dirs, monkeypatch):
+    """Verify that ImageCompress cleans up uncompleted output file if interrupted during conversion."""
+    source_dir, _ = test_dirs
+    bmp_path = source_dir / "sample.bmp"
+    Image.new("RGB", (4, 4), (255, 0, 0)).save(bmp_path, format="BMP")
+    out_path = source_dir / "sample.jpg"
+
+    control = ControlEvent()
+    ctx = MagicMock()
+    ctx.mtr.side_effect = lambda key: key
+    compressor = ImageCompress(str(source_dir), [], ctx, control=control)
+
+    def mock_convert(input_path, output_format):
+        # Simulate partial creation of output file before stop request
+        with open(out_path, "wb") as f:
+            f.write(b"partial image data")
+        control.request_stop()
+        return 0, ""
+
+    monkeypatch.setattr(
+        "src.resources.Modules.Image_Compressor.image_compressor.convert_image_with_error",
+        mock_convert
+    )
+
+    with pytest.raises(ArchiveInterruptedError):
+        compressor._perform_action(
+            str(bmp_path),
+            ("CompressBMP", "jpg", 0, [r".*"]),
+            [],
+            bmp_path.name
+        )
+
+    assert not out_path.exists(), "Incomplete output file should have been cleaned up"
+    assert bmp_path.exists(), "Original file should not be deleted when interrupted"
+
+
+def test_image_compress_execute_handles_interruption(test_dirs, monkeypatch):
+    """Verify that execute() handles ArchiveInterruptedError properly."""
+    source_dir, _ = test_dirs
+    folder = Mock(orig_path=str(source_dir), relative_path=[], m_time=time.time())
+    ctx = MagicMock()
+    ctx.debug = False
+    ctx.mtr.side_effect = lambda key: MODULE_TRANSLATIONS.get(key, key)
+    manager = Mock(module_context=ctx, control=ControlEvent())
+    manager._check_interrupted.return_value = False
+
+    def mock_run(*args, **kwargs):
+        raise ArchiveInterruptedError()
+
+    monkeypatch.setattr(ImageCompress, "run", mock_run)
+
+    image_compress_execute(
+        folder,
+        manager,
+        {
+            "time_threshold": 0,
+            "task_lists": [{
+                "name": "CompressBMP",
+                "format": "jpg",
+                "remaining": 0,
+                "matchs": [r".*"],
+            }],
+        }
+    )
+
+    ctx.log.assert_any_call(MODULE_TRANSLATIONS["Task_Interrupt"])
+    status = folder.set_module_status.call_args.kwargs
+    assert status["success"] is False
+    assert status["all_done"] is False
+
