@@ -6,7 +6,8 @@
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                                QApplication, QFrame, QSystemTrayIcon)
 from PySide6.QtCore import Qt, QTimer, QEvent
-from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtGui import (QGuiApplication, QIcon, QKeySequence, QShortcut,
+                           QKeyEvent)
 import json
 from pathlib import Path
 from typing import Optional
@@ -68,9 +69,14 @@ class MainWindow(QMainWindow):
         self._sharing_service = LanSharingService(self)
         self._sharing_service.status_changed.connect(
             self._on_lan_sharing_status)
+        self._shortcut_toggle_sticky = None
+        self._shortcut_run_selected = None
+        self._shortcut_pause_all = None
+        self._shortcut_sequences = {}
 
         self._setup_ui()
         self._connect_signals()
+        self._setup_shortcuts()
         QApplication.instance().installEventFilter(self)
         self._setup_timers()
 
@@ -220,6 +226,101 @@ class MainWindow(QMainWindow):
         self.sidebar.task_cancel_pause_requested.connect(
             self._on_task_cancel_pause_requested)
 
+    def _setup_shortcuts(self):
+        """初始化全局快捷键与冲突保护"""
+        if hasattr(self, "_shortcut_toggle_sticky") and self._shortcut_toggle_sticky:
+            self._shortcut_toggle_sticky.activated.disconnect(self._on_shortcut_toggle_sticky)
+        if hasattr(self, "_shortcut_run_selected") and self._shortcut_run_selected:
+            self._shortcut_run_selected.activated.disconnect(self._on_shortcut_run_selected)
+        if hasattr(self, "_shortcut_pause_all") and self._shortcut_pause_all:
+            self._shortcut_pause_all.activated.disconnect(self._on_shortcut_pause_all)
+
+
+        gs = getattr(self, "_global_settings", None)
+        if gs is None and hasattr(self, "task_controller"):
+            gs = self.task_controller.get_global_settings()
+        shortcuts_cfg = getattr(gs, "shortcuts", None) or {}
+        if not isinstance(shortcuts_cfg, dict):
+            shortcuts_cfg = {}
+
+        defaults = {
+            "toggle_sticky": "Ctrl+Shift+A",
+            "run_selected": "Ctrl+Shift+R",
+            "pause_all": "Ctrl+Shift+Q",
+        }
+
+        # 快捷键冲突保护：验证唯一性并过滤冲突或无效按键
+        self._shortcut_sequences = {}
+        used_sequences = set()
+
+        for action, default_key in defaults.items():
+            user_key = shortcuts_cfg.get(action, default_key)
+            seq = QKeySequence(user_key)
+            seq_str = seq.toString()
+            if not seq_str or seq_str in used_sequences:
+                seq = QKeySequence(default_key)
+                seq_str = seq.toString()
+            used_sequences.add(seq_str)
+            self._shortcut_sequences[action] = seq
+
+        # 注册 QShortcut
+        self._shortcut_toggle_sticky = QShortcut(
+            self._shortcut_sequences["toggle_sticky"], self)
+        self._shortcut_toggle_sticky.setContext(Qt.WindowShortcut)
+        self._shortcut_toggle_sticky.activated.connect(
+            self._on_shortcut_toggle_sticky)
+
+        self._shortcut_run_selected = QShortcut(
+            self._shortcut_sequences["run_selected"], self)
+        self._shortcut_run_selected.setContext(Qt.WindowShortcut)
+        self._shortcut_run_selected.activated.connect(
+            self._on_shortcut_run_selected)
+
+        self._shortcut_pause_all = QShortcut(
+            self._shortcut_sequences["pause_all"], self)
+        self._shortcut_pause_all.setContext(Qt.WindowShortcut)
+        self._shortcut_pause_all.activated.connect(
+            self._on_shortcut_pause_all)
+
+    def keyPressEvent(self, event: QKeyEvent):
+        """键盘按键事件处理：支持快捷键模拟与直接按键响应，具备防抖与冲突保护"""
+        if event.isAutoRepeat():
+            super().keyPressEvent(event)
+            return
+
+        try:
+            key_comb = event.keyCombination().toCombined()
+        except AttributeError:
+            key_comb = int(event.modifiers().value) | event.key()
+
+        event_seq = QKeySequence(key_comb)
+        seq_str = event_seq.toString()
+
+        if hasattr(self, "_shortcut_sequences") and seq_str:
+            target_sticky = self._shortcut_sequences.get("toggle_sticky")
+            target_run = self._shortcut_sequences.get("run_selected")
+            target_pause = self._shortcut_sequences.get("pause_all")
+
+            if target_sticky and (event_seq == target_sticky
+                                  or seq_str == target_sticky.toString()):
+                self._on_shortcut_toggle_sticky()
+                event.accept()
+                return
+
+            if target_run and (event_seq == target_run
+                               or seq_str == target_run.toString()):
+                self._on_shortcut_run_selected()
+                event.accept()
+                return
+
+            if target_pause and (event_seq == target_pause
+                                 or seq_str == target_pause.toString()):
+                self._on_shortcut_pause_all()
+                event.accept()
+                return
+
+        super().keyPressEvent(event)
+
     def _setup_timers(self):
         """设置定时器"""
         self.status_timer = QTimer()
@@ -303,6 +404,7 @@ class MainWindow(QMainWindow):
         gs = self.task_controller.get_global_settings()
         self.sidebar.set_logo_visible(getattr(gs, 'sidebar_show_logo', True))
         self._apply_lan_sharing_settings(gs)
+        self._setup_shortcuts()
 
     def _on_theme_changed(self, theme: ThemeMode):
         """主题变更"""
@@ -775,6 +877,118 @@ class MainWindow(QMainWindow):
         else:
             self.status_bar.set_status(self.tr("当前无法取消暂停"),
                                        colors["status_error"])
+
+    def _on_shortcut_toggle_sticky(self):
+        """快捷键触发：快速调出/隐藏悬浮监控窗 (Ctrl+Shift+A)"""
+        self._toggle_sticky_window()
+        is_visible = bool(self._sticky_window and self._sticky_window.isVisible())
+        msg = (self.tr("快捷键触发：已调出悬浮监控窗")
+               if is_visible else self.tr("快捷键触发：已隐藏悬浮监控窗"))
+        self.status_bar.set_status(msg, current_colors()["status_countdown"])
+
+    def _on_shortcut_run_selected(self):
+        """快捷键触发：立即运行当前侧边栏中选中的任务或分组 (Ctrl+Shift+R)"""
+        if self._pending_task_settings_id:
+            self._reject_locked_click()
+            return
+
+        task_id = getattr(self.sidebar, "selected_task_id", None)
+        group_id = getattr(self.sidebar, "selected_group_id", None)
+        if task_id is None and getattr(self.sidebar, "_selected_kind", None) == "task":
+            task_id = getattr(self.sidebar, "_selected_id", None)
+        if group_id is None and getattr(self.sidebar, "_selected_kind", None) == "group":
+            group_id = getattr(self.sidebar, "_selected_id", None)
+
+        if task_id:
+            task = self.task_controller.get_task(task_id)
+            if not task:
+                self.status_bar.set_status(
+                    self.tr("快捷键触发：未找到选中任务"),
+                    current_colors()["status_warning"])
+                return
+
+            if task.status.is_active():
+                self.status_bar.set_status(
+                    self.tr("快捷键触发：任务 '%1' 已在运行中").replace(
+                        "%1", task.config.task_name),
+                    current_colors()["status_warning"])
+                return
+
+            if task.status == TaskStatus.COUNTDOWN:
+                success = self.task_controller.trigger_run_now(task_id)
+            else:
+                success = self.task_controller.start_task(task_id)
+
+            if success:
+                self.status_bar.set_status(
+                    self.tr("快捷键触发：立即运行任务 '%1'").replace(
+                        "%1", task.config.task_name),
+                    current_colors()["status_countdown"])
+            else:
+                self.status_bar.set_status(
+                    self.tr("快捷键触发：任务 '%1' 无法启动").replace(
+                        "%1", task.config.task_name),
+                    current_colors()["status_error"])
+            return
+
+        if group_id:
+            group = self.task_controller.get_group(group_id)
+            group_name = group.name if group else group_id
+            order = self.task_controller.get_task_order_in_group(group_id)
+            if not order:
+                self.status_bar.set_status(
+                    self.tr("快捷键触发：分组 '%1' 内暂无任务").replace(
+                        "%1", group_name),
+                    current_colors()["status_warning"])
+                return
+
+            started_count = 0
+            for tid in order:
+                t = self.task_controller.get_task(tid)
+                if t and not t.status.is_active():
+                    if t.status == TaskStatus.COUNTDOWN:
+                        if self.task_controller.trigger_run_now(tid):
+                            started_count += 1
+                    else:
+                        if self.task_controller.start_task(tid):
+                            started_count += 1
+
+            self.status_bar.set_status(
+                self.tr("快捷键触发：已运行分组 '%1' (%2 个任务)").replace(
+                    "%1", group_name).replace("%2", str(started_count)),
+                current_colors()["status_countdown"])
+            return
+
+        self.status_bar.set_status(
+            self.tr("快捷键触发：未选中任何任务或分组"),
+            current_colors()["status_warning"])
+
+    def _on_shortcut_pause_all(self):
+        """快捷键触发：一键发出“暂停请求”给所有当前正在运行的任务 (Ctrl+Shift+Q)"""
+        active_tasks = self.task_controller.get_active_tasks()
+        if isinstance(active_tasks, dict):
+            task_ids = list(active_tasks.keys())
+        elif isinstance(active_tasks, (list, tuple, set)):
+            task_ids = [
+                getattr(t, "task_id", t) if not isinstance(t, str) else t
+                for t in active_tasks
+            ]
+        else:
+            task_ids = []
+
+        paused_count = 0
+        for tid in task_ids:
+            if self.task_controller.request_pause(tid):
+                paused_count += 1
+
+        if task_ids:
+            self.status_bar.set_status(
+                self.tr("快捷键触发：已暂停所有任务"),
+                current_colors()["status_countdown"])
+        else:
+            self.status_bar.set_status(
+                self.tr("快捷键触发：当前无正在运行的任务"),
+                current_colors()["status_idle"])
 
     def _on_task_stop_requested(self, task_id: str):
         task = self.task_controller.get_task(task_id)

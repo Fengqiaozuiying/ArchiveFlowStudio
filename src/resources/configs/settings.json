@@ -38,6 +38,11 @@
   "debug_mode": true,
   "auto_startup": false,
   "log_save_dir": "",
+  "shortcuts": {
+    "toggle_sticky": "Ctrl+Shift+A",
+    "run_selected": "Ctrl+Shift+R",
+    "pause_all": "Ctrl+Shift+Q"
+  },
   "_window_geometry": "AdnQywADAAAAAAQ+AAACegAACbUAAAX9AAAEPgAAAnoAAAm1AAAF/QAAAAAAAAAACgAAAAQ+AAACegAACbUAAAX9",
   "_window_maximized": false
 }

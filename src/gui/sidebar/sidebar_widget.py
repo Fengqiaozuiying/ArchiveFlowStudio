@@ -1275,6 +1275,29 @@ class SidebarWidget(QWidget):
     def select_task(self, task_id: str):
         self._select_task_item(task_id)
 
+    def select_group(self, group_id: str):
+        self._select_group_item(group_id)
+
+    @property
+    def selected_id(self) -> Optional[str]:
+        """当前选中的项 ID"""
+        return self._selected_id
+
+    @property
+    def selected_kind(self) -> Optional[str]:
+        """当前选中的项类型 ('task' | 'group' | 等)"""
+        return self._selected_kind
+
+    @property
+    def selected_task_id(self) -> Optional[str]:
+        """当前选中的任务 ID，未选中任务时为 None"""
+        return self._selected_id if self._selected_kind == "task" else None
+
+    @property
+    def selected_group_id(self) -> Optional[str]:
+        """当前选中的分组 ID，未选中分组时为 None"""
+        return self._selected_id if self._selected_kind == "group" else None
+
     def select_home(self):
         self._select_current_mode_item("overview")
 

@@ -179,6 +179,13 @@ class GlobalSettings:
     # 自定义日志保存目录（空 = 默认 Logs/ 目录）
     log_save_dir: str = ""
 
+    # 全局快捷键
+    shortcuts: dict = field(default_factory=lambda: {
+        "toggle_sticky": "Ctrl+Shift+A",
+        "run_selected": "Ctrl+Shift+R",
+        "pause_all": "Ctrl+Shift+Q",
+    })
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
@@ -222,6 +229,7 @@ class GlobalSettings:
             'debug_mode': self.debug_mode,
             'auto_startup': self.auto_startup,
             'log_save_dir': self.log_save_dir,
+            'shortcuts': dict(self.shortcuts),
         }
 
     @classmethod
@@ -239,6 +247,16 @@ class GlobalSettings:
         theme = legacy_theme[0] if legacy_theme else ThemeMode(saved_theme)
         default_theme_color = (legacy_theme[1].value
                                if legacy_theme else ThemeColor.NONE.value)
+        default_shortcuts = {
+            "toggle_sticky": "Ctrl+Shift+A",
+            "run_selected": "Ctrl+Shift+R",
+            "pause_all": "Ctrl+Shift+Q",
+        }
+        loaded_shortcuts = dict(default_shortcuts)
+        raw_shortcuts = data.get('shortcuts')
+        if isinstance(raw_shortcuts, dict):
+            loaded_shortcuts.update(raw_shortcuts)
+
         return cls(
             theme=theme,
             theme_color=ThemeColor(data.get('theme_color',
@@ -289,7 +307,8 @@ class GlobalSettings:
             web_data_sharing_secret=data.get('web_data_sharing_secret', ''),
             debug_mode=data.get('debug_mode', False),
             auto_startup=data.get('auto_startup', False),
-            log_save_dir=data.get('log_save_dir', ''))
+            log_save_dir=data.get('log_save_dir', ''),
+            shortcuts=loaded_shortcuts)
 
     def get_cc_time(self, custom: Optional[int] = None) -> int:
         """获取清理时间"""
