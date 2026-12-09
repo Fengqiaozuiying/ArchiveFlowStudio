@@ -204,7 +204,30 @@ class HelpTab(QWidget):
 <ul style="padding-left:22px;">
     <li><b>{self.tr('单次执行')}</b> — {self.tr('点击任务左侧的 ▶ 按钮，任务立即执行一次')}</li>
     <li><b>{self.tr('循环运行')}</b> — {self.tr('点击任务右侧的 ⟳ 按钮，任务进入循环倒计时，每隔指定时间自动运行一次')}</li>
+    <li><b>{self.tr('无缝切换')}</b> — {self.tr('单次运行中的任务也可以随时点击 ⟳ 按钮，任务将在本次运行结束后自动转为循环模式，无需手动停止。')}</li>
 </ul>
+
+<div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:14px 0; border-radius:4px;">
+    <b>{self.tr('💡 停止任务时的精细控制')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('为了防止误操作，停止任务时会根据场景弹出不同的确认框：')}</p>
+    <ul style="padding-left:18px; margin:6px 0 0 0;">
+        <li>{self.tr('<b>单次运行：</b>简单二次确认是否强制停止。')}</li>
+        <li>{self.tr('<b>循环任务：</b>提供四个选项：① 仅停止本次（循环保留）；② 停止本次并暂停循环；③ 停止本次并取消循环；④ 取消操作。')}</li>
+        <li>{self.tr('<b>倒计时中：</b>静默取消倒计时，无弹窗打扰。')}</li>
+    </ul>
+</div>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('2.4 全局快捷键指南')}
+</h3>
+<p>{self.tr('为了提高操作效率，我们预设了全局快捷键，无论窗口是否激活都能响应：')}</p>
+<table style="border-collapse:collapse; width:100%; margin:10px 0;">
+<tr style="background:{tba};"><th style="border:1px solid {tb}; padding:8px;">{self.tr('功能')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('默认快捷键')}</th><th style="border:1px solid {tb}; padding:8px;">{self.tr('使用场景')}</th></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('切换悬浮监控窗')}</td><td style="border:1px solid {tbr}; padding:8px;">Ctrl+Shift+A</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('随时显示或隐藏置顶的悬浮监控窗口')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('运行当前选中项')}</td><td style="border:1px solid {tbr}; padding:8px;">Ctrl+Shift+R</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('在主窗口的任务列表或总览页，快速启动选中的任务')}</td></tr>
+<tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('一键暂停所有任务')}</td><td style="border:1px solid {tbr}; padding:8px;">Ctrl+Shift+Q</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('紧急情况下，立即暂停所有正在运行和等待中的任务')}</td></tr>
+</table>
+<p>{self.tr('所有快捷键均可在 <b>「⚙️ 设置」</b> → <b>「快捷键设置」</b> 中自由修改。')}</p>
 
 <div style="background:{ob}; border-left:4px solid {obd}; padding:12px 16px; margin:14px 0; border-radius:4px;">
     <b>{self.tr('💡 小提示')}</b>
@@ -309,6 +332,25 @@ class HelpTab(QWidget):
     <p style="margin:6px 0 0 0;">{self.tr('前置条件可分别要求前置模块无错误、所有匹配且达到时间阈值的文件均已尝试处理（处理结果不影响此条件），或检查模块结束后文件夹是否有新增或变更。多个条件同时勾选时必须全部满足。')}</p>
 </div>
 
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('3.5 任务配置独立 JSON 导入导出')}
+</h3>
+<p>{self.tr('为了方便备份和迁移，每个任务或任务组的配置都可以独立导出为 .json 文件，并在任何一台装有本软件的电脑上导入。')}</p>
+<ul style="padding-left:22px;">
+    <li><b>{self.tr('导出')}</b>: {self.tr('在任务侧边栏右键点击单个任务或任务组，选择「导出任务配置」，即可将完整的配置（包含所有模块参数）保存为 JSON 文件。')}</li>
+    <li><b>{self.tr('导入')}</b>: {self.tr('在任务侧边栏空白处右键，选择「导入任务配置」，选择之前导出的 .json 文件。')}</li>
+</ul>
+<div style="background:{wb}; border-left:4px solid {wbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('⚠️ 导入冲突处理')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('如果导入的任务/组名称已存在，程序会提供三种解决策略：')}</p>
+    <ol style="padding-left:18px; margin:6px 0 0 0;">
+        <li><b>{self.tr('覆盖')}</b>: {self.tr('用导入的配置完全替换现有任务。如果现有任务正在运行，会弹出警告并默认保护，需手动确认才能覆盖。')}</li>
+        <li><b>{self.tr('重命名副本')}</b>: {self.tr('保留现有任务，并创建一个名称后加 "(副本)" 的新任务。')}</li>
+        <li><b>{self.tr('跳过')}</b>: {self.tr('不导入该冲突任务，继续处理下一个。')}</li>
+    </ol>
+    <p style="margin:6px 0 0 0;">{self.tr('此外，导入时会自动校验文件路径在当前机器是否有效，无效路径会提示用户重新设置。')}</p>
+</div>
+
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('四、内置模块')}
 </h2>
@@ -318,6 +360,15 @@ class HelpTab(QWidget):
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件处理')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按规则清理文件：复制 / 移动 / 删除，支持多种匹配条件')}</td></tr>
 <tr><td style="border:1px solid {tbr}; padding:8px;">{self.tr('文件压缩')}</td><td style="border:1px solid {tbr}; padding:8px;">{self.tr('按时间阈值压缩源文件夹，支持 7z/zip 格式，可配置保存深度、目标目录和归档名称')}</td></tr>
 </table>
+
+<h3 style="font-size:15px; color:{h3}; margin-top:18px; margin-bottom:8px;">
+    {self.tr('4.2 压缩与清理安全门禁')}
+</h3>
+<div style="background:{db}; border-left:4px solid {dbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('🚨 安全红线：先测试，后删除')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('为确保数据万无一失，当压缩模块和文件处理模块的删除功能同时启用时，我们强制执行以下安全策略：')}</p>
+    <p style="margin:6px 0 0 0;">{self.tr('在压缩完成后，程序会自动调用 7-Zip 的 <code>t</code> (Test) 命令对生成的压缩包进行完整的完整性校验。<b>只有当校验 100% 通过后</b>，后续的删除源文件操作才会被允许执行。任何校验失败都会立即中断任务并报错，确保源文件安然无恙。')}</p>
+</div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
     {self.tr('五、全局设置详解')}
@@ -370,8 +421,26 @@ class HelpTab(QWidget):
 </div>
 
 <h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
-    {self.tr('七、实用小贴士')}
+    {self.tr('七、实用小贴士 & 常见问题 FAQ')}
 </h2>
+
+<div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('💡 快捷键自定义')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('所有全局快捷键都可以在「⚙️ 设置」→「快捷键设置」中修改。如果快捷键与其他软件冲突，或者你希望使用更顺手的组合，可以随时在这里调整。')}</p>
+</div>
+
+<div style="background:{ob}; border-left:4px solid {obd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('💡 配置文件迁移')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('软件的所有配置（包括任务、模块、全局设置）都保存在纯文本的 .json 文件中。你可以直接备份整个 Config 目录，或者使用任务的导入导出功能，轻松地在不同电脑间迁移和同步你的工作环境。')}</p>
+</div>
+
+<div style="background:{db}; border-left:4px solid {dbd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
+    <b>{self.tr('⚠️ 安全门禁的重要性')}</b>
+    <p style="margin:6px 0 0 0;">{self.tr('文件压缩后的完整性校验是保障数据安全的关键一环。即使在磁盘空间紧张的情况下，也强烈建议不要跳过此步骤。它能有效防止因压缩过程中的意外错误（如磁盘坏道、内存问题）导致的数据损坏。')}</p>
+</div>
+
+<h2 style="font-size:17px; color:{h2}; margin-top:28px; margin-bottom:12px;">
+    {self.tr('八、常见问题')}
 
 <div style="background:{ib}; border-left:4px solid {ibd}; padding:12px 16px; margin:10px 0; border-radius:4px;">
     <b>{self.tr('💡 任务分组')}</b>

@@ -137,6 +137,10 @@ class SettingsTab(QWidget):
         task_group = self._create_task_mgmt_group()
         content_layout.addWidget(task_group)
 
+        # 快捷键设置
+        shortcuts_group = self._create_shortcuts_group()
+        content_layout.addWidget(shortcuts_group)
+
         # 高级设置（Debug + 密码管控）
         advanced_group = self._create_advanced_group()
         content_layout.addWidget(advanced_group)
@@ -504,6 +508,54 @@ class SettingsTab(QWidget):
 
         return self.task_mgmt_group
 
+    def _create_shortcuts_group(self) -> QGroupBox:
+        self.shortcuts_group = QGroupBox(self.tr("快捷键设置"))
+        self.shortcuts_group.setObjectName("settings_group")
+        layout = QGridLayout(self.shortcuts_group)
+        layout.setContentsMargins(18, 10, 18, 12)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
+
+        # 切换悬浮监控窗
+        self.toggle_sticky_label = QLabel(self.tr("切换悬浮监控窗:"))
+        layout.addWidget(self.toggle_sticky_label, 0, 0)
+        self.toggle_sticky_edit = QLineEdit()
+        self.toggle_sticky_edit.setPlaceholderText("Ctrl+Shift+A")
+        layout.addWidget(self.toggle_sticky_edit, 0, 1)
+        self._register_hint(self.toggle_sticky_edit, lambda: self.tr("显示或隐藏悬浮监控窗口的全局快捷键。"))
+
+        # 运行当前选中项
+        self.run_selected_label = QLabel(self.tr("运行当前选中项:"))
+        layout.addWidget(self.run_selected_label, 1, 0)
+        self.run_selected_edit = QLineEdit()
+        self.run_selected_edit.setPlaceholderText("Ctrl+Shift+R")
+        layout.addWidget(self.run_selected_edit, 1, 1)
+        self._register_hint(self.run_selected_edit, lambda: self.tr("在任务列表或总览中，立即运行当前选中的任务。"))
+
+        # 一键暂停所有任务
+        self.pause_all_label = QLabel(self.tr("一键暂停所有任务:"))
+        layout.addWidget(self.pause_all_label, 2, 0)
+        self.pause_all_edit = QLineEdit()
+        self.pause_all_edit.setPlaceholderText("Ctrl+Shift+Q")
+        layout.addWidget(self.pause_all_edit, 2, 1)
+        self._register_hint(self.pause_all_edit, lambda: self.tr("立即暂停所有正在运行和等待中的任务。"))
+
+        # 恢复默认按钮
+        self.reset_shortcuts_btn = QPushButton(self.tr("恢复默认"))
+        self.reset_shortcuts_btn.setCursor(Qt.PointingHandCursor)
+        self.reset_shortcuts_btn.clicked.connect(self._reset_shortcuts)
+        layout.addWidget(self.reset_shortcuts_btn, 3, 1, Qt.AlignRight)
+        self._register_hint(self.reset_shortcuts_btn, lambda: self.tr("将所有快捷键恢复为系统默认设置。"))
+
+        return self.shortcuts_group
+
+    def _reset_shortcuts(self):
+        defaults = GlobalSettings().shortcuts
+        self.toggle_sticky_edit.setText(defaults.get("toggle_sticky", "Ctrl+Shift+A"))
+        self.run_selected_edit.setText(defaults.get("run_selected", "Ctrl+Shift+R"))
+        self.pause_all_edit.setText(defaults.get("pause_all", "Ctrl+Shift+Q"))
+
+
     def _browse_log_dir(self):
         path = QFileDialog.getExistingDirectory(self, self.tr("选择日志保存目录"),
                                                 self.log_dir_edit.text() or "")
@@ -551,6 +603,7 @@ class SettingsTab(QWidget):
             self.lang_group,
             self.schedule_group,
             self.task_mgmt_group,
+            self.shortcuts_group,
             self.advanced_group,
         ]
         if 0 <= index < len(groups):
@@ -660,6 +713,11 @@ class SettingsTab(QWidget):
         self.password_check.setChecked(
             _is_valid_password_token(get_registry_password_token()))
 
+        shortcuts = self.settings.shortcuts
+        self.toggle_sticky_edit.setText(shortcuts.get("toggle_sticky", ""))
+        self.run_selected_edit.setText(shortcuts.get("run_selected", ""))
+        self.pause_all_edit.setText(shortcuts.get("pause_all", ""))
+
     def _save_settings(self):
         """保存设置"""
         # ---- 密码管控验证 ----
@@ -719,8 +777,14 @@ class SettingsTab(QWidget):
         self.settings.auto_startup = self.auto_startup_check.isChecked()
         self.settings.log_save_dir = self.log_dir_edit.text().strip()
 
+        self.settings.shortcuts = {
+            "toggle_sticky": self.toggle_sticky_edit.text(),
+            "run_selected": self.run_selected_edit.text(),
+            "pause_all": self.pause_all_edit.text(),
+        }
+
         from ...utils.startup_manager import set_registry_password_token
-        set_registry_password_token(_generate_password_token() if self.
+        set_registry_password_token(_generate_password_token() if self.\
                                     password_check.isChecked() else "")
 
         try:
@@ -940,6 +1004,12 @@ class SettingsTab(QWidget):
         self.overview_sort_label.setText(self.tr("总览任务排序:"))
         for index, label in enumerate(self._overview_sort_labels()):
             self.overview_sort_combo.setItemText(index, label)
+
+        self.shortcuts_group.setTitle(self.tr("快捷键设置"))
+        self.toggle_sticky_label.setText(self.tr("切换悬浮监控窗:"))
+        self.run_selected_label.setText(self.tr("运行当前选中项:"))
+        self.pause_all_label.setText(self.tr("一键暂停所有任务:"))
+        self.reset_shortcuts_btn.setText(self.tr("恢复默认"))
 
         self.hint_label.setText(DEFAULT_HINT)
 

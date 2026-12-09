@@ -103,5 +103,35 @@ class MainWindowShortcutsTest(unittest.TestCase):
             mock_pause_all.assert_called_once()
 
 
+    def test_settings_tab_shortcuts_ui_and_reset(self):
+        """测试设置页面中的快捷键分组编辑、加载与恢复默认"""
+        tab = self.main_win.content.settings_tab
+        self.assertIsNotNone(tab.shortcuts_group)
+        self.assertEqual(tab.toggle_sticky_edit.text(), "Ctrl+Shift+A")
+        self.assertEqual(tab.run_selected_edit.text(), "Ctrl+Shift+R")
+        self.assertEqual(tab.pause_all_edit.text(), "Ctrl+Shift+Q")
+
+        # 修改并恢复默认
+        tab.toggle_sticky_edit.setText("Ctrl+Alt+S")
+        tab._reset_shortcuts()
+        self.assertEqual(tab.toggle_sticky_edit.text(), "Ctrl+Shift+A")
+
+
+    def test_help_tab_content_rendering(self):
+        """测试帮助文档页面渲染包含 Phase 1 新特性文档"""
+        help_tab = self.main_win.content.help_tab
+        html = help_tab._browser.toHtml()
+        self.assertIn("快捷键", html)
+        self.assertIn("Ctrl+Shift+A", html)
+        self.assertIn("7z", html)
+        self.assertIn("无缝切换", html)
+        self.assertIn("导入冲突处理", html)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+
+
+
