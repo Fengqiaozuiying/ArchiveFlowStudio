@@ -15,6 +15,7 @@ from src.resources.Modules.Image_Compressor.image_compressor import (
     MODULE_TRANSLATIONS,
     execute as image_compress_execute,
 )
+from src.resources.Modules.Test_Module.test_module import execute as tm_execute
 from PIL import Image
 
 
@@ -207,4 +208,66 @@ def test_image_compress_execute_handles_interruption(test_dirs, monkeypatch):
     status = folder.set_module_status.call_args.kwargs
     assert status["success"] is False
     assert status["all_done"] is False
+
+
+def test_test_module_execute_raises_interrupted_error(tmp_path):
+    """Verify that test_module.execute raises ArchiveInterruptedError when manager._check_interrupted() is True."""
+    folder = Mock(orig_path=str(tmp_path), relative_path=[], m_time=time.time())
+    ctx = MagicMock()
+    ctx.mtr.side_effect = lambda key: key
+    manager = Mock(module_context=ctx)
+    manager._check_interrupted.return_value = True
+
+    settings = {
+        "scan_duration_seconds": 1.0,
+        "process_duration_seconds": 1.0,
+        "tick_interval": 0.01,
+    }
+
+    with pytest.raises(ArchiveInterruptedError, match="被用户中断"):
+        tm_execute(folder, manager, settings)
+
+    ctx.log.assert_any_call("被用户中断")
+
+
+@pytest.mark.parametrize("phase", [1, 2, 3, 4])
+def test_test_module_execute_interrupted_in_all_phases(tmp_path, phase):
+    """Verify that test_module.execute raises ArchiveInterruptedError across all execution phases."""
+    child_file = tmp_path / "child.txt"
+    child_file.write_text("hello", encoding="utf-8")
+
+    folder = Mock(orig_path=str(tmp_path), relative_path=[], m_time=time.time())
+    ctx = MagicMock()
+    ctx.mtr.side_effect = lambda key: key
+    manager = Mock(module_context=ctx)
+
+    if phase == 1:
+        settings = {"scan_duration_seconds": 1.0, "tick_interval": 0.01}
+        manager._check_interrupted.return_value = True
+    elif phase == 2:
+        settings = {"scan_duration_seconds": 0.0, "tick_interval": 0.01}
+        manager._check_interrupted.return_value = True
+    elif phase == 3:
+        empty_dir = tmp_path / "empty_p3"
+        empty_dir.mkdir()
+        folder.orig_path = str(empty_dir)
+        settings = {"scan_duration_seconds": 0.0, "process_duration_seconds": 1.0, "tick_interval": 0.01}
+        manager._check_interrupted.return_value = True
+    else:  # phase == 4
+        empty_dir = tmp_path / "empty_p4"
+        empty_dir.mkdir()
+        folder.orig_path = str(empty_dir)
+        settings = {
+            "scan_duration_seconds": 0.0,
+            "process_duration_seconds": 0.0,
+            "simulate_error_count": 2,
+            "tick_interval": 0.01,
+        }
+        manager._check_interrupted.side_effect = [False, True]
+
+    with pytest.raises(ArchiveInterruptedError, match="被用户中断"):
+        tm_execute(folder, manager, settings)
+
+    ctx.log.assert_any_call("被用户中断")
+
 

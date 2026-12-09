@@ -56,7 +56,7 @@
         while ...:
             if manager._check_interrupted():
                 ctx.log("被用户中断")
-                return
+                raise ArchiveInterruptedError("被用户中断")
             ...
 
      manager.run() 里每调用一个模块都会在外层再调一次 tick_done() 和
@@ -92,6 +92,7 @@ from src.core.core_Modules.module_api import (ModuleDefinition,
                                               ValidationError)
 from src.core.archive_file_traversal import LogFolderDir
 from src.core.archive_manager import LogArchiveManager
+from src.core.errors import ArchiveInterruptedError
 from src.core.module_context import ModuleContext
 
 MODULE_TRANSLATIONS = {
@@ -245,7 +246,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
     while time.perf_counter() < deadline:
         if manager._check_interrupted():
             ctx.log("被用户中断")
-            return
+            raise ArchiveInterruptedError("被用户中断")
 
         ctx.tick(action="检测中", filename=_random_filename())
         tick_count += 1
@@ -272,7 +273,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         for i, child in enumerate(children, 1):
             if manager._check_interrupted():
                 ctx.log("被用户中断")
-                return
+                raise ArchiveInterruptedError("被用户中断")
 
             size = _folder_size(child)
             total_root += size
@@ -324,7 +325,7 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
 
         if manager._check_interrupted():
             ctx.log("被用户中断")
-            return
+            raise ArchiveInterruptedError("被用户中断")
 
         ctx.tick(
             action="处理中",
@@ -355,7 +356,8 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
         ctx.log(f"模拟产生 {error_count} 条 error 级别日志")
         for i in range(error_count):
             if manager._check_interrupted():
-                break
+                ctx.log("被用户中断")
+                raise ArchiveInterruptedError("被用户中断")
             tag = random.choice(
                 ['ENOENT', 'PERMISSION', 'DISK_FULL', 'UNKNOWN'])
             fake_path = os.path.join(folder.orig_path, _random_filename())
