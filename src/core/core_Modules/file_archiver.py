@@ -14,8 +14,9 @@ import subprocess
 from typing import Any, Callable, List, Optional, Tuple
 from threading import Event
 
+"""from ..errors import ArchiveInterruptedError
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
-from ..archive_file_traversal import LogFolderDir
+from ..archive_file_traversal import LogFolderDir""
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
 from ...utils.module_translator import module_translation as m_tr
@@ -65,7 +66,7 @@ _INTERNAL_CODES = {
 
 
 def _is_truthy(val: Any, default: bool = True) -> bool:
-    """安全解析布尔配置值。"""
+    """安全解析布尔配置值"""
     if val is None:
         return default
     if isinstance(val, bool):
@@ -82,7 +83,7 @@ def _is_truthy(val: Any, default: bool = True) -> bool:
 
 
 def _tr(ctx: Optional[ModuleContext], key: str, fallback: str) -> str:
-    """安全翻译辅助。若 ctx.mtr(key) 未注册而返回 key 本身，回退到 MODULE_TRANSLATIONS 或 fallback。"""
+    """安全翻译辅助。若 ctx.mtr(key) 未注册而返回 key 本身，回退到 MODULE_TRANSLATIONS 或 fallback"""
     if ctx is not None:
         try:
             val = ctx.mtr(key)
@@ -1349,9 +1350,14 @@ class FileArchiver:
             ]
             self.ctx.log(f"压缩参数: {' '.join(display_opts)}", level='debug')
 
-        t0 = time.time()
-        returncode = self._zip_core(cmd)
-        elapsed = time.time() - t0
+        """        t0 = time.time()
+                try:
+                    returncode = self._zip_core(cmd)
+                except ArchiveInterruptedError:
+                    self.ctx.log("压缩子任务被用户停止，清理残存文件...")
+                    self._safe_remove(self.new_path_name_type)
+                    raise  # Propagate to FileArchiver.run()
+                elapsed = time.time() - t0""
 
         if self.ctx.debug:
             self.ctx.log(f"7-Zip 进程耗时: {elapsed:.1f}s, 返回码: {returncode}",

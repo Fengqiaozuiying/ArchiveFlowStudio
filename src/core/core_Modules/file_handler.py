@@ -325,8 +325,13 @@ def execute(folder: LogFolderDir, manager: LogArchiveManager, settings):
             retry_delay=settings.get("retry_delay", 0.1),
             force_mark_success=settings.get("force_mark_success", False),
             delete_on_failure=settings.get("delete_on_failure", False),
-            windows_notification=settings.get("windows_notification", False))
+            windows_notification=settings.get("windows_notification", False),
+            control=manager.control)
         ccd, skd, all_ok = handler.run(prepared_tasks, mark_depth)
+    except ArchiveInterruptedError:
+        ctx.log(ctx.mtr('Task_Interrupt'))
+        all_ok = False
+        ccd, skd = handler.ccd, handler.skd
     finally:
         for transfer in transfer_clients:
             try:
@@ -517,13 +522,25 @@ class FileHandler(FileProcessingBase):
     # 文件支持
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _file_hash(path: str) -> str:
-        digest = hashlib.sha256()
-        with open(path, "rb") as file:
-            for block in iter(lambda: file.read(1024 * 1024), b""):
-                digest.update(block)
-        return digest.hexdigest()
+    def _copy_with_cancellation(self, src: str, dst: str, chunk_size=4 * 1024 * 1024):
+        """Copies a file in chunks, checking for cancellation at each chunk."""
+        if self.control and self.control.stop_requested:
+            raise ArchiveInterruptedError("复制操作启动前被中断")
+        try:
+            with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+                while True:
+                    if self.control and self.control.stop_requested:
+                        raise ArchiveInterruptedError("复制大文件时被用户中断")
+                    chunk = fsrc.read(chunk_size)
+                    if not chunk:
+                        break
+                    fdst.write(chunk)
+        except ArchiveInterruptedError:
+            self._safe_remove_file(dst)
+            raise
+        except Exception:
+            self._safe_remove_file(dst)
+            raise
 
     def _verify_local_copy(self, source: str, destination: str) -> bool:
         if os.path.isfile(source):
@@ -533,6 +550,8 @@ class FileHandler(FileProcessingBase):
         source_files = {}
         destination_files = {}
         for root, dirs, files in os.walk(source, followlinks=False):
+            if self.control and self.control.stop_requested:
+                raise ArchiveInterruptedError("校验目录哈希时被用户中断")
             dirs[:] = [
                 name for name in dirs
                 if self._is_safe_source_path(os.path.join(root, name))
@@ -607,7 +626,7 @@ class FileHandler(FileProcessingBase):
                         "目标路径不能与当前路径相同")
                 if not is_directory:
                     os.makedirs(os.path.dirname(target_path), exist_ok=True)
-                    shutil.copyfile(path, target_path)
+                    self._copy_with_cancellation(path, target_path)
                 else:
                     shutil.copytree(path,
                                     target_path,

@@ -13,6 +13,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from .module_api import SettingDefinition, ValidationError
 from ..module_context import ModuleContext
+from ..control_event import ControlEvent
+from ..errors import ArchiveInterruptedError
 
 BASE_MODULE_TRANSLATIONS = {
     "Action_Error": "执行 [%s] %s操作失败: %s",
@@ -148,11 +150,13 @@ class FileProcessingBase:
                  retry_delay: float = 0.1,
                  force_mark_success: bool = False,
                  delete_on_failure: bool = False,
-                 windows_notification: bool = False):
+                 windows_notification: bool = False,
+                 control: Optional[ControlEvent] = None):
         self.path = os.path.realpath(path)
         self._root_path = os.path.normcase(self.path)
         self.relative = relative_path
         self.ctx = ctx
+        self.control = control
         self._progress_reporter = progress_reporter
         self.retry_count = int(retry_count)
         self.retry_delay = float(retry_delay)
@@ -535,6 +539,12 @@ class FileProcessingBase:
 
         try:
             for file_name in os.listdir(absolute_path):
+                if self.control and self.control.stop_requested:
+                    if self._futures:
+                        for f in self._futures:
+                            f.cancel()
+                    raise ArchiveInterruptedError("目录遍历被用户中断")
+
                 file_path = os.path.join(absolute_path, file_name)
                 if not self._is_safe_source_path(file_path):
                     self._log_skipped_link(file_path)

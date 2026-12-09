@@ -9,10 +9,7 @@ from .archive_file_traversal import LogFolderDir
 from .control_event import ControlEvent
 from .core_Modules import ModuleDefinition
 from .module_dependency_resolver import ModuleDependencyResolver
-
-
-class ArchiveInterruptedError(Exception):
-    """模块执行过程中被强制中断时抛出。"""
+from .errors import ArchiveInterruptedError
 
 
 class ModuleExecutionHost(Protocol):
