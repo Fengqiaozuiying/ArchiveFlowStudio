@@ -20,6 +20,7 @@ from .file_processing_base import (BASE_MODULE_TRANSLATIONS,
                                    retry_setting_definitions,
                                    validate_retry_settings)
 from .rclone_transfer import RcloneTransfer
+from ..errors import ArchiveInterruptedError
 from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
@@ -507,6 +508,14 @@ MODULE = ModuleDefinition(
 class FileHandler(FileProcessingBase):
     """文件处理器；共享遍历与状态逻辑由 FileProcessingBase 提供。"""
     MARK_PREFIX = 'FileHandlerTasks'
+
+    @staticmethod
+    def _safe_remove_file(path: str):
+        if path and os.path.exists(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
     MARK_PATTERN = re.compile(rf'{MARK_PREFIX}(?:\[(.*?)\])?(?:_(\d+))?\.mark')
     PARALLEL_ACTIONS = {"copy", "cut"}
 

@@ -14,9 +14,9 @@ import subprocess
 from typing import Any, Callable, List, Optional, Tuple
 from threading import Event
 
-"""from ..errors import ArchiveInterruptedError
+from ..errors import ArchiveInterruptedError
 from .module_api import ModuleDefinition, SettingDefinition, ValidationError
-from ..archive_file_traversal import LogFolderDir""
+from ..archive_file_traversal import LogFolderDir
 from ..archive_manager import LogArchiveManager
 from ..module_context import ModuleContext
 from ...utils.module_translator import module_translation as m_tr
@@ -1350,14 +1350,14 @@ class FileArchiver:
             ]
             self.ctx.log(f"压缩参数: {' '.join(display_opts)}", level='debug')
 
-        """        t0 = time.time()
-                try:
-                    returncode = self._zip_core(cmd)
-                except ArchiveInterruptedError:
-                    self.ctx.log("压缩子任务被用户停止，清理残存文件...")
-                    self._safe_remove(self.new_path_name_type)
-                    raise  # Propagate to FileArchiver.run()
-                elapsed = time.time() - t0""
+        t0 = time.time()
+        try:
+            returncode = self._zip_core(cmd)
+        except ArchiveInterruptedError:
+            self.ctx.log("压缩子任务被用户停止，清理残存文件...")
+            self._safe_remove(self.new_path_name_type)
+            raise
+        elapsed = time.time() - t0
 
         if self.ctx.debug:
             self.ctx.log(f"7-Zip 进程耗时: {elapsed:.1f}s, 返回码: {returncode}",
