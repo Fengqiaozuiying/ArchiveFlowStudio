@@ -16,7 +16,7 @@
 
 import threading
 from collections import deque
-from typing import Optional
+from typing import Optional, Callable
 
 
 class ControlEvent:
@@ -41,6 +41,24 @@ class ControlEvent:
         self._pause_before_folders: set = set()
         self._priority_queue: deque = deque()
         self._priority_pending: set = set()
+
+        # ---- 中断回调钩子 (由业务模块注册, request_stop()时调用) ----
+        self._cancel_hooks_lock = threading.Lock()
+        self._cancel_hooks: list[Callable[[], None]] = []
+
+    def register_cancel_hook(self, hook_fn: Callable[[], None]):
+        """注册一个取消时触发的回调函数（例如 `proc.kill()`）。"""
+        with self._cancel_hooks_lock:
+            if hook_fn not in self._cancel_hooks:
+                self._cancel_hooks.append(hook_fn)
+
+    def unregister_cancel_hook(self, hook_fn: Callable[[], None]):
+        """注销一个已注册的回调函数。"""
+        with self._cancel_hooks_lock:
+            try:
+                self._cancel_hooks.remove(hook_fn)
+            except ValueError:
+                pass  # Hook 可能已被移除，忽略
 
     # ------------------------------------------------------------------
     # 只读查询属性 (任意线程安全)
@@ -78,10 +96,21 @@ class ControlEvent:
     # ------------------------------------------------------------------
 
     def request_stop(self):
-        """请求强制停止 — 同时清除暂停状态"""
+        """请求强制停止 — 同时清除暂停状态并触发所有取消钩子。"""
+        if self._stop_requested.is_set():
+            return
+        
         self._stop_requested.set()
         self._pause_requested.clear()
         self._resume_event.set()
+
+        with self._cancel_hooks_lock:
+            for hook in self._cancel_hooks:
+                try:
+                    hook()
+                except Exception:
+                    # 忽略单个钩子执行异常，确保所有钩子都被尝试
+                    pass
 
     def request_pause(self) -> bool:
         """请求暂停 — 当前模块完成后生效。如果已停止则返回 False。"""
@@ -109,6 +138,9 @@ class ControlEvent:
         self._resume_event.set()
         self._pause_ack.clear()
         self.reset_folder_control()
+
+        with self._cancel_hooks_lock:
+            self._cancel_hooks.clear()
 
     # ------------------------------------------------------------------
     # Runner 内部协作 (暂停等待流程)
