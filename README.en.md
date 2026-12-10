@@ -4,13 +4,14 @@ ArchiveFlow Studio is a Windows desktop tool for log archiving and file processi
 
 ## Version and latest updates
 
-- **Current application version: `0.9.1.24`.**
-- This release standardizes the machine-template configuration at `config/template.json`. The old `machines.json` is no longer read. Tasks use only `config/tasks.json`; its version upgrades and write backups remain, but old per-task files and directory layouts are not migrated.
+- **Current application version: `0.9.1.25`.**
+- This release adds archive-integrity verification with a source-deletion safety gate, second-level task interruption and residue cleanup, seamless one-shot/recurring transitions, task JSON import/export with conflict handling, and global shortcuts/accessibility actions. It also refines configuration compatibility and the help/settings UI, and fixes menu, stop-interaction, and runtime issues.
 
 ### Version history
 
 The historical versions and revision numbers below are summarized from the project SVN log:
 
+- **0.9.1.25**: Added post-compression 7-Zip integrity checks and only permit source deletion after verification; implemented immediate task interruption and residue cleanup, including the image-compressor and test modules; added seamless one-shot/recurring transitions and single-task JSON import/export with overwrite/rename/skip conflict strategies; added global shortcuts (`Ctrl+Shift+A/R/Q`) and accessibility actions; refined stop confirmation, context menus, and help/settings; simplified legacy configuration migration and updated the operation guide, roadmap, and related tests.
 - **0.9.1.24**: Renamed the machine-template configuration to `config/template.json` and updated template persistence and command-line task loading; stopped reading `machines.json`, individual task files, and old configuration layouts while retaining `tasks.json` version upgrades and backups.
 - **0.9.1.23**: Filtered unusable interfaces from the sticky-window network list and refined the drive-capacity chart; themed waiting states; aligned completed-records controls and tables with the file list; refined task-settings hints, template buttons, and navigation states; renamed the label to “Mode opacity.”
 - **0.9.1.22**: Added task-configuration version migration, legacy backups, and a startup summary; global settings now track the application version; removed the completed-task limit and unused persisted run-end time; fixed LAN data sharing and limited sends to a 300-second window.
@@ -47,6 +48,7 @@ The historical versions and revision numbers below are summarized from the proje
 - UI and logs: inspect task progress, module status, statistics, operation logs, and system-tray actions.
 - LAN sharing: discover machines and share runtime status over an encrypted LAN connection. The shared password provides authentication and encryption.
 - Localization and themes: Chinese and English, system/light/dark appearance, and accent-color settings.
+- Shortcuts: shortcuts work while any ArchiveFlow Studio window is in the foreground, but not after switching to another app. Enter a sequence such as `Ctrl+Alt+S` under Settings → Shortcut Settings, then save.
 
 ## Architecture
 
@@ -137,7 +139,14 @@ In development, read-only resources are loaded from `src/resources/` and mutable
 - When updating a packaged build, keep the executable's sibling `config/` directory and replace only the program files and `_internal/` contents.
 - `src/core/core_Modules/`: Built-in modules. `src/resources/Modules/` contains installed extensions.
 - Built-in modules include file handling and file archiving. `ModuleRegistry` discovers modules automatically.
-- Create `.ygtpkg` module packages with `tools/module_packager.py`; they can be installed from the module-management UI.
+- Create `.ygtpkg` module packages with `tools/module_packager.py`; they can be installed from the module-management UI. By default, packages go to the repository's `modpkg/` directory and include the application version in the filename. Use `--output` to choose another path.
+
+For example, package the built-in extension modules:
+
+```powershell
+python tools\module_packager.py src\resources\Modules\Test_Module
+python tools\module_packager.py src\resources\Modules\Image_Compressor
+```
 
 Use the application UI to edit configuration where possible. Avoid manually editing task or runtime-state files while the application is using them.
 

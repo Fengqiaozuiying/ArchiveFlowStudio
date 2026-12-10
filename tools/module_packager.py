@@ -26,6 +26,12 @@ import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.version import APP_VERSION
+
 try:
     STDLIB = set(sys.stdlib_module_names)
 except AttributeError:
@@ -389,10 +395,13 @@ def build_package(
             log(f"  ⚠️  无法映射  {imp_name}")
 
     if output_path is None:
-        output_path = Path.cwd() / f"{module_name}.ygtpkg"
+        output_path = PROJECT_ROOT / "modpkg" / (
+            f"{module_name}_v{APP_VERSION}.ygtpkg"
+        )
 
     log(f"\n🔧 准备打包...")
     log(f"  输出文件: {output_path}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp_root:
         tmp = Path(tmp_root)
@@ -447,6 +456,7 @@ def build_package(
 
         manifest = {
             "format_version": 1,
+            "application_version": APP_VERSION,
             "module": {
                 "name": module_name,
                 "display_name": display_name,
@@ -484,6 +494,10 @@ def build_package(
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(
         description="LogArchiveManager 模块打包工具 (.ygtpkg)", )
     parser.add_argument("module", help="模块的 .py 文件或目录路径")
